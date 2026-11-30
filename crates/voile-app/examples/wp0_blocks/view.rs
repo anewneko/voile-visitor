@@ -4,7 +4,7 @@ use iced::widget::{
 };
 use iced::{Element, Fill, Font, Theme, keyboard, mouse};
 
-use crate::{App, Block, EDITOR_ID, Message};
+use crate::{App, Block, DEFAULT_FONT, EDITOR_ID, Message};
 
 impl App {
     pub fn view(&self) -> Element<'_, Message> {
@@ -39,7 +39,10 @@ impl App {
                 .height(Fill)
                 .into();
         }
-        let settings = markdown::Settings::from(&Theme::Light);
+        let settings = markdown::Settings::with_style(markdown::Style {
+            font: DEFAULT_FONT,
+            ..markdown::Style::from(&Theme::Light)
+        });
         let blocks = self
             .blocks
             .iter()
