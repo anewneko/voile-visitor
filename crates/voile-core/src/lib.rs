@@ -1,0 +1,4 @@
+//! voile-visitor 的核心邏輯：文件模型、書庫、索引、檢索、整理操作。
+//! GUI（voile-app）與 MCP（voile-mcp）都只透過這個 crate 操作文件。
+
+#![warn(missing_docs)]

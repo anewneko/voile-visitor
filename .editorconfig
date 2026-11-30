@@ -1,0 +1,21 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+# MD 行尾兩個空白代表換行，不可刪除
+[*.md]
+trim_trailing_whitespace = false
+
+# 測試範例檔必須逐位元組保留，編輯器不得改動
+[**/tests/fixtures/**]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+indent_style = unset
+trim_trailing_whitespace = unset

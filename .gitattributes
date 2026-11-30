@@ -1,0 +1,10 @@
+# 程式與文件一律以 LF 存入 repo（覆蓋本機的 core.autocrlf）
+* text=auto eol=lf
+
+# 測試範例檔必須逐位元組保留（含 CRLF、BOM、結尾無換行），git 不得轉換
+**/tests/fixtures/** -text
+
+*.png binary
+*.ico binary
+*.ttf binary
+*.otf binary

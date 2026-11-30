@@ -1,0 +1,124 @@
+# voile-visitor
+
+以 Rust + iced 撰寫的 Markdown 瀏覽器／編輯器。定位：**瀏覽器之於 HTML ＝ voile-visitor 之於 MD**。另提供 MCP server 讓 AI 讀取與整理書庫。
+
+本檔只放程式規則。計畫、進度與 session 協作流程不在 repo 內，由上層目錄的 `CLAUDE.md` 說明。
+
+## 結構
+
+| crate | 種類 | 說明 |
+|-------|------|------|
+| `crates/voile-core` | lib | 所有規則：文件模型、連結、草稿、session、監看、書庫、檢索…… |
+| `crates/voile-app` | bin `vwv` | iced GUI |
+| `crates/voile-mcp` | bin `vwv-mcp` | MCP server（stdio） |
+| `xtask` | bin | 開發用檢查工具（`cargo xtask style`），不隨產品發布 |
+
+MCP 獨立成執行檔，是因為 GUI 在 release 版使用 `windows_subsystem = "windows"`，沒有主控台可供 stdio 使用。
+
+## 架構鐵則
+
+- **規則只寫在 `voile-core`**。`voile-app` 與 `voile-mcp` 都是薄殼，不自行實作規則。
+- **原始文字是唯一真相**：編輯只替換對應的原始文字範圍，**絕不**從語法樹重新輸出整份 MD。未編輯的部分必須逐位元組保持不變（含 CRLF、結尾換行）。
+- **MCP 不提供寫入內容的工具**；AI 直接編輯 md 檔，app 透過檔案監看反映變動。
+- 寫入使用者檔案一律採「寫暫存檔再改名」，不可直接覆寫。
+- 任何會覆蓋使用者內容的情況（外部修改衝突、草稿與原檔不符）都要讓使用者選擇，不可自動決定。
+
+## 開發
+
+```
+cargo build
+cargo test
+cargo clippy --all-targets
+cargo fmt
+cargo xtask style
+```
+
+交付前四項都要通過：`cargo test`、`cargo clippy --all-targets` 無警告、`cargo fmt --check`、`cargo xtask style`。
+
+## 程式風格
+
+工具會檢查的部分寫在設定檔，這裡只寫工具管不到的規則。
+
+| 設定檔／工具 | 內容 |
+|--------------|------|
+| `rustfmt.toml` | 排版（行寬 100、LF） |
+| `Cargo.toml` `[workspace.lints]` | clippy pedantic、禁止 `unwrap`／`dbg!`／`println!`、`unsafe` 預設禁止、關閉 lint 必須用 `#[expect(..., reason = "...")]` |
+| `clippy.toml` | 測試中允許 `unwrap`、`dbg!`、`println!` |
+| `.editorconfig`、`.gitattributes` | UTF-8、LF；測試範例檔不轉換 |
+| `cargo xtask style` | 單檔 400 行上限、禁止一般註解 |
+
+### 註解與檔案大小
+
+- **不寫一般註解**（`//`、`/* */`）。意圖用命名、型別、拆小函式表達。
+- **文件註解**（`///`、`//!`）只寫在 `pub` 項目上：core 必須寫（`missing_docs` 會檢查），其他 crate 可選。
+- 唯一例外：`unsafe` 區塊前的 `// SAFETY:`。
+- 需要說明為何關閉某個 lint 時，寫在 `#[expect(lint, reason = "...")]` 的 `reason` 裡。
+- **單一 `.rs` 檔最多 400 行**（含同檔測試）。快超過時，先把測試移到同目錄的 `tests.rs`（以 `#[cfg(test)] mod tests;` 引入），仍超過就依職責拆子模組。
+- 設定檔（`.toml` 等）不受此限，可保留說明用的註解。
+
+### 語言與命名
+
+- 文件註解、錯誤訊息、UI 文字、commit 訊息：繁體中文。識別字、檔名、分支名稱：英文。
+- 命名遵循 Rust 慣例（型別 `UpperCamelCase`，其餘 `snake_case`）。
+- **程式內部用一般英文名詞，不用世界觀用語**。世界觀名稱（如 MCP 工具 `seek`、`read_book`）只出現在使用者看得到的地方。各 WP 必須使用下表的名稱：
+
+| 概念 | 程式名稱 | 備註 |
+|------|----------|------|
+| 文件 | `Document` | 一份 MD 的原始文字與區塊 |
+| 區塊 | `Block`、`BlockKind`、`BlockId` | |
+| 原始文字範圍 | `SourceRange` | 見下方「文字位置」 |
+| 連結、連結目標 | `Link`、`LinkTarget` | |
+| 錨點 | `Anchor` | |
+| 分頁、瀏覽歷史 | `Tab`、`History` | |
+| 草稿 | `Draft` | |
+| 瀏覽狀態（延續上次瀏覽） | `Session` | 模組 `session/`；與「開發 session」無關 |
+| 書庫 | `Library` | |
+| 標籤、書籤、反向連結 | `Tag`、`Bookmark`、`Backlink` | |
+
+表中沒有的新概念，在工作日誌交接段提出，由協調者補進本表。
+
+### 文字位置
+
+- core 中所有文字位置都是**原始 UTF-8 文字的位元組偏移**（`usize`），範圍用 `SourceRange`，且必須落在字元邊界上。
+- 字元數、字素、顯示寬度的換算只在 UI 層做。
+- 不可用任意位元組位置切字串；需要時用 `char_indices`、`is_char_boundary`。
+
+### 模組
+
+- 每個功能區一個目錄、以 `mod.rs` 為入口（例如 `document/mod.rs`），與計畫中的模組負責範圍一一對應。
+- 預設 `pub(crate)`；只有其他 crate 需要的項目才 `pub`，並從模組入口重新匯出。
+- core 的 `pub` 項目都要有文件註解（`missing_docs` 會檢查）。
+- `use` 分三組、組間空一行：`std` → 外部 crate → `crate`／`super`。
+
+### 錯誤處理
+
+- core：每個模組定義自己的錯誤型別（`thiserror`），不用 `anyhow`。
+- app、mcp：可用 `anyhow` 串接；錯誤最終要以中文訊息呈現給使用者或 MCP 呼叫端。
+- 非測試程式不用 `unwrap`。不變量保證不會失敗時用 `expect("說明為何不會失敗")`。
+- 使用者的檔案內容、路徑、外部修改都視為不可信輸入：不可 panic，回傳錯誤。
+
+### 架構慣例
+
+- core 是同步 API，不依賴任何 async runtime。app 用 iced 的 `Task` 包裝耗時工作；mcp 用 `spawn_blocking` 呼叫 core。
+- app 採 iced 的 Elm 架構：每個功能區有自己的 `State` 與 `Message`；`view` 不含邏輯，`update` 只轉呼叫 core。
+- 路徑一律用 `Path`／`PathBuf`，不轉成 `String` 傳遞；顯示時用 `.display()`。
+- 記錄用 `tracing`，不用 `println!`。
+
+### 依賴
+
+- 新依賴加在根目錄 `[workspace.dependencies]`，各 crate 以 `xxx.workspace = true` 引用。
+- 只開需要的 features（`default-features = false` 優先）。
+- 新增依賴時，在工作日誌寫明用途與選擇理由。
+
+### 測試
+
+- 單元測試放同檔 `#[cfg(test)] mod tests`，檔案過大時移到同目錄 `tests.rs`；跨模組或讀檔的測試放 `crates/<crate>/tests/`。
+- 測試範例檔放 `crates/<crate>/tests/fixtures/`。git 與編輯器都不會轉換其中檔案，可放 CRLF、BOM、結尾無換行等案例。
+- 測試函式名稱用英文描述行為，例如 `preserves_crlf_line_endings`。
+- core 的每個公開行為都要有測試；UI 以手動驗證為主，驗證結果寫在工作日誌。
+
+## Git
+
+- 主分支：`master`。
+- WP 分支：`wp/<id>-<slug>`，例如 `wp/1-document-model`。
+- commit 訊息以 WP 開頭，例如 `[WP1] 區塊切分支援巢狀清單`。
