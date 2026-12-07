@@ -11,6 +11,7 @@ license = "MIT"
 iced = { version = "=0.14.0", default-features = false }
 iced_test = { version = "=0.14.0", default-features = false }
 pulldown-cmark = { version = "0.13", default-features = false }
+thiserror = { version = "2", default-features = false }
 
 # 各 crate 以 `[lints] workspace = true` 套用。規則說明見 CLAUDE.md「程式風格」。
 [workspace.lints.rust]

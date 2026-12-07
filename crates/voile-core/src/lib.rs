@@ -2,3 +2,5 @@
 //! GUI（voile-app）與 MCP（voile-mcp）都只透過這個 crate 操作文件。
 
 #![warn(missing_docs)]
+
+pub mod document;
