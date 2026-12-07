@@ -127,22 +127,44 @@ fn leaf_kind(event: &Event<'_>) -> BlockKind {
 }
 
 fn finalize(source: &str, body_start: usize, raw: Vec<ParsedBlock>) -> Vec<ParsedBlock> {
+    let bytes = source.as_bytes();
     let mut blocks = Vec::with_capacity(raw.len());
     let mut cursor = body_start;
     for block in raw {
-        let range = trim_blank_lines(source.as_bytes(), block.range);
-        let blank = source.as_bytes()[range.to_range()]
-            .iter()
-            .all(|b| is_blank_byte(*b));
+        let range = trim_blank_lines(bytes, block.range);
+        let blank = bytes[range.to_range()].iter().all(|b| is_blank_byte(*b));
         if blank || range.start < cursor {
             continue;
         }
-        push_gap_blocks(source, SourceRange::new(cursor, range.start), &mut blocks);
+        let range = include_leading_indent(bytes, body_start, cursor, range);
+        let gap = SourceRange::new(cursor, range.start);
+        push_gap_blocks(source, body_start, gap, &mut blocks);
         cursor = range.end;
         blocks.push(ParsedBlock { range, ..block });
     }
-    push_gap_blocks(source, SourceRange::new(cursor, source.len()), &mut blocks);
+    let tail = SourceRange::new(cursor, source.len());
+    push_gap_blocks(source, body_start, tail, &mut blocks);
     blocks
+}
+
+fn include_leading_indent(
+    bytes: &[u8],
+    body_start: usize,
+    floor: usize,
+    range: SourceRange,
+) -> SourceRange {
+    let line_start = bytes[..range.start]
+        .iter()
+        .rposition(|b| *b == b'\n')
+        .map_or(body_start, |newline| newline + 1);
+    let indent_only = bytes[line_start..range.start]
+        .iter()
+        .all(|b| matches!(b, b' ' | b'\t'));
+    if line_start >= floor && indent_only {
+        SourceRange::new(line_start, range.end)
+    } else {
+        range
+    }
 }
 
 fn is_blank_byte(byte: u8) -> bool {
@@ -183,28 +205,30 @@ fn trim_blank_lines(bytes: &[u8], range: SourceRange) -> SourceRange {
     }
 }
 
-fn push_gap_blocks(source: &str, gap: SourceRange, out: &mut Vec<ParsedBlock>) {
+fn push_gap_blocks(source: &str, body_start: usize, gap: SourceRange, out: &mut Vec<ParsedBlock>) {
+    let to_block = |range| gap_block(source, body_start, gap.start, range);
     let mut chunk: Option<SourceRange> = None;
     let mut line_start = gap.start;
     for line in source[gap.to_range()].split_inclusive('\n') {
         let line_range = SourceRange::new(line_start, line_start + line.len());
         line_start = line_range.end;
         if line.bytes().all(is_blank_byte) {
-            out.extend(chunk.take().map(|range| gap_block(source, range)));
+            out.extend(chunk.take().map(to_block));
         } else {
             let start = chunk.map_or(line_range.start, |range| range.start);
             chunk = Some(SourceRange::new(start, line_range.end));
         }
     }
-    out.extend(chunk.map(|range| gap_block(source, range)));
+    out.extend(chunk.map(to_block));
 }
 
-fn gap_block(source: &str, chunk: SourceRange) -> ParsedBlock {
+fn gap_block(source: &str, body_start: usize, floor: usize, chunk: SourceRange) -> ParsedBlock {
     let text = &source[chunk.to_range()];
     let leading = text.len() - text.trim_start_matches(is_blank_char).len();
     let trailing = text.len() - text.trim_end_matches(is_blank_char).len();
-    let range = SourceRange::new(chunk.start + leading, chunk.end - trailing);
-    let kind = if source[range.to_range()].starts_with('[') {
+    let trimmed = SourceRange::new(chunk.start + leading, chunk.end - trailing);
+    let range = include_leading_indent(source.as_bytes(), body_start, floor, trimmed);
+    let kind = if source[trimmed.to_range()].starts_with('[') {
         BlockKind::LinkDefinitions
     } else {
         BlockKind::Other

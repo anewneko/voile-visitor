@@ -1,6 +1,7 @@
 mod edit;
 mod fuzz;
 mod identity;
+mod indent;
 mod split;
 mod values;
 
@@ -27,6 +28,7 @@ pub(super) const SAMPLES: &[&str] = &[
     "<!-- 註解 -->\n\n[a]: /a\n[b]: /b \"標題\"\n\n[c]: /c\n",
     "| a |\n|---|\n| 1 |\n段落緊接表格\n",
     "1. 一\n   1. 一之一\n      - 深層\n2. 二\n\n\n3. 三\n",
+    "段落\n\n   - 清單\n\n      程式碼\n\n    縮排程式碼\n\n  [a]: /a\n   段落\n",
 ];
 
 pub(super) fn kinds(document: &Document) -> Vec<BlockKind> {
