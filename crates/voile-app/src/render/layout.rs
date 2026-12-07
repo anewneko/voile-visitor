@@ -1,0 +1,138 @@
+use std::collections::HashMap;
+
+use iced::advanced::widget::operation::{Outcome, Scrollable};
+use iced::advanced::widget::{Operation, operate};
+use iced::widget::Id;
+use iced::widget::operation::{self, AbsoluteOffset};
+use iced::{Rectangle, Task, Vector};
+
+use super::page::Page;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct BlockBounds {
+    pub top: f32,
+    pub height: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct PageLayout {
+    pub scroll_y: f32,
+    pub viewport_height: f32,
+    pub blocks: Vec<BlockBounds>,
+}
+
+impl PageLayout {
+    pub(crate) fn top_block(&self) -> Option<(usize, f32)> {
+        let index = self
+            .blocks
+            .partition_point(|block| block.top + block.height <= self.scroll_y)
+            .min(self.blocks.len().checked_sub(1)?);
+        let block = self.blocks[index];
+        Some((index, self.scroll_y - block.top))
+    }
+
+    pub(crate) fn offset_of(&self, index: usize, within: f32) -> Option<f32> {
+        let block = self.blocks.get(index)?;
+        Some((block.top + within.clamp(0.0, block.height)).max(0.0))
+    }
+}
+
+impl Page {
+    pub(crate) fn measure(&self) -> Task<PageLayout> {
+        operate(Measure::new(self))
+    }
+
+    pub(crate) fn scroll_to_block<M: Send + 'static>(&self, index: usize, within: f32) -> Task<M> {
+        let scroll_id = self.scroll_id.clone();
+        self.measure()
+            .then(move |layout| match layout.offset_of(index, within) {
+                Some(y) => operation::scroll_to(
+                    scroll_id.clone(),
+                    AbsoluteOffset {
+                        x: None,
+                        y: Some(y),
+                    },
+                ),
+                None => Task::none(),
+            })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn measure_operation(&self) -> impl Operation<PageLayout> + use<> {
+        Measure::new(self)
+    }
+}
+
+struct Measure {
+    scroll_id: Id,
+    block_ids: HashMap<Id, usize>,
+    viewport: Option<(Rectangle, Rectangle, Vector)>,
+    found: Vec<Option<Rectangle>>,
+}
+
+impl Measure {
+    fn new(page: &Page) -> Self {
+        let count = page.len();
+        Self {
+            scroll_id: page.scroll_id.clone(),
+            block_ids: page
+                .block_ids
+                .iter()
+                .take(count)
+                .cloned()
+                .zip(0..)
+                .collect(),
+            viewport: None,
+            found: vec![None; count],
+        }
+    }
+}
+
+impl Operation<PageLayout> for Measure {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<PageLayout>)) {
+        operate(self);
+    }
+
+    fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
+        if let Some(&index) = id.and_then(|id| self.block_ids.get(id)) {
+            self.found[index] = Some(bounds);
+        }
+    }
+
+    fn scrollable(
+        &mut self,
+        id: Option<&Id>,
+        bounds: Rectangle,
+        content_bounds: Rectangle,
+        translation: Vector,
+        _state: &mut dyn Scrollable,
+    ) {
+        if id == Some(&self.scroll_id) {
+            self.viewport = Some((bounds, content_bounds, translation));
+        }
+    }
+
+    fn finish(&self) -> Outcome<PageLayout> {
+        let Some((bounds, content, translation)) = self.viewport else {
+            return Outcome::None;
+        };
+        let blocks: Option<Vec<BlockBounds>> = self
+            .found
+            .iter()
+            .map(|found| {
+                found.map(|rect| BlockBounds {
+                    top: rect.y - content.y,
+                    height: rect.height,
+                })
+            })
+            .collect();
+        match blocks {
+            Some(blocks) => Outcome::Some(PageLayout {
+                scroll_y: translation.y,
+                viewport_height: bounds.height,
+                blocks,
+            }),
+            None => Outcome::None,
+        }
+    }
+}

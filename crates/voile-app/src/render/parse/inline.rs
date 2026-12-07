@@ -1,0 +1,131 @@
+use crate::render::font::{self, Spacing, Weighting};
+use crate::render::model::{Mark, Run};
+
+#[derive(Debug, Default)]
+pub(super) struct Inlines {
+    runs: Vec<Run>,
+    pub strong: usize,
+    pub emphasis: usize,
+    pub strikethrough: usize,
+    pub links: Vec<usize>,
+    pub image: usize,
+    soft_break: bool,
+}
+
+impl Inlines {
+    pub fn is_empty(&self) -> bool {
+        self.runs.is_empty()
+    }
+
+    pub fn take(&mut self) -> Vec<Run> {
+        self.soft_break = false;
+        std::mem::take(&mut self.runs)
+    }
+
+    pub fn text(&mut self, text: &str) {
+        let mark = if self.image > 0 {
+            Mark::Faded
+        } else {
+            Mark::Plain
+        };
+        self.push(text, mark);
+    }
+
+    pub fn faded(&mut self, text: &str) {
+        self.push(text, Mark::Faded);
+    }
+
+    pub fn footnote_reference(&mut self, text: &str) {
+        self.push(text, Mark::FootnoteReference);
+    }
+
+    pub fn code(&mut self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        self.resolve_soft_break(text);
+        let weighting = self.weighting();
+        let segments: Vec<_> = font::segments(text, Spacing::Narrow).collect();
+        let count = segments.len();
+        for (index, (range, wide)) in segments.into_iter().enumerate() {
+            let run = self.run(
+                &text[range],
+                font::code_face(weighting, wide),
+                Mark::Code {
+                    first: index == 0,
+                    last: index + 1 == count,
+                },
+            );
+            self.runs.push(run);
+        }
+    }
+
+    pub fn soft_break(&mut self) {
+        if !self.runs.is_empty() {
+            self.soft_break = true;
+        }
+    }
+
+    pub fn hard_break(&mut self) {
+        self.soft_break = false;
+        self.push("\n", Mark::Plain);
+    }
+
+    fn weighting(&self) -> Weighting {
+        Weighting {
+            strong: self.strong > 0,
+            emphasis: self.emphasis > 0,
+        }
+    }
+
+    fn push(&mut self, text: &str, mark: Mark) {
+        if text.is_empty() {
+            return;
+        }
+        self.resolve_soft_break(text);
+        let weighting = self.weighting();
+        for (range, wide) in font::segments(text, Spacing::FollowNeighbor) {
+            let run = self.run(&text[range], font::prose_face(weighting, wide), mark);
+            self.append(run);
+        }
+    }
+
+    fn resolve_soft_break(&mut self, next: &str) {
+        if !std::mem::take(&mut self.soft_break) {
+            return;
+        }
+        let before = self.runs.last().and_then(|run| run.text.chars().last());
+        let after = next.chars().next();
+        let joins_wide_text =
+            matches!((before, after), (Some(a), Some(b)) if font::is_wide(a) && font::is_wide(b));
+        if !joins_wide_text {
+            let weighting = self.weighting();
+            let run = self.run(" ", font::prose_face(weighting, false), Mark::Plain);
+            self.append(run);
+        }
+    }
+
+    fn run(&self, text: &str, face: font::Face, mark: Mark) -> Run {
+        Run {
+            text: text.to_owned(),
+            face,
+            mark,
+            link: self.links.last().copied(),
+            strikethrough: self.strikethrough > 0,
+        }
+    }
+
+    fn append(&mut self, run: Run) {
+        if let Some(last) = self.runs.last_mut()
+            && !matches!(last.mark, Mark::Code { .. })
+            && last.face == run.face
+            && last.mark == run.mark
+            && last.link == run.link
+            && last.strikethrough == run.strikethrough
+        {
+            last.text.push_str(&run.text);
+            return;
+        }
+        self.runs.push(run);
+    }
+}
