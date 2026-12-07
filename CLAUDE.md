@@ -68,6 +68,8 @@ cargo xtask style
 | 區塊 | `Block`、`BlockKind`、`BlockId` | |
 | 原始文字範圍 | `SourceRange` | 見下方「文字位置」 |
 | 換行格式 | `LineEnding` | `Lf`／`CrLf`，保留原檔格式 |
+| 渲染後的頁面 | `Page` | 模組 `render/`；區塊與 `Document::blocks()` 一一對應 |
+| 區塊位置量測結果 | `PageLayout` | 各區塊在內容座標中的位置、捲動量 |
 | 連結、連結目標 | `Link`、`LinkTarget` | |
 | 錨點 | `Anchor` | |
 | 分頁、瀏覽歷史 | `Tab`、`History` | |
