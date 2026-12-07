@@ -67,6 +67,7 @@ cargo xtask style
 | 文件 | `Document` | 一份 MD 的原始文字與區塊 |
 | 區塊 | `Block`、`BlockKind`、`BlockId` | |
 | 原始文字範圍 | `SourceRange` | 見下方「文字位置」 |
+| 換行格式 | `LineEnding` | `Lf`／`CrLf`，保留原檔格式 |
 | 連結、連結目標 | `Link`、`LinkTarget` | |
 | 錨點 | `Anchor` | |
 | 分頁、瀏覽歷史 | `Tab`、`History` | |
