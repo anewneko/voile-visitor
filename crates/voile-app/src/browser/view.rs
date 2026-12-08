@@ -9,6 +9,7 @@ use voile_core::link::History;
 use super::middle_click::middle_click;
 use super::tab::{Content, Tab};
 use super::{APP_NAME, Browser, Message};
+use crate::editor;
 
 const TAB_WIDTH: f32 = 200.0;
 const BAR_TEXT_SIZE: f32 = 14.0;
@@ -122,8 +123,14 @@ impl Browser {
         };
         match &tab.content {
             Content::Page(loaded) => {
-                let page = keyed_column([(tab.serial, loaded.page.view().map(Message::Page))])
-                    .height(Fill);
+                let body = editor::view(
+                    &loaded.editor,
+                    &loaded.document,
+                    &loaded.page,
+                    Message::Page,
+                    Message::Editor,
+                );
+                let page = keyed_column([(tab.serial, body)]).height(Fill);
                 middle_click(
                     page,
                     Message::MiddleClick(true),

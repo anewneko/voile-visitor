@@ -50,6 +50,10 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         'w' | 'W' => Some(Message::CloseActiveTab),
         'l' | 'L' => Some(Message::FocusAddress),
         'r' | 'R' => Some(Message::Reload),
+        'z' | 'Z' => Some(Message::UndoKey {
+            redo: modifiers.shift(),
+        }),
+        'y' | 'Y' => Some(Message::UndoKey { redo: true }),
         _ => None,
     }
 }

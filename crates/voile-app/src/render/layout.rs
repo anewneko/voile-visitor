@@ -35,6 +35,21 @@ impl PageLayout {
         let block = self.blocks.get(index)?;
         Some((block.top + within.clamp(0.0, block.height)).max(0.0))
     }
+
+    pub(crate) fn reveal(&self, index: usize, from: f32, to: f32) -> Option<f32> {
+        const MARGIN: f32 = 24.0;
+        let block = self.blocks.get(index)?;
+        let top = block.top + block.height * from.clamp(0.0, 1.0);
+        let bottom = block.top + block.height * to.clamp(0.0, 1.0);
+        let view_bottom = self.scroll_y + self.viewport_height;
+        if top < self.scroll_y {
+            Some((top - MARGIN).max(0.0))
+        } else if bottom > view_bottom {
+            Some((bottom + MARGIN - self.viewport_height).max(0.0))
+        } else {
+            None
+        }
+    }
 }
 
 impl Page {
@@ -46,6 +61,26 @@ impl Page {
         let scroll_id = self.scroll_id.clone();
         self.measure()
             .then(move |layout| match layout.offset_of(index, within) {
+                Some(y) => operation::scroll_to(
+                    scroll_id.clone(),
+                    AbsoluteOffset {
+                        x: None,
+                        y: Some(y),
+                    },
+                ),
+                None => Task::none(),
+            })
+    }
+
+    pub(crate) fn reveal_block<M: Send + 'static>(
+        &self,
+        index: usize,
+        from: f32,
+        to: f32,
+    ) -> Task<M> {
+        let scroll_id = self.scroll_id.clone();
+        self.measure()
+            .then(move |layout| match layout.reveal(index, from, to) {
                 Some(y) => operation::scroll_to(
                     scroll_id.clone(),
                     AbsoluteOffset {

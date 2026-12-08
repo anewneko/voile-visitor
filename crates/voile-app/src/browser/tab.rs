@@ -5,6 +5,7 @@ use iced::{Task, Theme};
 use voile_core::document::{Document, DocumentError};
 use voile_core::link::{History, HistoryEntry, find_anchor, is_markdown_path};
 
+use crate::editor;
 use crate::render::Page;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -26,6 +27,7 @@ pub(crate) enum Content {
 pub(crate) struct Loaded {
     pub(crate) document: Document,
     pub(crate) page: Page,
+    pub(crate) editor: editor::State,
 }
 
 pub(crate) enum Restore<M> {
@@ -48,7 +50,12 @@ impl Content {
         match Document::open(path) {
             Ok(document) => {
                 let page = Page::new(&document, theme);
-                Self::Page(Box::new(Loaded { document, page }))
+                let editor = editor::State::new(&document);
+                Self::Page(Box::new(Loaded {
+                    document,
+                    page,
+                    editor,
+                }))
             }
             Err(DocumentError::Read { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
                 Self::Missing
@@ -58,6 +65,13 @@ impl Content {
     }
 
     pub(crate) fn loaded(&self) -> Option<&Loaded> {
+        match self {
+            Self::Page(loaded) => Some(loaded),
+            Self::Missing | Self::Failed(_) => None,
+        }
+    }
+
+    pub(crate) fn loaded_mut(&mut self) -> Option<&mut Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
             Self::Missing | Self::Failed(_) => None,
