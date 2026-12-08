@@ -112,7 +112,7 @@ fn indented_code_block_keeps_inner_blank_lines() {
             BlockKind::Paragraph
         ]
     );
-    assert_eq!(texts(&document)[1], "第一行\n\n    第三行");
+    assert_eq!(texts(&document)[1], "    第一行\n\n    第三行");
 }
 
 #[test]
@@ -196,7 +196,7 @@ fn splits_html_footnotes_and_link_definitions() {
         [
             "[^1]: 腳註內容\n    續行",
             "[a]: /a\n[b]: /b \"標題\"",
-            "[c]: /c"
+            "  [c]: /c"
         ]
     );
 }

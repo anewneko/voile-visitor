@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use iced::Theme;
 use iced::widget::Id;
-use voile_core::document::{BlockId, BlockKind, Document, SourceRange};
+use voile_core::document::{BlockId, BlockKind, Document};
 
 use super::context::Context;
 use super::highlight;
@@ -52,7 +52,7 @@ impl Page {
             .blocks()
             .iter()
             .map(|block| {
-                let source = with_leading_indent(document.source(), block.range());
+                let source = &document.source()[block.range().to_range()];
                 match previous.remove(&block.id()) {
                     Some(kept) if kept.kind == block.kind() && kept.source == source => kept,
                     _ => RenderedBlock {
@@ -112,17 +112,6 @@ impl Page {
 
     fn is_dark(&self) -> bool {
         self.theme.extended_palette().is_dark
-    }
-}
-
-fn with_leading_indent(source: &str, range: SourceRange) -> &str {
-    let before = &source[..range.start];
-    let line_start = before.rfind('\n').map_or(0, |newline| newline + 1);
-    let indent = &before[line_start..];
-    if indent.bytes().all(|byte| byte == b' ' || byte == b'\t') {
-        &source[line_start..range.end]
-    } else {
-        &source[range.to_range()]
     }
 }
 
