@@ -47,3 +47,23 @@ fn missing_folder_is_an_error_not_a_panic() {
     let path = dir.path().join("沒有這個資料夾").join("a.md");
     assert!(write_atomically(&path, b"x").is_err());
 }
+
+#[cfg(windows)]
+#[test]
+fn read_only_files_are_not_replaced() {
+    let dir = TempDir::new("readonly");
+    let path = dir.write("doc.md", b"original\n");
+    let mut permissions = fs::metadata(&path).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&path, permissions.clone()).unwrap();
+    let result = write_atomically(&path, b"new\n");
+    #[expect(
+        clippy::permissions_set_readonly_false,
+        reason = "測試結束要能刪除暫存資料夾"
+    )]
+    permissions.set_readonly(false);
+    fs::set_permissions(&path, permissions).unwrap();
+    assert!(result.is_err());
+    assert_eq!(fs::read(&path).unwrap(), b"original\n");
+    assert_eq!(dir.file_names(), ["doc.md"]);
+}
