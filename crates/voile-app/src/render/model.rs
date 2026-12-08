@@ -30,6 +30,7 @@ pub(crate) enum Node {
 pub(crate) struct Run {
     pub text: String,
     pub face: Face,
+    pub accent: bool,
     pub mark: Mark,
     pub link: Option<usize>,
     pub strikethrough: bool,

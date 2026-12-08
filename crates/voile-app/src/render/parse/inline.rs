@@ -85,8 +85,15 @@ impl Inlines {
         self.resolve_soft_break(text);
         let weighting = self.weighting();
         for (range, wide) in font::segments(text, Spacing::FollowNeighbor) {
-            let run = self.run(&text[range], font::prose_face(weighting, wide), mark);
+            let run = self.prose_run(&text[range], weighting, wide, mark);
             self.append(run);
+        }
+    }
+
+    fn prose_run(&self, text: &str, weighting: Weighting, wide: bool, mark: Mark) -> Run {
+        Run {
+            accent: font::prose_accent(weighting, wide),
+            ..self.run(text, font::prose_face(weighting, wide), mark)
         }
     }
 
@@ -100,7 +107,7 @@ impl Inlines {
             matches!((before, after), (Some(a), Some(b)) if font::is_wide(a) && font::is_wide(b));
         if !joins_wide_text {
             let weighting = self.weighting();
-            let run = self.run(" ", font::prose_face(weighting, false), Mark::Plain);
+            let run = self.prose_run(" ", weighting, false, Mark::Plain);
             self.append(run);
         }
     }
@@ -109,6 +116,7 @@ impl Inlines {
         Run {
             text: text.to_owned(),
             face,
+            accent: false,
             mark,
             link: self.links.last().copied(),
             strikethrough: self.strikethrough > 0,
@@ -119,6 +127,7 @@ impl Inlines {
         if let Some(last) = self.runs.last_mut()
             && !matches!(last.mark, Mark::Code { .. })
             && last.face == run.face
+            && last.accent == run.accent
             && last.mark == run.mark
             && last.link == run.link
             && last.strikethrough == run.strikethrough

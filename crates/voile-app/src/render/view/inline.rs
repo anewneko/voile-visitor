@@ -61,6 +61,9 @@ fn spans<'a>(runs: &'a [Run], look: Look<'a>) -> Vec<Span<'a, usize>> {
             let mut piece = span(run.text.as_str())
                 .font(run.face.font())
                 .strikethrough(run.strikethrough);
+            if run.accent {
+                piece = piece.color(look.colors.emphasis);
+            }
             match run.mark {
                 Mark::Plain => {}
                 Mark::Faded => piece = piece.color(look.colors.faded),
@@ -97,5 +100,70 @@ fn code_border(first: bool, last: bool) -> Border {
             bottom_right: right,
         },
         ..Border::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use iced::{Color, Theme};
+    use voile_core::document::Document;
+
+    use super::spans;
+    use crate::render::Page;
+    use crate::render::model::Node;
+    use crate::render::view::Look;
+    use crate::render::view::style::{Colors, TEXT_SIZE};
+
+    fn colors_by_text(source: &str, theme: &Theme) -> Vec<(String, Option<Color>)> {
+        let page = Page::new(&Document::new(source), theme);
+        let Node::Paragraph(runs) = &page.nodes(0)[0] else {
+            panic!("應為段落");
+        };
+        let look = Look {
+            colors: Colors::from_theme(theme),
+            links: page.links(0),
+            size: TEXT_SIZE,
+            depth: 0,
+        };
+        spans(runs, look)
+            .into_iter()
+            .map(|span| (span.text.into_owned(), span.color))
+            .collect()
+    }
+
+    fn color_of(spans: &[(String, Option<Color>)], text: &str) -> Option<Color> {
+        spans
+            .iter()
+            .find(|(piece, _)| piece == text)
+            .unwrap_or_else(|| panic!("找不到 {text:?}：{spans:?}"))
+            .1
+    }
+
+    #[test]
+    fn cjk_emphasis_takes_theme_accent_and_links_take_precedence() {
+        let source =
+            "一般 *強調* ***粗斜*** **粗體** *italic* [*連結強調*](./a.md) ![*圖說*](./a.png)";
+        for theme in [Theme::Light, Theme::Dark] {
+            let colors = Colors::from_theme(&theme);
+            let spans = colors_by_text(source, &theme);
+            assert_eq!(color_of(&spans, "一般 "), None);
+            assert_eq!(color_of(&spans, "強調"), Some(colors.emphasis));
+            assert_eq!(color_of(&spans, "粗斜"), Some(colors.emphasis));
+            assert_eq!(color_of(&spans, "粗體"), None);
+            assert_eq!(color_of(&spans, "italic"), None);
+            assert_eq!(color_of(&spans, "連結強調"), Some(colors.link));
+            assert_eq!(color_of(&spans, "圖說"), Some(colors.faded));
+        }
+    }
+
+    #[test]
+    fn emphasis_accent_differs_between_themes_and_from_text_and_links() {
+        let light = Colors::from_theme(&Theme::Light);
+        let dark = Colors::from_theme(&Theme::Dark);
+        assert_ne!(light.emphasis, dark.emphasis);
+        for colors in [light, dark] {
+            assert_ne!(colors.emphasis, colors.text);
+            assert_ne!(colors.emphasis, colors.link);
+        }
     }
 }
