@@ -11,14 +11,35 @@ fn find<'a>(runs: &'a [Run], text: &str) -> &'a Run {
 #[test]
 fn strong_emphasis_and_strikethrough_choose_faces() {
     let runs = paragraph_runs("**粗體** *斜體* *italic* ***粗斜 bold*** ~~刪除~~");
-    assert_eq!(find(&runs, "粗體").face, Face::Bold);
-    assert_eq!(find(&runs, "斜體").face, Face::CjkEmphasis);
-    assert_eq!(find(&runs, "italic").face, Face::LatinItalic);
-    assert_eq!(find(&runs, "粗斜 ").face, Face::Bold);
-    assert_eq!(find(&runs, "bold").face, Face::LatinBoldItalic);
+    let style = |text: &str| {
+        let run = find(&runs, text);
+        (run.face, run.accent)
+    };
+    assert_eq!(style("粗體"), (Face::Bold, false));
+    assert_eq!(style("斜體"), (Face::Body, true));
+    assert_eq!(style("italic"), (Face::LatinItalic, false));
+    assert_eq!(style("粗斜 "), (Face::Bold, true));
+    assert_eq!(style("bold"), (Face::LatinBoldItalic, false));
     let struck = find(&runs, "刪除");
     assert!(struck.strikethrough);
-    assert_eq!(struck.face, Face::Body);
+    assert_eq!((struck.face, struck.accent), (Face::Body, false));
+}
+
+#[test]
+fn only_wide_text_inside_emphasis_is_accented() {
+    let runs = paragraph_runs("前*中文 English 「引號」字*後 `*碼*` *`強調中的碼`*");
+    assert!(!find(&runs, "前").accent);
+    assert!(find(&runs, "中文 ").accent);
+    assert!(!find(&runs, "English ").accent);
+    assert!(find(&runs, "「引號」字").accent);
+    assert!(!find(&runs, "後 ").accent);
+    assert!(
+        runs.iter()
+            .filter(|run| matches!(run.mark, Mark::Code { .. }))
+            .all(
+                |run| !run.accent && matches!(run.face, Face::Body | Face::Mono | Face::MonoItalic)
+            )
+    );
 }
 
 #[test]

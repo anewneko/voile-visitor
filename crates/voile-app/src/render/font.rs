@@ -17,7 +17,6 @@ const LATIN_BOLD_ITALIC: Font = Font {
     weight: Weight::Bold,
     ..LATIN_ITALIC
 };
-const CJK_EMPHASIS: Font = Font::with_name("PMingLiU");
 pub(crate) const MONO: Font = Font::with_name("Consolas");
 const MONO_BOLD: Font = Font {
     weight: Weight::Bold,
@@ -34,7 +33,6 @@ pub(crate) enum Face {
     Bold,
     LatinItalic,
     LatinBoldItalic,
-    CjkEmphasis,
     Mono,
     MonoBold,
     MonoItalic,
@@ -47,7 +45,6 @@ impl Face {
             Face::Bold => BODY_BOLD,
             Face::LatinItalic => LATIN_ITALIC,
             Face::LatinBoldItalic => LATIN_BOLD_ITALIC,
-            Face::CjkEmphasis => CJK_EMPHASIS,
             Face::Mono => MONO,
             Face::MonoBold => MONO_BOLD,
             Face::MonoItalic => MONO_ITALIC,
@@ -63,12 +60,15 @@ pub(crate) struct Weighting {
 
 pub(crate) fn prose_face(weighting: Weighting, wide: bool) -> Face {
     match (weighting.strong, weighting.emphasis, wide) {
-        (false, false, _) => Face::Body,
-        (true, false, _) | (true, true, true) => Face::Bold,
-        (false, true, true) => Face::CjkEmphasis,
         (false, true, false) => Face::LatinItalic,
         (true, true, false) => Face::LatinBoldItalic,
+        (true, _, _) => Face::Bold,
+        (false, _, _) => Face::Body,
     }
+}
+
+pub(crate) fn prose_accent(weighting: Weighting, wide: bool) -> bool {
+    weighting.emphasis && wide
 }
 
 pub(crate) fn code_face(weighting: Weighting, wide: bool) -> Face {

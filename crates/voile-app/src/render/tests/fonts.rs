@@ -72,7 +72,6 @@ fn assert_shaped_by_own_font(text: &str, face: Face) {
 fn every_face_is_installed_and_shapes_its_own_script() {
     assert_shaped_by_own_font("臺灣說骨直角，「引號」。", Face::Body);
     assert_shaped_by_own_font("粗體中文 Bold", Face::Bold);
-    assert_shaped_by_own_font("強調的中文", Face::CjkEmphasis);
     assert_shaped_by_own_font("emphasis text", Face::LatinItalic);
     assert_shaped_by_own_font("bold italic", Face::LatinBoldItalic);
     assert_shaped_by_own_font("fn main() { let x = 1; }", Face::Mono);
