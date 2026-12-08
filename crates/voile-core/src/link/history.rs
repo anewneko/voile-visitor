@@ -1,0 +1,160 @@
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+/// 頁面的捲動位置：以區塊為準，不記像素，文件內容或視窗大小改變後仍大致正確。
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ScrollPosition {
+    /// 畫面頂端的區塊在 `Document::blocks()` 中的位置。
+    pub block: usize,
+    /// 畫面頂端在該區塊內的偏移（邏輯像素）。
+    pub within: f32,
+}
+
+/// 瀏覽歷史中的一頁。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HistoryEntry {
+    /// 文件路徑（絕對路徑）。
+    pub path: PathBuf,
+    /// 開啟時要跳到的錨點（不含 `#`）。
+    pub anchor: Option<String>,
+    /// 離開這一頁時的捲動位置；回到這一頁時優先於錨點。
+    pub position: Option<ScrollPosition>,
+}
+
+impl HistoryEntry {
+    /// 新的一頁，尚無捲動位置。
+    pub fn new(path: PathBuf, anchor: Option<String>) -> Self {
+        Self {
+            path,
+            anchor,
+            position: None,
+        }
+    }
+}
+
+/// 一個分頁的瀏覽歷史：至少有一頁，`current` 指向目前這一頁。
+///
+/// 往前走到新頁時，目前位置之後的頁面（「下一頁」）會被捨棄，與網頁瀏覽器相同。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "HistoryData", into = "HistoryData")]
+pub struct History {
+    entries: Vec<HistoryEntry>,
+    current: usize,
+}
+
+#[derive(Serialize, Deserialize)]
+struct HistoryData {
+    entries: Vec<HistoryEntry>,
+    current: usize,
+}
+
+/// 歷史資料不合法（例如讀入損毀的 session 檔）。
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum HistoryError {
+    /// 沒有任何一頁。
+    #[error("瀏覽歷史是空的")]
+    Empty,
+    /// 目前位置超出範圍。
+    #[error("瀏覽歷史的目前位置 {current} 超出範圍（共 {len} 頁）")]
+    CurrentOutOfRange {
+        /// 目前位置。
+        current: usize,
+        /// 頁數。
+        len: usize,
+    },
+}
+
+impl TryFrom<HistoryData> for History {
+    type Error = HistoryError;
+
+    fn try_from(data: HistoryData) -> Result<Self, HistoryError> {
+        Self::from_parts(data.entries, data.current)
+    }
+}
+
+impl From<History> for HistoryData {
+    fn from(history: History) -> Self {
+        Self {
+            entries: history.entries,
+            current: history.current,
+        }
+    }
+}
+
+impl History {
+    /// 只有一頁的歷史。
+    pub fn new(first: HistoryEntry) -> Self {
+        Self {
+            entries: vec![first],
+            current: 0,
+        }
+    }
+
+    /// 由各頁與目前位置組成歷史，並檢查是否合法。
+    pub fn from_parts(entries: Vec<HistoryEntry>, current: usize) -> Result<Self, HistoryError> {
+        if entries.is_empty() {
+            return Err(HistoryError::Empty);
+        }
+        if current >= entries.len() {
+            return Err(HistoryError::CurrentOutOfRange {
+                current,
+                len: entries.len(),
+            });
+        }
+        Ok(Self { entries, current })
+    }
+
+    /// 所有頁面，由舊到新。
+    pub fn entries(&self) -> &[HistoryEntry] {
+        &self.entries
+    }
+
+    /// 目前這一頁在 [`History::entries`] 中的位置。
+    pub fn current_index(&self) -> usize {
+        self.current
+    }
+
+    /// 目前這一頁。
+    pub fn current(&self) -> &HistoryEntry {
+        &self.entries[self.current]
+    }
+
+    /// 目前這一頁（可修改，例如記錄捲動位置）。
+    pub fn current_mut(&mut self) -> &mut HistoryEntry {
+        &mut self.entries[self.current]
+    }
+
+    /// 前往新的一頁：捨棄「下一頁」，新頁成為目前這一頁。
+    pub fn push(&mut self, entry: HistoryEntry) {
+        self.entries.truncate(self.current + 1);
+        self.entries.push(entry);
+        self.current = self.entries.len() - 1;
+    }
+
+    /// 是否有上一頁。
+    pub fn can_go_back(&self) -> bool {
+        self.current > 0
+    }
+
+    /// 是否有下一頁。
+    pub fn can_go_forward(&self) -> bool {
+        self.current + 1 < self.entries.len()
+    }
+
+    /// 回到上一頁；沒有上一頁時不動並回傳 `None`。
+    pub fn back(&mut self) -> Option<&HistoryEntry> {
+        self.current = self.current.checked_sub(1)?;
+        Some(self.current())
+    }
+
+    /// 前往下一頁；沒有下一頁時不動並回傳 `None`。
+    pub fn forward(&mut self) -> Option<&HistoryEntry> {
+        if !self.can_go_forward() {
+            return None;
+        }
+        self.current += 1;
+        Some(self.current())
+    }
+}

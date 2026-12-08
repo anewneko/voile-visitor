@@ -1,0 +1,143 @@
+mod input;
+mod middle_click;
+mod tab;
+mod update;
+mod view;
+
+#[cfg(test)]
+mod tests;
+
+use std::path::PathBuf;
+
+use iced::widget::Id;
+use iced::{Subscription, Task, Theme, keyboard};
+use voile_core::link::HistoryEntry;
+
+use crate::render::{self, DEFAULT_FONT, PageLayout};
+use tab::{Tab, TabId};
+
+const APP_NAME: &str = "ヴワルビジター";
+
+pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
+    iced::application(
+        move || Browser::boot(&paths),
+        Browser::update,
+        Browser::view,
+    )
+    .title(Browser::title)
+    .theme(Browser::theme)
+    .subscription(|_: &Browser| Browser::subscription())
+    .default_font(DEFAULT_FONT)
+    .window_size((1100.0, 850.0))
+    .run()
+}
+
+pub(crate) struct Browser {
+    tabs: Vec<Tab>,
+    active: Option<TabId>,
+    next_id: u64,
+    next_serial: u64,
+    address: String,
+    status: Option<String>,
+    dark: bool,
+    modifiers: keyboard::Modifiers,
+    middle_click: bool,
+    dragging: Option<TabId>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Message {
+    Page(render::Message),
+    MiddleClick(bool),
+    ModifiersChanged(keyboard::Modifiers),
+    Back,
+    Forward,
+    Reload,
+    AddressChanged(String),
+    AddressSubmitted,
+    FocusAddress,
+    OpenDialog,
+    FilesChosen(Vec<PathBuf>),
+    FileDropped(PathBuf),
+    TabPressed(TabId),
+    TabHovered(TabId),
+    DragEnded,
+    CloseTab(TabId),
+    CloseActiveTab,
+    CycleTab { forward: bool },
+    ToggleTheme,
+    Remember(TabId, Option<PageLayout>),
+    Go(Go),
+    ExternalOpened(String, Result<(), String>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Go {
+    Push(HistoryEntry),
+    Back,
+    Forward,
+    Reload,
+    Activate(TabId),
+}
+
+impl Browser {
+    pub(crate) fn boot(paths: &[PathBuf]) -> (Self, Task<Message>) {
+        let mut browser = Self {
+            tabs: Vec::new(),
+            active: None,
+            next_id: 0,
+            next_serial: 0,
+            address: String::new(),
+            status: None,
+            dark: false,
+            modifiers: keyboard::Modifiers::default(),
+            middle_click: false,
+            dragging: None,
+        };
+        let task = browser.open_paths(paths);
+        (browser, task)
+    }
+
+    pub(crate) fn title(&self) -> String {
+        match self.active_tab() {
+            Some(tab) => format!("{} — {APP_NAME}", tab.title()),
+            None => APP_NAME.to_owned(),
+        }
+    }
+
+    pub(crate) fn theme(&self) -> Theme {
+        if self.dark { Theme::Dark } else { Theme::Light }
+    }
+
+    pub(crate) fn subscription() -> Subscription<Message> {
+        iced::event::listen_with(input::to_message)
+    }
+
+    fn address_id() -> Id {
+        Id::new("browser-address")
+    }
+
+    fn active_tab(&self) -> Option<&Tab> {
+        let active = self.active?;
+        self.tabs.iter().find(|tab| tab.id == active)
+    }
+
+    fn active_tab_mut(&mut self) -> Option<&mut Tab> {
+        let active = self.active?;
+        self.tabs.iter_mut().find(|tab| tab.id == active)
+    }
+
+    fn tab_index(&self, id: TabId) -> Option<usize> {
+        self.tabs.iter().position(|tab| tab.id == id)
+    }
+
+    fn new_tab_id(&mut self) -> TabId {
+        self.next_id += 1;
+        TabId(self.next_id)
+    }
+
+    fn new_serial(&mut self) -> u64 {
+        self.next_serial += 1;
+        self.next_serial
+    }
+}

@@ -83,7 +83,7 @@ fn view_with_lets_caller_replace_a_block() {
 
 #[test]
 fn page_renders_in_both_themes_without_panicking() {
-    let source = crate::render::showcase::SAMPLE;
+    let source = crate::render::tests::SAMPLE;
     for theme in [Theme::Light, Theme::Dark] {
         let document = voile_core::document::Document::new(source);
         let page = Page::new(&document, &theme);

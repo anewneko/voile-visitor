@@ -1,7 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod browser;
 mod render;
 
 fn main() -> iced::Result {
-    render::showcase::run()
+    browser::run(std::env::args_os().skip(1).map(Into::into).collect())
 }

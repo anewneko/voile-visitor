@@ -6,6 +6,8 @@ mod position;
 mod snapshot;
 mod ui;
 
+pub(crate) const SAMPLE: &str = include_str!("../../../tests/fixtures/showcase.md");
+
 use iced::Theme;
 use voile_core::document::Document;
 

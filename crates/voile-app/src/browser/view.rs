@@ -1,0 +1,221 @@
+use iced::widget::text::Wrapping;
+use iced::widget::{
+    Column, button, column, container, keyed_column, mouse_area, row, scrollable, text, text_input,
+    tooltip,
+};
+use iced::{Center, Color, Element, Fill, Shrink, Theme, border};
+use voile_core::link::History;
+
+use super::middle_click::middle_click;
+use super::tab::{Content, Tab};
+use super::{APP_NAME, Browser, Message};
+
+const TAB_WIDTH: f32 = 200.0;
+const BAR_TEXT_SIZE: f32 = 14.0;
+
+impl Browser {
+    pub(crate) fn view(&self) -> Element<'_, Message> {
+        let mut layout = column![self.tab_bar(), self.toolbar(), self.content()];
+        if let Some(status) = &self.status {
+            layout = layout.push(
+                container(text(status).size(13))
+                    .padding([4, 10])
+                    .width(Fill)
+                    .style(bar_style),
+            );
+        }
+        layout.width(Fill).height(Fill).into()
+    }
+
+    fn tab_bar(&self) -> Element<'_, Message> {
+        let tabs = self.tabs.iter().map(|tab| self.tab_view(tab));
+        let open = button(text("+").size(16))
+            .on_press(Message::OpenDialog)
+            .padding([2, 10])
+            .style(button::text);
+        let tabs = scrollable(row(tabs).spacing(2))
+            .direction(scrollable::Direction::Horizontal(
+                scrollable::Scrollbar::new().width(3).scroller_width(3),
+            ))
+            .width(Shrink);
+        let bar = row![
+            tabs,
+            tooltip(open, hint("開啟檔案（Ctrl+O）"), tooltip::Position::Bottom),
+        ]
+        .spacing(2)
+        .align_y(Center);
+        container(bar)
+            .padding([4, 6])
+            .width(Fill)
+            .style(bar_style)
+            .into()
+    }
+
+    fn tab_view<'a>(&self, tab: &'a Tab) -> Element<'a, Message> {
+        let active = self.active == Some(tab.id);
+        let label = text(tab.title()).size(13).wrapping(Wrapping::None);
+        let close = button(text("×").size(14))
+            .on_press(Message::CloseTab(tab.id))
+            .padding([0, 4])
+            .style(button::text);
+        let body = row![container(label).width(Fill).clip(true), close]
+            .spacing(4)
+            .align_y(Center);
+        let styled = container(body)
+            .padding([4, 8])
+            .width(TAB_WIDTH)
+            .style(move |theme| tab_style(theme, active));
+        let area = mouse_area(styled)
+            .on_press(Message::TabPressed(tab.id))
+            .on_middle_press(Message::CloseTab(tab.id))
+            .on_enter(Message::TabHovered(tab.id));
+        tooltip(
+            area,
+            hint(tab.path().display().to_string()),
+            tooltip::Position::Bottom,
+        )
+        .into()
+    }
+
+    fn toolbar(&self) -> Element<'_, Message> {
+        let history = self.active_tab().map(|tab| &tab.history);
+        let can_back = history.is_some_and(History::can_go_back);
+        let can_forward = history.is_some_and(History::can_go_forward);
+        let address = text_input("輸入檔案路徑後按 Enter", &self.address)
+            .id(Self::address_id())
+            .on_input(Message::AddressChanged)
+            .on_submit(Message::AddressSubmitted)
+            .size(BAR_TEXT_SIZE)
+            .padding(6);
+        let bar = row![
+            nav_button("←", "上一頁（Alt+←）", can_back.then_some(Message::Back)),
+            nav_button(
+                "→",
+                "下一頁（Alt+→）",
+                can_forward.then_some(Message::Forward)
+            ),
+            nav_button(
+                "重新載入",
+                "重新載入（F5）",
+                self.active.is_some().then_some(Message::Reload)
+            ),
+            address,
+            nav_button("開啟檔案…", "開啟檔案（Ctrl+O）", Some(Message::OpenDialog)),
+            nav_button(
+                if self.dark {
+                    "淺色主題"
+                } else {
+                    "深色主題"
+                },
+                "切換主題",
+                Some(Message::ToggleTheme)
+            ),
+        ]
+        .spacing(6)
+        .align_y(Center);
+        container(bar).padding([6, 8]).width(Fill).into()
+    }
+
+    fn content(&self) -> Element<'_, Message> {
+        let Some(tab) = self.active_tab() else {
+            return welcome();
+        };
+        match &tab.content {
+            Content::Page(loaded) => {
+                let page = keyed_column([(tab.serial, loaded.page.view().map(Message::Page))])
+                    .height(Fill);
+                middle_click(
+                    page,
+                    Message::MiddleClick(true),
+                    Message::MiddleClick(false),
+                )
+                .into()
+            }
+            Content::Missing => problem(
+                "找不到這份文件",
+                "檔案不存在，可能已被移動、改名或刪除。",
+                tab,
+            ),
+            Content::Failed(reason) => problem("無法開啟這份文件", reason, tab),
+        }
+    }
+}
+
+fn nav_button<'a>(label: &'a str, tip: &'a str, message: Option<Message>) -> Element<'a, Message> {
+    let button = button(text(label).size(BAR_TEXT_SIZE))
+        .on_press_maybe(message)
+        .padding([5, 10])
+        .style(button::secondary);
+    tooltip(button, hint(tip), tooltip::Position::Bottom).into()
+}
+
+fn hint<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
+    container(text(label).size(12))
+        .padding([3, 6])
+        .style(container::rounded_box)
+        .into()
+}
+
+fn welcome<'a>() -> Element<'a, Message> {
+    let body = column![
+        text(APP_NAME).size(30),
+        text("按「開啟檔案…」（Ctrl+O）、把 .md 檔拖進視窗，或在上方網址列輸入路徑。").size(15),
+        button(text("開啟檔案…")).on_press(Message::OpenDialog),
+    ]
+    .spacing(16)
+    .align_x(Center);
+    container(body).center(Fill).into()
+}
+
+fn problem<'a>(title: &'a str, detail: &'a str, tab: &'a Tab) -> Element<'a, Message> {
+    let mut actions = row![].spacing(8);
+    if tab.history.can_go_back() {
+        actions = actions.push(button(text("回上一頁")).on_press(Message::Back));
+    }
+    actions = actions.push(
+        button(text("重新載入"))
+            .on_press(Message::Reload)
+            .style(button::secondary),
+    );
+    let body: Column<'a, Message> = column![
+        text(title).size(26),
+        text(tab.path().display().to_string())
+            .size(14)
+            .style(faded_text),
+        text(detail).size(15),
+        actions,
+    ]
+    .spacing(14)
+    .max_width(720);
+    container(body).center(Fill).padding(24).into()
+}
+
+fn faded_text(theme: &Theme) -> text::Style {
+    let base = theme.extended_palette().background.base.text;
+    text::Style {
+        color: Some(Color { a: 0.65, ..base }),
+    }
+}
+
+fn bar_style(theme: &Theme) -> container::Style {
+    let palette = theme.extended_palette();
+    container::Style::default()
+        .background(palette.background.weak.color)
+        .color(palette.background.weak.text)
+}
+
+fn tab_style(theme: &Theme, active: bool) -> container::Style {
+    let palette = theme.extended_palette();
+    let (background, text) = if active {
+        (palette.background.base.color, palette.background.base.text)
+    } else {
+        (
+            palette.background.strong.color,
+            palette.background.strong.text,
+        )
+    };
+    container::Style::default()
+        .background(background)
+        .color(text)
+        .border(border::rounded(6))
+}
