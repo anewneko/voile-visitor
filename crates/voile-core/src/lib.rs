@@ -4,4 +4,5 @@
 #![warn(missing_docs)]
 
 pub mod document;
+pub mod draft;
 pub mod link;
