@@ -55,7 +55,7 @@ pub(crate) fn view<'a, M: Clone + 'a>(
     let open = on_editor.clone();
     let clickable = move |id, rendered| {
         let open = open.clone();
-        click(rendered, move |at, size| {
+        click(container(rendered).width(Fill), move |at, size| {
             open(Message::Open {
                 block: id,
                 at,
@@ -65,10 +65,12 @@ pub(crate) fn view<'a, M: Clone + 'a>(
         .into()
     };
     let Some(session) = &state.session else {
-        if page.len() == 0 {
-            return frame(empty_hint().map(on_editor));
-        }
-        return page.view_with(on_page, move |_, id, rendered| clickable(id, rendered));
+        let body = if page.len() == 0 {
+            frame(empty_hint().map(on_editor))
+        } else {
+            page.view_with(on_page, move |_, id, rendered| clickable(id, rendered))
+        };
+        return mouse_area(body).into();
     };
     let mut editor = Some(editor(session).map(on_editor.clone()));
     let body = match Placement::of(document, session.range) {

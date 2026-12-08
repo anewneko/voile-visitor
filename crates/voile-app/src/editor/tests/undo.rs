@@ -102,3 +102,46 @@ fn deleting_a_selection_is_its_own_step() {
     fixture.send(Message::Undo);
     assert_eq!(fixture.source(), "hello world\n");
 }
+
+#[test]
+fn editing_every_showcase_block_leaves_other_bytes_untouched() {
+    let lf = include_str!("../../../tests/fixtures/showcase.md");
+    for original in [lf.to_owned(), lf.replace('\n', "\r\n")] {
+        every_block_round_trips(&original);
+    }
+}
+
+fn every_block_round_trips(original: &str) {
+    let count = Fixture::new(original).document.blocks().len();
+    for index in 0..count {
+        let mut fixture = Fixture::new(original);
+        let block = fixture.document.blocks()[index].clone();
+        let end = block.range().end;
+        let newline = fixture.document.line_ending().as_str();
+        fixture.send(Message::Open {
+            block: block.id(),
+            at: iced::Point::ORIGIN,
+            size: iced::Size::new(100.0, 20.0),
+        });
+        fixture.go(Motion::DocumentEnd);
+        fixture.type_text("測試\n\nxyz");
+        fixture.key(Edit::Backspace);
+        fixture.key(Edit::Backspace);
+        fixture.send(Message::Close);
+        let expected = format!(
+            "{}測試{newline}{newline}x{}",
+            &original[..end],
+            &original[end..]
+        );
+        assert_eq!(fixture.source(), expected, "第 {index} 個區塊");
+        for _ in 0..5 {
+            assert!(fixture.send(Message::Undo), "第 {index} 個區塊");
+        }
+        assert_eq!(fixture.source(), original, "第 {index} 個區塊");
+        assert!(!fixture.state.is_modified());
+        for _ in 0..5 {
+            fixture.send(Message::Redo);
+        }
+        assert_eq!(fixture.source(), expected, "第 {index} 個區塊");
+    }
+}

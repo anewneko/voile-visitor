@@ -1,3 +1,4 @@
+mod editing;
 mod harness;
 mod input;
 mod navigation;
