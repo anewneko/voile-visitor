@@ -71,8 +71,9 @@ cargo xtask style
 | 渲染後的頁面 | `Page` | 模組 `render/`；區塊與 `Document::blocks()` 一一對應 |
 | 區塊位置量測結果 | `PageLayout` | 各區塊在內容座標中的位置、捲動量 |
 | 連結、連結目標 | `Link`、`LinkTarget` | |
-| 錨點 | `Anchor` | |
-| 分頁、瀏覽歷史 | `Tab`、`History` | |
+| 錨點 | `Anchor`、`AnchorGenerator` | `AnchorGenerator` 依序產生不重複的錨點 |
+| 分頁、瀏覽歷史 | `Tab`、`History`、`HistoryEntry` | `HistoryEntry` 是瀏覽歷史中的一頁 |
+| 捲動位置 | `ScrollPosition` | 區塊序號＋區塊內偏移，不記像素 |
 | 草稿 | `Draft` | |
 | 瀏覽狀態（延續上次瀏覽） | `Session` | 模組 `session/`；與「開發 session」無關 |
 | 書庫 | `Library` | |
