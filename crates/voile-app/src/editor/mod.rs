@@ -1,0 +1,257 @@
+mod click;
+mod edit;
+mod history;
+mod position;
+mod session;
+mod view;
+
+#[cfg(test)]
+mod tests;
+
+use iced::widget::operation;
+use iced::widget::text_editor::{Action, Content};
+use iced::{Point, Rectangle, Size, Task};
+use voile_core::document::{Block, BlockId, Document, SourceRange};
+
+use crate::render::Page;
+use history::History;
+use view::Placement;
+
+pub(crate) use view::view;
+
+pub(crate) const EDITOR_ID: &str = "voile-block-editor";
+const PADDING_X: f32 = 8.0;
+const PADDING_Y: f32 = 4.0;
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Message {
+    Open {
+        block: BlockId,
+        at: Point,
+        size: Size,
+    },
+    OpenEmpty,
+    ClickAt {
+        at: Point,
+        size: Size,
+        editor: Rectangle,
+    },
+    Action(Action),
+    Close,
+    Undo,
+    Redo,
+}
+
+pub(crate) struct State {
+    session: Option<Session>,
+    history: History,
+    baseline: String,
+    modified: bool,
+}
+
+struct Session {
+    range: SourceRange,
+    content: Content,
+}
+
+impl Session {
+    fn new(document: &Document, range: SourceRange, cursor: usize) -> Self {
+        let mut content = Content::with_text(&document.source()[range.to_range()]);
+        let lines = position::lines(&content);
+        let position = position::position_at(&lines, cursor.saturating_sub(range.start));
+        content.move_to(iced::widget::text_editor::Cursor {
+            position,
+            selection: None,
+        });
+        Self { range, content }
+    }
+}
+
+#[derive(Default)]
+struct Step {
+    task: Option<Task<Message>>,
+    changed: bool,
+    reveal: bool,
+}
+
+impl Step {
+    fn changed() -> Self {
+        Self {
+            changed: true,
+            ..Self::default()
+        }
+    }
+
+    fn moved() -> Self {
+        Self {
+            reveal: true,
+            ..Self::default()
+        }
+    }
+}
+
+impl State {
+    pub(crate) fn new(document: &Document) -> Self {
+        Self {
+            session: None,
+            history: History::default(),
+            baseline: document.source().to_owned(),
+            modified: false,
+        }
+    }
+
+    #[cfg_attr(not(test), expect(dead_code, reason = "WP5 用來標示未存"))]
+    pub(crate) fn is_modified(&self) -> bool {
+        self.modified
+    }
+
+    #[cfg_attr(not(test), expect(dead_code, reason = "WP5 存檔後重設未存狀態"))]
+    pub(crate) fn mark_saved(&mut self, document: &Document) {
+        document.source().clone_into(&mut self.baseline);
+        self.modified = false;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn editing(&self) -> Option<(SourceRange, &Content)> {
+        self.session
+            .as_ref()
+            .map(|session| (session.range, &session.content))
+    }
+
+    pub(crate) fn update(
+        &mut self,
+        document: &mut Document,
+        page: &mut Page,
+        message: Message,
+    ) -> (Task<Message>, bool) {
+        let before = self.placement(document);
+        let step = match message {
+            Message::Open { block, at, size } => self.open(document, block, at, size),
+            Message::OpenEmpty => {
+                let end = document.source().len();
+                self.start(document, SourceRange::new(end, end), end);
+                Step::default()
+            }
+            Message::ClickAt { at, size, editor } => {
+                self.click_at(at, size, editor);
+                Step::default()
+            }
+            Message::Action(action) => self.act(document, action),
+            Message::Close => {
+                self.session = None;
+                self.history.seal();
+                Step::default()
+            }
+            Message::Undo => self.restore(document, false),
+            Message::Redo => self.restore(document, true),
+        };
+        if step.changed {
+            page.sync(document);
+            self.modified = document.source() != self.baseline;
+        }
+        let after = self.placement(document);
+        let mut tasks = Vec::new();
+        if after.is_some() && after != before {
+            tasks.push(operation::focus(EDITOR_ID));
+        }
+        tasks.extend(step.task);
+        if step.reveal
+            && let (Some(placement), Some(session)) = (after, &self.session)
+        {
+            let (from, to) = line_span(&session.content);
+            tasks.push(page.reveal_block(placement.index(), from, to));
+        }
+        (Task::batch(tasks), step.changed)
+    }
+
+    fn placement(&self, document: &Document) -> Option<Placement> {
+        self.session
+            .as_ref()
+            .map(|session| Placement::of(document, session.range))
+    }
+
+    fn start(&mut self, document: &Document, range: SourceRange, cursor: usize) {
+        self.history.seal();
+        self.session = Some(Session::new(document, range, cursor));
+    }
+
+    fn open(&mut self, document: &Document, block: BlockId, at: Point, size: Size) -> Step {
+        let Some(range) = document.block(block).map(Block::range) else {
+            return Step::default();
+        };
+        self.start(document, range, range.start);
+        let locate =
+            click::locate(EDITOR_ID).map(move |editor| Message::ClickAt { at, size, editor });
+        Step {
+            task: Some(operation::focus::<Message>(EDITOR_ID).chain(locate)),
+            ..Step::default()
+        }
+    }
+
+    fn click_at(&mut self, at: Point, size: Size, editor: Rectangle) {
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        let fraction = if size.height > 0.0 {
+            (at.y / size.height).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let inner = (editor.height - 2.0 * PADDING_Y).max(1.0);
+        let point = Point::new(
+            (at.x - PADDING_X).max(0.0),
+            (fraction * inner).min(inner - 1.0).max(0.0),
+        );
+        session.content.perform(Action::Click(point));
+    }
+
+    fn restore(&mut self, document: &mut Document, redo: bool) -> Step {
+        let change = if redo {
+            self.history.redo()
+        } else {
+            self.history.undo()
+        };
+        let Some(change) = change else {
+            return Step::default();
+        };
+        let (old, new, cursor) = if redo {
+            (&change.removed, &change.inserted, change.cursor_after)
+        } else {
+            (&change.inserted, &change.removed, change.cursor_before)
+        };
+        let replaced = SourceRange::new(change.at, change.at + old.len());
+        document
+            .replace_range(replaced, new)
+            .expect("復原記錄的範圍來自先前的修改，必在字元邊界");
+        let range = session::settle(document, around(document, cursor), cursor);
+        self.session = Some(Session::new(document, range, cursor));
+        Step {
+            changed: true,
+            reveal: true,
+            ..Step::default()
+        }
+    }
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "行號只用來估算捲動比例，精度損失無妨"
+)]
+fn line_span(content: &Content) -> (f32, f32) {
+    let lines = content.line_count().max(1) as f32;
+    let line = content.cursor().position.line as f32;
+    (line / lines, (line + 1.0) / lines)
+}
+
+fn around(document: &Document, cursor: usize) -> SourceRange {
+    if let Some(block) = document.block_at(cursor) {
+        return block.range();
+    }
+    if let Some(previous) = session::previous_block(document, cursor) {
+        return SourceRange::new(previous.range().start, cursor);
+    }
+    match session::next_block(document, cursor) {
+        Some(next) => SourceRange::new(cursor, next.range().end),
+        None => SourceRange::new(cursor, cursor),
+    }
+}

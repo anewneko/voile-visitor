@@ -36,6 +36,16 @@ fn alt_arrows_and_browser_keys_navigate_history() {
 }
 
 #[test]
+fn undo_and_redo_shortcuts_ask_for_the_editor() {
+    let undo = Some(Message::UndoKey { redo: false });
+    let redo = Some(Message::UndoKey { redo: true });
+    assert_eq!(latin('z', Modifiers::CTRL), undo);
+    assert_eq!(latin('Z', Modifiers::CTRL | Modifiers::SHIFT), redo);
+    assert_eq!(latin('y', Modifiers::CTRL), redo);
+    assert_eq!(latin('z', Modifiers::empty()), None);
+}
+
+#[test]
 fn control_shortcuts_manage_tabs_and_files() {
     assert_eq!(latin('o', Modifiers::CTRL), Some(Message::OpenDialog));
     assert_eq!(latin('w', Modifiers::CTRL), Some(Message::CloseActiveTab));

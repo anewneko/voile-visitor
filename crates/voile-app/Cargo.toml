@@ -8,16 +8,8 @@ license.workspace = true
 name = "vwv"
 path = "src/main.rs"
 
-[[example]]
-name = "wp0_blocks"
-test = true
-
-[[example]]
-name = "wp0_text"
-test = true
-
 [dependencies]
-iced = { workspace = true, features = ["wgpu", "tiny-skia", "crisp", "thread-pool", "markdown", "highlighter", "advanced"] }
+iced = { workspace = true, features = ["wgpu", "tiny-skia", "crisp", "thread-pool", "highlighter", "advanced"] }
 open.workspace = true
 pulldown-cmark.workspace = true
 rfd.workspace = true

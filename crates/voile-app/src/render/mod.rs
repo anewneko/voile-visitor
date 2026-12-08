@@ -13,6 +13,7 @@ mod tests;
 pub(crate) use font::BODY as DEFAULT_FONT;
 pub(crate) use layout::PageLayout;
 pub(crate) use page::Page;
+pub(crate) use view::style::{BLOCK_SPACING, LINE_HEIGHT, MAX_WIDTH, TEXT_SIZE};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Message {

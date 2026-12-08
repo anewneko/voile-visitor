@@ -13,6 +13,7 @@ use iced::widget::Id;
 use iced::{Subscription, Task, Theme, keyboard};
 use voile_core::link::HistoryEntry;
 
+use crate::editor;
 use crate::render::{self, DEFAULT_FONT, PageLayout};
 use tab::{Tab, TabId};
 
@@ -48,6 +49,8 @@ pub(crate) struct Browser {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Message {
     Page(render::Message),
+    Editor(editor::Message),
+    UndoKey { redo: bool },
     MiddleClick(bool),
     ModifiersChanged(keyboard::Modifiers),
     Back,

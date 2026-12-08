@@ -5,15 +5,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::operation::{Outcome, black_box};
-use iced::{Pixels, Size, Task, Theme};
+use iced::{Event, Pixels, Rectangle, Size, Task, Theme, mouse, window};
+use iced_test::core::input_method::InputMethod;
 use iced_test::core::renderer::Headless;
+use iced_test::core::{clipboard, time};
 use iced_test::futures::futures::StreamExt;
 use iced_test::futures::futures::executor::block_on;
 use iced_test::runtime::Action;
 use iced_test::runtime::task::into_stream;
-use iced_test::runtime::user_interface::{Cache, UserInterface};
+use iced_test::runtime::user_interface::{Cache, State, UserInterface};
 
-use crate::browser::tab::{Content, Tab};
+use crate::browser::tab::{Content, Loaded, Tab};
 use crate::browser::{Browser, Message};
 use crate::render::{DEFAULT_FONT, PageLayout};
 
@@ -143,6 +145,36 @@ impl Harness {
             Outcome::Some(layout) => layout,
             _ => panic!("量測應有結果"),
         }
+    }
+
+    pub(super) fn input_method_cursor(&mut self) -> Option<Rectangle> {
+        let mut ui = UserInterface::build(
+            self.browser.view(),
+            WINDOW,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        let redraw = Event::Window(window::Event::RedrawRequested(time::Instant::now()));
+        let mut messages = Vec::new();
+        let (state, _) = ui.update(
+            &[redraw],
+            mouse::Cursor::Unavailable,
+            &mut self.renderer,
+            &mut clipboard::Null,
+            &mut messages,
+        );
+        self.cache = ui.into_cache();
+        match state {
+            State::Updated {
+                input_method: InputMethod::Enabled { cursor, .. },
+                ..
+            } => Some(cursor),
+            _ => None,
+        }
+    }
+
+    pub(super) fn loaded(&self) -> &Loaded {
+        self.active().content.loaded().expect("已載入")
     }
 
     pub(super) fn top_block(&mut self) -> (usize, f32) {

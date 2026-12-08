@@ -21,6 +21,7 @@ pub(crate) struct Look<'a> {
 }
 
 impl Page {
+    #[cfg(test)]
     pub(crate) fn view(&self) -> Element<'_, Message> {
         self.view_with(|message| message, |_, _, rendered| rendered)
     }

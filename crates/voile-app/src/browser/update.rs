@@ -6,12 +6,28 @@ use voile_core::link::{HistoryEntry, LinkTarget, MARKDOWN_EXTENSIONS, ScrollPosi
 
 use super::tab::{Restore, Tab, TabId};
 use super::{Browser, Go, Message};
+use crate::editor;
 use crate::render::{self, PageLayout};
 
 impl Browser {
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Page(render::Message::LinkClicked(raw)) => self.follow_link(&raw),
+            Message::Editor(message) => self.edit(message),
+            Message::UndoKey { redo } => {
+                let message = if redo {
+                    editor::Message::Redo
+                } else {
+                    editor::Message::Undo
+                };
+                operation::is_focused(Self::address_id()).then(move |address| {
+                    if address {
+                        Task::none()
+                    } else {
+                        Task::done(Message::Editor(message.clone()))
+                    }
+                })
+            }
             Message::MiddleClick(pressed) => {
                 self.middle_click = pressed;
                 Task::none()
@@ -64,6 +80,20 @@ impl Browser {
                 Task::none()
             }
         }
+    }
+
+    fn edit(&mut self, message: editor::Message) -> Task<Message> {
+        let Some(loaded) = self
+            .active_tab_mut()
+            .and_then(|tab| tab.content.loaded_mut())
+        else {
+            return Task::none();
+        };
+        let (task, _changed) =
+            loaded
+                .editor
+                .update(&mut loaded.document, &mut loaded.page, message);
+        task.map(Message::Editor)
     }
 
     fn follow_link(&mut self, raw: &str) -> Task<Message> {
