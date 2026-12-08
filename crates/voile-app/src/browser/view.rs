@@ -1,15 +1,15 @@
 use iced::widget::text::Wrapping;
 use iced::widget::{
-    Column, button, column, container, keyed_column, mouse_area, row, scrollable, text, text_input,
-    tooltip,
+    Column, button, column, container, keyed_column, mouse_area, row, scrollable, stack, text,
+    text_input, tooltip,
 };
 use iced::{Center, Color, Element, Fill, Shrink, Theme, border};
 use voile_core::link::History;
 
 use super::middle_click::middle_click;
 use super::tab::{Content, Tab};
-use super::{APP_NAME, Browser, Message};
-use crate::editor;
+use super::{APP_NAME, Browser, Message, marked_title};
+use crate::{conflict, editor};
 
 const TAB_WIDTH: f32 = 200.0;
 const BAR_TEXT_SIZE: f32 = 14.0;
@@ -54,7 +54,7 @@ impl Browser {
 
     fn tab_view<'a>(&self, tab: &'a Tab) -> Element<'a, Message> {
         let active = self.active == Some(tab.id);
-        let label = text(tab.title()).size(13).wrapping(Wrapping::None);
+        let label = text(marked_title(tab)).size(13).wrapping(Wrapping::None);
         let close = button(text("×").size(14))
             .on_press(Message::CloseTab(tab.id))
             .padding([0, 4])
@@ -82,6 +82,10 @@ impl Browser {
         let history = self.active_tab().map(|tab| &tab.history);
         let can_back = history.is_some_and(History::can_go_back);
         let can_forward = history.is_some_and(History::can_go_forward);
+        let can_save = self
+            .active_tab()
+            .and_then(|tab| tab.content.loaded())
+            .is_some_and(|loaded| loaded.editor.is_modified() && loaded.prompt.is_none());
         let address = text_input("輸入檔案路徑後按 Enter", &self.address)
             .id(Self::address_id())
             .on_input(Message::AddressChanged)
@@ -100,6 +104,7 @@ impl Browser {
                 "重新載入（F5）",
                 self.active.is_some().then_some(Message::Reload)
             ),
+            nav_button("存檔", "存檔（Ctrl+S）", can_save.then_some(Message::Save)),
             address,
             nav_button("開啟檔案…", "開啟檔案（Ctrl+O）", Some(Message::OpenDialog)),
             nav_button(
@@ -119,7 +124,7 @@ impl Browser {
 
     fn content(&self) -> Element<'_, Message> {
         let Some(tab) = self.active_tab() else {
-            return welcome();
+            return self.welcome();
         };
         match &tab.content {
             Content::Page(loaded) => {
@@ -131,12 +136,20 @@ impl Browser {
                     Message::Editor,
                 );
                 let page = keyed_column([(tab.serial, body)]).height(Fill);
-                middle_click(
+                let page = middle_click(
                     page,
                     Message::MiddleClick(true),
                     Message::MiddleClick(false),
-                )
-                .into()
+                );
+                let mut layers = stack![page].width(Fill).height(Fill);
+                if let Some(prompt) = &loaded.prompt {
+                    let id = tab.id;
+                    layers = layers.push(
+                        conflict::view(prompt, &tab.title())
+                            .map(move |choice| Message::Prompt(id, choice)),
+                    );
+                }
+                layers.into()
             }
             Content::Missing => problem(
                 "找不到這份文件",
@@ -163,15 +176,51 @@ fn hint<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
         .into()
 }
 
-fn welcome<'a>() -> Element<'a, Message> {
-    let body = column![
-        text(APP_NAME).size(30),
-        text("按「開啟檔案…」（Ctrl+O）、把 .md 檔拖進視窗，或在上方網址列輸入路徑。").size(15),
-        button(text("開啟檔案…")).on_press(Message::OpenDialog),
-    ]
-    .spacing(16)
-    .align_x(Center);
-    container(body).center(Fill).into()
+impl Browser {
+    fn welcome(&self) -> Element<'_, Message> {
+        let mut body = column![
+            text(APP_NAME).size(30),
+            text("按「開啟檔案…」（Ctrl+O）、把 .md 檔拖進視窗，或在上方網址列輸入路徑。").size(15),
+            button(text("開啟檔案…")).on_press(Message::OpenDialog),
+        ]
+        .spacing(16)
+        .align_x(Center);
+        if !self.waiting_drafts.is_empty() {
+            body = body.push(self.draft_list());
+        }
+        container(body).center(Fill).padding(24).into()
+    }
+
+    fn draft_list(&self) -> Element<'_, Message> {
+        let entries = self.waiting_drafts.iter().map(|path| {
+            let name = path.file_name().map_or_else(
+                || path.display().to_string(),
+                |name| name.display().to_string(),
+            );
+            let label = column![
+                text(name).size(15),
+                text(path.display().to_string()).size(12).style(faded_text),
+            ]
+            .spacing(2);
+            button(label)
+                .on_press(Message::FilesChosen(vec![path.clone()]))
+                .width(Fill)
+                .padding([6, 10])
+                .style(button::text)
+                .into()
+        });
+        let list = scrollable(Column::with_children(entries).spacing(2)).height(Shrink);
+        column![
+            text("未存的草稿").size(18),
+            text("這些檔案有上次沒存的編輯，點一下開啟並還原。")
+                .size(13)
+                .style(faded_text),
+            container(list).max_height(320.0),
+        ]
+        .spacing(8)
+        .max_width(640)
+        .into()
+    }
 }
 
 fn problem<'a>(title: &'a str, detail: &'a str, tab: &'a Tab) -> Element<'a, Message> {

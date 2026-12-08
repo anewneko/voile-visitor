@@ -1,5 +1,6 @@
 mod input;
 mod middle_click;
+mod saving;
 mod tab;
 mod update;
 mod view;
@@ -8,20 +9,23 @@ mod view;
 mod tests;
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use iced::widget::Id;
-use iced::{Subscription, Task, Theme, keyboard};
+use iced::{Subscription, Task, Theme, keyboard, window};
+use voile_core::draft::DraftStore;
 use voile_core::link::HistoryEntry;
 
-use crate::editor;
 use crate::render::{self, DEFAULT_FONT, PageLayout};
+use crate::{conflict, editor};
 use tab::{Tab, TabId};
 
 const APP_NAME: &str = "ヴワルビジター";
+const DRAFT_DELAY: Duration = Duration::from_secs(1);
 
 pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
     iced::application(
-        move || Browser::boot(&paths),
+        move || Browser::boot(&paths, DraftStore::in_config_dir()),
         Browser::update,
         Browser::view,
     )
@@ -30,6 +34,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
     .subscription(|_: &Browser| Browser::subscription())
     .default_font(DEFAULT_FONT)
     .window_size((1100.0, 850.0))
+    .exit_on_close_request(false)
     .run()
 }
 
@@ -44,6 +49,11 @@ pub(crate) struct Browser {
     modifiers: keyboard::Modifiers,
     middle_click: bool,
     dragging: Option<TabId>,
+    drafts: Option<DraftStore>,
+    draft_delay: Duration,
+    draft_pending: Option<Instant>,
+    waiting_drafts: Vec<PathBuf>,
+    exit_blocked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -72,6 +82,11 @@ pub(crate) enum Message {
     Remember(TabId, Option<PageLayout>),
     Go(Go),
     ExternalOpened(String, Result<(), String>),
+    Save,
+    Prompt(TabId, conflict::Choice),
+    Escape,
+    DraftDue,
+    CloseRequested,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -84,8 +99,13 @@ pub(crate) enum Go {
 }
 
 impl Browser {
-    pub(crate) fn boot(paths: &[PathBuf]) -> (Self, Task<Message>) {
+    pub(crate) fn boot(paths: &[PathBuf], drafts: Option<DraftStore>) -> (Self, Task<Message>) {
         let mut browser = Self {
+            drafts,
+            draft_delay: DRAFT_DELAY,
+            draft_pending: None,
+            waiting_drafts: Vec::new(),
+            exit_blocked: false,
             tabs: Vec::new(),
             active: None,
             next_id: 0,
@@ -97,13 +117,14 @@ impl Browser {
             middle_click: false,
             dragging: None,
         };
+        browser.refresh_waiting_drafts();
         let task = browser.open_paths(paths);
         (browser, task)
     }
 
     pub(crate) fn title(&self) -> String {
         match self.active_tab() {
-            Some(tab) => format!("{} — {APP_NAME}", tab.title()),
+            Some(tab) => format!("{} — {APP_NAME}", marked_title(tab)),
             None => APP_NAME.to_owned(),
         }
     }
@@ -113,7 +134,10 @@ impl Browser {
     }
 
     pub(crate) fn subscription() -> Subscription<Message> {
-        iced::event::listen_with(input::to_message)
+        Subscription::batch([
+            iced::event::listen_with(input::to_message),
+            window::close_requests().map(|_| Message::CloseRequested),
+        ])
     }
 
     fn address_id() -> Id {
@@ -142,5 +166,13 @@ impl Browser {
     fn new_serial(&mut self) -> u64 {
         self.next_serial += 1;
         self.next_serial
+    }
+}
+
+fn marked_title(tab: &Tab) -> String {
+    if tab.is_modified() {
+        format!("● {}", tab.title())
+    } else {
+        tab.title()
     }
 }

@@ -35,6 +35,7 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         Key::Named(Named::BrowserBack) => return Some(Message::Back),
         Key::Named(Named::BrowserForward) => return Some(Message::Forward),
         Key::Named(Named::F5) => return Some(Message::Reload),
+        Key::Named(Named::Escape) => return Some(Message::Escape),
         Key::Named(Named::Tab) if modifiers.command() => {
             return Some(Message::CycleTab {
                 forward: !modifiers.shift(),
@@ -50,6 +51,7 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         'w' | 'W' => Some(Message::CloseActiveTab),
         'l' | 'L' => Some(Message::FocusAddress),
         'r' | 'R' => Some(Message::Reload),
+        's' | 'S' => Some(Message::Save),
         'z' | 'Z' => Some(Message::UndoKey {
             redo: modifiers.shift(),
         }),
