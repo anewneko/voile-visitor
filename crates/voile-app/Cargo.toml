@@ -18,7 +18,9 @@ test = true
 
 [dependencies]
 iced = { workspace = true, features = ["wgpu", "tiny-skia", "crisp", "thread-pool", "markdown", "highlighter", "advanced"] }
+open.workspace = true
 pulldown-cmark.workspace = true
+rfd.workspace = true
 voile-core.workspace = true
 
 [dev-dependencies]

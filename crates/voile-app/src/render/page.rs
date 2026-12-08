@@ -85,6 +85,13 @@ impl Page {
         self.blocks.len()
     }
 
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "showcase 移除後只剩測試使用；保留給 WP3、WP6 依序號查識別碼"
+        )
+    )]
     pub(crate) fn block_id(&self, index: usize) -> Option<BlockId> {
         self.blocks.get(index).map(|block| block.id)
     }

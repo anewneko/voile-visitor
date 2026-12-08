@@ -1,0 +1,55 @@
+use iced::keyboard::key::Named;
+use iced::keyboard::{self, Key, Modifiers};
+use iced::{Event, event, mouse, window};
+
+use super::Message;
+
+pub(crate) fn to_message(
+    event: Event,
+    _status: event::Status,
+    _window: window::Id,
+) -> Option<Message> {
+    match event {
+        Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
+            Some(Message::ModifiersChanged(modifiers))
+        }
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key,
+            physical_key,
+            modifiers,
+            ..
+        }) => shortcut(&key, key.to_latin(physical_key), modifiers),
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Back)) => Some(Message::Back),
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Forward)) => Some(Message::Forward),
+        Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => Some(Message::DragEnded),
+        Event::Window(window::Event::FileDropped(path)) => Some(Message::FileDropped(path)),
+        _ => None,
+    }
+}
+
+pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> Option<Message> {
+    let alt_only = modifiers.alt() && !modifiers.command() && !modifiers.shift();
+    match key {
+        Key::Named(Named::ArrowLeft) if alt_only => return Some(Message::Back),
+        Key::Named(Named::ArrowRight) if alt_only => return Some(Message::Forward),
+        Key::Named(Named::BrowserBack) => return Some(Message::Back),
+        Key::Named(Named::BrowserForward) => return Some(Message::Forward),
+        Key::Named(Named::F5) => return Some(Message::Reload),
+        Key::Named(Named::Tab) if modifiers.command() => {
+            return Some(Message::CycleTab {
+                forward: !modifiers.shift(),
+            });
+        }
+        _ => {}
+    }
+    if !modifiers.command() || modifiers.alt() {
+        return None;
+    }
+    match latin? {
+        'o' | 'O' => Some(Message::OpenDialog),
+        'w' | 'W' => Some(Message::CloseActiveTab),
+        'l' | 'L' => Some(Message::FocusAddress),
+        'r' | 'R' => Some(Message::Reload),
+        _ => None,
+    }
+}

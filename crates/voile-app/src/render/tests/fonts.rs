@@ -103,7 +103,7 @@ fn monospace_face_has_equal_advance_for_ascii() {
 
 #[test]
 fn every_code_run_in_showcase_is_shaped_without_fallback() {
-    let page = super::page(crate::render::showcase::SAMPLE);
+    let page = super::page(crate::render::tests::SAMPLE);
     let mut checked = 0;
     for index in 0..page.len() {
         for node in page.nodes(index) {

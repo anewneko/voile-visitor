@@ -5,7 +5,6 @@ mod layout;
 mod model;
 mod page;
 mod parse;
-pub(crate) mod showcase;
 mod view;
 
 #[cfg(test)]

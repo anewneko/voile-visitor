@@ -1,0 +1,106 @@
+use iced::keyboard::key::{Code, Named, Physical};
+use iced::keyboard::{Key, Modifiers};
+use iced::{Event, event, mouse, window};
+
+use crate::browser::Message;
+use crate::browser::input::{shortcut, to_message};
+
+fn named(key: Named, modifiers: Modifiers) -> Option<Message> {
+    shortcut(&Key::Named(key), None, modifiers)
+}
+
+fn latin(c: char, modifiers: Modifiers) -> Option<Message> {
+    shortcut(&Key::Character(c.to_string().into()), Some(c), modifiers)
+}
+
+#[test]
+fn alt_arrows_and_browser_keys_navigate_history() {
+    assert_eq!(named(Named::ArrowLeft, Modifiers::ALT), Some(Message::Back));
+    assert_eq!(
+        named(Named::ArrowRight, Modifiers::ALT),
+        Some(Message::Forward)
+    );
+    assert_eq!(
+        named(Named::BrowserBack, Modifiers::empty()),
+        Some(Message::Back)
+    );
+    assert_eq!(
+        named(Named::BrowserForward, Modifiers::empty()),
+        Some(Message::Forward)
+    );
+    assert_eq!(named(Named::ArrowLeft, Modifiers::empty()), None);
+    assert_eq!(
+        named(Named::ArrowLeft, Modifiers::ALT | Modifiers::SHIFT),
+        None
+    );
+}
+
+#[test]
+fn control_shortcuts_manage_tabs_and_files() {
+    assert_eq!(latin('o', Modifiers::CTRL), Some(Message::OpenDialog));
+    assert_eq!(latin('w', Modifiers::CTRL), Some(Message::CloseActiveTab));
+    assert_eq!(latin('l', Modifiers::CTRL), Some(Message::FocusAddress));
+    assert_eq!(latin('r', Modifiers::CTRL), Some(Message::Reload));
+    assert_eq!(named(Named::F5, Modifiers::empty()), Some(Message::Reload));
+    assert_eq!(
+        named(Named::Tab, Modifiers::CTRL),
+        Some(Message::CycleTab { forward: true })
+    );
+    assert_eq!(
+        named(Named::Tab, Modifiers::CTRL | Modifiers::SHIFT),
+        Some(Message::CycleTab { forward: false })
+    );
+    assert_eq!(latin('o', Modifiers::empty()), None);
+    assert_eq!(latin('x', Modifiers::CTRL), None);
+    assert_eq!(named(Named::Tab, Modifiers::empty()), None);
+}
+
+#[test]
+fn shortcuts_use_the_physical_key_on_non_latin_layouts() {
+    let event = Event::Keyboard(iced::keyboard::Event::KeyPressed {
+        key: Key::Character("ㄟ".into()),
+        modified_key: Key::Character("ㄟ".into()),
+        physical_key: Physical::Code(Code::KeyW),
+        location: iced::keyboard::Location::Standard,
+        modifiers: Modifiers::CTRL,
+        text: None,
+        repeat: false,
+    });
+    assert_eq!(
+        to_message(event, event::Status::Ignored, window::Id::unique()),
+        Some(Message::CloseActiveTab)
+    );
+}
+
+#[test]
+fn mouse_side_buttons_and_dropped_files_become_messages() {
+    let id = window::Id::unique();
+    let status = event::Status::Ignored;
+    let press = |button| Event::Mouse(mouse::Event::ButtonPressed(button));
+    assert_eq!(
+        to_message(press(mouse::Button::Back), status, id),
+        Some(Message::Back)
+    );
+    assert_eq!(
+        to_message(press(mouse::Button::Forward), status, id),
+        Some(Message::Forward)
+    );
+    assert_eq!(to_message(press(mouse::Button::Left), status, id), None);
+    let path = std::path::PathBuf::from("拖進來.md");
+    assert_eq!(
+        to_message(
+            Event::Window(window::Event::FileDropped(path.clone())),
+            status,
+            id
+        ),
+        Some(Message::FileDropped(path))
+    );
+    assert_eq!(
+        to_message(
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+            status,
+            id
+        ),
+        Some(Message::DragEnded)
+    );
+}

@@ -2,7 +2,7 @@ use iced::{Settings, Theme};
 use iced_test::simulator::Simulator;
 use voile_core::document::Document;
 
-use crate::render::showcase::SAMPLE;
+use crate::render::tests::SAMPLE;
 use crate::render::{DEFAULT_FONT, Page};
 
 #[test]
