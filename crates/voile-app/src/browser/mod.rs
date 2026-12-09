@@ -3,6 +3,7 @@ mod input;
 mod middle_click;
 mod navigation;
 mod saving;
+mod screen;
 mod session;
 mod tab;
 mod tabs;
@@ -154,8 +155,14 @@ impl Browser {
     }
 
     pub(crate) fn subscription(&self) -> Subscription<Message> {
+        let activity = if self.session.wants_activity() {
+            iced::event::listen_with(input::to_activity)
+        } else {
+            Subscription::none()
+        };
         Subscription::batch([
             iced::event::listen_with(input::to_message),
+            activity,
             window::close_requests().map(|_| Message::CloseRequested),
             self.watch_subscription(),
         ])

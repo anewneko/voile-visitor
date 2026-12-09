@@ -30,6 +30,20 @@ pub(crate) fn to_message(
         Event::Window(window::Event::Resized(size)) => {
             Some(Message::Session(SessionMessage::WindowResized(size)))
         }
+        _ => None,
+    }
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "iced::event::listen_with 要求以值接收事件"
+)]
+pub(crate) fn to_activity(
+    event: Event,
+    _status: event::Status,
+    _window: window::Id,
+) -> Option<Message> {
+    match event {
         Event::Mouse(mouse::Event::WheelScrolled { .. })
         | Event::Touch(touch::Event::FingerLifted { .. }) => {
             Some(Message::Session(SessionMessage::Activity))

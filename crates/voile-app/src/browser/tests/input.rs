@@ -3,7 +3,8 @@ use iced::keyboard::{Key, Modifiers};
 use iced::{Event, event, mouse, window};
 
 use crate::browser::Message;
-use crate::browser::input::{shortcut, to_message};
+use crate::browser::input::{shortcut, to_activity, to_message};
+use crate::browser::session::SessionMessage;
 
 fn named(key: Named, modifiers: Modifiers) -> Option<Message> {
     shortcut(&Key::Named(key), None, modifiers)
@@ -113,6 +114,22 @@ fn mouse_side_buttons_and_dropped_files_become_messages() {
         ),
         Some(Message::DragEnded)
     );
+}
+
+#[test]
+fn wheel_and_touch_count_as_activity_only_through_their_own_listener() {
+    let id = window::Id::unique();
+    let status = event::Status::Ignored;
+    let wheel = Event::Mouse(mouse::Event::WheelScrolled {
+        delta: mouse::ScrollDelta::Lines { x: 0.0, y: -1.0 },
+    });
+    assert_eq!(to_message(wheel.clone(), status, id), None);
+    assert_eq!(
+        to_activity(wheel, status, id),
+        Some(Message::Session(SessionMessage::Activity))
+    );
+    let press = Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Back));
+    assert_eq!(to_activity(press, status, id), None);
 }
 
 #[test]

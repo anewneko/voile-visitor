@@ -365,3 +365,20 @@ fn startup_resizes_keep_the_restored_position_until_the_user_acts() {
     let moved = setup.store().load().unwrap().unwrap();
     assert_eq!(moved.tabs[0].view.as_ref().unwrap().place.block, 1);
 }
+
+#[test]
+fn wheel_ticks_are_listened_to_only_until_a_write_is_pending() {
+    let setup = Setup::new();
+    let a = setup.files.write(
+        "a.md", "# 甲
+",
+    );
+    let mut harness = setup.open(std::slice::from_ref(&a));
+    harness.send(Message::Session(SessionMessage::Activity));
+    assert!(harness.browser.session.pinned.is_none());
+    assert!(harness.browser.session.wants_activity());
+    let task = harness.browser.update(Message::ToggleTheme);
+    assert!(!harness.browser.session.wants_activity());
+    harness.drive(task);
+    assert!(harness.browser.session.wants_activity());
+}

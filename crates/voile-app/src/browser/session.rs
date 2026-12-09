@@ -6,6 +6,7 @@ use voile_core::session::{
     CursorPlace, Session, SessionStore, TabState, ViewPlace, WindowState, WindowTracker,
 };
 
+use super::screen;
 use super::tab::{Tab, TabId};
 use super::tabs::absolute_path;
 use super::timer::after;
@@ -86,6 +87,7 @@ pub(super) struct SessionState {
     failed: bool,
     window: WindowTracker,
     pub(super) pinned: Option<TabId>,
+    screen_checked: bool,
 }
 
 impl SessionState {
@@ -98,11 +100,16 @@ impl SessionState {
             failed: false,
             window: WindowTracker::new(resume.window()),
             pinned: None,
+            screen_checked: false,
         }
     }
 
     pub(super) fn unpin(&mut self) {
         self.pinned = None;
+    }
+
+    pub(super) fn wants_activity(&self) -> bool {
+        self.pinned.is_some() || self.pending.is_none()
     }
 }
 
@@ -194,7 +201,13 @@ impl Browser {
             SessionMessage::WindowResized(size) => {
                 self.session.window.resized(size.width, size.height);
                 let pinned = self.reapply_pinned();
-                Task::batch([pinned, query_window(), self.schedule_session()])
+                let rescue = if self.session.screen_checked {
+                    Task::none()
+                } else {
+                    self.session.screen_checked = true;
+                    screen::keep_on_screen()
+                };
+                Task::batch([rescue, pinned, query_window(), self.schedule_session()])
             }
             SessionMessage::WindowQueried(queried) => {
                 if let Some((maximized, position)) = queried {

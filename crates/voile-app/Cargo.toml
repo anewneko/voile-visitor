@@ -16,6 +16,9 @@ pulldown-cmark.workspace = true
 rfd.workspace = true
 voile-core.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
 [build-dependencies]
 winresource.workspace = true
 
