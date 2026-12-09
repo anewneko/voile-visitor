@@ -97,6 +97,7 @@ impl Browser {
             | Message::DraftDue) => self.saving(&message),
             Message::CloseRequested => self.capture_session(true),
             Message::Session(message) => self.session(message),
+            Message::Watch(event) => self.watching(event),
         }
     }
 

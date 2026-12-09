@@ -7,3 +7,4 @@ mod saving;
 mod session;
 mod tabs;
 mod ui;
+mod watching;
