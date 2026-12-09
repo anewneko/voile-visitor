@@ -77,7 +77,10 @@ cargo xtask style
 | 草稿、草稿存放處 | `Draft`、`DraftStore` | 模組 `draft/` |
 | 檔案內容雜湊 | `ContentHash` | SHA-256，用來偵測外部修改 |
 | 分頁上的詢問／衝突卡片 | `Prompt`、`Choice` | 模組 `conflict/` |
-| 瀏覽狀態（延續上次瀏覽） | `Session` | 模組 `session/`；與「開發 session」無關 |
+| 瀏覽狀態（延續上次瀏覽） | `Session`、`SessionStore` | 模組 `session/`；與「開發 session」無關。`SessionStore` 讀寫 `session.json` |
+| 閱讀位置（內容定位） | `Place`、`ViewPlace`、`CursorPlace` | 章節錨點＋區塊序號＋區塊內容雜湊，檔案被改後仍能找回 |
+| 視窗狀態 | `WindowState`、`WindowTracker` | |
+| 檔案監看、外部修改的判斷結果 | `Watcher`、`Reaction` | 模組 `watch/` |
 | 書庫 | `Library` | |
 | 標籤、書籤、反向連結 | `Tag`、`Bookmark`、`Backlink` | |
 
