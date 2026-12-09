@@ -8,6 +8,10 @@ indent_style = space
 indent_size = 4
 trim_trailing_whitespace = true
 
+# Inno Setup 要有 BOM 才會把腳本與翻譯檔當成 UTF-8
+[*.{iss,isl}]
+charset = utf-8-bom
+
 # MD 行尾兩個空白代表換行，不可刪除
 [*.md]
 trim_trailing_whitespace = false

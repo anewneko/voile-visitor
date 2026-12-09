@@ -4,15 +4,15 @@
 
 用 Rust 撰寫的 Markdown 瀏覽器／編輯器。像瀏覽網頁一樣在多份 MD 之間點連結、開分頁、上一頁／下一頁，並直接在排版後的畫面上編輯。另提供 MCP server，讓 AI 能檢索與整理你的文件庫。
 
-> **狀態：開發初期，尚無可用版本。**以下為規劃中的功能。
+> **狀態：MVP 打磨中。**瀏覽、編輯、草稿、延續上次瀏覽、外部修改偵測已可使用；標示「規劃中」的項目尚未開始。
 
-## 規劃中的功能
+## 功能
 
 ### 瀏覽
 
 - 打開硬碟上任何 `.md`，預設顯示排版後的頁面
 - 標準 Markdown 連結 `[說明](./other.md)` 點擊即開啟，支援 `#標題` 錨點
-- 分頁、上一頁／下一頁、書籤、閱讀紀錄
+- 分頁、上一頁／下一頁；書籤、閱讀紀錄（規劃中）
 - 連結目標不存在時顯示「找不到」頁
 
 ### 編輯
@@ -26,20 +26,31 @@
 
 - 每次開啟都回到上次的狀態：分頁、瀏覽歷史、捲動位置、未存的編輯
 
-### 書庫
+### 書庫（規劃中）
 
 - 指定資料夾作為書庫，不搬動、不改寫原檔
 - 中文全文檢索、標籤、歸檔
 - 反向連結（哪些文件連到這裡）、斷鏈偵測、改名時自動更新連結
 
-### MCP
+### MCP（規劃中）
 
 - 讓 AI 檢索、讀取、整理書庫（標籤、移動、歸檔）
 - 文件內容的修改由 AI 直接編輯檔案，Voile Visitor 即時反映
 
+## 安裝（Windows）
+
+目前沒有預先建置的安裝程式，請照下一節「建置」自己產生 `voile-visitor-<版本>-setup.exe`，執行後：
+
+- 裝在 `%LOCALAPPDATA%\Programs\voile-visitor`，不需要系統管理員權限
+- 建立開始功能表捷徑；可選建立桌面捷徑
+- 可選把 ヴワルビジター 加進 `.md` 檔案的「開啟方式」清單，不會改變預設的開啟程式。要設成預設：在 `.md` 檔上按右鍵 →「開啟檔案」→「選擇其他應用程式」→ 選 ヴワルビジター，並選「一律」
+- 已經開著視窗時，在檔案總管雙擊 `.md` 會在原視窗開新分頁（已開的檔案就切過去），不會出現第二個視窗
+
+解除安裝：Windows「設定」→「應用程式」→ ヴワルビジター。未存的草稿與上次的瀏覽狀態放在 `%APPDATA%\voile-visitor\`，解除安裝時**會保留**；確定不再需要時再手動刪除。
+
 ## 建置
 
-需要 Rust 1.85 以上（edition 2024）。主要在 Windows 上開發與測試。
+需要 Rust 1.89 以上（edition 2024）。主要在 Windows 上開發與測試。
 
 ```
 cargo build --release
@@ -50,6 +61,16 @@ cargo build --release
 | `vwv` | GUI 主程式 |
 | `vwv-mcp` | MCP server（stdio） |
 
+把圖示與版本資訊嵌入 `vwv.exe` 需要 Windows SDK 的 `rc.exe`；沒有時仍可建置，只是沒有圖示。
+
+產生安裝程式需要 [Inno Setup 6](https://jrsoftware.org/isinfo.php)（`winget install --id JRSoftware.InnoSetup -e --scope user`）：
+
+```
+cargo xtask dist
+```
+
+會先建置 release 版，再輸出 `target/dist/voile-visitor-<版本>-setup.exe`。安裝程式的腳本在 `packaging/`。
+
 ## 專案結構
 
 ```
@@ -57,7 +78,8 @@ crates/
 ├─ voile-core/   核心邏輯：文件模型、連結、草稿、書庫、檢索
 ├─ voile-app/    GUI（iced）
 └─ voile-mcp/    MCP server
-xtask/           開發用檢查工具
+packaging/       Windows 安裝程式（Inno Setup 腳本、繁體中文翻譯檔）
+xtask/           開發用工具（風格檢查、產生安裝程式）
 ```
 
 所有規則都在 `voile-core`，GUI 與 MCP 只是不同的入口。
