@@ -6,3 +6,4 @@ mod navigation;
 mod saving;
 mod tabs;
 mod ui;
+mod watching;

@@ -86,6 +86,7 @@ impl Browser {
             | Message::Escape
             | Message::DraftDue
             | Message::CloseRequested) => self.saving(&message),
+            Message::Watch(event) => self.watching(event),
         }
     }
 

@@ -4,6 +4,7 @@ mod saving;
 mod tab;
 mod update;
 mod view;
+mod watching;
 
 #[cfg(test)]
 mod tests;
@@ -31,7 +32,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
     )
     .title(Browser::title)
     .theme(Browser::theme)
-    .subscription(|_: &Browser| Browser::subscription())
+    .subscription(Browser::subscription)
     .default_font(DEFAULT_FONT)
     .window_size((1100.0, 850.0))
     .exit_on_close_request(false)
@@ -87,6 +88,7 @@ pub(crate) enum Message {
     Escape,
     DraftDue,
     CloseRequested,
+    Watch(watching::Event),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -133,10 +135,11 @@ impl Browser {
         if self.dark { Theme::Dark } else { Theme::Light }
     }
 
-    pub(crate) fn subscription() -> Subscription<Message> {
+    pub(crate) fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
             iced::event::listen_with(input::to_message),
             window::close_requests().map(|_| Message::CloseRequested),
+            self.watch_subscription(),
         ])
     }
 
