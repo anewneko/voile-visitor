@@ -17,7 +17,9 @@ use iced_test::runtime::Action;
 use iced_test::runtime::task::into_stream;
 use iced_test::runtime::user_interface::{Cache, State, UserInterface};
 use voile_core::draft::DraftStore;
+use voile_core::session::SessionStore;
 
+use crate::browser::session::Resume;
 use crate::browser::tab::{Content, Loaded, Tab};
 use crate::browser::{Browser, Message};
 use crate::conflict::{Choice, Prompt};
@@ -94,9 +96,15 @@ impl Harness {
     }
 
     pub(super) fn with_drafts(paths: &[PathBuf], drafts: &Path) -> Self {
+        Self::with_stores(paths, drafts, None)
+    }
+
+    pub(super) fn with_stores(paths: &[PathBuf], drafts: &Path, session: Option<&Path>) -> Self {
         let store = DraftStore::new(drafts.to_path_buf());
-        let (mut browser, task) = Browser::boot(paths, Some(store));
+        let resume = Resume::load(session.map(|file| SessionStore::new(file.to_path_buf())));
+        let (mut browser, task) = Browser::boot(paths, Some(store), resume);
         browser.draft_delay = Duration::ZERO;
+        browser.session.delay = Duration::ZERO;
         let renderer = block_on(iced::Renderer::new(DEFAULT_FONT, Pixels(16.0), None))
             .expect("可建立無視窗渲染器");
         let mut harness = Self {

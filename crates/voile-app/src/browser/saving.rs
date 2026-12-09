@@ -1,11 +1,11 @@
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use iced::Task;
-use iced::futures::channel::oneshot;
 use voile_core::draft::{self, ContentHash, Draft, DraftError, Recovery, SaveError};
 
 use super::tab::{Loaded, TabId};
+use super::timer::after;
 use super::{Browser, Message};
 use crate::conflict::{Choice, Prompt};
 
@@ -44,7 +44,7 @@ impl Browser {
         if pending {
             Task::none()
         } else {
-            after(self.draft_delay)
+            after(self.draft_delay, Message::DraftDue)
         }
     }
 
@@ -269,7 +269,7 @@ impl Browser {
         };
         let elapsed = at.elapsed();
         if elapsed < self.draft_delay {
-            return after(self.draft_delay.saturating_sub(elapsed));
+            return after(self.draft_delay.saturating_sub(elapsed), Message::DraftDue);
         }
         self.draft_pending = None;
         let _ = self.flush_drafts();
@@ -325,21 +325,4 @@ impl Browser {
         let path = tab.path().to_path_buf();
         Some((path, tab.content.loaded_mut()?))
     }
-}
-
-fn after(delay: Duration) -> Task<Message> {
-    if delay.is_zero() {
-        return Task::done(Message::DraftDue);
-    }
-    Task::perform(
-        async move {
-            let (sender, receiver) = oneshot::channel();
-            std::thread::spawn(move || {
-                std::thread::sleep(delay);
-                let _ = sender.send(());
-            });
-            let _ = receiver.await;
-        },
-        |()| Message::DraftDue,
-    )
 }

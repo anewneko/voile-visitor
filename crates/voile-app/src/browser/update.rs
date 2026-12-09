@@ -7,6 +7,20 @@ use crate::render;
 
 impl Browser {
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
+        if let Message::Session(message) = message {
+            return self.session(message);
+        }
+        if !matches!(
+            message,
+            Message::ModifiersChanged(_) | Message::MiddleClick(_) | Message::TabHovered(_)
+        ) {
+            self.session.unpin();
+        }
+        let task = self.dispatch(message);
+        Task::batch([task, self.schedule_session()])
+    }
+
+    fn dispatch(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Page(render::Message::LinkClicked(raw)) => self.follow_link(&raw),
             Message::Editor(message) => self.edit(message),
@@ -80,8 +94,9 @@ impl Browser {
             message @ (Message::Save
             | Message::Prompt(..)
             | Message::Escape
-            | Message::DraftDue
-            | Message::CloseRequested) => self.saving(&message),
+            | Message::DraftDue) => self.saving(&message),
+            Message::CloseRequested => self.capture_session(true),
+            Message::Session(message) => self.session(message),
         }
     }
 

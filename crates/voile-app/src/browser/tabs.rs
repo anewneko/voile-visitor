@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use iced::Task;
 use voile_core::link::{HistoryEntry, MARKDOWN_EXTENSIONS, normalize};
@@ -28,9 +28,20 @@ impl Browser {
     }
 
     pub(crate) fn open_paths(&mut self, paths: &[PathBuf]) -> Task<Message> {
+        match self.add_tabs(paths) {
+            Some(id) if self.active.is_some() => self.leave_then(Go::Activate(id)),
+            Some(id) => {
+                self.active = Some(id);
+                self.show_active(true)
+            }
+            None => Task::none(),
+        }
+    }
+
+    pub(super) fn add_tabs(&mut self, paths: &[PathBuf]) -> Option<TabId> {
         let mut first = None;
         for path in paths {
-            let path = normalize(&std::path::absolute(path).unwrap_or_else(|_| path.clone()));
+            let path = absolute_path(path);
             let id = self.new_tab_id();
             let serial = self.new_serial();
             self.tabs.push(Tab::open(
@@ -42,14 +53,7 @@ impl Browser {
             self.recover(id);
             first.get_or_insert(id);
         }
-        match first {
-            Some(id) if self.active.is_some() => self.leave_then(Go::Activate(id)),
-            Some(id) => {
-                self.active = Some(id);
-                self.show_active(true)
-            }
-            None => Task::none(),
-        }
+        first
     }
 
     pub(super) fn activate(&mut self, id: TabId) -> Task<Message> {
@@ -123,4 +127,8 @@ impl Browser {
             Message::FilesChosen,
         )
     }
+}
+
+pub(super) fn absolute_path(path: &Path) -> PathBuf {
+    normalize(&std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()))
 }
