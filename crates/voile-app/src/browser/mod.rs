@@ -1,7 +1,9 @@
 mod input;
 mod middle_click;
+mod navigation;
 mod saving;
 mod tab;
+mod tabs;
 mod update;
 mod view;
 
