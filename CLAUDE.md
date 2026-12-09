@@ -11,7 +11,8 @@
 | `crates/voile-core` | lib | 所有規則：文件模型、連結、草稿、session、監看、書庫、檢索…… |
 | `crates/voile-app` | bin `vwv` | iced GUI |
 | `crates/voile-mcp` | bin `vwv-mcp` | MCP server（stdio） |
-| `xtask` | bin | 開發用檢查工具（`cargo xtask style`），不隨產品發布 |
+| `xtask` | bin | 開發用工具（`cargo xtask style`、`cargo xtask dist`），不隨產品發布 |
+| `packaging/` | — | Inno Setup 安裝程式腳本與翻譯檔 |
 
 MCP 獨立成執行檔，是因為 GUI 在 release 版使用 `windows_subsystem = "windows"`，沒有主控台可供 stdio 使用。
 
@@ -32,6 +33,8 @@ cargo clippy --all-targets
 cargo fmt
 cargo xtask style
 ```
+
+建置 GUI 需要 Windows SDK 的 rc.exe（嵌入圖示用；沒有時只少了圖示）。產生安裝程式需要 Inno Setup 6（`cargo xtask dist`）。
 
 交付前四項都要通過：`cargo test`、`cargo clippy --all-targets` 無警告、`cargo fmt --check`、`cargo xtask style`。
 
@@ -81,6 +84,7 @@ cargo xtask style
 | 閱讀位置（內容定位） | `Place`、`ViewPlace`、`CursorPlace` | 章節錨點＋區塊序號＋區塊內容雜湊，檔案被改後仍能找回 |
 | 視窗狀態 | `WindowState`、`WindowTracker` | |
 | 檔案監看、外部修改的判斷結果 | `Watcher`、`Reaction` | 模組 `watch/` |
+| 單一執行個體的鎖 | `InstanceLock` | 模組 `instance/`；之後啟動的執行個體用 `hand_over` 把檔案交給它 |
 | 書庫 | `Library` | |
 | 標籤、書籤、反向連結 | `Tag`、`Bookmark`、`Backlink` | |
 
