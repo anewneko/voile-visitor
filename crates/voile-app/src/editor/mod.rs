@@ -100,15 +100,17 @@ impl State {
         }
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "WP5 用來標示未存"))]
     pub(crate) fn is_modified(&self) -> bool {
         self.modified
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "WP5 存檔後重設未存狀態"))]
     pub(crate) fn mark_saved(&mut self, document: &Document) {
         document.source().clone_into(&mut self.baseline);
         self.modified = false;
+    }
+
+    pub(crate) fn sync_modified(&mut self, document: &Document) {
+        self.modified = document.source() != self.baseline;
     }
 
     #[cfg(test)]

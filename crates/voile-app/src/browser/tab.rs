@@ -3,8 +3,10 @@ use std::path::{Path, PathBuf};
 
 use iced::{Task, Theme};
 use voile_core::document::{Document, DocumentError};
+use voile_core::draft::ContentHash;
 use voile_core::link::{History, HistoryEntry, find_anchor, is_markdown_path};
 
+use crate::conflict::Prompt;
 use crate::editor;
 use crate::render::Page;
 
@@ -28,6 +30,9 @@ pub(crate) struct Loaded {
     pub(crate) document: Document,
     pub(crate) page: Page,
     pub(crate) editor: editor::State,
+    pub(crate) base: ContentHash,
+    pub(crate) prompt: Option<Prompt>,
+    pub(crate) draft_dirty: bool,
 }
 
 pub(crate) enum Restore<M> {
@@ -51,10 +56,14 @@ impl Content {
             Ok(document) => {
                 let page = Page::new(&document, theme);
                 let editor = editor::State::new(&document);
+                let base = ContentHash::of(document.source());
                 Self::Page(Box::new(Loaded {
                     document,
                     page,
                     editor,
+                    base,
+                    prompt: None,
+                    draft_dirty: false,
                 }))
             }
             Err(DocumentError::Read { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
@@ -76,6 +85,14 @@ impl Content {
             Self::Page(loaded) => Some(loaded),
             Self::Missing | Self::Failed(_) => None,
         }
+    }
+}
+
+impl Loaded {
+    pub(crate) fn replace_text(&mut self, text: String) {
+        self.document.set_source(text);
+        self.page.sync(&self.document);
+        self.editor.sync_modified(&self.document);
     }
 }
 
@@ -105,6 +122,12 @@ impl Tab {
             || self.path().display().to_string(),
             |name| name.to_string_lossy().into_owned(),
         )
+    }
+
+    pub(crate) fn is_modified(&self) -> bool {
+        self.content
+            .loaded()
+            .is_some_and(|loaded| loaded.editor.is_modified())
     }
 
     pub(crate) fn reload(&mut self, theme: &Theme, serial: u64) {

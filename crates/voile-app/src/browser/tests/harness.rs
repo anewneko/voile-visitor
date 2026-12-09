@@ -1,11 +1,13 @@
 use std::fmt::Write;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::operation::{Outcome, black_box};
-use iced::{Event, Pixels, Rectangle, Size, Task, Theme, mouse, window};
+use iced::widget::text_editor::{self, Edit};
+use iced::{Event, Pixels, Point, Rectangle, Size, Task, Theme, mouse, window};
 use iced_test::core::input_method::InputMethod;
 use iced_test::core::renderer::Headless;
 use iced_test::core::{clipboard, time};
@@ -14,9 +16,12 @@ use iced_test::futures::futures::executor::block_on;
 use iced_test::runtime::Action;
 use iced_test::runtime::task::into_stream;
 use iced_test::runtime::user_interface::{Cache, State, UserInterface};
+use voile_core::draft::DraftStore;
 
 use crate::browser::tab::{Content, Loaded, Tab};
 use crate::browser::{Browser, Message};
+use crate::conflict::{Choice, Prompt};
+use crate::editor;
 use crate::render::{DEFAULT_FONT, PageLayout};
 
 const WINDOW: Size = Size::new(1000.0, 700.0);
@@ -77,17 +82,28 @@ pub(super) struct Harness {
     pub(super) browser: Browser,
     renderer: iced::Renderer,
     cache: Cache,
+    drafts: Option<Files>,
 }
 
 impl Harness {
     pub(super) fn new(paths: &[PathBuf]) -> Self {
-        let (browser, task) = Browser::boot(paths);
+        let drafts = Files::new();
+        let mut harness = Self::with_drafts(paths, &drafts.path("drafts"));
+        harness.drafts = Some(drafts);
+        harness
+    }
+
+    pub(super) fn with_drafts(paths: &[PathBuf], drafts: &Path) -> Self {
+        let store = DraftStore::new(drafts.to_path_buf());
+        let (mut browser, task) = Browser::boot(paths, Some(store));
+        browser.draft_delay = Duration::ZERO;
         let renderer = block_on(iced::Renderer::new(DEFAULT_FONT, Pixels(16.0), None))
             .expect("可建立無視窗渲染器");
         let mut harness = Self {
             browser,
             renderer,
             cache: Cache::new(),
+            drafts: None,
         };
         harness.drive(task);
         harness
@@ -225,5 +241,37 @@ impl Harness {
 
     pub(super) fn view_theme(&self) -> Theme {
         self.browser.theme()
+    }
+
+    pub(super) fn type_at_start(&mut self, block: usize, text: &str) {
+        let block = self.loaded().document.blocks()[block].id();
+        self.send(Message::Editor(editor::Message::Open {
+            block,
+            at: Point::ORIGIN,
+            size: Size::new(100.0, 20.0),
+        }));
+        for c in text.chars() {
+            let edit = if c == '\n' {
+                Edit::Enter
+            } else {
+                Edit::Insert(c)
+            };
+            self.send(Message::Editor(editor::Message::Action(
+                text_editor::Action::Edit(edit),
+            )));
+        }
+    }
+
+    pub(super) fn store(&self) -> DraftStore {
+        self.browser.drafts.clone().expect("有草稿存放處")
+    }
+
+    pub(super) fn prompt(&self) -> Option<Prompt> {
+        self.loaded().prompt.clone()
+    }
+
+    pub(super) fn choose(&mut self, choice: Choice) {
+        let id = self.active().id;
+        self.send(Message::Prompt(id, choice));
     }
 }

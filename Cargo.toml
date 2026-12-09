@@ -8,6 +8,7 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
+dirs = { version = "7", default-features = false }
 iced = { version = "=0.14.0", default-features = false }
 iced_test = { version = "=0.14.0", default-features = false }
 open = { version = "5", default-features = false }
@@ -15,6 +16,7 @@ pulldown-cmark = { version = "0.13", default-features = false }
 rfd = { version = "0.18", default-features = false }
 serde = { version = "1", default-features = false, features = ["derive", "std"] }
 serde_json = { version = "1", default-features = false, features = ["std"] }
+sha2 = { version = "0.10", default-features = false }
 thiserror = { version = "2", default-features = false }
 voile-core = { path = "crates/voile-core" }
 

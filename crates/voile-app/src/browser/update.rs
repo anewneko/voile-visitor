@@ -61,8 +61,10 @@ impl Browser {
                 self.dragging = None;
                 Task::none()
             }
-            Message::CloseTab(id) => self.close(id),
-            Message::CloseActiveTab => self.active.map_or_else(Task::none, |id| self.close(id)),
+            Message::CloseTab(id) => self.request_close(id),
+            Message::CloseActiveTab => self
+                .active
+                .map_or_else(Task::none, |id| self.request_close(id)),
             Message::CycleTab { forward } => self.cycle(forward),
             Message::ToggleTheme => {
                 self.toggle_theme();
@@ -79,6 +81,11 @@ impl Browser {
                 }
                 Task::none()
             }
+            message @ (Message::Save
+            | Message::Prompt(..)
+            | Message::Escape
+            | Message::DraftDue
+            | Message::CloseRequested) => self.saving(&message),
         }
     }
 
@@ -86,14 +93,20 @@ impl Browser {
         let Some(loaded) = self
             .active_tab_mut()
             .and_then(|tab| tab.content.loaded_mut())
+            .filter(|loaded| loaded.prompt.is_none())
         else {
             return Task::none();
         };
-        let (task, _changed) =
-            loaded
-                .editor
-                .update(&mut loaded.document, &mut loaded.page, message);
-        task.map(Message::Editor)
+        let (task, changed) = loaded
+            .editor
+            .update(&mut loaded.document, &mut loaded.page, message);
+        loaded.draft_dirty |= changed;
+        let task = task.map(Message::Editor);
+        if changed {
+            Task::batch([task, self.schedule_draft()])
+        } else {
+            task
+        }
     }
 
     fn follow_link(&mut self, raw: &str) -> Task<Message> {
@@ -194,6 +207,13 @@ impl Browser {
         }
         let theme = self.theme();
         let serial = self.new_serial();
+        let Some(id) = self.active else {
+            return Task::none();
+        };
+        if let Err(error) = self.persist(id) {
+            self.status = Some(format!("無法寫入草稿，未離開這一頁：{error}"));
+            return Task::none();
+        }
         let Some(tab) = self.active_tab_mut() else {
             return Task::none();
         };
@@ -210,11 +230,12 @@ impl Browser {
         let same_page = moved && tab.path() == before && tab.content.loaded().is_some();
         if !same_page {
             tab.reload(&theme, serial);
+            self.recover(id);
         }
         self.show_active(false)
     }
 
-    fn show_active(&mut self, fresh_view: bool) -> Task<Message> {
+    pub(super) fn show_active(&mut self, fresh_view: bool) -> Task<Message> {
         let serial = self.new_serial();
         let Some(tab) = self.active_tab_mut() else {
             self.address.clear();
@@ -245,6 +266,7 @@ impl Browser {
             .and_then(|active| self.tab_index(active))
             .map_or(self.tabs.len(), |index| index + 1);
         self.tabs.insert(at, tab);
+        self.recover(id);
         match (activate, self.active) {
             (false, Some(_)) => Task::none(),
             (true, Some(_)) => self.leave_then(Go::Activate(id)),
@@ -267,6 +289,7 @@ impl Browser {
                 &self.theme(),
                 serial,
             ));
+            self.recover(id);
             first.get_or_insert(id);
         }
         match first {
@@ -279,7 +302,7 @@ impl Browser {
         }
     }
 
-    fn activate(&mut self, id: TabId) -> Task<Message> {
+    pub(super) fn activate(&mut self, id: TabId) -> Task<Message> {
         if self.active == Some(id) {
             Task::none()
         } else {
@@ -300,13 +323,16 @@ impl Browser {
         self.activate(self.tabs[next].id)
     }
 
-    fn close(&mut self, id: TabId) -> Task<Message> {
+    pub(super) fn close(&mut self, id: TabId) -> Task<Message> {
         let Some(index) = self.tab_index(id) else {
             return Task::none();
         };
         self.tabs.remove(index);
         if self.dragging == Some(id) {
             self.dragging = None;
+        }
+        if self.tabs.is_empty() {
+            self.refresh_waiting_drafts();
         }
         if self.active != Some(id) {
             return Task::none();

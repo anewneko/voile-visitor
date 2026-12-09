@@ -114,3 +114,17 @@ fn mouse_side_buttons_and_dropped_files_become_messages() {
         Some(Message::DragEnded)
     );
 }
+
+#[test]
+fn ctrl_s_saves_and_escape_is_forwarded() {
+    assert_eq!(latin('s', Modifiers::CTRL), Some(Message::Save));
+    assert_eq!(
+        latin('S', Modifiers::CTRL | Modifiers::SHIFT),
+        Some(Message::Save)
+    );
+    assert_eq!(latin('s', Modifiers::empty()), None);
+    assert_eq!(
+        named(Named::Escape, Modifiers::empty()),
+        Some(Message::Escape)
+    );
+}
