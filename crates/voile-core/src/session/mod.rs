@@ -1,0 +1,64 @@
+//! 延續上次瀏覽：視窗、分頁、各分頁的瀏覽歷史、閱讀位置與游標，存成設定目錄下的 `session.json`。
+//!
+//! 閱讀位置以內容定位（所在標題的錨點、區塊序號、區塊內容的雜湊），檔案在關閉期間被修改時
+//! 仍能大致回到原處。像素與 `BlockId` 都不存。
+
+mod place;
+mod store;
+mod window;
+
+#[cfg(test)]
+mod tests;
+
+use serde::{Deserialize, Serialize};
+
+use crate::link::History;
+
+pub use place::{CursorPlace, Located, Place, ViewPlace};
+pub use store::{SessionError, SessionStore};
+pub use window::{WindowState, WindowTracker};
+
+/// 上次離開時的瀏覽狀態。
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Session {
+    /// 視窗大小與位置；從未得知時為 `None`。
+    #[serde(default)]
+    pub window: Option<WindowState>,
+    /// 開啟的分頁，依分頁列順序。
+    #[serde(default)]
+    pub tabs: Vec<TabState>,
+    /// 目前分頁在 [`Session::tabs`] 中的位置。
+    #[serde(default)]
+    pub active: Option<usize>,
+}
+
+/// 一個分頁的狀態。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TabState {
+    /// 瀏覽歷史（含上一頁、下一頁各頁的捲動位置）。
+    pub history: History,
+    /// 目前這一頁的閱讀位置（以內容定位）；文件沒有載入時為 `None`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<ViewPlace>,
+    /// 正在編輯時游標的位置；沒有在編輯時為 `None`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<CursorPlace>,
+}
+
+impl TabState {
+    /// 只有瀏覽歷史、沒有閱讀位置與游標的分頁。
+    pub fn new(history: History) -> Self {
+        Self {
+            history,
+            view: None,
+            cursor: None,
+        }
+    }
+}
+
+impl Session {
+    /// 目前分頁的位置；超出範圍時為 `None`。
+    pub fn active_index(&self) -> Option<usize> {
+        self.active.filter(|&index| index < self.tabs.len())
+    }
+}

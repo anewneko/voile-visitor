@@ -6,3 +6,4 @@
 pub mod document;
 pub mod draft;
 pub mod link;
+pub mod session;

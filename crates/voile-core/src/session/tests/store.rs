@@ -1,0 +1,169 @@
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::document::Document;
+use crate::link::{History, HistoryEntry, ScrollPosition};
+use crate::session::{
+    CursorPlace, Session, SessionError, SessionStore, TabState, ViewPlace, WindowState,
+};
+
+static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new() -> Self {
+        let serial = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
+        let path =
+            std::env::temp_dir().join(format!("voile-session-{}-{serial}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        Self(path)
+    }
+
+    fn store(&self) -> SessionStore {
+        SessionStore::new(self.0.join("nested").join("session.json"))
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn sample() -> Session {
+    let document = Document::new("# 標題\n\n段落一\n\n段落二\n");
+    let mut history = History::new(HistoryEntry::new(PathBuf::from("/書庫/甲.md"), None));
+    history.current_mut().position = Some(ScrollPosition {
+        block: 2,
+        within: 40.0,
+    });
+    history.push(HistoryEntry::new(
+        PathBuf::from("/書庫/乙.md"),
+        Some("安裝".to_owned()),
+    ));
+    history.back();
+    let reading = TabState {
+        history,
+        view: ViewPlace::capture(
+            &document,
+            ScrollPosition {
+                block: 2,
+                within: 40.0,
+            },
+        ),
+        cursor: CursorPlace::capture(&document, 3),
+    };
+    let missing = TabState::new(History::new(HistoryEntry::new(
+        PathBuf::from("/不存在.md"),
+        None,
+    )));
+    Session {
+        window: Some(WindowState {
+            width: 1200.0,
+            height: 800.0,
+            position: Some((40.0, 30.0)),
+            maximized: true,
+        }),
+        tabs: vec![reading, missing],
+        active: Some(1),
+    }
+}
+
+#[test]
+fn missing_files_load_as_nothing() {
+    let dir = TempDir::new();
+    assert!(dir.store().load().unwrap().is_none());
+}
+
+#[test]
+fn sessions_round_trip_through_the_file() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    let session = sample();
+    store.save(&session).unwrap();
+    assert_eq!(store.load().unwrap(), Some(session));
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert!(text.contains("\"version\": 1"), "{text}");
+}
+
+#[test]
+fn saving_replaces_the_previous_session_without_leaving_temp_files() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    store.save(&sample()).unwrap();
+    store.save(&Session::default()).unwrap();
+    assert_eq!(store.load().unwrap(), Some(Session::default()));
+    let names: Vec<_> = fs::read_dir(store.file().parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["session.json"]);
+}
+
+#[test]
+fn encoding_is_stable_for_equal_sessions() {
+    assert_eq!(
+        SessionStore::encode(&sample()),
+        SessionStore::encode(&sample())
+    );
+    assert_ne!(
+        SessionStore::encode(&sample()),
+        SessionStore::encode(&Session::default())
+    );
+}
+
+#[test]
+fn corrupt_files_are_errors_not_panics() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
+    let cases: [&[u8]; 7] = [
+        b"",
+        b"{not json",
+        b"\xff\xfe\x00",
+        b"[]",
+        b"{\"tabs\": []}",
+        b"{\"version\": 1, \"tabs\": [{\"history\": {\"entries\": [], \"current\": 0}}]}",
+        b"{\"version\": 1, \"tabs\": [{\"history\": {\"entries\": [{\"path\": \"/a.md\", \"anchor\": null, \"position\": null}], \"current\": 5}}]}",
+    ];
+    for bytes in cases {
+        fs::write(store.file(), bytes).unwrap();
+        let error = store.load().unwrap_err();
+        assert!(matches!(error, SessionError::Corrupt { .. }), "{error}");
+    }
+}
+
+#[test]
+fn newer_versions_are_reported_not_misread() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
+    fs::write(
+        store.file(),
+        b"{\"version\": 2, \"tabs\": \"\xe6\x96\xb0\"}",
+    )
+    .unwrap();
+    assert!(matches!(
+        store.load().unwrap_err(),
+        SessionError::UnknownVersion { version: 2, .. }
+    ));
+}
+
+#[test]
+fn missing_optional_fields_use_defaults() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
+    fs::write(store.file(), b"{\"version\": 1}").unwrap();
+    assert_eq!(store.load().unwrap(), Some(Session::default()));
+}
+
+#[test]
+fn active_index_ignores_out_of_range_values() {
+    let mut session = sample();
+    assert_eq!(session.active_index(), Some(1));
+    session.active = Some(2);
+    assert_eq!(session.active_index(), None);
+}
