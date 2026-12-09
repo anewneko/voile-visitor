@@ -68,6 +68,7 @@ fn sample() -> Session {
         }),
         tabs: vec![reading, missing],
         active: Some(1),
+        dark: true,
     }
 }
 
@@ -158,6 +159,29 @@ fn missing_optional_fields_use_defaults() {
     fs::create_dir_all(store.file().parent().unwrap()).unwrap();
     fs::write(store.file(), b"{\"version\": 1}").unwrap();
     assert_eq!(store.load().unwrap(), Some(Session::default()));
+}
+
+#[test]
+fn files_written_before_the_theme_was_remembered_open_in_light_mode() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
+    fs::write(
+        store.file(),
+        b"{\"version\": 1, \"window\": null, \"tabs\": [], \"active\": null}",
+    )
+    .unwrap();
+    let session = store.load().unwrap().unwrap();
+    assert!(!session.dark);
+    store
+        .save(&Session {
+            dark: true,
+            ..session
+        })
+        .unwrap();
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert!(text.contains("\"dark\": true"), "{text}");
+    assert!(store.load().unwrap().unwrap().dark);
 }
 
 #[test]

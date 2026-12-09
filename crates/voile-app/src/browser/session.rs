@@ -131,6 +131,7 @@ impl Browser {
     }
 
     fn restore_session(&mut self, previous: Session) -> Task<Message> {
+        self.dark = previous.dark;
         let active = previous.active_index();
         let theme = self.theme();
         let mut focus = Task::none();
@@ -310,6 +311,7 @@ impl Browser {
             window: self.session.window.state(),
             tabs: self.tabs.iter().map(tab_state).collect(),
             active: self.active.and_then(|id| self.tab_index(id)),
+            dark: self.dark,
         }
     }
 }

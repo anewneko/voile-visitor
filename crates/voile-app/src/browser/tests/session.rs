@@ -204,6 +204,24 @@ fn corrupt_session_files_open_an_empty_window() {
 }
 
 #[test]
+fn the_dark_theme_comes_back_and_old_files_open_light() {
+    let setup = Setup::new();
+    let a = setup.files.write(
+        "a.md", "# 甲
+",
+    );
+    fs::create_dir_all(setup.session.parent().unwrap()).unwrap();
+    fs::write(&setup.session, b"{\"version\": 1, \"tabs\": []}").unwrap();
+    let mut first = setup.open(std::slice::from_ref(&a));
+    assert!(!first.browser.dark);
+    first.send(Message::ToggleTheme);
+    let second = setup.reopen(first);
+    assert!(second.browser.dark);
+    assert_eq!(second.browser.theme(), iced::Theme::Dark);
+    assert!(second.loaded().page.is_dark());
+}
+
+#[test]
 fn the_block_being_edited_and_the_cursor_come_back() {
     let setup = Setup::new();
     let a = setup.files.write("a.md", "# 甲\n\n第一段\n\n第二段\n");

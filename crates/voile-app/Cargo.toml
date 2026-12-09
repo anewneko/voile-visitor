@@ -11,9 +11,13 @@ path = "src/main.rs"
 [dependencies]
 iced = { workspace = true, features = ["wgpu", "tiny-skia", "crisp", "thread-pool", "highlighter", "advanced"] }
 open.workspace = true
+png.workspace = true
 pulldown-cmark.workspace = true
 rfd.workspace = true
 voile-core.workspace = true
+
+[build-dependencies]
+winresource.workspace = true
 
 [dev-dependencies]
 iced_test.workspace = true

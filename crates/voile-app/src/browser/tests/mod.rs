@@ -3,6 +3,7 @@ mod editing;
 mod harness;
 mod input;
 mod navigation;
+mod perf;
 mod saving;
 mod session;
 mod tabs;

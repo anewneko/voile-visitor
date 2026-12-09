@@ -1,3 +1,4 @@
+mod icon;
 mod input;
 mod middle_click;
 mod navigation;
@@ -32,7 +33,10 @@ const DRAFT_DELAY: Duration = Duration::from_secs(1);
 
 pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
     let resume = Resume::load(SessionStore::in_config_dir());
-    let window = resume.window_settings();
+    let window = window::Settings {
+        icon: icon::window_icon(),
+        ..resume.window_settings()
+    };
     iced::application(
         move || Browser::boot(&paths, DraftStore::in_config_dir(), resume.clone()),
         Browser::update,
