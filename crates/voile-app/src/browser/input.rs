@@ -1,8 +1,9 @@
 use iced::keyboard::key::Named;
 use iced::keyboard::{self, Key, Modifiers};
-use iced::{Event, event, mouse, window};
+use iced::{Event, event, mouse, touch, window};
 
 use super::Message;
+use super::session::SessionMessage;
 
 pub(crate) fn to_message(
     event: Event,
@@ -23,6 +24,16 @@ pub(crate) fn to_message(
         Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Forward)) => Some(Message::Forward),
         Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => Some(Message::DragEnded),
         Event::Window(window::Event::FileDropped(path)) => Some(Message::FileDropped(path)),
+        Event::Window(window::Event::Moved(at)) => {
+            Some(Message::Session(SessionMessage::WindowMoved(at)))
+        }
+        Event::Window(window::Event::Resized(size)) => {
+            Some(Message::Session(SessionMessage::WindowResized(size)))
+        }
+        Event::Mouse(mouse::Event::WheelScrolled { .. })
+        | Event::Touch(touch::Event::FingerLifted { .. }) => {
+            Some(Message::Session(SessionMessage::Activity))
+        }
         _ => None,
     }
 }

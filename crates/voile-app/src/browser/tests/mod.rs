@@ -4,5 +4,6 @@ mod harness;
 mod input;
 mod navigation;
 mod saving;
+mod session;
 mod tabs;
 mod ui;

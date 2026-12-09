@@ -113,6 +113,18 @@ impl State {
         self.modified = document.source() != self.baseline;
     }
 
+    pub(crate) fn cursor(&self) -> Option<usize> {
+        let session = self.session.as_ref()?;
+        let lines = position::lines(&session.content);
+        Some(session.range.start + position::offset_of(&lines, session.content.cursor().position))
+    }
+
+    pub(crate) fn resume(&mut self, document: &Document, cursor: usize) -> Task<Message> {
+        let range = session::settle(document, around(document, cursor), cursor);
+        self.start(document, range, cursor);
+        operation::focus(EDITOR_ID)
+    }
+
     #[cfg(test)]
     pub(crate) fn editing(&self) -> Option<(SourceRange, &Content)> {
         self.session

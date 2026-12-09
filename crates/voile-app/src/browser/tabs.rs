@@ -1,0 +1,134 @@
+use std::path::{Path, PathBuf};
+
+use iced::Task;
+use voile_core::link::{HistoryEntry, MARKDOWN_EXTENSIONS, normalize};
+
+use super::tab::{Tab, TabId};
+use super::{Browser, Go, Message};
+
+impl Browser {
+    pub(super) fn open_tab(&mut self, entry: HistoryEntry, activate: bool) -> Task<Message> {
+        let id = self.new_tab_id();
+        let serial = self.new_serial();
+        let tab = Tab::open(id, entry, &self.theme(), serial);
+        let at = self
+            .active
+            .and_then(|active| self.tab_index(active))
+            .map_or(self.tabs.len(), |index| index + 1);
+        self.tabs.insert(at, tab);
+        self.recover(id);
+        match (activate, self.active) {
+            (false, Some(_)) => Task::none(),
+            (true, Some(_)) => self.leave_then(Go::Activate(id)),
+            (_, None) => {
+                self.active = Some(id);
+                self.show_active(true)
+            }
+        }
+    }
+
+    pub(crate) fn open_paths(&mut self, paths: &[PathBuf]) -> Task<Message> {
+        match self.add_tabs(paths) {
+            Some(id) if self.active.is_some() => self.leave_then(Go::Activate(id)),
+            Some(id) => {
+                self.active = Some(id);
+                self.show_active(true)
+            }
+            None => Task::none(),
+        }
+    }
+
+    pub(super) fn add_tabs(&mut self, paths: &[PathBuf]) -> Option<TabId> {
+        let mut first = None;
+        for path in paths {
+            let path = absolute_path(path);
+            let id = self.new_tab_id();
+            let serial = self.new_serial();
+            self.tabs.push(Tab::open(
+                id,
+                HistoryEntry::new(path, None),
+                &self.theme(),
+                serial,
+            ));
+            self.recover(id);
+            first.get_or_insert(id);
+        }
+        first
+    }
+
+    pub(super) fn activate(&mut self, id: TabId) -> Task<Message> {
+        if self.active == Some(id) {
+            Task::none()
+        } else {
+            self.leave_then(Go::Activate(id))
+        }
+    }
+
+    pub(super) fn cycle(&mut self, forward: bool) -> Task<Message> {
+        let count = self.tabs.len();
+        let Some(index) = self.active.and_then(|id| self.tab_index(id)) else {
+            return Task::none();
+        };
+        let next = if forward {
+            (index + 1) % count
+        } else {
+            (index + count - 1) % count
+        };
+        self.activate(self.tabs[next].id)
+    }
+
+    pub(super) fn close(&mut self, id: TabId) -> Task<Message> {
+        let Some(index) = self.tab_index(id) else {
+            return Task::none();
+        };
+        self.tabs.remove(index);
+        if self.dragging == Some(id) {
+            self.dragging = None;
+        }
+        if self.tabs.is_empty() {
+            self.refresh_waiting_drafts();
+        }
+        if self.active != Some(id) {
+            return Task::none();
+        }
+        let neighbour = self.tabs.get(index).or_else(|| self.tabs.last());
+        self.active = neighbour.map(|tab| tab.id);
+        self.show_active(true)
+    }
+
+    pub(super) fn drag_over(&mut self, id: TabId) {
+        let Some(dragged) = self.dragging.filter(|&dragged| dragged != id) else {
+            return;
+        };
+        if let (Some(from), Some(to)) = (self.tab_index(dragged), self.tab_index(id)) {
+            let tab = self.tabs.remove(from);
+            self.tabs.insert(to, tab);
+        }
+    }
+
+    pub(super) fn open_dialog(&self) -> Task<Message> {
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title("開啟 Markdown 檔案")
+            .add_filter("Markdown", &MARKDOWN_EXTENSIONS)
+            .add_filter("所有檔案", &["*"]);
+        if let Some(tab) = self.active_tab() {
+            dialog = dialog.set_directory(tab.base_dir());
+        }
+        Task::perform(
+            async move {
+                dialog
+                    .pick_files()
+                    .await
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|file| file.path().to_path_buf())
+                    .collect()
+            },
+            Message::FilesChosen,
+        )
+    }
+}
+
+pub(super) fn absolute_path(path: &Path) -> PathBuf {
+    normalize(&std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()))
+}

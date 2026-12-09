@@ -1,7 +1,11 @@
 mod input;
 mod middle_click;
+mod navigation;
 mod saving;
+mod session;
 mod tab;
+mod tabs;
+mod timer;
 mod update;
 mod view;
 
@@ -15,17 +19,21 @@ use iced::widget::Id;
 use iced::{Subscription, Task, Theme, keyboard, window};
 use voile_core::draft::DraftStore;
 use voile_core::link::HistoryEntry;
+use voile_core::session::SessionStore;
 
 use crate::render::{self, DEFAULT_FONT, PageLayout};
 use crate::{conflict, editor};
+use session::{Resume, SessionMessage, SessionState};
 use tab::{Tab, TabId};
 
 const APP_NAME: &str = "ヴワルビジター";
 const DRAFT_DELAY: Duration = Duration::from_secs(1);
 
 pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
+    let resume = Resume::load(SessionStore::in_config_dir());
+    let window = resume.window_settings();
     iced::application(
-        move || Browser::boot(&paths, DraftStore::in_config_dir()),
+        move || Browser::boot(&paths, DraftStore::in_config_dir(), resume.clone()),
         Browser::update,
         Browser::view,
     )
@@ -33,8 +41,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
     .theme(Browser::theme)
     .subscription(|_: &Browser| Browser::subscription())
     .default_font(DEFAULT_FONT)
-    .window_size((1100.0, 850.0))
-    .exit_on_close_request(false)
+    .window(window)
     .run()
 }
 
@@ -54,6 +61,7 @@ pub(crate) struct Browser {
     draft_pending: Option<Instant>,
     waiting_drafts: Vec<PathBuf>,
     exit_blocked: bool,
+    session: SessionState,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -87,6 +95,7 @@ pub(crate) enum Message {
     Escape,
     DraftDue,
     CloseRequested,
+    Session(SessionMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -99,8 +108,13 @@ pub(crate) enum Go {
 }
 
 impl Browser {
-    pub(crate) fn boot(paths: &[PathBuf], drafts: Option<DraftStore>) -> (Self, Task<Message>) {
+    pub(crate) fn boot(
+        paths: &[PathBuf],
+        drafts: Option<DraftStore>,
+        resume: Resume,
+    ) -> (Self, Task<Message>) {
         let mut browser = Self {
+            session: SessionState::new(&resume),
             drafts,
             draft_delay: DRAFT_DELAY,
             draft_pending: None,
@@ -118,7 +132,7 @@ impl Browser {
             dragging: None,
         };
         browser.refresh_waiting_drafts();
-        let task = browser.open_paths(paths);
+        let task = browser.start(paths, resume);
         (browser, task)
     }
 

@@ -98,10 +98,14 @@ impl Loaded {
 
 impl Tab {
     pub(crate) fn open(id: TabId, entry: HistoryEntry, theme: &Theme, serial: u64) -> Self {
-        let content = Content::load(&entry.path, theme);
+        Self::with_history(id, History::new(entry), theme, serial)
+    }
+
+    pub(crate) fn with_history(id: TabId, history: History, theme: &Theme, serial: u64) -> Self {
+        let content = Content::load(&history.current().path, theme);
         Self {
             id,
-            history: History::new(entry),
+            history,
             content,
             serial,
         }
