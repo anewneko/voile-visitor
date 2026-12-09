@@ -153,6 +153,16 @@ impl Harness {
         }
     }
 
+    pub(super) fn rebuild(&mut self) {
+        let ui = UserInterface::build(
+            self.browser.view(),
+            WINDOW,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        self.cache = ui.into_cache();
+    }
+
     pub(super) fn layout(&mut self) -> PageLayout {
         let tab = self.browser.active_tab().expect("有目前分頁");
         let loaded = tab.content.loaded().expect("目前分頁已載入文件");

@@ -30,6 +30,9 @@ pub struct Session {
     /// 目前分頁在 [`Session::tabs`] 中的位置。
     #[serde(default)]
     pub active: Option<usize>,
+    /// 是否使用深色主題；舊檔沒有這個欄位時為淺色。
+    #[serde(default)]
+    pub dark: bool,
 }
 
 /// 一個分頁的狀態。

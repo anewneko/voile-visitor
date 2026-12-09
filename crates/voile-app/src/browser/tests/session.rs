@@ -204,6 +204,24 @@ fn corrupt_session_files_open_an_empty_window() {
 }
 
 #[test]
+fn the_dark_theme_comes_back_and_old_files_open_light() {
+    let setup = Setup::new();
+    let a = setup.files.write(
+        "a.md", "# 甲
+",
+    );
+    fs::create_dir_all(setup.session.parent().unwrap()).unwrap();
+    fs::write(&setup.session, b"{\"version\": 1, \"tabs\": []}").unwrap();
+    let mut first = setup.open(std::slice::from_ref(&a));
+    assert!(!first.browser.dark);
+    first.send(Message::ToggleTheme);
+    let second = setup.reopen(first);
+    assert!(second.browser.dark);
+    assert_eq!(second.browser.theme(), iced::Theme::Dark);
+    assert!(second.loaded().page.is_dark());
+}
+
+#[test]
 fn the_block_being_edited_and_the_cursor_come_back() {
     let setup = Setup::new();
     let a = setup.files.write("a.md", "# 甲\n\n第一段\n\n第二段\n");
@@ -238,8 +256,16 @@ fn command_line_files_are_added_or_activated_after_restoring() {
     close(again);
 
     let more = setup.open(std::slice::from_ref(&c));
-    assert_eq!(more.tab_paths(), [a, b, c.clone()]);
+    assert_eq!(more.tab_paths(), [a.clone(), b.clone(), c.clone()]);
     assert_eq!(more.active_path(), c);
+    close(more);
+
+    if cfg!(windows) {
+        let upper = PathBuf::from(a.to_string_lossy().to_uppercase());
+        let same = setup.open(std::slice::from_ref(&upper));
+        assert_eq!(same.tab_paths(), [a.clone(), b, c]);
+        assert_eq!(same.active_path(), a);
+    }
 }
 
 fn close(mut harness: Harness) {
@@ -346,4 +372,21 @@ fn startup_resizes_keep_the_restored_position_until_the_user_acts() {
     second.send(Message::Session(SessionMessage::Activity));
     let moved = setup.store().load().unwrap().unwrap();
     assert_eq!(moved.tabs[0].view.as_ref().unwrap().place.block, 1);
+}
+
+#[test]
+fn wheel_ticks_are_listened_to_only_until_a_write_is_pending() {
+    let setup = Setup::new();
+    let a = setup.files.write(
+        "a.md", "# 甲
+",
+    );
+    let mut harness = setup.open(std::slice::from_ref(&a));
+    harness.send(Message::Session(SessionMessage::Activity));
+    assert!(harness.browser.session.pinned.is_none());
+    assert!(harness.browser.session.wants_activity());
+    let task = harness.browser.update(Message::ToggleTheme);
+    assert!(!harness.browser.session.wants_activity());
+    harness.drive(task);
+    assert!(harness.browser.session.wants_activity());
 }

@@ -117,7 +117,7 @@ impl Page {
             .map_or(&[], |block| block.parsed.links.as_slice())
     }
 
-    fn is_dark(&self) -> bool {
+    pub(crate) fn is_dark(&self) -> bool {
         self.theme.extended_palette().is_dark
     }
 }

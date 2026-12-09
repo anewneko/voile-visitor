@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use iced::Task;
 use voile_core::link::{HistoryEntry, MARKDOWN_EXTENSIONS, normalize};
+use voile_core::watch::same_path;
 
 use super::tab::{Tab, TabId};
 use super::{Browser, Go, Message};
@@ -36,6 +37,22 @@ impl Browser {
             }
             None => Task::none(),
         }
+    }
+
+    pub(super) fn place_paths(&mut self, paths: &[PathBuf]) -> Option<TabId> {
+        let mut fresh: Vec<PathBuf> = Vec::new();
+        let mut existing = None;
+        for path in paths {
+            let path = absolute_path(path);
+            match self.tabs.iter().find(|tab| same_path(tab.path(), &path)) {
+                Some(tab) => {
+                    existing.get_or_insert(tab.id);
+                }
+                None if fresh.iter().any(|seen| same_path(seen, &path)) => {}
+                None => fresh.push(path),
+            }
+        }
+        self.add_tabs(&fresh).or(existing)
     }
 
     pub(super) fn add_tabs(&mut self, paths: &[PathBuf]) -> Option<TabId> {

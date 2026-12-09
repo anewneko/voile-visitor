@@ -4,6 +4,8 @@
     reason = "命令列工具以標準輸出回報檢查結果"
 )]
 
+mod dist;
+
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -14,11 +16,14 @@ const SOURCE_DIRS: [&str; 2] = ["crates", "xtask"];
 const SKIPPED_DIRS: [&str; 2] = ["target", "fixtures"];
 
 fn main() -> ExitCode {
-    if std::env::args().nth(1).as_deref() == Some("style") {
-        return run_style();
+    match std::env::args().nth(1).as_deref() {
+        Some("style") => run_style(),
+        Some("dist") => dist::run(&workspace_root()),
+        _ => {
+            eprintln!("用法：cargo xtask style | cargo xtask dist");
+            ExitCode::FAILURE
+        }
     }
-    eprintln!("用法：cargo xtask style");
-    ExitCode::FAILURE
 }
 
 fn run_style() -> ExitCode {

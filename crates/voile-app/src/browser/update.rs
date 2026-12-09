@@ -98,6 +98,7 @@ impl Browser {
             Message::CloseRequested => self.capture_session(true),
             Message::Session(message) => self.session(message),
             Message::Watch(event) => self.watching(event),
+            Message::HandedOver(paths) => self.handed_over(&paths),
         }
     }
 

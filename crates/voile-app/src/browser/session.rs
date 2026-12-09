@@ -6,8 +6,8 @@ use voile_core::session::{
     CursorPlace, Session, SessionStore, TabState, ViewPlace, WindowState, WindowTracker,
 };
 
+use super::screen;
 use super::tab::{Tab, TabId};
-use super::tabs::absolute_path;
 use super::timer::after;
 use super::{Browser, Message};
 use crate::render::PageLayout;
@@ -86,6 +86,7 @@ pub(super) struct SessionState {
     failed: bool,
     window: WindowTracker,
     pub(super) pinned: Option<TabId>,
+    screen_checked: bool,
 }
 
 impl SessionState {
@@ -98,29 +99,23 @@ impl SessionState {
             failed: false,
             window: WindowTracker::new(resume.window()),
             pinned: None,
+            screen_checked: false,
         }
     }
 
     pub(super) fn unpin(&mut self) {
         self.pinned = None;
     }
+
+    pub(super) fn wants_activity(&self) -> bool {
+        self.pinned.is_some() || self.pending.is_none()
+    }
 }
 
 impl Browser {
     pub(super) fn start(&mut self, paths: &[PathBuf], resume: Resume) -> Task<Message> {
         let focus = self.restore_session(resume.previous);
-        let mut fresh = Vec::new();
-        let mut existing = None;
-        for path in paths {
-            let path = absolute_path(path);
-            match self.tabs.iter().find(|tab| tab.path() == path) {
-                Some(tab) => {
-                    existing.get_or_insert(tab.id);
-                }
-                None => fresh.push(path),
-            }
-        }
-        if let Some(id) = self.add_tabs(&fresh).or(existing) {
+        if let Some(id) = self.place_paths(paths) {
             self.active = Some(id);
         }
         if let Some(problem) = resume.problem {
@@ -131,6 +126,7 @@ impl Browser {
     }
 
     fn restore_session(&mut self, previous: Session) -> Task<Message> {
+        self.dark = previous.dark;
         let active = previous.active_index();
         let theme = self.theme();
         let mut focus = Task::none();
@@ -193,7 +189,13 @@ impl Browser {
             SessionMessage::WindowResized(size) => {
                 self.session.window.resized(size.width, size.height);
                 let pinned = self.reapply_pinned();
-                Task::batch([pinned, query_window(), self.schedule_session()])
+                let rescue = if self.session.screen_checked {
+                    Task::none()
+                } else {
+                    self.session.screen_checked = true;
+                    screen::keep_on_screen()
+                };
+                Task::batch([rescue, pinned, query_window(), self.schedule_session()])
             }
             SessionMessage::WindowQueried(queried) => {
                 if let Some((maximized, position)) = queried {
@@ -310,6 +312,7 @@ impl Browser {
             window: self.session.window.state(),
             tabs: self.tabs.iter().map(tab_state).collect(),
             active: self.active.and_then(|id| self.tab_index(id)),
+            dark: self.dark,
         }
     }
 }
