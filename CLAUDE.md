@@ -74,7 +74,9 @@ cargo xtask style
 | 錨點 | `Anchor`、`AnchorGenerator` | `AnchorGenerator` 依序產生不重複的錨點 |
 | 分頁、瀏覽歷史 | `Tab`、`History`、`HistoryEntry` | `HistoryEntry` 是瀏覽歷史中的一頁 |
 | 捲動位置 | `ScrollPosition` | 區塊序號＋區塊內偏移，不記像素 |
-| 草稿 | `Draft` | |
+| 草稿、草稿存放處 | `Draft`、`DraftStore` | 模組 `draft/` |
+| 檔案內容雜湊 | `ContentHash` | SHA-256，用來偵測外部修改 |
+| 分頁上的詢問／衝突卡片 | `Prompt`、`Choice` | 模組 `conflict/` |
 | 瀏覽狀態（延續上次瀏覽） | `Session` | 模組 `session/`；與「開發 session」無關 |
 | 書庫 | `Library` | |
 | 標籤、書籤、反向連結 | `Tag`、`Bookmark`、`Backlink` | |
