@@ -5,6 +5,7 @@ use iced::{Point, Size, Task, window};
 use voile_core::session::{
     CursorPlace, Session, SessionStore, TabState, ViewPlace, WindowState, WindowTracker,
 };
+use voile_core::watch::same_path;
 
 use super::screen;
 use super::tab::{Tab, TabId};
@@ -120,7 +121,7 @@ impl Browser {
         let mut existing = None;
         for path in paths {
             let path = absolute_path(path);
-            match self.tabs.iter().find(|tab| tab.path() == path) {
+            match self.tabs.iter().find(|tab| same_path(tab.path(), &path)) {
                 Some(tab) => {
                     existing.get_or_insert(tab.id);
                 }

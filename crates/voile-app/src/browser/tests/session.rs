@@ -256,8 +256,16 @@ fn command_line_files_are_added_or_activated_after_restoring() {
     close(again);
 
     let more = setup.open(std::slice::from_ref(&c));
-    assert_eq!(more.tab_paths(), [a, b, c.clone()]);
+    assert_eq!(more.tab_paths(), [a.clone(), b.clone(), c.clone()]);
     assert_eq!(more.active_path(), c);
+    close(more);
+
+    if cfg!(windows) {
+        let upper = PathBuf::from(a.to_string_lossy().to_uppercase());
+        let same = setup.open(std::slice::from_ref(&upper));
+        assert_eq!(same.tab_paths(), [a.clone(), b, c]);
+        assert_eq!(same.active_path(), a);
+    }
 }
 
 fn close(mut harness: Harness) {
