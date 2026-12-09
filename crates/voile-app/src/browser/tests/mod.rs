@@ -2,6 +2,7 @@ mod drafts;
 mod editing;
 mod harness;
 mod input;
+mod instance;
 mod navigation;
 mod perf;
 mod saving;

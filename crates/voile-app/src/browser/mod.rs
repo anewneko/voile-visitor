@@ -1,5 +1,6 @@
 mod icon;
 mod input;
+mod instance;
 mod middle_click;
 mod navigation;
 mod saving;
@@ -33,13 +34,23 @@ const APP_NAME: &str = "ヴワルビジター";
 const DRAFT_DELAY: Duration = Duration::from_secs(1);
 
 pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
+    let lock = match instance::launch(&paths) {
+        instance::Launch::Window(lock) => lock,
+        instance::Launch::HandedOver => return Ok(()),
+    };
+    let requests = lock.as_ref().map(|lock| lock.requests().to_path_buf());
     let resume = Resume::load(SessionStore::in_config_dir());
     let window = window::Settings {
         icon: icon::window_icon(),
         ..resume.window_settings()
     };
-    iced::application(
-        move || Browser::boot(&paths, DraftStore::in_config_dir(), resume.clone()),
+    let result = iced::application(
+        move || {
+            let (mut browser, task) =
+                Browser::boot(&paths, DraftStore::in_config_dir(), resume.clone());
+            browser.requests.clone_from(&requests);
+            (browser, task)
+        },
         Browser::update,
         Browser::view,
     )
@@ -48,7 +59,9 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
     .subscription(Browser::subscription)
     .default_font(DEFAULT_FONT)
     .window(window)
-    .run()
+    .run();
+    drop(lock);
+    result
 }
 
 pub(crate) struct Browser {
@@ -68,6 +81,7 @@ pub(crate) struct Browser {
     waiting_drafts: Vec<PathBuf>,
     exit_blocked: bool,
     session: SessionState,
+    requests: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -103,6 +117,7 @@ pub(crate) enum Message {
     CloseRequested,
     Session(SessionMessage),
     Watch(watching::Event),
+    HandedOver(Vec<PathBuf>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -137,6 +152,7 @@ impl Browser {
             modifiers: keyboard::Modifiers::default(),
             middle_click: false,
             dragging: None,
+            requests: None,
         };
         browser.refresh_waiting_drafts();
         let task = browser.start(paths, resume);
@@ -165,6 +181,7 @@ impl Browser {
             activity,
             window::close_requests().map(|_| Message::CloseRequested),
             self.watch_subscription(),
+            self.handoff_subscription(),
         ])
     }
 
