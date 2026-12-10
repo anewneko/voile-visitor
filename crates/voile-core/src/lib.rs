@@ -6,6 +6,7 @@
 pub mod document;
 pub mod draft;
 pub mod instance;
+pub mod library;
 pub mod link;
 pub mod session;
 pub mod watch;
