@@ -108,6 +108,7 @@ impl Browser {
             Message::Session(message) => self.session(message),
             Message::Watch(event) => self.watching(event),
             Message::HandedOver(paths) => self.handed_over(&paths),
+            Message::Library(message) => self.library(message),
             Message::StatusExpired(serial) => {
                 self.expire_status(serial);
                 Task::none()

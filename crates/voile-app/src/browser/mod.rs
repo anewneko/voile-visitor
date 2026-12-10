@@ -2,6 +2,7 @@ mod icon;
 mod input;
 mod instance;
 mod label;
+mod library;
 mod lock;
 mod middle_click;
 mod navigation;
@@ -52,6 +53,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
             let (mut browser, task) =
                 Browser::boot(&paths, DraftStore::in_config_dir(), resume.clone());
             browser.requests.clone_from(&requests);
+            browser.libraries = library::Libraries::load();
             (browser, task)
         },
         Browser::update,
@@ -86,6 +88,7 @@ pub(crate) struct Browser {
     exit_blocked: bool,
     session: SessionState,
     requests: Option<PathBuf>,
+    libraries: library::Libraries,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -122,6 +125,7 @@ pub(crate) enum Message {
     Session(SessionMessage),
     Watch(watching::Event),
     HandedOver(Vec<PathBuf>),
+    Library(library::LibraryMessage),
     StatusExpired(u64),
     ToggleLock,
 }
@@ -160,6 +164,7 @@ impl Browser {
             middle_click: false,
             dragging: None,
             requests: None,
+            libraries: library::Libraries::default(),
         };
         browser.refresh_waiting_drafts();
         let task = browser.start(paths, resume);
@@ -189,6 +194,7 @@ impl Browser {
             window::close_requests().map(|_| Message::CloseRequested),
             self.watch_subscription(),
             self.handoff_subscription(),
+            self.library_subscription(),
         ])
     }
 

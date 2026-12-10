@@ -10,7 +10,7 @@ const UNLOCKED: &str = "已解除鎖定，點區塊即可編輯";
 
 impl Browser {
     pub(super) fn toggle_lock(&mut self) -> Task<Message> {
-        let Some(tab) = self.active_tab_mut() else {
+        let Some(tab) = self.active_tab_mut().filter(|tab| !tab.is_library()) else {
             return Task::none();
         };
         tab.locked = !tab.locked;
@@ -54,7 +54,7 @@ impl Browser {
             ("鎖定編輯", "鎖定這個分頁，點區塊不會進入編輯（Ctrl+E）")
         };
         let toggle = button(text(label).size(BAR_TEXT_SIZE))
-            .on_press_maybe(self.active.map(|_| Message::ToggleLock))
+            .on_press_maybe(self.active_document().map(|_| Message::ToggleLock))
             .padding([5, 10])
             .style(if locked {
                 button::primary

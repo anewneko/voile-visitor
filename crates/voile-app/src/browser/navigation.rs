@@ -20,12 +20,12 @@ impl Browser {
         if input.is_empty() {
             return Task::none();
         }
-        let base = match self.active_tab() {
+        let base = match self.active_document() {
             Some(tab) => tab.base_dir(),
             None => std::env::current_dir().unwrap_or_default(),
         };
         let target = LinkTarget::resolve(&input, &base);
-        let new_tab = self.active.is_none();
+        let new_tab = self.active_document().is_none();
         self.go_to(target, new_tab, false)
     }
 
@@ -36,7 +36,7 @@ impl Browser {
                 self.status = Some(format!("不支援這種連結，未開啟：{url}"));
                 return Task::none();
             }
-            LinkTarget::SameDocument { anchor } => match self.active_tab() {
+            LinkTarget::SameDocument { anchor } => match self.active_document() {
                 Some(tab) => HistoryEntry {
                     anchor,
                     position: None,
@@ -50,7 +50,7 @@ impl Browser {
         if !new_tab {
             return self.leave_then(Go::Push(entry));
         }
-        if self.active.is_none() {
+        if self.active_document().is_none() {
             return self.open_tab(entry, true);
         }
         self.status = Some(format!("已在新分頁開啟：{}", entry.path.display()));
@@ -58,7 +58,7 @@ impl Browser {
     }
 
     pub(super) fn step(&mut self, go: Go) -> Task<Message> {
-        let Some(tab) = self.active_tab() else {
+        let Some(tab) = self.active_document() else {
             return Task::none();
         };
         let possible = match go {

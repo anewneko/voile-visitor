@@ -1,0 +1,84 @@
+use yaml_rust2::{Yaml, YamlLoader};
+
+use crate::document::{BlockKind, Document};
+
+const YAML_FENCE: &str = "---";
+
+/// 從文件內容取出、要放進索引的資訊。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Metadata {
+    /// frontmatter 的 `title`，沒有時是第一個一級標題的文字；都沒有時為 `None`。
+    pub title: Option<String>,
+    /// frontmatter 的 `tags`，依原本順序、去掉開頭的 `#` 與重複。
+    pub tags: Vec<String>,
+}
+
+impl Metadata {
+    /// 解析 Markdown 原始文字。frontmatter 不是有效的 YAML 時當成沒有 frontmatter，不回傳錯誤。
+    ///
+    /// `tags` 可以寫成行內清單（`[a, b]`）、區塊清單（`- a`），或以逗號分隔的字串。
+    pub fn parse(source: &str) -> Self {
+        let document = Document::new(source);
+        let mut frontmatter = None;
+        let mut heading = None;
+        for block in document.blocks() {
+            match block.kind() {
+                BlockKind::Frontmatter => {
+                    frontmatter = Some(&source[block.range().to_range()]);
+                }
+                BlockKind::Heading { level: 1 } => {
+                    heading = block.heading_text().map(str::trim).map(str::to_owned);
+                    break;
+                }
+                _ => {}
+            }
+        }
+        let yaml = frontmatter.and_then(parse_yaml).unwrap_or(Yaml::Null);
+        let title = scalar(&yaml["title"])
+            .filter(|title| !title.is_empty())
+            .or(heading.filter(|heading| !heading.is_empty()));
+        Self {
+            title,
+            tags: tags(&yaml["tags"]),
+        }
+    }
+}
+
+fn parse_yaml(block: &str) -> Option<Yaml> {
+    let mut lines = block.lines();
+    if lines.next()?.trim_end() != YAML_FENCE {
+        return None;
+    }
+    let body: Vec<&str> = lines.collect();
+    let body = match body.split_last() {
+        Some((_, rest)) => rest.join("\n"),
+        None => String::new(),
+    };
+    YamlLoader::load_from_str(&body).ok()?.into_iter().next()
+}
+
+fn scalar(value: &Yaml) -> Option<String> {
+    let text = match value {
+        Yaml::String(text) | Yaml::Real(text) => text.trim().to_owned(),
+        Yaml::Integer(number) => number.to_string(),
+        Yaml::Boolean(flag) => flag.to_string(),
+        _ => return None,
+    };
+    Some(text)
+}
+
+fn tags(value: &Yaml) -> Vec<String> {
+    let raw: Vec<String> = match value {
+        Yaml::Array(items) => items.iter().filter_map(scalar).collect(),
+        Yaml::String(text) => text.split(',').map(str::to_owned).collect(),
+        other => scalar(other).into_iter().collect(),
+    };
+    let mut result: Vec<String> = Vec::new();
+    for tag in raw {
+        let tag = tag.trim().trim_start_matches('#').trim().to_owned();
+        if !tag.is_empty() && !result.contains(&tag) {
+            result.push(tag);
+        }
+    }
+    result
+}

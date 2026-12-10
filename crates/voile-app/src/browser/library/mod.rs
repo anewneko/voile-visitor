@@ -1,0 +1,219 @@
+mod tab;
+mod view;
+mod worker;
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use iced::{Subscription, Task};
+use voile_core::library::{LibraryEntry, LibraryId, Registry};
+
+use super::timer::after;
+use super::{Browser, Message};
+pub(crate) use worker::{Job, Status, watch_library};
+
+const DISCARD_DELAY: Duration = Duration::from_secs(1);
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum LibraryMessage {
+    Open,
+    Add,
+    Chosen(Option<PathBuf>),
+    Rescan(LibraryId),
+    Remove(LibraryId),
+    Discard(LibraryEntry),
+    Worker(LibraryId, Status),
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Libraries {
+    registry: Option<Registry>,
+    problem: Option<String>,
+    status: HashMap<LibraryId, Status>,
+    counts: HashMap<LibraryId, usize>,
+    jobs: HashMap<LibraryId, (u64, bool)>,
+    next_generation: u64,
+}
+
+impl Libraries {
+    pub(crate) fn load() -> Self {
+        match Registry::in_config_dir() {
+            Ok(registry) => Self::new(registry),
+            Err(error) => Self {
+                problem: Some(format!("書庫清單無法讀取：{error}")),
+                ..Self::default()
+            },
+        }
+    }
+
+    pub(crate) fn new(registry: Registry) -> Self {
+        Self {
+            registry: Some(registry),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn entries(&self) -> &[LibraryEntry] {
+        self.registry.as_ref().map_or(&[], Registry::entries)
+    }
+
+    pub(crate) fn status(&self, id: &LibraryId) -> &Status {
+        self.status.get(id).unwrap_or(&Status::Opening)
+    }
+
+    pub(crate) fn problem(&self) -> Option<&str> {
+        self.problem.as_deref()
+    }
+
+    pub(crate) fn count(&self, id: &LibraryId) -> Option<usize> {
+        self.counts.get(id).copied()
+    }
+
+    pub(crate) fn can_add(&self) -> bool {
+        self.registry.is_some()
+    }
+
+    pub(crate) fn jobs(&self) -> Vec<Job> {
+        let Some(registry) = &self.registry else {
+            return Vec::new();
+        };
+        registry
+            .entries()
+            .iter()
+            .map(|entry| {
+                let (generation, rebuild) =
+                    self.jobs.get(entry.id()).copied().unwrap_or((0, false));
+                Job {
+                    entry: entry.clone(),
+                    index_file: registry.index_file(entry),
+                    generation,
+                    rebuild,
+                }
+            })
+            .collect()
+    }
+}
+
+impl Browser {
+    pub(super) fn library_subscription(&self) -> Subscription<Message> {
+        Subscription::batch(
+            self.libraries
+                .jobs()
+                .into_iter()
+                .map(|job| Subscription::run_with(job, watch_library)),
+        )
+        .map(|(id, status)| Message::Library(LibraryMessage::Worker(id, status)))
+    }
+
+    pub(super) fn library(&mut self, message: LibraryMessage) -> Task<Message> {
+        match message {
+            LibraryMessage::Open => self.open_library_tab(),
+            LibraryMessage::Add => pick_folder(),
+            LibraryMessage::Chosen(Some(root)) => {
+                self.add_library(&root);
+                Task::none()
+            }
+            LibraryMessage::Chosen(None) => Task::none(),
+            LibraryMessage::Rescan(id) => {
+                let libraries = &mut self.libraries;
+                libraries.next_generation += 1;
+                libraries
+                    .jobs
+                    .insert(id.clone(), (libraries.next_generation, true));
+                libraries.status.insert(id, Status::Opening);
+                Task::none()
+            }
+            LibraryMessage::Remove(id) => self.remove_library(&id),
+            LibraryMessage::Discard(entry) => {
+                if let Some(registry) = &self.libraries.registry
+                    && registry.get(entry.id()).is_none()
+                {
+                    let _ = registry.discard_index(&entry);
+                }
+                Task::none()
+            }
+            LibraryMessage::Worker(id, status) => {
+                self.library_status(id, status);
+                Task::none()
+            }
+        }
+    }
+
+    fn add_library(&mut self, root: &std::path::Path) {
+        let libraries = &mut self.libraries;
+        let Some(registry) = &mut libraries.registry else {
+            return;
+        };
+        match registry.add(root) {
+            Ok(entry) => {
+                libraries.problem = None;
+                self.status = Some(format!("已加入書庫「{}」，開始掃描", entry.name()));
+            }
+            Err(error) => {
+                let message = format!("無法加入書庫：{error}");
+                libraries.problem = Some(message.clone());
+                self.status = Some(message);
+            }
+        }
+    }
+
+    fn remove_library(&mut self, id: &LibraryId) -> Task<Message> {
+        let libraries = &mut self.libraries;
+        let Some(registry) = &mut libraries.registry else {
+            return Task::none();
+        };
+        match registry.remove(id) {
+            Ok(Some(entry)) => {
+                libraries.status.remove(id);
+                libraries.counts.remove(id);
+                libraries.jobs.remove(id);
+                self.status = Some(format!(
+                    "已移除書庫「{}」（資料夾內的檔案不受影響）",
+                    entry.name()
+                ));
+                after(
+                    DISCARD_DELAY,
+                    Message::Library(LibraryMessage::Discard(entry)),
+                )
+            }
+            Ok(None) => Task::none(),
+            Err(error) => {
+                self.status = Some(format!("無法移除書庫：{error}"));
+                Task::none()
+            }
+        }
+    }
+
+    fn library_status(&mut self, id: LibraryId, status: Status) {
+        let Some(entry) = self.libraries.registry.as_ref().and_then(|r| r.get(&id)) else {
+            return;
+        };
+        if let Status::Ready { count, .. } | Status::Unavailable { count, .. } = &status {
+            self.libraries.counts.insert(id.clone(), *count);
+        }
+        match &status {
+            Status::Ready { rebuilt: true, .. } => {
+                self.status = Some(format!("書庫「{}」的索引已損毀，已重新建立", entry.name()));
+            }
+            Status::Failed(reason) => {
+                self.status = Some(format!("書庫「{}」無法建立索引：{reason}", entry.name()));
+            }
+            _ => {}
+        }
+        self.libraries.status.insert(id, status);
+    }
+}
+
+fn pick_folder() -> Task<Message> {
+    let dialog = rfd::AsyncFileDialog::new().set_title("選擇要加入書庫的資料夾");
+    Task::perform(
+        async move {
+            dialog
+                .pick_folder()
+                .await
+                .map(|folder| folder.path().to_path_buf())
+        },
+        |root| Message::Library(LibraryMessage::Chosen(root)),
+    )
+}

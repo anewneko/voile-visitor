@@ -33,6 +33,19 @@ pub struct Session {
     /// 是否使用深色主題；舊檔沒有這個欄位時為淺色。
     #[serde(default)]
     pub dark: bool,
+    /// 書庫分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<LibraryTabState>,
+}
+
+/// 書庫分頁的位置。書庫分頁不是文件，所以不放在 [`Session::tabs`] 裡。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LibraryTabState {
+    /// 在分頁列中的位置，把書庫分頁本身算進去（0 是最左邊）；超過分頁數時放在最後。
+    pub position: usize,
+    /// 是否為目前分頁；是的話 [`Session::active`] 為 `None`。不是時不寫出。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub active: bool,
 }
 
 /// 一個分頁的狀態。

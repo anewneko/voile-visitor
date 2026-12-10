@@ -3,6 +3,8 @@ mod editing;
 mod harness;
 mod input;
 mod instance;
+mod library;
+mod library_tab;
 mod lock;
 mod navigation;
 mod opening;
