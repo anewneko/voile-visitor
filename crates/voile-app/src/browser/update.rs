@@ -7,12 +7,21 @@ use crate::render;
 
 impl Browser {
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
+        let before = self.status.clone();
+        let task = self.route(message);
+        Task::batch([task, self.track_status(before.as_deref())])
+    }
+
+    fn route(&mut self, message: Message) -> Task<Message> {
         if let Message::Session(message) = message {
             return self.session(message);
         }
         if !matches!(
             message,
-            Message::ModifiersChanged(_) | Message::MiddleClick(_) | Message::TabHovered(_)
+            Message::ModifiersChanged(_)
+                | Message::MiddleClick(_)
+                | Message::TabHovered(_)
+                | Message::StatusExpired(_)
         ) {
             self.session.unpin();
         }
@@ -100,10 +109,18 @@ impl Browser {
             Message::Watch(event) => self.watching(event),
             Message::HandedOver(paths) => self.handed_over(&paths),
             Message::Library(message) => self.library(message),
+            Message::StatusExpired(serial) => {
+                self.expire_status(serial);
+                Task::none()
+            }
+            Message::ToggleLock => self.toggle_lock(),
         }
     }
 
     fn edit(&mut self, message: editor::Message) -> Task<Message> {
+        if self.refuses_edit(&message) {
+            return Task::none();
+        }
         let Some(loaded) = self
             .active_tab_mut()
             .and_then(|tab| tab.content.loaded_mut())

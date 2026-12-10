@@ -1,12 +1,15 @@
 mod icon;
 mod input;
 mod instance;
+mod label;
 mod library;
+mod lock;
 mod middle_click;
 mod navigation;
 mod saving;
 mod screen;
 mod session;
+mod status;
 mod tab;
 mod tabs;
 mod timer;
@@ -73,6 +76,7 @@ pub(crate) struct Browser {
     next_serial: u64,
     address: String,
     status: Option<String>,
+    status_timer: status::StatusTimer,
     dark: bool,
     modifiers: keyboard::Modifiers,
     middle_click: bool,
@@ -122,6 +126,8 @@ pub(crate) enum Message {
     Watch(watching::Event),
     HandedOver(Vec<PathBuf>),
     Library(library::LibraryMessage),
+    StatusExpired(u64),
+    ToggleLock,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -152,6 +158,7 @@ impl Browser {
             next_serial: 0,
             address: String::new(),
             status: None,
+            status_timer: status::StatusTimer::default(),
             dark: false,
             modifiers: keyboard::Modifiers::default(),
             middle_click: false,
@@ -166,7 +173,7 @@ impl Browser {
 
     pub(crate) fn title(&self) -> String {
         match self.active_tab() {
-            Some(tab) => format!("{} — {APP_NAME}", marked_title(tab)),
+            Some(tab) => format!("{} — {APP_NAME}", self.marked_label(tab)),
             None => APP_NAME.to_owned(),
         }
     }
@@ -217,13 +224,5 @@ impl Browser {
     fn new_serial(&mut self) -> u64 {
         self.next_serial += 1;
         self.next_serial
-    }
-}
-
-fn marked_title(tab: &Tab) -> String {
-    if tab.is_modified() {
-        format!("● {}", tab.title())
-    } else {
-        tab.title()
     }
 }

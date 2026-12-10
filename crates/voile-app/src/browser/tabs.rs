@@ -125,8 +125,9 @@ impl Browser {
 
     pub(super) fn open_dialog(&self) -> Task<Message> {
         let mut dialog = rfd::AsyncFileDialog::new()
-            .set_title("開啟 Markdown 檔案")
+            .set_title("開啟檔案（一律以 Markdown 顯示）")
             .add_filter("Markdown", &MARKDOWN_EXTENSIONS)
+            .add_filter("文字檔", &["txt"])
             .add_filter("所有檔案", &["*"]);
         if let Some(tab) = self.active_tab() {
             dialog = dialog.set_directory(tab.base_dir());
