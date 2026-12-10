@@ -37,6 +37,9 @@ pub(crate) enum Message {
         editor: Rectangle,
     },
     Action(Action),
+    DeleteWord {
+        backward: bool,
+    },
     Close,
     Undo,
     Redo,
@@ -151,6 +154,7 @@ impl State {
                 Step::default()
             }
             Message::Action(action) => self.act(document, action),
+            Message::DeleteWord { backward } => self.delete_word(document, backward),
             Message::Close => {
                 self.session = None;
                 self.history.seal();

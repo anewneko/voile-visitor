@@ -124,10 +124,20 @@ fn editor(session: &Session) -> Element<'_, Message> {
         .into()
 }
 
-fn bindings(key: KeyPress) -> Option<Binding<Message>> {
+pub(super) fn bindings(key: KeyPress) -> Option<Binding<Message>> {
     let focused = matches!(key.status, Status::Focused { .. });
     if focused && key.key == Key::Named(Named::Escape) {
         return Some(Binding::Custom(Message::Close));
+    }
+    let word = focused && key.modifiers.command() && !key.modifiers.alt();
+    match key.key {
+        Key::Named(Named::Backspace) if word => {
+            return Some(Binding::Custom(Message::DeleteWord { backward: true }));
+        }
+        Key::Named(Named::Delete) if word => {
+            return Some(Binding::Custom(Message::DeleteWord { backward: false }));
+        }
+        _ => {}
     }
     Binding::from_key_press(key)
 }

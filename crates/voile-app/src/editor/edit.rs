@@ -26,6 +26,28 @@ impl State {
         }
     }
 
+    pub(super) fn delete_word(&mut self, document: &mut Document, backward: bool) -> Step {
+        let Some(session) = &mut self.session else {
+            return Step::default();
+        };
+        let (edit, motion) = if backward {
+            (Edit::Backspace, Motion::WordLeft)
+        } else {
+            (Edit::Delete, Motion::WordRight)
+        };
+        let cursor = session.content.cursor();
+        let lines = position::lines(&session.content);
+        let edge = if backward {
+            origin()
+        } else {
+            position::end_of(&lines)
+        };
+        if cursor.selection.is_none() && cursor.position != edge {
+            session.content.perform(Action::Select(motion));
+        }
+        self.edit(document, edit)
+    }
+
     fn edit(&mut self, document: &mut Document, edit: Edit) -> Step {
         let Some(session) = &mut self.session else {
             return Step::default();

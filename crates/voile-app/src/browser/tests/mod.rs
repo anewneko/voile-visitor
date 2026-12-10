@@ -8,6 +8,7 @@ mod opening;
 mod perf;
 mod saving;
 mod session;
+mod status;
 mod tabs;
 mod ui;
 mod watching;

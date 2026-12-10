@@ -105,6 +105,7 @@ impl Harness {
         let (mut browser, task) = Browser::boot(paths, Some(store), resume);
         browser.draft_delay = Duration::ZERO;
         browser.session.delay = Duration::ZERO;
+        browser.status_timer.delay = None;
         let renderer = block_on(iced::Renderer::new(DEFAULT_FONT, Pixels(16.0), None))
             .expect("可建立無視窗渲染器");
         let mut harness = Self {

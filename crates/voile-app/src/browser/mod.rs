@@ -7,6 +7,7 @@ mod navigation;
 mod saving;
 mod screen;
 mod session;
+mod status;
 mod tab;
 mod tabs;
 mod timer;
@@ -72,6 +73,7 @@ pub(crate) struct Browser {
     next_serial: u64,
     address: String,
     status: Option<String>,
+    status_timer: status::StatusTimer,
     dark: bool,
     modifiers: keyboard::Modifiers,
     middle_click: bool,
@@ -119,6 +121,7 @@ pub(crate) enum Message {
     Session(SessionMessage),
     Watch(watching::Event),
     HandedOver(Vec<PathBuf>),
+    StatusExpired(u64),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -149,6 +152,7 @@ impl Browser {
             next_serial: 0,
             address: String::new(),
             status: None,
+            status_timer: status::StatusTimer::default(),
             dark: false,
             modifiers: keyboard::Modifiers::default(),
             middle_click: false,
