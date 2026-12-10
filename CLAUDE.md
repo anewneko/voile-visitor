@@ -85,6 +85,10 @@ cargo xtask style
 | 視窗狀態 | `WindowState`、`WindowTracker` | |
 | 檔案監看、外部修改的判斷結果 | `Watcher`、`Reaction` | 模組 `watch/` |
 | 單一執行個體的鎖 | `InstanceLock` | 模組 `instance/`；之後啟動的執行個體用 `hand_over` 把檔案交給它 |
+| 經由連結到達的頁 | `HistoryEntry::linked`、`is_openable` | 只有連結到達的頁才檢查副檔名 |
+| 分頁鎖定編輯 | `locked`（`Tab`、`TabState` 的欄位）、`Message::ToggleLock` | app 模組 `browser/lock.rs` |
+| 狀態列訊息的自動清除 | `StatusTimer` | app 模組 `browser/status.rs` |
+| 整行縮排 | `editor::Message::Indent` | app 模組 `editor/indent.rs` |
 | 書庫 | `Library` | |
 | 標籤、書籤、反向連結 | `Tag`、`Bookmark`、`Backlink` | |
 
