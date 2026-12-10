@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use super::is_markdown_path;
+
 /// 頁面的捲動位置：以區塊為準，不記像素，文件內容或視窗大小改變後仍大致正確。
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ScrollPosition {
@@ -21,16 +23,34 @@ pub struct HistoryEntry {
     pub anchor: Option<String>,
     /// 離開這一頁時的捲動位置；回到這一頁時優先於錨點。
     pub position: Option<ScrollPosition>,
+    /// 是否經由文件內的連結到達。舊的瀏覽狀態沒有這個欄位時視為使用者自己開的。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub linked: bool,
 }
 
 impl HistoryEntry {
-    /// 新的一頁，尚無捲動位置。
+    /// 使用者自己開的一頁（命令列、開啟對話框、拖放、網址列等），尚無捲動位置。
     pub fn new(path: PathBuf, anchor: Option<String>) -> Self {
         Self {
             path,
             anchor,
             position: None,
+            linked: false,
         }
+    }
+
+    /// 經由文件內的連結到達的一頁，尚無捲動位置。
+    pub fn linked(path: PathBuf, anchor: Option<String>) -> Self {
+        Self {
+            linked: true,
+            ..Self::new(path, anchor)
+        }
+    }
+
+    /// 這一頁能否當成 Markdown 開啟：使用者自己開的檔案一律可以，不看副檔名；
+    /// 經由連結到達的只開 Markdown 副檔名（見 [`is_markdown_path`]）。
+    pub fn is_openable(&self) -> bool {
+        !self.linked || is_markdown_path(&self.path)
     }
 }
 

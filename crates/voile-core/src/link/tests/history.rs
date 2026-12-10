@@ -88,7 +88,7 @@ fn scroll_position_is_kept_per_page() {
 #[test]
 fn history_round_trips_through_json() {
     let mut history = History::new(entry("筆記/a b.md"));
-    history.push(HistoryEntry::new(
+    history.push(HistoryEntry::linked(
         PathBuf::from("中文.md"),
         Some("安裝".to_owned()),
     ));
@@ -100,6 +100,38 @@ fn history_round_trips_through_json() {
     let json = serde_json::to_string(&history).expect("可序列化");
     let restored: History = serde_json::from_str(&json).expect("可還原");
     assert_eq!(restored, history);
+    assert!(restored.entries()[1].linked);
+}
+
+#[test]
+fn only_linked_pages_need_a_markdown_extension() {
+    for name in ["a.md", "b.MARKDOWN", "c.txt", "沒有副檔名", "d.png"] {
+        assert!(
+            HistoryEntry::new(PathBuf::from(name), None).is_openable(),
+            "{name}"
+        );
+    }
+    for name in ["a.md", "b.MARKDOWN"] {
+        assert!(
+            HistoryEntry::linked(PathBuf::from(name), None).is_openable(),
+            "{name}"
+        );
+    }
+    for name in ["c.txt", "沒有副檔名", "d.png"] {
+        assert!(
+            !HistoryEntry::linked(PathBuf::from(name), None).is_openable(),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn pages_saved_before_links_were_marked_count_as_opened_by_the_user() {
+    let old = r#"{"entries":[{"path":"a.txt","anchor":null,"position":null}],"current":0}"#;
+    let history: History = serde_json::from_str(old).expect("舊格式可讀");
+    assert!(!history.current().linked);
+    let json = serde_json::to_string(&history).expect("可序列化");
+    assert!(!json.contains("linked"), "{json}");
 }
 
 #[test]

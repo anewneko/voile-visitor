@@ -4,6 +4,7 @@ use voile_core::document::{Block, Document, SourceRange};
 use super::history::{Change, Kind};
 use super::position::{self, LineSpan};
 use super::session;
+use super::word;
 use super::{Session, State, Step};
 
 impl State {
@@ -19,11 +20,33 @@ impl State {
                 Step::default()
             }
             other => {
-                session.content.perform(other);
+                word::perform(&mut session.content, other);
                 self.history.seal();
                 Step::default()
             }
         }
+    }
+
+    pub(super) fn delete_word(&mut self, document: &mut Document, backward: bool) -> Step {
+        let Some(session) = &mut self.session else {
+            return Step::default();
+        };
+        let (edit, motion) = if backward {
+            (Edit::Backspace, Motion::WordLeft)
+        } else {
+            (Edit::Delete, Motion::WordRight)
+        };
+        let cursor = session.content.cursor();
+        let lines = position::lines(&session.content);
+        let edge = if backward {
+            origin()
+        } else {
+            position::end_of(&lines)
+        };
+        if cursor.selection.is_none() && cursor.position != edge {
+            word::perform(&mut session.content, Action::Select(motion));
+        }
+        self.edit(document, edit)
     }
 
     fn edit(&mut self, document: &mut Document, edit: Edit) -> Step {
@@ -97,7 +120,7 @@ impl State {
         step
     }
 
-    fn settle(
+    pub(super) fn settle(
         &mut self,
         document: &Document,
         range: SourceRange,
@@ -180,7 +203,7 @@ impl State {
         };
         self.history.seal();
         let before = session.content.cursor();
-        session.content.perform(Action::Move(motion));
+        word::perform(&mut session.content, Action::Move(motion));
         let stuck = before.selection.is_none() && session.content.cursor() == before;
         let crossing = matches!(
             motion,

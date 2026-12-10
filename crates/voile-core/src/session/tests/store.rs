@@ -54,6 +54,7 @@ fn sample() -> Session {
             },
         ),
         cursor: CursorPlace::capture(&document, 3),
+        locked: true,
     };
     let missing = TabState::new(History::new(HistoryEntry::new(
         PathBuf::from("/不存在.md"),
@@ -190,4 +191,27 @@ fn active_index_ignores_out_of_range_values() {
     assert_eq!(session.active_index(), Some(1));
     session.active = Some(2);
     assert_eq!(session.active_index(), None);
+}
+
+#[test]
+fn tabs_saved_before_locking_existed_open_unlocked() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
+    fs::write(
+        store.file(),
+        "{\"version\": 1, \"tabs\": [{\"history\": {\"entries\": [{\"path\": \"/a.md\"}], \"current\": 0}}]}",
+    )
+    .unwrap();
+    let session = store.load().unwrap().unwrap();
+    assert!(!session.tabs[0].locked);
+    store.save(&session).unwrap();
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert!(!text.contains("locked"), "{text}");
+    let mut locked = session;
+    locked.tabs[0].locked = true;
+    store.save(&locked).unwrap();
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert!(text.contains("\"locked\": true"), "{text}");
+    assert!(store.load().unwrap().unwrap().tabs[0].locked);
 }

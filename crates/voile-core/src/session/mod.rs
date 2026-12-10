@@ -46,6 +46,9 @@ pub struct TabState {
     /// 正在編輯時游標的位置；沒有在編輯時為 `None`。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<CursorPlace>,
+    /// 是否鎖定編輯；舊檔沒有這個欄位時為未鎖定，未鎖定時不寫出。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
 }
 
 impl TabState {
@@ -55,6 +58,7 @@ impl TabState {
             history,
             view: None,
             cursor: None,
+            locked: false,
         }
     }
 }
