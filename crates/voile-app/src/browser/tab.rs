@@ -18,6 +18,7 @@ pub(crate) struct Tab {
     pub(crate) history: History,
     pub(crate) content: Content,
     pub(crate) serial: u64,
+    pub(crate) locked: bool,
 }
 
 pub(crate) enum Content {
@@ -117,6 +118,7 @@ impl Tab {
             history,
             content,
             serial,
+            locked: false,
         }
     }
 

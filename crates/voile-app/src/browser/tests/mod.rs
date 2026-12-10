@@ -3,6 +3,7 @@ mod editing;
 mod harness;
 mod input;
 mod instance;
+mod lock;
 mod navigation;
 mod opening;
 mod perf;

@@ -112,10 +112,14 @@ impl Browser {
                 self.expire_status(serial);
                 Task::none()
             }
+            Message::ToggleLock => self.toggle_lock(),
         }
     }
 
     fn edit(&mut self, message: editor::Message) -> Task<Message> {
+        if self.refuses_edit(&message) {
+            return Task::none();
+        }
         let Some(loaded) = self
             .active_tab_mut()
             .and_then(|tab| tab.content.loaded_mut())

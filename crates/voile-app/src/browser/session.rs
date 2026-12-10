@@ -133,10 +133,12 @@ impl Browser {
         for (index, state) in previous.tabs.into_iter().enumerate() {
             let id = self.new_tab_id();
             let serial = self.new_serial();
-            self.tabs
-                .push(Tab::with_history(id, state.history, &theme, serial));
+            let mut tab = Tab::with_history(id, state.history, &theme, serial);
+            tab.locked = state.locked;
+            self.tabs.push(tab);
             self.recover(id);
-            let resumed = self.relocate(id, state.view.as_ref(), state.cursor.as_ref());
+            let cursor = state.cursor.as_ref().filter(|_| !state.locked);
+            let resumed = self.relocate(id, state.view.as_ref(), cursor);
             if active == Some(index) {
                 focus = resumed;
             }
@@ -327,6 +329,7 @@ fn tab_state(tab: &Tab) -> TabState {
             .and_then(|(loaded, position)| ViewPlace::capture(&loaded.document, position)),
         cursor: loaded
             .and_then(|loaded| CursorPlace::capture(&loaded.document, loaded.editor.cursor()?)),
+        locked: tab.locked,
     }
 }
 

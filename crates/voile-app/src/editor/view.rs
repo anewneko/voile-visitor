@@ -11,6 +11,7 @@ use super::{EDITOR_ID, Message, PADDING_X, PADDING_Y, Session, State};
 use crate::render::{self, DEFAULT_FONT, LINE_HEIGHT, MAX_WIDTH, Page, TEXT_SIZE};
 
 const EMPTY_HINT: &str = "空白文件，點這裡開始輸入";
+const LOCKED_HINT: &str = "空白文件。此分頁已鎖定編輯（Ctrl+E 解除）";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Placement {
@@ -49,6 +50,7 @@ pub(crate) fn view<'a, M: Clone + 'a>(
     state: &'a State,
     document: &'a Document,
     page: &'a Page,
+    locked: bool,
     on_page: impl Fn(render::Message) -> M + Clone + 'a,
     on_editor: impl Fn(Message) -> M + Clone + 'a,
 ) -> Element<'a, M> {
@@ -66,7 +68,7 @@ pub(crate) fn view<'a, M: Clone + 'a>(
     };
     let Some(session) = &state.session else {
         let body = if page.len() == 0 {
-            frame(empty_hint().map(on_editor))
+            frame(empty_hint(locked).map(on_editor))
         } else {
             page.view_with(on_page, move |_, id, rendered| clickable(id, rendered))
         };
@@ -103,8 +105,9 @@ fn frame<'a, M: 'a>(content: Element<'a, M>) -> Element<'a, M> {
         .into()
 }
 
-fn empty_hint<'a>() -> Element<'a, Message> {
-    let hint = container(text(EMPTY_HINT).size(TEXT_SIZE).style(faded))
+fn empty_hint<'a>(locked: bool) -> Element<'a, Message> {
+    let label = if locked { LOCKED_HINT } else { EMPTY_HINT };
+    let hint = container(text(label).size(TEXT_SIZE).style(faded))
         .padding([PADDING_Y, PADDING_X])
         .width(Fill);
     click(hint, |_, _| Message::OpenEmpty).into()

@@ -2,6 +2,7 @@ mod icon;
 mod input;
 mod instance;
 mod label;
+mod lock;
 mod middle_click;
 mod navigation;
 mod saving;
@@ -122,6 +123,7 @@ pub(crate) enum Message {
     Watch(watching::Event),
     HandedOver(Vec<PathBuf>),
     StatusExpired(u64),
+    ToggleLock,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -12,7 +12,7 @@ use super::{APP_NAME, Browser, Message};
 use crate::{conflict, editor};
 
 const TAB_WIDTH: f32 = 200.0;
-const BAR_TEXT_SIZE: f32 = 14.0;
+pub(super) const BAR_TEXT_SIZE: f32 = 14.0;
 
 impl Browser {
     pub(crate) fn view(&self) -> Element<'_, Message> {
@@ -107,6 +107,7 @@ impl Browser {
                 self.active.is_some().then_some(Message::Reload)
             ),
             nav_button("存檔", "存檔（Ctrl+S）", can_save.then_some(Message::Save)),
+            self.lock_button(),
             address,
             nav_button("開啟檔案…", "開啟檔案（Ctrl+O）", Some(Message::OpenDialog)),
             nav_button(
@@ -134,6 +135,7 @@ impl Browser {
                     &loaded.editor,
                     &loaded.document,
                     &loaded.page,
+                    tab.locked,
                     Message::Page,
                     Message::Editor,
                 );
@@ -179,7 +181,7 @@ fn nav_button<'a>(label: &'a str, tip: &'a str, message: Option<Message>) -> Ele
     tooltip(button, hint(tip), tooltip::Position::Bottom).into()
 }
 
-fn hint<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
+pub(super) fn hint<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
     container(text(label).size(12))
         .padding([3, 6])
         .style(container::rounded_box)
