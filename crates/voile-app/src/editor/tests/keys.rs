@@ -106,3 +106,62 @@ fn at_the_block_edges_it_joins_like_backspace_and_delete() {
         assert_ne!(by_word.source(), source, "backward: {backward}");
     }
 }
+
+#[test]
+fn a_run_of_chinese_is_deleted_as_one_word() {
+    let mut fixture = Fixture::new("我說：今天很開心\n");
+    fixture.open("我說");
+    fixture.go(Motion::End);
+    assert!(delete_word(&mut fixture, true));
+    assert_eq!(fixture.source(), "我說：\n");
+    fixture.send(Message::Undo);
+    assert_eq!(fixture.source(), "我說：今天很開心\n");
+
+    let mut fixture = Fixture::new("今天很開心，明天見\n");
+    fixture.open("今天");
+    assert!(delete_word(&mut fixture, false));
+    assert_eq!(fixture.source(), "，明天見\n");
+}
+
+#[test]
+fn ctrl_arrows_jump_over_runs_of_chinese_and_single_english_words() {
+    let line = "abc 今天很開心，hello world";
+    let mut fixture = Fixture::new(&format!("{line}\n"));
+    fixture.open("abc");
+    let stops = |words: &[&str]| -> Vec<usize> {
+        words.iter().map(|word| line.find(word).unwrap()).collect()
+    };
+    let mut rightward = Vec::new();
+    for _ in 0..4 {
+        fixture.go(Motion::WordRight);
+        rightward.push(fixture.cursor().column);
+    }
+    let ends: Vec<usize> = ["abc", "今天很開心", "hello", "world"]
+        .iter()
+        .map(|word| line.find(word).unwrap() + word.len())
+        .collect();
+    assert_eq!(rightward, ends);
+    let mut leftward = Vec::new();
+    for _ in 0..4 {
+        fixture.go(Motion::WordLeft);
+        leftward.push(fixture.cursor().column);
+    }
+    assert_eq!(leftward, stops(&["world", "hello", "今天很開心", "abc"]));
+}
+
+#[test]
+fn shift_ctrl_arrows_select_a_run_of_chinese() {
+    let mut fixture = Fixture::new("今天很開心\n");
+    fixture.open("今天");
+    fixture.go(Motion::End);
+    fixture.act(Action::Select(Motion::WordLeft));
+    let cursor = fixture.state.editing().unwrap().1.cursor();
+    assert_eq!(cursor.position, at(0, 0));
+    assert_eq!(cursor.selection, Some(at(0, "今天很開心".len())));
+
+    fixture.go(Motion::Home);
+    fixture.act(Action::Select(Motion::End));
+    fixture.act(Action::Select(Motion::WordLeft));
+    let cursor = fixture.state.editing().unwrap().1.cursor();
+    assert_eq!((cursor.position, cursor.selection), (at(0, 0), None));
+}

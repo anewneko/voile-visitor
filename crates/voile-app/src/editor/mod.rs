@@ -4,6 +4,7 @@ mod history;
 mod position;
 mod session;
 mod view;
+mod word;
 
 #[cfg(test)]
 mod tests;

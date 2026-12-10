@@ -4,6 +4,7 @@ use voile_core::document::{Block, Document, SourceRange};
 use super::history::{Change, Kind};
 use super::position::{self, LineSpan};
 use super::session;
+use super::word;
 use super::{Session, State, Step};
 
 impl State {
@@ -19,7 +20,7 @@ impl State {
                 Step::default()
             }
             other => {
-                session.content.perform(other);
+                word::perform(&mut session.content, other);
                 self.history.seal();
                 Step::default()
             }
@@ -43,7 +44,7 @@ impl State {
             position::end_of(&lines)
         };
         if cursor.selection.is_none() && cursor.position != edge {
-            session.content.perform(Action::Select(motion));
+            word::perform(&mut session.content, Action::Select(motion));
         }
         self.edit(document, edit)
     }
@@ -202,7 +203,7 @@ impl State {
         };
         self.history.seal();
         let before = session.content.cursor();
-        session.content.perform(Action::Move(motion));
+        word::perform(&mut session.content, Action::Move(motion));
         let stuck = before.selection.is_none() && session.content.cursor() == before;
         let crossing = matches!(
             motion,
