@@ -89,7 +89,11 @@ cargo xtask style
 | 分頁鎖定編輯 | `locked`（`Tab`、`TabState` 的欄位）、`Message::ToggleLock` | app 模組 `browser/lock.rs` |
 | 狀態列訊息的自動清除 | `StatusTimer` | app 模組 `browser/status.rs` |
 | 整行縮排 | `editor::Message::Indent` | app 模組 `editor/indent.rs` |
-| 書庫 | `Library` | |
+| 書庫 | `Library`、`LibraryEntry`、`LibraryId`、`Registry` | core 模組 `library/`；`Registry` 是登錄清單 `libraries.json`，`LibraryId` 是根目錄路徑的 SHA-256 |
+| 索引中的文件 | `IndexedDocument` | |
+| 書庫範圍 | `Scope`（`All`、`One`） | 查詢全部或單一書庫 |
+| frontmatter 中繼資料 | `Metadata` | `title`、`tags` |
+| 書庫分頁 | `Content::Library`、`LibraryTabState`、`LibraryMessage` | app 模組 `browser/library/` |
 | 標籤、書籤、反向連結 | `Tag`、`Bookmark`、`Backlink` | |
 
 表中沒有的新概念，在工作日誌交接段提出，由協調者補進本表。
