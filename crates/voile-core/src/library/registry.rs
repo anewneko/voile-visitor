@@ -32,7 +32,7 @@ impl fmt::Display for LibraryId {
 }
 
 /// 一個登錄的書庫。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LibraryEntry {
     root: PathBuf,
     id: LibraryId,
