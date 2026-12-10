@@ -10,6 +10,9 @@ use crate::conflict::Prompt;
 use crate::editor;
 use crate::render::Page;
 
+const LIBRARY_TITLE: &str = "書庫";
+const LIBRARY_HINT: &str = "書庫：登錄的資料夾與索引狀態";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct TabId(pub(crate) u64);
 
@@ -25,6 +28,7 @@ pub(crate) enum Content {
     Page(Box<Loaded>),
     Missing { draft: bool },
     Failed(String),
+    Library,
 }
 
 pub(crate) struct Loaded {
@@ -86,14 +90,14 @@ impl Content {
     pub(crate) fn loaded(&self) -> Option<&Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing { .. } | Self::Failed(_) => None,
+            Self::Missing { .. } | Self::Failed(_) | Self::Library => None,
         }
     }
 
     pub(crate) fn loaded_mut(&mut self) -> Option<&mut Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing { .. } | Self::Failed(_) => None,
+            Self::Missing { .. } | Self::Failed(_) | Self::Library => None,
         }
     }
 }
@@ -122,6 +126,28 @@ impl Tab {
         }
     }
 
+    pub(crate) fn library(id: TabId, serial: u64) -> Self {
+        Self {
+            id,
+            history: History::new(HistoryEntry::new(PathBuf::new(), None)),
+            content: Content::Library,
+            serial,
+            locked: false,
+        }
+    }
+
+    pub(crate) fn is_library(&self) -> bool {
+        matches!(self.content, Content::Library)
+    }
+
+    pub(crate) fn location(&self) -> String {
+        if self.is_library() {
+            LIBRARY_HINT.to_owned()
+        } else {
+            self.path().display().to_string()
+        }
+    }
+
     pub(crate) fn path(&self) -> &Path {
         &self.history.current().path
     }
@@ -133,6 +159,9 @@ impl Tab {
     }
 
     pub(crate) fn title(&self) -> String {
+        if self.is_library() {
+            return LIBRARY_TITLE.to_owned();
+        }
         self.path().file_name().map_or_else(
             || self.path().display().to_string(),
             |name| name.to_string_lossy().into_owned(),
@@ -146,6 +175,9 @@ impl Tab {
     }
 
     pub(crate) fn reload(&mut self, theme: &Theme, serial: u64) {
+        if self.is_library() {
+            return;
+        }
         self.content = Content::load(self.history.current(), theme);
         self.serial = serial;
     }

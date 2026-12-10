@@ -6,6 +6,7 @@ use iced::widget::{
 use iced::{Center, Color, Element, Fill, Shrink, Theme, border};
 use voile_core::link::History;
 
+use super::library::LibraryMessage;
 use super::middle_click::middle_click;
 use super::tab::{Content, Tab};
 use super::{APP_NAME, Browser, Message};
@@ -72,12 +73,7 @@ impl Browser {
             .on_press(Message::TabPressed(tab.id))
             .on_middle_press(Message::CloseTab(tab.id))
             .on_enter(Message::TabHovered(tab.id));
-        tooltip(
-            area,
-            hint(tab.path().display().to_string()),
-            tooltip::Position::Bottom,
-        )
-        .into()
+        tooltip(area, hint(tab.location()), tooltip::Position::Bottom).into()
     }
 
     fn toolbar(&self) -> Element<'_, Message> {
@@ -104,12 +100,17 @@ impl Browser {
             nav_button(
                 "重新載入",
                 "重新載入（F5）",
-                self.active.is_some().then_some(Message::Reload)
+                self.active_document().map(|_| Message::Reload)
             ),
             nav_button("存檔", "存檔（Ctrl+S）", can_save.then_some(Message::Save)),
             self.lock_button(),
             address,
             nav_button("開啟檔案…", "開啟檔案（Ctrl+O）", Some(Message::OpenDialog)),
+            nav_button(
+                "書庫",
+                "管理書庫",
+                Some(Message::Library(LibraryMessage::Open))
+            ),
             nav_button(
                 if self.dark {
                     "淺色主題"
@@ -169,6 +170,7 @@ impl Browser {
                 tab,
             ),
             Content::Failed(reason) => problem("無法開啟這份文件", reason, tab),
+            Content::Library => self.library_page(),
         }
     }
 }
@@ -200,6 +202,7 @@ impl Browser {
         if !self.waiting_drafts.is_empty() {
             body = body.push(self.draft_list());
         }
+        body = body.push(self.library_summary());
         container(body).center(Fill).padding(24).into()
     }
 
@@ -258,7 +261,7 @@ fn problem<'a>(title: &'a str, detail: &'a str, tab: &'a Tab) -> Element<'a, Mes
     container(body).center(Fill).padding(24).into()
 }
 
-fn faded_text(theme: &Theme) -> text::Style {
+pub(super) fn faded_text(theme: &Theme) -> text::Style {
     let base = theme.extended_palette().background.base.text;
     text::Style {
         color: Some(Color { a: 0.65, ..base }),

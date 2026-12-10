@@ -1,3 +1,5 @@
+mod tab;
+mod view;
 mod worker;
 
 use std::collections::HashMap;
@@ -15,18 +17,10 @@ const DISCARD_DELAY: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum LibraryMessage {
-    #[expect(dead_code, reason = "書庫分頁（WP L 合併後才做）會用到")]
+    Open,
     Add,
     Chosen(Option<PathBuf>),
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "書庫分頁（WP L 合併後才做）會用到")
-    )]
     Rescan(LibraryId),
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "書庫分頁（WP L 合併後才做）會用到")
-    )]
     Remove(LibraryId),
     Discard(LibraryEntry),
     Worker(LibraryId, Status),
@@ -37,6 +31,7 @@ pub(crate) struct Libraries {
     registry: Option<Registry>,
     problem: Option<String>,
     status: HashMap<LibraryId, Status>,
+    counts: HashMap<LibraryId, usize>,
     jobs: HashMap<LibraryId, (u64, bool)>,
     next_generation: u64,
 }
@@ -59,28 +54,24 @@ impl Libraries {
         }
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "書庫分頁（WP L 合併後才做）會用到")
-    )]
     pub(crate) fn entries(&self) -> &[LibraryEntry] {
         self.registry.as_ref().map_or(&[], Registry::entries)
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "書庫分頁（WP L 合併後才做）會用到")
-    )]
     pub(crate) fn status(&self, id: &LibraryId) -> &Status {
         self.status.get(id).unwrap_or(&Status::Opening)
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "書庫分頁（WP L 合併後才做）會用到")
-    )]
     pub(crate) fn problem(&self) -> Option<&str> {
         self.problem.as_deref()
+    }
+
+    pub(crate) fn count(&self, id: &LibraryId) -> Option<usize> {
+        self.counts.get(id).copied()
+    }
+
+    pub(crate) fn can_add(&self) -> bool {
+        self.registry.is_some()
     }
 
     pub(crate) fn jobs(&self) -> Vec<Job> {
@@ -117,6 +108,7 @@ impl Browser {
 
     pub(super) fn library(&mut self, message: LibraryMessage) -> Task<Message> {
         match message {
+            LibraryMessage::Open => self.open_library_tab(),
             LibraryMessage::Add => pick_folder(),
             LibraryMessage::Chosen(Some(root)) => {
                 self.add_library(&root);
@@ -174,6 +166,7 @@ impl Browser {
         match registry.remove(id) {
             Ok(Some(entry)) => {
                 libraries.status.remove(id);
+                libraries.counts.remove(id);
                 libraries.jobs.remove(id);
                 self.status = Some(format!(
                     "已移除書庫「{}」（資料夾內的檔案不受影響）",
@@ -196,6 +189,9 @@ impl Browser {
         let Some(entry) = self.libraries.registry.as_ref().and_then(|r| r.get(&id)) else {
             return;
         };
+        if let Status::Ready { count, .. } | Status::Unavailable { count, .. } = &status {
+            self.libraries.counts.insert(id.clone(), *count);
+        }
         match &status {
             Status::Ready { rebuilt: true, .. } => {
                 self.status = Some(format!("書庫「{}」的索引已損毀，已重新建立", entry.name()));

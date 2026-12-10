@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::document::Document;
 use crate::link::{History, HistoryEntry, ScrollPosition};
 use crate::session::{
-    CursorPlace, Session, SessionError, SessionStore, TabState, ViewPlace, WindowState,
+    CursorPlace, LibraryTabState, Session, SessionError, SessionStore, TabState, ViewPlace,
+    WindowState,
 };
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
@@ -70,6 +71,10 @@ fn sample() -> Session {
         tabs: vec![reading, missing],
         active: Some(1),
         dark: true,
+        library: Some(LibraryTabState {
+            position: 1,
+            active: false,
+        }),
     }
 }
 
@@ -214,4 +219,29 @@ fn tabs_saved_before_locking_existed_open_unlocked() {
     let text = fs::read_to_string(store.file()).unwrap();
     assert!(text.contains("\"locked\": true"), "{text}");
     assert!(store.load().unwrap().unwrap().tabs[0].locked);
+}
+
+#[test]
+fn the_library_tab_is_optional_and_written_only_when_open() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
+    fs::write(store.file(), b"{\"version\": 1, \"tabs\": []}").unwrap();
+    let session = store.load().unwrap().unwrap();
+    assert_eq!(session.library, None);
+    store.save(&session).unwrap();
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert!(!text.contains("library"), "{text}");
+    let open = Session {
+        library: Some(LibraryTabState {
+            position: 0,
+            active: true,
+        }),
+        ..session
+    };
+    store.save(&open).unwrap();
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert!(text.contains("\"library\""), "{text}");
+    assert!(text.contains("\"active\": true"), "{text}");
+    assert_eq!(store.load().unwrap(), Some(open));
 }

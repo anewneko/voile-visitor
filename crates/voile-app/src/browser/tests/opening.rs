@@ -18,6 +18,7 @@ fn failure(harness: &Harness) -> String {
         Content::Failed(reason) => reason.clone(),
         Content::Page(_) => panic!("應顯示無法開啟，卻載入了文件"),
         Content::Missing { .. } => panic!("應顯示無法開啟，卻是找不到"),
+        Content::Library => panic!("應顯示無法開啟，卻是書庫分頁"),
     }
 }
 

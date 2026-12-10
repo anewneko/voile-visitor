@@ -145,6 +145,7 @@ impl Browser {
         }
         let shown = active.or((!self.tabs.is_empty()).then_some(0));
         self.active = shown.map(|index| self.tabs[index].id);
+        self.restore_library_tab(previous.library);
         focus
     }
 
@@ -310,11 +311,15 @@ impl Browser {
     }
 
     pub(super) fn snapshot(&self) -> Session {
+        let documents: Vec<&Tab> = self.tabs.iter().filter(|tab| !tab.is_library()).collect();
         Session {
             window: self.session.window.state(),
-            tabs: self.tabs.iter().map(tab_state).collect(),
-            active: self.active.and_then(|id| self.tab_index(id)),
+            tabs: documents.iter().map(|tab| tab_state(tab)).collect(),
+            active: self
+                .active
+                .and_then(|id| documents.iter().position(|tab| tab.id == id)),
             dark: self.dark,
+            library: self.library_tab_state(),
         }
     }
 }
