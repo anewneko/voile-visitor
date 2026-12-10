@@ -1,6 +1,7 @@
 mod click;
 mod edit;
 mod history;
+mod indent;
 mod position;
 mod session;
 mod view;
@@ -40,6 +41,9 @@ pub(crate) enum Message {
     Action(Action),
     DeleteWord {
         backward: bool,
+    },
+    Indent {
+        outdent: bool,
     },
     Close,
     Undo,
@@ -156,6 +160,7 @@ impl State {
             }
             Message::Action(action) => self.act(document, action),
             Message::DeleteWord { backward } => self.delete_word(document, backward),
+            Message::Indent { outdent } => self.indent(document, outdent),
             Message::Close => {
                 self.session = None;
                 self.history.seal();

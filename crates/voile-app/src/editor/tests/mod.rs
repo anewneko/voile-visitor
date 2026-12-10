@@ -1,4 +1,5 @@
 mod editing;
+mod indent;
 mod keys;
 mod undo;
 

@@ -120,7 +120,7 @@ impl State {
         step
     }
 
-    fn settle(
+    pub(super) fn settle(
         &mut self,
         document: &Document,
         range: SourceRange,

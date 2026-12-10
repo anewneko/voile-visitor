@@ -137,6 +137,11 @@ pub(super) fn bindings(key: KeyPress) -> Option<Binding<Message>> {
         Key::Named(Named::Delete) if word => {
             return Some(Binding::Custom(Message::DeleteWord { backward: false }));
         }
+        Key::Named(Named::Tab) if focused && !key.modifiers.command() && !key.modifiers.alt() => {
+            return Some(Binding::Custom(Message::Indent {
+                outdent: key.modifiers.shift(),
+            }));
+        }
         _ => {}
     }
     Binding::from_key_press(key)
