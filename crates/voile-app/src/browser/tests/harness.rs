@@ -240,7 +240,7 @@ impl Harness {
     }
 
     pub(super) fn is_missing(&self) -> bool {
-        matches!(self.active().content, Content::Missing)
+        matches!(self.active().content, Content::Missing { .. })
     }
 
     pub(super) fn status(&self) -> &str {

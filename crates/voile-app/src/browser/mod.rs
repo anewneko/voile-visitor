@@ -1,6 +1,7 @@
 mod icon;
 mod input;
 mod instance;
+mod label;
 mod middle_click;
 mod navigation;
 mod saving;
@@ -161,7 +162,7 @@ impl Browser {
 
     pub(crate) fn title(&self) -> String {
         match self.active_tab() {
-            Some(tab) => format!("{} — {APP_NAME}", marked_title(tab)),
+            Some(tab) => format!("{} — {APP_NAME}", self.marked_label(tab)),
             None => APP_NAME.to_owned(),
         }
     }
@@ -211,13 +212,5 @@ impl Browser {
     fn new_serial(&mut self) -> u64 {
         self.next_serial += 1;
         self.next_serial
-    }
-}
-
-fn marked_title(tab: &Tab) -> String {
-    if tab.is_modified() {
-        format!("● {}", tab.title())
-    } else {
-        tab.title()
     }
 }

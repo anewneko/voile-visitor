@@ -4,6 +4,7 @@ mod harness;
 mod input;
 mod instance;
 mod navigation;
+mod opening;
 mod perf;
 mod saving;
 mod session;

@@ -4,7 +4,7 @@ use std::time::Instant;
 use iced::Task;
 use voile_core::draft::{self, ContentHash, Draft, DraftError, Recovery, SaveError};
 
-use super::tab::{Loaded, TabId};
+use super::tab::{Content, Loaded, TabId};
 use super::timer::after;
 use super::{Browser, Message};
 use crate::conflict::{Choice, Prompt};
@@ -80,6 +80,15 @@ impl Browser {
         let Some(store) = self.drafts.clone() else {
             return;
         };
+        if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id)
+            && let Content::Missing { draft } = &mut tab.content
+        {
+            *draft = matches!(
+                store.load(tab.history.current().path.as_path()),
+                Ok(Some(_))
+            );
+            return;
+        }
         let Some((path, loaded)) = self.loaded_tab_mut(id) else {
             return;
         };

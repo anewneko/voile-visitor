@@ -12,7 +12,7 @@ impl Browser {
             return Task::none();
         };
         let target = LinkTarget::resolve(raw, &tab.base_dir());
-        self.go_to(target, new_tab)
+        self.go_to(target, new_tab, true)
     }
 
     pub(super) fn submit_address(&mut self) -> Task<Message> {
@@ -26,10 +26,10 @@ impl Browser {
         };
         let target = LinkTarget::resolve(&input, &base);
         let new_tab = self.active.is_none();
-        self.go_to(target, new_tab)
+        self.go_to(target, new_tab, false)
     }
 
-    fn go_to(&mut self, target: LinkTarget, new_tab: bool) -> Task<Message> {
+    fn go_to(&mut self, target: LinkTarget, new_tab: bool, linked: bool) -> Task<Message> {
         let entry = match target {
             LinkTarget::External(url) => return self.open_external(url),
             LinkTarget::Unsupported(url) => {
@@ -37,9 +37,14 @@ impl Browser {
                 return Task::none();
             }
             LinkTarget::SameDocument { anchor } => match self.active_tab() {
-                Some(tab) => HistoryEntry::new(tab.path().to_path_buf(), anchor),
+                Some(tab) => HistoryEntry {
+                    anchor,
+                    position: None,
+                    ..tab.history.current().clone()
+                },
                 None => return Task::none(),
             },
+            LinkTarget::File { path, anchor } if linked => HistoryEntry::linked(path, anchor),
             LinkTarget::File { path, anchor } => HistoryEntry::new(path, anchor),
         };
         if !new_tab {

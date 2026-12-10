@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use iced::{Task, Theme};
 use voile_core::document::{Document, DocumentError};
 use voile_core::draft::ContentHash;
-use voile_core::link::{History, HistoryEntry, find_anchor, is_markdown_path};
+use voile_core::link::{History, HistoryEntry, find_anchor};
 
 use crate::conflict::Prompt;
 use crate::editor;
@@ -22,7 +22,7 @@ pub(crate) struct Tab {
 
 pub(crate) enum Content {
     Page(Box<Loaded>),
-    Missing,
+    Missing { draft: bool },
     Failed(String),
 }
 
@@ -42,15 +42,20 @@ pub(crate) enum Restore<M> {
 }
 
 impl Content {
-    pub(crate) fn load(path: &Path, theme: &Theme) -> Self {
+    pub(crate) fn load(entry: &HistoryEntry, theme: &Theme) -> Self {
+        let path = entry.path.as_path();
         if path.is_dir() {
             return Self::Failed("這是資料夾，不是 Markdown 檔案".to_owned());
         }
         if !path.exists() {
-            return Self::Missing;
+            return Self::Missing { draft: false };
         }
-        if !is_markdown_path(path) {
-            return Self::Failed("不是 Markdown 檔案（副檔名須為 .md、.markdown 等）".to_owned());
+        if !entry.is_openable() {
+            return Self::Failed(
+                "連結指向的不是 Markdown 檔案（副檔名須為 .md、.markdown 等）。\
+                 要以 Markdown 顯示，請用「開啟檔案」或拖進視窗。"
+                    .to_owned(),
+            );
         }
         match Document::open(path) {
             Ok(document) => {
@@ -67,8 +72,12 @@ impl Content {
                 }))
             }
             Err(DocumentError::Read { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
-                Self::Missing
+                Self::Missing { draft: false }
             }
+            Err(DocumentError::InvalidUtf8 { .. }) => Self::Failed(
+                "內容不是 UTF-8 文字，可能是圖片、執行檔等二進位檔案，或使用其他編碼（例如 Big5）。"
+                    .to_owned(),
+            ),
             Err(error) => Self::Failed(error.to_string()),
         }
     }
@@ -76,14 +85,14 @@ impl Content {
     pub(crate) fn loaded(&self) -> Option<&Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing | Self::Failed(_) => None,
+            Self::Missing { .. } | Self::Failed(_) => None,
         }
     }
 
     pub(crate) fn loaded_mut(&mut self) -> Option<&mut Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing | Self::Failed(_) => None,
+            Self::Missing { .. } | Self::Failed(_) => None,
         }
     }
 }
@@ -102,7 +111,7 @@ impl Tab {
     }
 
     pub(crate) fn with_history(id: TabId, history: History, theme: &Theme, serial: u64) -> Self {
-        let content = Content::load(&history.current().path, theme);
+        let content = Content::load(history.current(), theme);
         Self {
             id,
             history,
@@ -135,7 +144,7 @@ impl Tab {
     }
 
     pub(crate) fn reload(&mut self, theme: &Theme, serial: u64) {
-        self.content = Content::load(&self.history.current().path.clone(), theme);
+        self.content = Content::load(self.history.current(), theme);
         self.serial = serial;
     }
 

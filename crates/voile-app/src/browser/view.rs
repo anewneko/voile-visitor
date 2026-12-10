@@ -8,7 +8,7 @@ use voile_core::link::History;
 
 use super::middle_click::middle_click;
 use super::tab::{Content, Tab};
-use super::{APP_NAME, Browser, Message, marked_title};
+use super::{APP_NAME, Browser, Message};
 use crate::{conflict, editor};
 
 const TAB_WIDTH: f32 = 200.0;
@@ -54,7 +54,9 @@ impl Browser {
 
     fn tab_view<'a>(&self, tab: &'a Tab) -> Element<'a, Message> {
         let active = self.active == Some(tab.id);
-        let label = text(marked_title(tab)).size(13).wrapping(Wrapping::None);
+        let label = text(self.marked_label(tab))
+            .size(13)
+            .wrapping(Wrapping::None);
         let close = button(text("×").size(14))
             .on_press(Message::CloseTab(tab.id))
             .padding([0, 4])
@@ -151,9 +153,17 @@ impl Browser {
                 }
                 layers.into()
             }
-            Content::Missing => problem(
+            Content::Missing { draft: false } => problem(
                 "找不到這份文件",
                 "檔案不存在，可能已被移動、改名或刪除。",
+                tab,
+            ),
+            Content::Missing { draft: true } => problem(
+                "找不到這份文件",
+                "檔案不存在，可能已被移動、改名或刪除。\n\n\
+                 這份文件有未存的草稿（上次沒存的編輯），沒有遺失。\
+                 檔案回到原路徑時會自動載入並還原草稿；\
+                 若檔案已刪除，可在原路徑建立同名的空白檔案，再選「使用我的草稿」。",
                 tab,
             ),
             Content::Failed(reason) => problem("無法開啟這份文件", reason, tab),
