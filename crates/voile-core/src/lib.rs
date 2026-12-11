@@ -8,5 +8,6 @@ pub mod draft;
 pub mod instance;
 pub mod library;
 pub mod link;
+pub mod search;
 pub mod session;
 pub mod watch;
