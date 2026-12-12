@@ -21,7 +21,7 @@ use std::path::PathBuf;
 
 use thiserror::Error;
 
-pub(crate) use fulltext::{Candidate, FulltextReader};
+pub(crate) use fulltext::{Candidate, FulltextReader, Shard};
 pub use metadata::Metadata;
 pub use open::Library;
 pub use paths::{is_indexed_name, is_skipped_dir};

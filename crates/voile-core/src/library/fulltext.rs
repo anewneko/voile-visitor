@@ -1,4 +1,4 @@
-use std::fmt::Write;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -11,11 +11,18 @@ use super::paths::join;
 use super::query::IndexedDocument;
 
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
+const MMAP_SIZE: i64 = 256 << 20;
 
 pub(crate) struct Candidate {
     pub(crate) id: i64,
     pub(crate) document: IndexedDocument,
     pub(crate) body: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Shard {
+    first: i64,
+    last: i64,
 }
 
 pub(crate) struct FulltextReader {
@@ -47,6 +54,10 @@ impl FulltextReader {
             .connection
             .busy_timeout(BUSY_TIMEOUT)
             .map_err(|error| reader.error(error))?;
+        reader
+            .connection
+            .pragma_update(None, "mmap_size", MMAP_SIZE)
+            .map_err(|error| reader.error(error))?;
         if reader.version()?.as_deref() != Some(SCHEMA_VERSION) {
             return Err(not_ready());
         }
@@ -73,60 +84,101 @@ impl FulltextReader {
             .map_err(|error| self.error(error))
     }
 
+    pub(crate) fn shards(&self, count: usize, minimum: usize) -> Result<Vec<Shard>, LibraryError> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT id FROM documents WHERE problem IS NULL ORDER BY id")
+            .map_err(|error| self.error(error))?;
+        let ids: Vec<i64> = statement
+            .query_map([], |row| row.get(0))
+            .map_err(|error| self.error(error))?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(|error| self.error(error))?;
+        let count = count.min(ids.len() / minimum.max(1)).max(1);
+        let size = ids.len().div_ceil(count).max(1);
+        Ok(ids
+            .chunks(size)
+            .filter_map(|chunk| {
+                Some(Shard {
+                    first: *chunk.first()?,
+                    last: *chunk.last()?,
+                })
+            })
+            .collect())
+    }
+
     pub(crate) fn candidates(
         &self,
         terms: &[String],
         tags: &[String],
+        shard: Shard,
     ) -> Result<Vec<Candidate>, LibraryError> {
         if terms.is_empty() && tags.is_empty() {
             return Ok(Vec::new());
         }
-        let mut sql = String::from(
-            "SELECT d.id, d.path, d.title, f.body FROM documents d \
-             JOIN fulltext f ON f.rowid = d.id WHERE d.problem IS NULL",
-        );
-        let mut values = Vec::with_capacity(terms.len() + tags.len());
-        for term in terms {
-            let (pattern, escape) = like_pattern(term);
-            values.push(Value::Text(pattern));
-            let n = values.len();
-            write!(
-                sql,
-                " AND d.id IN (SELECT rowid FROM fulltext WHERE body LIKE ?{n}{escape} \
-                 UNION SELECT rowid FROM fulltext WHERE path LIKE ?{n}{escape})"
-            )
-            .expect("寫入 String 不會失敗");
+        let mut documents = self.documents(shard)?;
+        let mut conditions = vec![String::from("rowid BETWEEN ?1 AND ?2")];
+        let mut values = vec![Value::Integer(shard.first), Value::Integer(shard.last)];
+        if let Some(expression) = trigram_expression(terms) {
+            values.push(Value::Text(expression));
+            conditions.push(String::from("fulltext MATCH ?3"));
         }
         for tag in tags {
             values.push(Value::Text(tag.clone()));
             let n = values.len();
-            write!(
-                sql,
-                " AND d.id IN (SELECT document FROM tags WHERE tag = ?{n})"
-            )
-            .expect("寫入 String 不會失敗");
+            conditions.push(format!(
+                "rowid IN (SELECT document FROM tags WHERE tag = ?{n})"
+            ));
         }
+        let sql = format!(
+            "SELECT rowid, body FROM fulltext WHERE {}",
+            conditions.join(" AND ")
+        );
         let mut statement = self
             .connection
             .prepare(&sql)
             .map_err(|error| self.error(error))?;
-        let rows = statement
-            .query_map(params_from_iter(values), |row| {
-                let relative: String = row.get(1)?;
-                Ok(Candidate {
-                    id: row.get(0)?,
-                    document: IndexedDocument {
-                        path: join(&self.root, &relative),
-                        relative,
-                        title: row.get(2)?,
-                        tags: Vec::new(),
-                        problem: None,
-                    },
-                    body: row.get(3)?,
-                })
-            })
+        let mut rows = statement
+            .query(params_from_iter(values))
             .map_err(|error| self.error(error))?;
-        rows.collect::<rusqlite::Result<_>>()
+        let mut found = Vec::new();
+        while let Some(row) = rows.next().map_err(|error| self.error(error))? {
+            let id: i64 = row.get(0).map_err(|error| self.error(error))?;
+            let Some((relative, title)) = documents.remove(&id) else {
+                continue;
+            };
+            found.push(Candidate {
+                id,
+                document: IndexedDocument {
+                    path: join(&self.root, &relative),
+                    relative,
+                    title,
+                    tags: Vec::new(),
+                    problem: None,
+                },
+                body: row.get(1).map_err(|error| self.error(error))?,
+            });
+        }
+        Ok(found)
+    }
+
+    fn documents(
+        &self,
+        shard: Shard,
+    ) -> Result<HashMap<i64, (String, Option<String>)>, LibraryError> {
+        let mut statement = self
+            .connection
+            .prepare(
+                "SELECT id, path, title FROM documents \
+                 WHERE problem IS NULL AND id BETWEEN ?1 AND ?2",
+            )
+            .map_err(|error| self.error(error))?;
+        statement
+            .query_map([shard.first, shard.last], |row| {
+                Ok((row.get(0)?, (row.get(1)?, row.get(2)?)))
+            })
+            .map_err(|error| self.error(error))?
+            .collect::<rusqlite::Result<_>>()
             .map_err(|error| self.error(error))
     }
 
@@ -150,17 +202,17 @@ impl FulltextReader {
     }
 }
 
-fn like_pattern(term: &str) -> (String, &'static str) {
-    if !term.contains(['%', '_', '\\']) {
-        return (format!("%{term}%"), "");
-    }
-    let mut pattern = String::from("%");
-    for ch in term.chars() {
-        if matches!(ch, '%' | '_' | '\\') {
-            pattern.push('\\');
+fn trigram_expression(terms: &[String]) -> Option<String> {
+    let mut grams: Vec<String> = Vec::new();
+    for term in terms {
+        let chars: Vec<char> = term.chars().collect();
+        for window in chars.windows(3) {
+            let gram: String = window.iter().collect();
+            let quoted = format!("\"{}\"", gram.replace('"', "\"\""));
+            if !grams.contains(&quoted) {
+                grams.push(quoted);
+            }
         }
-        pattern.push(ch);
     }
-    pattern.push('%');
-    (pattern, " ESCAPE '\\'")
+    (!grams.is_empty()).then(|| grams.join(" AND "))
 }

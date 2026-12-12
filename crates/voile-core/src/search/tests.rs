@@ -258,3 +258,36 @@ fn unreadable_libraries_are_reported_and_others_still_answer() {
     assert_eq!(results.problems[0].0, *shelf.entry(1));
     assert!(results.problems[0].1.contains("尚未建立"));
 }
+
+#[test]
+fn query_syntax_characters_are_literal() {
+    let shelf = Shelf::new("syntax", 1);
+    shelf.write(0, "a.md", "他說 \"hello\" 然後 NOT* 與 col:val\n");
+    shelf.write(0, "b.md", "他說 hello 然後 NOT 與 col val\n");
+    shelf.scan();
+    assert_eq!(shelf.found("「\"hello\"」"), ["a.md"]);
+    assert_eq!(shelf.found("NOT*"), ["a.md"]);
+    assert_eq!(shelf.found("col:val"), ["a.md"]);
+    assert_eq!(shelf.found_sorted("hello"), ["a.md", "b.md"]);
+}
+
+#[test]
+fn large_libraries_are_searched_in_parallel_with_the_same_results() {
+    let shelf = Shelf::new("parallel", 1);
+    for index in 0..1300 {
+        let body = if index % 3 == 0 {
+            format!("# 第 {index} 份\n\n共同的詞與索引\n")
+        } else {
+            format!("# 第 {index} 份\n\n共同的詞\n")
+        };
+        shelf.write(0, &format!("d{}/n{index:04}.md", index % 7), &body);
+    }
+    shelf.scan();
+    assert_eq!(shelf.search("共同").total, 1300);
+    assert_eq!(shelf.search("詞與索引").total, 434);
+    let found = shelf.search("索引");
+    assert_eq!(found.total, 434);
+    assert_eq!(found.hits.len(), 50);
+    assert!(found.hits.iter().all(|hit| hit.matches == 1));
+    assert_eq!(found.problems, []);
+}

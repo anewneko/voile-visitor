@@ -1,19 +1,23 @@
 //! 全文檢索：在書庫索引中找出包含查詢詞的文件，排序並產生結果片段。
 //!
 //! 全文索引是書庫索引（[`crate::library`]）裡的 SQLite FTS5 表（trigram 分詞），隨掃描與檔案監看
-//! 在同一個交易中更新。3 個字以上的詞走索引；1、2 個字的詞（例如兩字中文詞）改為比對原文，
-//! 數千份文件仍在數十毫秒內。英文不分大小寫（只限 ASCII）。
+//! 在同一個交易中更新。3 個字以上的詞先用索引找出含有它每個三字片段的文件，再在原文中確認；
+//! 1、2 個字的詞（例如兩字中文詞）直接比對原文。文件多時分成幾段、用多個執行緒同時比對，
+//! 5000 份文件、每份都符合的最壞情況仍在 50 毫秒左右。英文不分大小寫（只限 ASCII）。
 //!
 //! 索引的是 Markdown 原始文字，所以命中位置（[`SearchHit::first`]）就是原文的位元組偏移，
 //! 開啟文件後可以直接對應到區塊。
 
 mod find;
+mod gather;
 mod query;
 mod rank;
 mod snippet;
 
 #[cfg(test)]
 mod tests;
+
+use gather::{Source, gather};
 
 use crate::document::{Document, SourceRange};
 use crate::library::{FulltextReader, IndexedDocument, LibraryEntry, Registry};
@@ -65,16 +69,19 @@ pub fn search(registry: &Registry, query: &SearchQuery, limit: usize) -> SearchR
     let mut readers = Vec::new();
     let mut scored = Vec::new();
     for entry in registry.select(&query.scope) {
-        let found = FulltextReader::open(&registry.index_file(entry), entry.root())
-            .and_then(|reader| Ok((reader.candidates(&terms, &query.tags)?, reader)));
+        let file = registry.index_file(entry);
+        let found = FulltextReader::open(&file, entry.root()).and_then(|reader| {
+            let source = Source {
+                reader: &reader,
+                file: &file,
+                root: entry.root(),
+            };
+            Ok((gather(&source, &terms, &query.tags)?, reader))
+        });
         match found {
-            Ok((candidates, reader)) => {
+            Ok((found, reader)) => {
                 let slot = readers.len();
-                scored.extend(
-                    candidates
-                        .into_iter()
-                        .map(|candidate| (slot, rank::score(candidate, &terms))),
-                );
+                scored.extend(found.into_iter().map(|scored| (slot, scored)));
                 readers.push((entry.clone(), reader));
             }
             Err(error) => results.problems.push((entry.clone(), error.to_string())),

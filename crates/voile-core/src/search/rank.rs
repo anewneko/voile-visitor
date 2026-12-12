@@ -14,7 +14,7 @@ pub(crate) struct Scored {
     pub(crate) first: Option<SourceRange>,
 }
 
-pub(crate) fn score(candidate: Candidate, terms: &[String]) -> Scored {
+pub(crate) fn score(candidate: Candidate, terms: &[String]) -> Option<Scored> {
     let body = candidate.body.as_str();
     let title = candidate.document.display_title();
     let name = candidate
@@ -34,6 +34,9 @@ pub(crate) fn score(candidate: Candidate, terms: &[String]) -> Scored {
                 first = Some(SourceRange::new(start, start + term.len()));
             }
         }
+        if count == 0 && !contains(&candidate.document.relative, term) {
+            return None;
+        }
         matches += count;
         total += ln_1p(count);
         if contains(&title, term) {
@@ -44,12 +47,12 @@ pub(crate) fn score(candidate: Candidate, terms: &[String]) -> Scored {
         }
     }
     let length = 1.0 + LENGTH_WEIGHT * ln_1p_f(body_len(body) / LENGTH_UNIT);
-    Scored {
+    Some(Scored {
         candidate,
         score: total / length,
         matches,
         first,
-    }
+    })
 }
 
 fn ln_1p(count: usize) -> f64 {
