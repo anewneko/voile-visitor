@@ -9,6 +9,18 @@ use super::{Browser, Go, Message};
 
 impl Browser {
     pub(super) fn open_tab(&mut self, entry: HistoryEntry, activate: bool) -> Task<Message> {
+        let id = self.insert_tab(entry);
+        match (activate, self.active) {
+            (false, Some(_)) => Task::none(),
+            (true, Some(_)) => self.leave_then(Go::Activate(id)),
+            (_, None) => {
+                self.active = Some(id);
+                self.show_active(true)
+            }
+        }
+    }
+
+    pub(super) fn insert_tab(&mut self, entry: HistoryEntry) -> TabId {
         let id = self.new_tab_id();
         let serial = self.new_serial();
         let tab = Tab::open(id, entry, &self.theme(), serial);
@@ -18,14 +30,7 @@ impl Browser {
             .map_or(self.tabs.len(), |index| index + 1);
         self.tabs.insert(at, tab);
         self.recover(id);
-        match (activate, self.active) {
-            (false, Some(_)) => Task::none(),
-            (true, Some(_)) => self.leave_then(Go::Activate(id)),
-            (_, None) => {
-                self.active = Some(id);
-                self.show_active(true)
-            }
-        }
+        id
     }
 
     pub(crate) fn open_paths(&mut self, paths: &[PathBuf]) -> Task<Message> {

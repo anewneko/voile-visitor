@@ -6,6 +6,7 @@ use voile_core::document::{Document, DocumentError};
 use voile_core::draft::ContentHash;
 use voile_core::link::{History, HistoryEntry, find_anchor};
 
+use crate::browser::search::SearchPage;
 use crate::conflict::Prompt;
 use crate::editor;
 use crate::render::Page;
@@ -29,6 +30,7 @@ pub(crate) enum Content {
     Missing { draft: bool },
     Failed(String),
     Library,
+    Search(Box<SearchPage>),
 }
 
 pub(crate) struct Loaded {
@@ -90,14 +92,14 @@ impl Content {
     pub(crate) fn loaded(&self) -> Option<&Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing { .. } | Self::Failed(_) | Self::Library => None,
+            Self::Missing { .. } | Self::Failed(_) | Self::Library | Self::Search(_) => None,
         }
     }
 
     pub(crate) fn loaded_mut(&mut self) -> Option<&mut Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing { .. } | Self::Failed(_) | Self::Library => None,
+            Self::Missing { .. } | Self::Failed(_) | Self::Library | Self::Search(_) => None,
         }
     }
 }
@@ -136,15 +138,47 @@ impl Tab {
         }
     }
 
+    pub(crate) fn search(id: TabId, serial: u64, page: SearchPage) -> Self {
+        Self {
+            content: Content::Search(Box::new(page)),
+            ..Self::library(id, serial)
+        }
+    }
+
     pub(crate) fn is_library(&self) -> bool {
         matches!(self.content, Content::Library)
     }
 
+    pub(crate) fn search_page(&self) -> Option<&SearchPage> {
+        match &self.content {
+            Content::Search(page) => Some(page),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn search_page_mut(&mut self) -> Option<&mut SearchPage> {
+        match &mut self.content {
+            Content::Search(page) => Some(page),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn is_document(&self) -> bool {
+        !matches!(self.content, Content::Library | Content::Search(_))
+    }
+
     pub(crate) fn location(&self) -> String {
-        if self.is_library() {
-            LIBRARY_HINT.to_owned()
-        } else {
-            self.path().display().to_string()
+        match &self.content {
+            Content::Library => LIBRARY_HINT.to_owned(),
+            Content::Search(page) => page.hint(),
+            _ => self.path().display().to_string(),
+        }
+    }
+
+    pub(crate) fn address(&self) -> String {
+        match &self.content {
+            Content::Search(page) => page.text.clone(),
+            _ => self.path().display().to_string(),
         }
     }
 
@@ -159,8 +193,10 @@ impl Tab {
     }
 
     pub(crate) fn title(&self) -> String {
-        if self.is_library() {
-            return LIBRARY_TITLE.to_owned();
+        match &self.content {
+            Content::Library => return LIBRARY_TITLE.to_owned(),
+            Content::Search(page) => return page.title(),
+            _ => {}
         }
         self.path().file_name().map_or_else(
             || self.path().display().to_string(),
@@ -175,7 +211,7 @@ impl Tab {
     }
 
     pub(crate) fn reload(&mut self, theme: &Theme, serial: u64) {
-        if self.is_library() {
+        if !self.is_document() {
             return;
         }
         self.content = Content::load(self.history.current(), theme);

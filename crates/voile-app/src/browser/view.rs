@@ -84,7 +84,7 @@ impl Browser {
             .active_tab()
             .and_then(|tab| tab.content.loaded())
             .is_some_and(|loaded| loaded.editor.is_modified() && loaded.prompt.is_none());
-        let address = text_input("輸入檔案路徑後按 Enter", &self.address)
+        let address = text_input("輸入檔案路徑或搜尋書庫，按 Enter", &self.address)
             .id(Self::address_id())
             .on_input(Message::AddressChanged)
             .on_submit(Message::AddressSubmitted)
@@ -171,6 +171,7 @@ impl Browser {
             ),
             Content::Failed(reason) => problem("無法開啟這份文件", reason, tab),
             Content::Library => self.library_page(),
+            Content::Search(page) => self.search_view(page),
         }
     }
 }

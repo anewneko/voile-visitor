@@ -10,7 +10,7 @@ const UNLOCKED: &str = "已解除鎖定，點區塊即可編輯";
 
 impl Browser {
     pub(super) fn toggle_lock(&mut self) -> Task<Message> {
-        let Some(tab) = self.active_tab_mut().filter(|tab| !tab.is_library()) else {
+        let Some(tab) = self.active_tab_mut().filter(|tab| tab.is_document()) else {
             return Task::none();
         };
         tab.locked = !tab.locked;

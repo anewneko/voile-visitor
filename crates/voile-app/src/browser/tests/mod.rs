@@ -10,6 +10,7 @@ mod navigation;
 mod opening;
 mod perf;
 mod saving;
+mod search;
 mod session;
 mod status;
 mod tabs;
