@@ -13,14 +13,14 @@ use crate::render::DEFAULT_FONT;
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
 
-fn settings() -> Settings {
+pub(super) fn settings() -> Settings {
     Settings {
         default_font: DEFAULT_FONT,
         ..Settings::default()
     }
 }
 
-fn with_libraries(files: &Files, paths: &[PathBuf], roots: &[&str]) -> Harness {
+pub(super) fn with_libraries(files: &Files, paths: &[PathBuf], roots: &[&str]) -> Harness {
     let mut harness = Harness::new(paths);
     attach(&mut harness, files);
     for root in roots {
@@ -51,7 +51,7 @@ fn library_id(harness: &Harness, name: &str) -> LibraryId {
     entry.id().clone()
 }
 
-fn type_address(harness: &mut Harness, text: &str) {
+pub(super) fn type_address(harness: &mut Harness, text: &str) {
     harness.send(Message::AddressChanged(text.to_owned()));
     harness.send(Message::AddressSubmitted);
 }
