@@ -19,6 +19,8 @@ pub(crate) struct Colors {
     pub inline_code_background: Color,
     pub quote_bar: Color,
     pub rule: Color,
+    pub mark: Color,
+    pub mark_current: Color,
 }
 
 impl Colors {
@@ -35,6 +37,8 @@ impl Colors {
                 inline_code_background: Color { a: 0.12, ..text },
                 quote_bar: Color { a: 0.3, ..text },
                 rule: Color { a: 0.2, ..text },
+                mark: color!(0x6b_5a_14),
+                mark_current: color!(0xb3_7d_00),
             }
         } else {
             Self {
@@ -46,6 +50,8 @@ impl Colors {
                 inline_code_background: Color { a: 0.08, ..text },
                 quote_bar: Color { a: 0.2, ..text },
                 rule: Color { a: 0.15, ..text },
+                mark: color!(0xff_ef_9e),
+                mark_current: color!(0xff_b9_38),
             }
         }
     }

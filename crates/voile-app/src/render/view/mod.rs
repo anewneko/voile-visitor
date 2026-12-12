@@ -40,7 +40,7 @@ impl Page {
                     size: TEXT_SIZE,
                     depth: 0,
                 };
-                let rendered = block::nodes(&block.parsed.nodes, look).map(on_message.clone());
+                let rendered = block::nodes(block.shown(), look).map(on_message.clone());
                 let gap = if index > 0 && matches!(block.kind, BlockKind::Heading { .. }) {
                     HEADING_GAP
                 } else {

@@ -6,7 +6,7 @@ use iced::{Element, Padding};
 use super::Look;
 use super::style::CODE_LINE_HEIGHT;
 use crate::render::Message;
-use crate::render::model::{Code, Mark, Run};
+use crate::render::model::{Code, Highlight, Mark, Run};
 
 const CODE_RADIUS: f32 = 4.0;
 const CODE_PADDING: f32 = 3.0;
@@ -43,9 +43,10 @@ pub(super) fn code<'a>(
             } else {
                 run.color
             };
-            span(&code.text[run.range.clone()])
+            let piece = span(&code.text[run.range.clone()])
                 .font(run.face.font())
-                .color_maybe(color)
+                .color_maybe(color);
+            highlighted(piece, run.highlight, look)
         })
         .collect();
     rich_text(spans)
@@ -84,9 +85,21 @@ fn spans<'a>(runs: &'a [Run], look: Look<'a>) -> Vec<Span<'a, usize>> {
             if let Some(link) = run.link {
                 piece = piece.color(look.colors.link).underline(true).link(link);
             }
-            piece
+            highlighted(piece, run.highlight, look)
         })
         .collect()
+}
+
+fn highlighted<'a>(
+    piece: Span<'a, usize>,
+    highlight: Highlight,
+    look: Look<'_>,
+) -> Span<'a, usize> {
+    match highlight {
+        Highlight::None => piece,
+        Highlight::Match => piece.background(look.colors.mark),
+        Highlight::Current => piece.background(look.colors.mark_current),
+    }
 }
 
 fn code_border(first: bool, last: bool) -> Border {

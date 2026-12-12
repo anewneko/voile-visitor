@@ -34,6 +34,15 @@ pub(crate) struct Run {
     pub mark: Mark,
     pub link: Option<usize>,
     pub strikethrough: bool,
+    pub highlight: Highlight,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Highlight {
+    #[default]
+    None,
+    Match,
+    Current,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +85,7 @@ pub(crate) struct CodeRun {
     pub range: Range<usize>,
     pub face: Face,
     pub color: Option<Color>,
+    pub highlight: Highlight,
 }
 
 #[cfg(test)]

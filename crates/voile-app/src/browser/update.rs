@@ -129,6 +129,12 @@ impl Browser {
         else {
             return Task::none();
         };
+        if matches!(
+            message,
+            editor::Message::Open { .. } | editor::Message::OpenEmpty
+        ) {
+            loaded.page.clear_marks();
+        }
         let (task, changed) = loaded
             .editor
             .update(&mut loaded.document, &mut loaded.page, message);

@@ -268,7 +268,10 @@ impl Browser {
             .is_some_and(Prompt::cancellable);
         match self.active {
             Some(id) if cancellable => self.choose(id, Choice::Cancel),
-            _ => Task::none(),
+            _ => {
+                self.clear_active_marks();
+                Task::none()
+            }
         }
     }
 

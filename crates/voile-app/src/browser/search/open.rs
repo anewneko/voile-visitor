@@ -6,6 +6,7 @@ use voile_core::watch::same_path;
 
 use crate::browser::tab::TabId;
 use crate::browser::{Browser, Message};
+use crate::render::MarkTarget;
 
 impl Browser {
     pub(super) fn open_hit(&mut self, index: usize, background: bool) -> Task<Message> {
@@ -47,11 +48,9 @@ impl Browser {
         let Some(target) = nearest(&found, first) else {
             return;
         };
-        let document = &loaded.document;
-        let block = document
-            .block_at(target.start)
-            .and_then(|block| document.index_of(block.id()));
-        if let Some(block) = block {
+        let current = MarkTarget::locate(&loaded.document, terms, target);
+        loaded.page.set_marks(terms, current);
+        if let Some(MarkTarget { block, .. }) = current {
             tab.history.current_mut().position = Some(ScrollPosition { block, within: 0.0 });
         }
     }
@@ -65,4 +64,15 @@ fn nearest(found: &[SourceRange], first: Option<SourceRange>) -> Option<SourceRa
         .iter()
         .copied()
         .min_by_key(|range| range.start.abs_diff(first.start))
+}
+
+impl Browser {
+    pub(in crate::browser) fn clear_active_marks(&mut self) {
+        if let Some(loaded) = self
+            .active_tab_mut()
+            .and_then(|tab| tab.content.loaded_mut())
+        {
+            loaded.page.clear_marks();
+        }
+    }
 }

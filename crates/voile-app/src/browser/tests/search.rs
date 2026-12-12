@@ -313,3 +313,25 @@ fn the_search_tab_comes_back_after_a_restart() {
     assert_eq!(found(&second), ["b.md"]);
     assert_eq!(second.browser.address, "共同");
 }
+
+#[test]
+fn hits_stay_marked_until_escape_or_editing() {
+    let files = Files::new();
+    files.write("books/a.md", "# 標題\n\n第一個關鍵字。\n\n第二個關鍵字。\n");
+    let mut harness = with_libraries(&files, &[], &["books"]);
+    type_address(&mut harness, "關鍵字");
+    let pick = SearchMessage::Pick {
+        index: 0,
+        background: false,
+    };
+    search(&mut harness, pick.clone());
+    assert!(harness.loaded().page.has_marks());
+    harness.send(Message::Escape);
+    assert!(!harness.loaded().page.has_marks());
+
+    harness.send(Message::TabPressed(harness.browser.tabs[0].id));
+    search(&mut harness, pick);
+    assert!(harness.loaded().page.has_marks());
+    harness.type_at_start(2, "新");
+    assert!(!harness.loaded().page.has_marks());
+}

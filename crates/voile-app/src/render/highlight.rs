@@ -5,7 +5,7 @@ use iced::font::{Style, Weight};
 use iced::highlighter::{Settings, Stream, Theme};
 
 use super::font::{self, Face, Spacing, Weighting};
-use super::model::{Code, CodeRun};
+use super::model::{Code, CodeRun, Highlight};
 
 pub(crate) fn code(language: Option<String>, text: String, dark: bool) -> Code {
     let runs = runs(&text, language.as_deref(), dark);
@@ -115,5 +115,10 @@ fn push_run(runs: &mut Vec<CodeRun>, range: Range<usize>, face: Face, color: Opt
         last.range.end = range.end;
         return;
     }
-    runs.push(CodeRun { range, face, color });
+    runs.push(CodeRun {
+        range,
+        face,
+        color,
+        highlight: Highlight::None,
+    });
 }
