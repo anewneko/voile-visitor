@@ -94,6 +94,9 @@ cargo xtask style
 | 書庫範圍 | `Scope`（`All`、`One`） | 查詢全部或單一書庫 |
 | frontmatter 中繼資料 | `Metadata` | `title`、`tags` |
 | 書庫分頁 | `Content::Library`、`LibraryTabState`、`LibraryMessage` | app 模組 `browser/library/` |
+| 檢索 | `SearchQuery`、`SearchHit`、`SearchResults`、`Snippet` | core 模組 `search/` |
+| 搜尋分頁 | `Content::Search`、`SearchPage`、`SearchMessage`、`SearchTabState` | app 模組 `browser/search/`；`SearchTabState` 在 core `session/` |
+| 文字標示（命中醒目標示，之後的頁內搜尋共用） | `Highlight`、`Marks`、`MarkTarget`、`Page::set_marks` | app 模組 `render/marks.rs` |
 | 標籤、書籤、反向連結 | `Tag`、`Bookmark`、`Backlink` | |
 
 表中沒有的新概念，在工作日誌交接段提出，由協調者補進本表。
