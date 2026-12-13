@@ -109,6 +109,7 @@ impl Browser {
             Message::Watch(event) => self.watching(event),
             Message::HandedOver(paths) => self.handed_over(&paths),
             Message::Library(message) => self.library(message),
+            Message::Search(message) => self.search(message),
             Message::StatusExpired(serial) => {
                 self.expire_status(serial);
                 Task::none()
@@ -128,6 +129,12 @@ impl Browser {
         else {
             return Task::none();
         };
+        if matches!(
+            message,
+            editor::Message::Open { .. } | editor::Message::OpenEmpty
+        ) {
+            loaded.page.clear_marks();
+        }
         let (task, changed) = loaded
             .editor
             .update(&mut loaded.document, &mut loaded.page, message);

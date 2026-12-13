@@ -231,6 +231,7 @@ fn read_record(root: &Path, relative: &str) -> Option<Record> {
             title: None,
             tags: Vec::new(),
             problem: Some(format!("無法讀取：{error}")),
+            body: String::new(),
         }),
     }
 }
@@ -244,6 +245,7 @@ fn record_from(relative: &str, stamp: Stamp, bytes: Vec<u8>) -> Record {
                 title: metadata.title,
                 tags: metadata.tags,
                 problem: None,
+                body: text,
             }
         }
         Err(_) => Record {
@@ -252,6 +254,7 @@ fn record_from(relative: &str, stamp: Stamp, bytes: Vec<u8>) -> Record {
             title: None,
             tags: Vec::new(),
             problem: Some("不是 UTF-8 文字".to_owned()),
+            body: String::new(),
         },
     }
 }

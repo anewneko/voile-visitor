@@ -8,7 +8,7 @@ use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 use super::LibraryError;
 use super::paths::{path_key, relative_key};
 
-const SCHEMA_VERSION: &str = "1";
+pub(crate) const SCHEMA_VERSION: &str = "2";
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 const SIDE_FILES: [&str; 2] = ["-wal", "-shm"];
 
@@ -30,9 +30,16 @@ CREATE TABLE IF NOT EXISTS tags (
     PRIMARY KEY (document, position)
 );
 CREATE INDEX IF NOT EXISTS tags_by_name ON tags(tag);
+CREATE VIRTUAL TABLE IF NOT EXISTS fulltext USING fts5(
+    path, body, tokenize = 'trigram', detail = none
+);
+CREATE TRIGGER IF NOT EXISTS documents_fulltext_delete AFTER DELETE ON documents BEGIN
+    DELETE FROM fulltext WHERE rowid = old.id;
+END;
 ";
 
 const DROP: &str = "
+DROP TABLE IF EXISTS fulltext;
 DROP TABLE IF EXISTS tags;
 DROP TABLE IF EXISTS documents;
 DROP TABLE IF EXISTS meta;
@@ -51,6 +58,7 @@ pub(crate) struct Record {
     pub(crate) title: Option<String>,
     pub(crate) tags: Vec<String>,
     pub(crate) problem: Option<String>,
+    pub(crate) body: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -232,6 +240,11 @@ fn upsert(transaction: &rusqlite::Transaction<'_>, record: &Record) -> rusqlite:
             record.problem,
         ],
         |row| row.get(0),
+    )?;
+    transaction.execute("DELETE FROM fulltext WHERE rowid = ?1", [id])?;
+    transaction.execute(
+        "INSERT INTO fulltext (rowid, path, body) VALUES (?1, ?2, ?3)",
+        params![id, record.path, record.body],
     )?;
     transaction.execute("DELETE FROM tags WHERE document = ?1", [id])?;
     let mut insert =

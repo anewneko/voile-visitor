@@ -10,6 +10,8 @@ mod window;
 #[cfg(test)]
 mod tests;
 
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 
 use crate::link::History;
@@ -36,6 +38,9 @@ pub struct Session {
     /// 書庫分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<LibraryTabState>,
+    /// 搜尋分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search: Option<SearchTabState>,
 }
 
 /// 書庫分頁的位置。書庫分頁不是文件，所以不放在 [`Session::tabs`] 裡。
@@ -46,6 +51,22 @@ pub struct LibraryTabState {
     /// 是否為目前分頁；是的話 [`Session::active`] 為 `None`。不是時不寫出。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub active: bool,
+}
+
+/// 搜尋分頁的位置與查詢。和書庫分頁一樣不放在 [`Session::tabs`] 裡；重開時重新查詢。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SearchTabState {
+    /// 在分頁列中的位置，把書庫分頁與搜尋分頁都算進去（0 是最左邊）；超過分頁數時放在最後。
+    pub position: usize,
+    /// 是否為目前分頁；是的話 [`Session::active`] 為 `None`。不是時不寫出。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub active: bool,
+    /// 查詢文字。
+    #[serde(default)]
+    pub text: String,
+    /// 只搜尋這個書庫（以根目錄記錄）；搜尋全部書庫時為 `None`，也不寫出。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<PathBuf>,
 }
 
 /// 一個分頁的狀態。

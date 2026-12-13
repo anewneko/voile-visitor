@@ -1,6 +1,7 @@
 use iced::Task;
 use voile_core::link::{HistoryEntry, LinkTarget, ScrollPosition};
 
+use super::search;
 use super::tab::{Restore, TabId};
 use super::{Browser, Go, Message};
 use crate::render::PageLayout;
@@ -25,6 +26,9 @@ impl Browser {
             None => std::env::current_dir().unwrap_or_default(),
         };
         let target = LinkTarget::resolve(&input, &base);
+        if let Some(text) = search::search_text(&input, &target) {
+            return self.start_search(text);
+        }
         let new_tab = self.active_document().is_none();
         self.go_to(target, new_tab, false)
     }
@@ -146,7 +150,7 @@ impl Browser {
         if fresh_view {
             tab.serial = serial;
         }
-        let address = tab.path().display().to_string();
+        let address = tab.address();
         let restore = tab.restore();
         self.address = address;
         match restore {

@@ -1,5 +1,5 @@
 use crate::render::font::{self, Spacing, Weighting};
-use crate::render::model::{Mark, Run};
+use crate::render::model::{Highlight, Mark, Run};
 
 #[derive(Debug, Default)]
 pub(super) struct Inlines {
@@ -120,6 +120,7 @@ impl Inlines {
             mark,
             link: self.links.last().copied(),
             strikethrough: self.strikethrough > 0,
+            highlight: Highlight::None,
         }
     }
 

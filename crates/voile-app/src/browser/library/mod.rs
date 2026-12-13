@@ -54,6 +54,10 @@ impl Libraries {
         }
     }
 
+    pub(crate) fn registry(&self) -> Option<&Registry> {
+        self.registry.as_ref()
+    }
+
     pub(crate) fn entries(&self) -> &[LibraryEntry] {
         self.registry.as_ref().map_or(&[], Registry::entries)
     }
@@ -134,8 +138,13 @@ impl Browser {
                 Task::none()
             }
             LibraryMessage::Worker(id, status) => {
+                let ready = matches!(status, Status::Ready { .. });
                 self.library_status(id, status);
-                Task::none()
+                if ready {
+                    self.refresh_search()
+                } else {
+                    Task::none()
+                }
             }
         }
     }

@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::document::Document;
 use crate::link::{History, HistoryEntry, ScrollPosition};
 use crate::session::{
-    CursorPlace, LibraryTabState, Session, SessionError, SessionStore, TabState, ViewPlace,
-    WindowState,
+    CursorPlace, LibraryTabState, SearchTabState, Session, SessionError, SessionStore, TabState,
+    ViewPlace, WindowState,
 };
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
@@ -74,6 +74,12 @@ fn sample() -> Session {
         library: Some(LibraryTabState {
             position: 1,
             active: false,
+        }),
+        search: Some(SearchTabState {
+            position: 3,
+            active: false,
+            text: "書庫 索引".to_owned(),
+            library: Some(PathBuf::from("/筆記")),
         }),
     }
 }
@@ -243,5 +249,31 @@ fn the_library_tab_is_optional_and_written_only_when_open() {
     let text = fs::read_to_string(store.file()).unwrap();
     assert!(text.contains("\"library\""), "{text}");
     assert!(text.contains("\"active\": true"), "{text}");
+    assert_eq!(store.load().unwrap(), Some(open));
+}
+
+#[test]
+fn the_search_tab_is_optional_and_keeps_its_query() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
+    fs::write(store.file(), b"{\"version\": 1, \"tabs\": []}").unwrap();
+    let session = store.load().unwrap().unwrap();
+    assert_eq!(session.search, None);
+    store.save(&session).unwrap();
+    assert!(!fs::read_to_string(store.file()).unwrap().contains("search"));
+    let open = Session {
+        search: Some(SearchTabState {
+            position: 0,
+            active: true,
+            text: "兩字".to_owned(),
+            library: None,
+        }),
+        ..session
+    };
+    store.save(&open).unwrap();
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert!(text.contains("\"search\""), "{text}");
+    assert!(!text.contains("\"library\""), "{text}");
     assert_eq!(store.load().unwrap(), Some(open));
 }

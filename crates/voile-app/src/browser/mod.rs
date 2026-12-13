@@ -8,6 +8,7 @@ mod middle_click;
 mod navigation;
 mod saving;
 mod screen;
+mod search;
 mod session;
 mod status;
 mod tab;
@@ -54,7 +55,8 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
                 Browser::boot(&paths, DraftStore::in_config_dir(), resume.clone());
             browser.requests.clone_from(&requests);
             browser.libraries = library::Libraries::load();
-            (browser, task)
+            let searched = browser.refresh_search();
+            (browser, Task::batch([task, searched]))
         },
         Browser::update,
         Browser::view,
@@ -89,6 +91,7 @@ pub(crate) struct Browser {
     session: SessionState,
     requests: Option<PathBuf>,
     libraries: library::Libraries,
+    searches: search::Searches,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -126,6 +129,7 @@ pub(crate) enum Message {
     Watch(watching::Event),
     HandedOver(Vec<PathBuf>),
     Library(library::LibraryMessage),
+    Search(search::SearchMessage),
     StatusExpired(u64),
     ToggleLock,
 }
@@ -165,6 +169,7 @@ impl Browser {
             dragging: None,
             requests: None,
             libraries: library::Libraries::default(),
+            searches: search::Searches::default(),
         };
         browser.refresh_waiting_drafts();
         let task = browser.start(paths, resume);

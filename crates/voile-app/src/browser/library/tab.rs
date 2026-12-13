@@ -25,7 +25,7 @@ impl Browser {
     }
 
     pub(in crate::browser) fn active_document(&self) -> Option<&Tab> {
-        self.active_tab().filter(|tab| !tab.is_library())
+        self.active_tab().filter(|tab| tab.is_document())
     }
 
     pub(in crate::browser) fn library_tab_state(&self) -> Option<LibraryTabState> {

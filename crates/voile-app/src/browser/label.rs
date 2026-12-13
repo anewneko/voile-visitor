@@ -25,7 +25,7 @@ impl Browser {
             .tabs
             .iter()
             .filter(|other| other.title() == name && !same_path(other.path(), tab.path()))
-            .filter(|other| !other.is_library())
+            .filter(|other| other.is_document())
             .map(Tab::path)
             .collect();
         match folder_hint(tab.path(), &namesakes) {

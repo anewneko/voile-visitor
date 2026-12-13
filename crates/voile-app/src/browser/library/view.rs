@@ -1,8 +1,9 @@
-use iced::widget::{Column, button, column, container, row, scrollable, text, tooltip};
+use iced::widget::{Column, button, column, container, row, scrollable, text, text_input, tooltip};
 use iced::{Center, Element, Fill};
 use voile_core::library::LibraryEntry;
 
 use super::{LibraryMessage, Status};
+use crate::browser::search::SearchMessage;
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
 
@@ -34,6 +35,7 @@ impl Browser {
         if entries.is_empty() {
             body = body.push(text(EMPTY).size(15));
         } else {
+            body = body.push(self.library_search_box());
             let rows = entries.iter().map(|entry| self.library_row(entry));
             body = body.push(Column::with_children(rows).spacing(10));
         }
@@ -44,6 +46,17 @@ impl Browser {
         scrollable(container(body).padding(24).center_x(Fill))
             .height(Fill)
             .into()
+    }
+
+    fn library_search_box(&self) -> Element<'_, Message> {
+        let input = text_input("搜尋書庫…", self.searches.library_input())
+            .on_input(|text| Message::Search(SearchMessage::LibraryInput(text)))
+            .on_submit(Message::Search(SearchMessage::LibrarySubmit))
+            .padding(6);
+        let go = button(text("搜尋"))
+            .on_press(Message::Search(SearchMessage::LibrarySubmit))
+            .padding([6, 14]);
+        row![input, go].spacing(8).align_y(Center).into()
     }
 
     fn library_row<'a>(&'a self, entry: &'a LibraryEntry) -> Element<'a, Message> {

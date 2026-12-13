@@ -4,6 +4,7 @@
 //! 索引放在應用程式設定目錄，不放進書庫資料夾。索引只是快取：標籤等中繼資料寫在文件的
 //! frontmatter，索引損毀時刪掉重新掃描即可。掃描只讀取檔案，不搬動、不改寫。
 
+mod fulltext;
 mod index;
 mod metadata;
 mod open;
@@ -20,6 +21,7 @@ use std::path::PathBuf;
 
 use thiserror::Error;
 
+pub(crate) use fulltext::{Candidate, FulltextReader, Shard};
 pub use metadata::Metadata;
 pub use open::Library;
 pub use paths::{is_indexed_name, is_skipped_dir};
@@ -119,6 +121,12 @@ pub enum LibraryError {
         root: PathBuf,
         /// 原因。
         source: io::Error,
+    },
+    /// 索引還沒有建立（第一次掃描尚未完成），或是由其他版本的程式建立。
+    #[error("書庫索引 {} 尚未建立完成", path.display())]
+    NotReady {
+        /// 索引檔路徑。
+        path: PathBuf,
     },
     /// 索引資料庫的錯誤。
     #[error("書庫索引 {} 發生錯誤：{source}", path.display())]

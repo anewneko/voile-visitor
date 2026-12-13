@@ -6,6 +6,7 @@ use voile_core::document::{BlockId, BlockKind, Document};
 
 use super::context::Context;
 use super::highlight;
+use super::marks::{MarkTarget, Marks};
 use super::model::Node;
 use super::parse::{self, Parsed};
 
@@ -15,6 +16,7 @@ pub(crate) struct Page {
     pub(super) theme: Theme,
     pub(super) scroll_id: Id,
     pub(super) block_ids: Vec<Id>,
+    marks: Option<Marks>,
 }
 
 pub(crate) struct RenderedBlock {
@@ -22,6 +24,13 @@ pub(crate) struct RenderedBlock {
     pub(super) kind: BlockKind,
     source: String,
     pub(super) parsed: Parsed,
+    marked: Option<Vec<Node>>,
+}
+
+impl RenderedBlock {
+    pub(super) fn shown(&self) -> &[Node] {
+        self.marked.as_deref().unwrap_or(&self.parsed.nodes)
+    }
 }
 
 impl Page {
@@ -32,6 +41,7 @@ impl Page {
             theme: theme.clone(),
             scroll_id: Id::unique(),
             block_ids: Vec::new(),
+            marks: None,
         };
         page.sync(document);
         page
@@ -60,6 +70,7 @@ impl Page {
                         kind: block.kind(),
                         source: source.to_owned(),
                         parsed: parse::parse(source, block.kind(), &context, dark),
+                        marked: None,
                     },
                 }
             })
@@ -67,6 +78,35 @@ impl Page {
         self.context = context;
         while self.block_ids.len() < self.blocks.len() {
             self.block_ids.push(Id::unique());
+        }
+        self.apply_marks();
+    }
+
+    pub(crate) fn set_marks(&mut self, terms: &[String], current: Option<MarkTarget>) {
+        self.marks = (!terms.is_empty()).then(|| Marks {
+            terms: terms.to_vec(),
+            current,
+        });
+        self.apply_marks();
+    }
+
+    pub(crate) fn clear_marks(&mut self) {
+        if self.marks.take().is_some() {
+            self.apply_marks();
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_marks(&self) -> bool {
+        self.marks.is_some()
+    }
+
+    fn apply_marks(&mut self) {
+        for (index, block) in self.blocks.iter_mut().enumerate() {
+            block.marked = self
+                .marks
+                .as_ref()
+                .and_then(|marks| marks.mark_block(index, &block.parsed.nodes));
         }
     }
 
@@ -78,6 +118,7 @@ impl Page {
             for block in &mut self.blocks {
                 rehighlight(&mut block.parsed.nodes, dark);
             }
+            self.apply_marks();
         }
     }
 
@@ -108,6 +149,11 @@ impl Page {
         self.blocks
             .get(index)
             .map_or(&[], |block| block.parsed.nodes.as_slice())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn shown_nodes(&self, index: usize) -> &[Node] {
+        self.blocks.get(index).map_or(&[], RenderedBlock::shown)
     }
 
     #[cfg(test)]
