@@ -12,6 +12,7 @@
 
 #define AppName "ヴワルビジター"
 #define AppExe "vwv.exe"
+#define McpExe "vwv-mcp.exe"
 #define ProgId "VoileVisitor.md"
 #define RepoRoot AddBackslash(SourcePath) + ".."
 
@@ -57,6 +58,7 @@ Name: "openwith"; Description: "{cm:OpenWithTask}"; GroupDescription: "{cm:Addit
 
 [Files]
 Source: "{#RepoRoot}\target\release\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#RepoRoot}\target\release\{#McpExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#RepoRoot}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]

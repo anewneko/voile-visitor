@@ -25,7 +25,14 @@ pub(crate) fn run(root: &Path) -> ExitCode {
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let built = Command::new(cargo)
         .current_dir(root)
-        .args(["build", "--release", "--package", "voile-app"])
+        .args([
+            "build",
+            "--release",
+            "--package",
+            "voile-app",
+            "--package",
+            "voile-mcp",
+        ])
         .status();
     match built {
         Ok(status) if status.success() => {}
