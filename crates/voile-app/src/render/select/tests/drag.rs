@@ -171,3 +171,27 @@ fn selection_snapshots() {
     }
     eprintln!("截圖：{}", dir.display());
 }
+
+#[test]
+#[ignore = "量測效能：cargo test --release -p voile-app perf -- --ignored --nocapture"]
+fn perf_dragging_over_a_long_page() {
+    for times in [1, 10, 100] {
+        let source = crate::render::tests::SAMPLE.repeat(times);
+        let page = page(&source);
+        let first = block_bounds(&page, 0);
+        let mut ui = Simulator::with_size(settings(), WINDOW, page.view());
+        ui.point_at(Point::new(first.x + 1.0, first.y + 10.0));
+        let _ = ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
+            mouse::Button::Left,
+        ))]);
+        let rounds: u32 = 20;
+        let start = std::time::Instant::now();
+        for round in 0..rounds {
+            let to = Point::new(300.0 + f32::from(u8::try_from(round).unwrap()), 600.0);
+            ui.point_at(to);
+            let _ = ui.simulate([Event::Mouse(mouse::Event::CursorMoved { position: to })]);
+        }
+        let lines = source.lines().count();
+        println!("{lines} 行：拖曳時每次移動 {:?}", start.elapsed() / rounds);
+    }
+}
