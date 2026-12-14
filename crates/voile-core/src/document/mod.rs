@@ -9,6 +9,7 @@ mod identity;
 mod line_ending;
 mod parse;
 mod range;
+mod task;
 
 #[cfg(test)]
 mod tests;

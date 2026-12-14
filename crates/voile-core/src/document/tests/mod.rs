@@ -3,6 +3,7 @@ mod fuzz;
 mod identity;
 mod indent;
 mod split;
+mod task;
 mod values;
 
 use super::{Block, BlockKind, Document};

@@ -16,7 +16,7 @@ impl State {
         else {
             return Step::default();
         };
-        let Some(replacement) = toggled(document.source(), offset) else {
+        let Some(replacement) = document.toggled_task_mark(offset) else {
             return Step::default();
         };
         let removed = document.source()[offset..=offset].to_owned();
@@ -34,17 +34,5 @@ impl State {
             kind: Kind::Other,
         });
         Step::changed()
-    }
-}
-
-fn toggled(source: &str, offset: usize) -> Option<&'static str> {
-    let open = offset.checked_sub(1)?;
-    if source.get(open..offset)? != "[" || source.get(offset + 1..offset + 2)? != "]" {
-        return None;
-    }
-    match source.get(offset..=offset)? {
-        " " => Some("x"),
-        "x" | "X" => Some(" "),
-        _ => None,
     }
 }
