@@ -32,10 +32,21 @@
 - 中文全文檢索、標籤、歸檔
 - 反向連結（哪些文件連到這裡）、斷鏈偵測、改名時自動更新連結
 
-### MCP（規劃中）
+### MCP
 
-- 讓 AI 檢索、讀取、整理書庫（標籤、移動、歸檔）
+- 讓 AI 檢索、讀取書庫：`seek`（全文檢索）、`read_book`（讀全文）、`catalog`（依書庫、資料夾、標籤列出文件）、`list_tags`（標籤與文件數）
+- 讓 AI 為文件貼標籤：`tag_book`（加上標籤）、`untag_book`（移除標籤）。標籤寫在文件的 frontmatter（`tags`），只改那幾行，沒有 frontmatter 時在開頭新增；frontmatter 不是有效的 YAML 時不修改並說明原因。檔案在 GUI 中開著時，沒有未存的編輯就自動重新載入，有的話由你決定保留哪一版
+- 移動、改名、歸檔規劃中
 - 文件內容的修改由 AI 直接編輯檔案，Voile Visitor 即時反映
+- 可以和 GUI 同時使用；GUI 沒開時，每次呼叫會先更新索引再回答
+
+在 Claude Code 中使用（安裝後執行一次；`--scope user` 讓所有專案都能用）：
+
+```
+claude mcp add --scope user voile-visitor -- "%LOCALAPPDATA%\Programs\voile-visitor\vwv-mcp.exe"
+```
+
+PowerShell 中把 `%LOCALAPPDATA%` 換成 `$env:LOCALAPPDATA`。書庫要先在 GUI 的書庫分頁新增；MCP 讀的是同一份書庫清單（`%APPDATA%\voile-visitor\libraries.json`）。
 
 ## 安裝（Windows）
 

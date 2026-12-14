@@ -10,4 +10,5 @@ pub mod library;
 pub mod link;
 pub mod search;
 pub mod session;
+pub mod tags;
 pub mod watch;
