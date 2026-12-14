@@ -130,7 +130,17 @@ fn answers_the_reading_tools_over_stdio() {
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
     names.sort_unstable();
-    assert_eq!(names, ["catalog", "list_tags", "read_book", "seek"]);
+    assert_eq!(
+        names,
+        [
+            "catalog",
+            "list_tags",
+            "read_book",
+            "seek",
+            "tag_book",
+            "untag_book"
+        ]
+    );
 
     let found = client.call("seek", &json!({ "query": "帕秋莉" }));
     assert_ne!(found["isError"], true);
@@ -155,4 +165,65 @@ fn answers_the_reading_tools_over_stdio() {
     let missing = client.call("read_book", &json!({ "path": "沒有.md" }));
     assert_eq!(missing["isError"], true);
     assert!(text(&missing, 0).contains("沒有.md"));
+}
+
+#[test]
+fn tags_books_over_stdio() {
+    let base = TempDir::new("stdio-tags");
+    let config = base.0.join("config");
+    let books = base.0.join("books");
+    fs::create_dir_all(&config).unwrap();
+    fs::create_dir_all(&books).unwrap();
+    let book = books.join("魔法.md");
+    fs::write(&book, "\u{feff}# 魔法書\r\n\r\n帕秋莉。\r\n").unwrap();
+    let broken = books.join("壞.md");
+    fs::write(&broken, "---\ntitle: [壞\n---\n").unwrap();
+    Registry::load(&config).unwrap().add(&books).unwrap();
+    let mut client = Client::start(&config);
+
+    let tools = client.request("tools/list", &json!({}));
+    let tag_book = tools["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "tag_book")
+        .expect("有 tag_book");
+    assert_eq!(
+        tag_book["inputSchema"]["properties"]["tags"]["type"],
+        "array"
+    );
+
+    let added = client.call(
+        "tag_book",
+        &json!({ "path": "魔法.md", "tags": ["魔法", "書庫"] }),
+    );
+    assert_ne!(added["isError"], true, "{added}");
+    let result = &added["structuredContent"];
+    assert_eq!(result["written"], true);
+    assert_eq!(result["changed"], json!(["魔法", "書庫"]));
+    assert_eq!(result["book"]["tags"], json!(["魔法", "書庫"]));
+    assert_eq!(
+        fs::read_to_string(&book).unwrap(),
+        "\u{feff}---\r\ntags: [魔法, 書庫]\r\n---\r\n# 魔法書\r\n\r\n帕秋莉。\r\n"
+    );
+
+    let listed = client.call("catalog", &json!({ "tags": ["書庫"] }));
+    assert_eq!(listed["structuredContent"]["total"], 1);
+
+    let removed = client.call(
+        "untag_book",
+        &json!({ "path": book, "tags": ["魔法", "沒有"] }),
+    );
+    let result = &removed["structuredContent"];
+    assert_eq!(result["changed"], json!(["魔法"]));
+    assert_eq!(result["unchanged"], json!(["沒有"]));
+    assert_eq!(result["book"]["tags"], json!(["書庫"]));
+
+    let refused = client.call("tag_book", &json!({ "path": "壞.md", "tags": ["a"] }));
+    assert_eq!(refused["isError"], true);
+    assert!(text(&refused, 0).contains("YAML"));
+    assert_eq!(
+        fs::read_to_string(&broken).unwrap(),
+        "---\ntitle: [壞\n---\n"
+    );
 }

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use schemars::JsonSchema;
 use serde::Deserialize;
-use voile_core::library::{LibraryEntry, Registry};
+use voile_core::library::{IndexedDocument, Library, LibraryEntry, Registry};
 
 use crate::books::Book;
 use crate::libraries;
@@ -27,13 +27,36 @@ pub(crate) struct BookText {
     pub(crate) content: String,
 }
 
+pub(crate) struct OpenBook {
+    pub(crate) entry: LibraryEntry,
+    pub(crate) library: Library,
+    pub(crate) path: PathBuf,
+    pub(crate) document: IndexedDocument,
+}
+
 pub(crate) fn read_book(config: &Path, params: &ReadParams) -> Result<BookText, String> {
+    let open = open_book(config, &params.path, params.library.as_deref())?;
+    let path = &open.path;
+    let bytes = fs::read(path).map_err(|error| format!("無法讀取 {}：{error}", path.display()))?;
+    let content = String::from_utf8(bytes)
+        .map_err(|_| format!("{} 不是 UTF-8 文字，無法讀取", path.display()))?;
+    Ok(BookText {
+        book: Book::new(&open.entry, open.document),
+        content,
+    })
+}
+
+pub(crate) fn open_book(
+    config: &Path,
+    wanted: &str,
+    library: Option<&str>,
+) -> Result<OpenBook, String> {
     let registry = libraries::load(config)?;
-    let wanted = params.path.trim();
+    let wanted = wanted.trim();
     if wanted.is_empty() {
         return Err("請給文件路徑（path）".to_owned());
     }
-    let (entry, path) = locate(&registry, wanted, params.library.as_deref())?;
+    let (entry, path) = locate(&registry, wanted, library)?;
     let mut problems = Vec::new();
     let Some(mut library) = libraries::open(&registry, entry, &mut problems) else {
         return Err(problems.join("\n"));
@@ -45,12 +68,11 @@ pub(crate) fn read_book(config: &Path, params: &ReadParams) -> Result<BookText, 
         .document(&path)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| not_a_book(&path))?;
-    let bytes = fs::read(&path).map_err(|error| format!("無法讀取 {}：{error}", path.display()))?;
-    let content = String::from_utf8(bytes)
-        .map_err(|_| format!("{} 不是 UTF-8 文字，無法讀取", path.display()))?;
-    Ok(BookText {
-        book: Book::new(entry, document),
-        content,
+    Ok(OpenBook {
+        entry: entry.clone(),
+        library,
+        path,
+        document,
     })
 }
 

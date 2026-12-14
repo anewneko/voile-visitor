@@ -35,7 +35,8 @@
 ### MCP
 
 - 讓 AI 檢索、讀取書庫：`seek`（全文檢索）、`read_book`（讀全文）、`catalog`（依書庫、資料夾、標籤列出文件）、`list_tags`（標籤與文件數）
-- 整理書庫（標籤、移動、歸檔）規劃中
+- 讓 AI 為文件貼標籤：`tag_book`（加上標籤）、`untag_book`（移除標籤）。標籤寫在文件的 frontmatter（`tags`），只改那幾行，沒有 frontmatter 時在開頭新增；frontmatter 不是有效的 YAML 時不修改並說明原因。檔案在 GUI 中開著時，沒有未存的編輯就自動重新載入，有的話由你決定保留哪一版
+- 移動、改名、歸檔規劃中
 - 文件內容的修改由 AI 直接編輯檔案，Voile Visitor 即時反映
 - 可以和 GUI 同時使用；GUI 沒開時，每次呼叫會先更新索引再回答
 
