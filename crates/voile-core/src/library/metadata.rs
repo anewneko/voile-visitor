@@ -74,11 +74,19 @@ fn tags(value: &Yaml) -> Vec<String> {
         other => scalar(other).into_iter().collect(),
     };
     let mut result: Vec<String> = Vec::new();
-    for tag in raw {
-        let tag = tag.trim().trim_start_matches('#').trim().to_owned();
-        if !tag.is_empty() && !result.contains(&tag) {
+    for tag in raw.iter().filter_map(|tag| clean_tag(tag)) {
+        if !result.contains(&tag) {
             result.push(tag);
         }
     }
     result
+}
+
+pub(crate) fn list_item_tag(value: &Yaml) -> Option<String> {
+    scalar(value).and_then(|text| clean_tag(&text))
+}
+
+pub(crate) fn clean_tag(raw: &str) -> Option<String> {
+    let tag = raw.trim().trim_start_matches('#').trim();
+    (!tag.is_empty()).then(|| tag.to_owned())
 }
