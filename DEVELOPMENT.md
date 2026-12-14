@@ -1,0 +1,89 @@
+# 開發
+
+## 建置
+
+需要：
+
+- Windows（主要在 Windows 11 上開發與測試）
+- Rust 1.89 以上（edition 2024），MSVC 工具鏈
+- Windows SDK 的 `rc.exe`（選用）：用來把圖示與版本資訊嵌入 `vwv.exe`。沒有時仍然可以建置，只是沒有圖示，並會出現警告。
+
+```
+cargo build --release
+```
+
+| 執行檔 | 位置 | 說明 |
+|--------|------|------|
+| `vwv` | `target\release\vwv.exe` | GUI 主程式 |
+| `vwv-mcp` | `target\release\vwv-mcp.exe` | MCP server（stdio） |
+
+GUI 的 release 版沒有主控台視窗（`windows_subsystem = "windows"`），所以 MCP server 另外做成一個執行檔。
+
+## 產生安裝程式
+
+需要 [Inno Setup 6](https://jrsoftware.org/isinfo.php)：
+
+```
+winget install --id JRSoftware.InnoSetup -e --scope user
+cargo xtask dist
+```
+
+會先建置 release 版，再輸出 `target\dist\voile-visitor-<版本>-setup.exe`。安裝程式的腳本和繁體中文翻譯檔在 `packaging/`。
+
+## 測試與檢查
+
+交付前這四項都要通過：
+
+```
+cargo test
+cargo clippy --all-targets
+cargo fmt --check
+cargo xtask style
+```
+
+`cargo xtask style` 檢查單一 `.rs` 檔不超過 400 行、不寫一般註解。其他程式規則見 [CLAUDE.md](CLAUDE.md)。
+
+預設不執行的測試：
+
+| 指令 | 內容 |
+|------|------|
+| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定） |
+| `cargo test --release -p voile-app perf -- --ignored --nocapture` | 開頁、重建畫面的效能 |
+| `cargo test --release -p voile-core library_perf -- --ignored --nocapture` | 書庫掃描的效能 |
+| `cargo test --release -p voile-core search_perf -- --ignored --nocapture` | 全文搜尋的效能 |
+
+手動測試時，建議先設定 `VOILE_CONFIG_DIR` 指向一個測試資料夾，避免動到自己平常用的草稿、瀏覽狀態與書庫。設定目錄不同的程式會被當成另一個執行個體，可以和已安裝的版本同時開著。
+
+## 專案結構
+
+```
+crates/
+├─ voile-core/   所有規則：文件模型、連結、草稿、瀏覽狀態、檔案監看、書庫、檢索、標籤
+├─ voile-app/    GUI（iced），執行檔 vwv
+└─ voile-mcp/    MCP server，執行檔 vwv-mcp
+packaging/       Windows 安裝程式（Inno Setup 腳本、繁體中文翻譯檔）
+xtask/           開發用工具（風格檢查、產生安裝程式），不隨產品發布
+assets/          README 用的圖片
+```
+
+## 架構
+
+- **規則只寫在 `voile-core`。**`voile-app` 和 `voile-mcp` 都只是入口，不自己實作規則，所以 GUI 和 AI 看到的書庫、搜尋結果、標籤規則都一樣。
+- **原始文字是唯一真相。**編輯只替換對應的原始文字範圍，不會從語法樹重新輸出整份 Markdown。沒編輯到的部分逐位元組保持不變，包括 CRLF 和結尾換行。
+- **寫檔一律先寫暫存檔再改名**，寫入前比對內容雜湊，檔案被別人改過就不直接覆蓋，交給使用者決定。
+- **MCP 不提供改寫內容的工具。**AI 直接編輯 md 檔，app 透過檔案監看反映變動。
+- **書庫索引只是快取。**每個書庫一個 SQLite 檔（WAL 模式），放在設定目錄，不放進書庫資料夾；隨時可以從原檔重建。GUI 和 MCP 可以同時讀寫。
+
+## 主要依賴
+
+| 用途 | 套件 |
+|------|------|
+| GUI | [iced](https://github.com/iced-rs/iced) `=0.14.0`（鎖定版本，里程碑之間才升級） |
+| Markdown 解析 | `pulldown-cmark` |
+| 書庫索引、全文檢索 | `rusqlite`（bundled SQLite，FTS5 trigram 分詞） |
+| frontmatter | `yaml-rust2` |
+| 檔案監看 | `notify` |
+| MCP | `rmcp`（官方 Rust SDK）、`tokio`、`schemars` |
+| 開檔對話框 | `rfd` |
+
+依賴一律加在根目錄的 `[workspace.dependencies]`，只開需要的 features。
