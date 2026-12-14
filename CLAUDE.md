@@ -97,6 +97,7 @@ cargo xtask style
 | 檢索 | `SearchQuery`、`SearchHit`、`SearchResults`、`Snippet` | core 模組 `search/` |
 | 搜尋分頁 | `Content::Search`、`SearchPage`、`SearchMessage`、`SearchTabState` | app 模組 `browser/search/`；`SearchTabState` 在 core `session/` |
 | 文字標示（命中醒目標示，之後的頁內搜尋共用） | `Highlight`、`Marks`、`MarkTarget`、`Page::set_marks` | app 模組 `render/marks.rs` |
+| 標籤增減的結果、錯誤 | `Retagged`、`TagError` | core 模組 `tags/` |
 | 標籤、書籤、反向連結 | `Tag`、`Bookmark`、`Backlink` | |
 
 表中沒有的新概念，在工作日誌交接段提出，由協調者補進本表。
