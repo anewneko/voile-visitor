@@ -12,6 +12,7 @@ mod perf;
 mod saving;
 mod search;
 mod search_snapshots;
+mod selection;
 mod session;
 mod status;
 mod tabs;

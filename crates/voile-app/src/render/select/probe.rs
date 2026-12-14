@@ -1,0 +1,134 @@
+use std::any::Any;
+
+use iced::advanced::graphics::text::Paragraph;
+use iced::advanced::widget::Operation;
+use iced::advanced::widget::operation::Scrollable;
+use iced::widget::Id;
+use iced::{Point, Rectangle, Vector};
+
+use super::geometry;
+use super::piece::PieceState;
+use super::{PieceKey, Spot};
+
+pub(super) struct Found {
+    key: PieceKey,
+    bounds: Rectangle,
+    paragraph: Paragraph,
+}
+
+impl Found {
+    fn spot(&self, at: Point) -> Spot {
+        let local = Point::new(at.x - self.bounds.x, at.y - self.bounds.y);
+        Spot {
+            key: self.key,
+            offset: geometry::hit(self.paragraph.buffer(), self.bounds.size(), local),
+        }
+    }
+
+    fn start(&self) -> Spot {
+        Spot {
+            key: self.key,
+            offset: 0,
+        }
+    }
+
+    fn end(&self) -> Spot {
+        Spot {
+            key: self.key,
+            offset: geometry::text_len(self.paragraph.buffer()),
+        }
+    }
+
+    fn spans_row(&self, y: f32) -> bool {
+        y >= self.bounds.y && y < self.bounds.y + self.bounds.height
+    }
+
+    fn distance_x(&self, x: f32) -> f32 {
+        if x < self.bounds.x {
+            self.bounds.x - x
+        } else {
+            (x - (self.bounds.x + self.bounds.width)).max(0.0)
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Probe {
+    found: Vec<Found>,
+    shifts: Vec<Vector>,
+    pending: Vector,
+}
+
+impl Probe {
+    pub(super) fn into_pieces(mut self) -> Pieces {
+        self.found.sort_by_key(|found| found.key);
+        Pieces(self.found)
+    }
+
+    fn shift(&self) -> Vector {
+        self.shifts.last().copied().unwrap_or(Vector::ZERO)
+    }
+}
+
+impl Operation for Probe {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        let shift = self.shift() + std::mem::replace(&mut self.pending, Vector::ZERO);
+        self.shifts.push(shift);
+        operate(self);
+        self.shifts.pop();
+    }
+
+    fn container(&mut self, _id: Option<&Id>, _bounds: Rectangle) {
+        self.pending = Vector::ZERO;
+    }
+
+    fn scrollable(
+        &mut self,
+        _id: Option<&Id>,
+        _bounds: Rectangle,
+        _content_bounds: Rectangle,
+        translation: Vector,
+        _state: &mut dyn Scrollable,
+    ) {
+        self.pending = translation;
+    }
+
+    fn custom(&mut self, _id: Option<&Id>, bounds: Rectangle, state: &mut dyn Any) {
+        if let Some(piece) = state.downcast_ref::<PieceState>() {
+            self.found.push(Found {
+                key: piece.key,
+                bounds: bounds - self.shift(),
+                paragraph: piece.paragraph.clone(),
+            });
+        }
+    }
+}
+
+pub(super) struct Pieces(Vec<Found>);
+
+impl Pieces {
+    pub(super) fn under(&self, at: Point) -> Option<Spot> {
+        self.0
+            .iter()
+            .find(|found| found.bounds.contains(at))
+            .map(|found| found.spot(at))
+    }
+
+    pub(super) fn nearest(&self, at: Point) -> Option<Spot> {
+        if let Some(spot) = self.under(at) {
+            return Some(spot);
+        }
+        let beside = self
+            .0
+            .iter()
+            .filter(|found| found.spans_row(at.y))
+            .min_by(|a, b| a.distance_x(at.x).total_cmp(&b.distance_x(at.x)));
+        if let Some(found) = beside {
+            return Some(found.spot(at));
+        }
+        match self.0.iter().find(|found| found.bounds.y > at.y) {
+            Some(below) => Some(below.start()),
+            None => self.0.last().map(Found::end),
+        }
+    }
+}

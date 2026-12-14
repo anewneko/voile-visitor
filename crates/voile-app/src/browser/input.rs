@@ -78,6 +78,7 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         'r' | 'R' => Some(Message::Reload),
         's' | 'S' => Some(Message::Save),
         'e' | 'E' => Some(Message::ToggleLock),
+        'c' | 'C' if !modifiers.shift() => Some(Message::CopyKey),
         'z' | 'Z' => Some(Message::UndoKey {
             redo: modifiers.shift(),
         }),

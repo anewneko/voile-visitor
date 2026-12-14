@@ -1,0 +1,55 @@
+use super::text::plain_text;
+use super::{PieceKey, Selection};
+use crate::render::page::Page;
+
+impl Page {
+    pub(crate) fn set_selection(&mut self, selection: Option<Selection>) {
+        self.selection = selection.filter(|selection| selection.anchor != selection.focus);
+    }
+
+    pub(crate) fn has_selection(&self) -> bool {
+        self.selection.is_some()
+    }
+
+    pub(crate) fn selected_text(&self) -> Option<String> {
+        let (start, end) = self.selection?.ordered();
+        let mut out = String::new();
+        let mut started = false;
+        for block in start.key.block..=end.key.block.min(self.blocks.len().saturating_sub(1)) {
+            let Some(rendered) = self.blocks.get(block) else {
+                break;
+            };
+            for (piece, chunk) in plain_text(rendered.shown()).into_iter().enumerate() {
+                let key = PieceKey { block, piece };
+                if key < start.key || key > end.key {
+                    continue;
+                }
+                let from = if key == start.key { start.offset } else { 0 };
+                let to = if key == end.key {
+                    end.offset
+                } else {
+                    chunk.text.len()
+                };
+                let from = floor_boundary(&chunk.text, from);
+                let to = floor_boundary(&chunk.text, to).max(from);
+                if key == start.key && from == chunk.text.len() && key != end.key {
+                    continue;
+                }
+                if started {
+                    out.push(if chunk.same_row { '\t' } else { '\n' });
+                }
+                started = true;
+                out.push_str(&chunk.text[from..to]);
+            }
+        }
+        (!out.is_empty()).then_some(out)
+    }
+}
+
+fn floor_boundary(text: &str, offset: usize) -> usize {
+    let mut offset = offset.min(text.len());
+    while !text.is_char_boundary(offset) {
+        offset -= 1;
+    }
+    offset
+}

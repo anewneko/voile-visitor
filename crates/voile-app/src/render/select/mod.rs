@@ -1,0 +1,55 @@
+mod geometry;
+mod page;
+mod piece;
+mod probe;
+mod surface;
+mod text;
+
+#[cfg(test)]
+mod tests;
+
+pub(crate) use piece::{Piece, piece};
+pub(crate) use surface::surface;
+pub(crate) use text::count;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) struct PieceKey {
+    pub block: usize,
+    pub piece: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Spot {
+    pub key: PieceKey,
+    pub offset: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Selection {
+    pub anchor: Spot,
+    pub focus: Spot,
+}
+
+impl Selection {
+    pub(crate) fn ordered(self) -> (Spot, Spot) {
+        if self.anchor <= self.focus {
+            (self.anchor, self.focus)
+        } else {
+            (self.focus, self.anchor)
+        }
+    }
+
+    pub(crate) fn within(self, key: PieceKey) -> Option<(usize, usize)> {
+        let (start, end) = self.ordered();
+        if start == end || key < start.key || key > end.key {
+            return None;
+        }
+        let from = if key == start.key { start.offset } else { 0 };
+        let to = if key == end.key {
+            end.offset
+        } else {
+            usize::MAX
+        };
+        Some((from, to))
+    }
+}

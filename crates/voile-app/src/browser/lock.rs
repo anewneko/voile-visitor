@@ -40,6 +40,7 @@ impl Browser {
                 | editor::Message::OpenEmpty
                 | editor::Message::Undo
                 | editor::Message::Redo
+                | editor::Message::ToggleTask { .. }
         ) {
             self.status = Some(LOCKED.to_owned());
         }

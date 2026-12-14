@@ -72,6 +72,7 @@ impl Marker<'_> {
                     .iter()
                     .map(|item| super::model::ListItem {
                         task: item.task,
+                        marker: item.marker,
                         body: self.nodes(&item.body),
                     })
                     .collect(),

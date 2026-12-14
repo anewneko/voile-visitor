@@ -32,6 +32,9 @@ impl Browser {
     fn dispatch(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Page(render::Message::LinkClicked(raw)) => self.follow_link(&raw),
+            Message::Page(render::Message::Select(selection)) => self.select(selection),
+            Message::Page(render::Message::ToggleTask { block, at }) => self.toggle_task(block, at),
+            Message::CopyKey => self.copy_key(),
             Message::Editor(message) => self.edit(message),
             Message::UndoKey { redo } => {
                 let message = if redo {
@@ -118,7 +121,7 @@ impl Browser {
         }
     }
 
-    fn edit(&mut self, message: editor::Message) -> Task<Message> {
+    pub(super) fn edit(&mut self, message: editor::Message) -> Task<Message> {
         if self.refuses_edit(&message) {
             return Task::none();
         }
@@ -134,6 +137,7 @@ impl Browser {
             editor::Message::Open { .. } | editor::Message::OpenEmpty
         ) {
             loaded.page.clear_marks();
+            loaded.page.set_selection(None);
         }
         let (task, changed) = loaded
             .editor
