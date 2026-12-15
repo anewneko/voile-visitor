@@ -102,7 +102,14 @@ cargo xtask style
 | 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |
 | 核取框 | `Document::toggled_task_mark`、`render::Message::ToggleTask`、`editor::Message::ToggleTask`、`ListItem::marker` | 切換規則在 core `document/task.rs`；`ListItem::marker` 是核取框在區塊原文中的位元組偏移，由 app 的渲染解析提供 |
 | 標籤增減的結果、錯誤 | `Retagged`、`TagError` | core 模組 `tags/` |
-| 標籤、書籤、反向連結 | `Tag`、`Bookmark`、`Backlink` | |
+| 標籤、書籤 | `Tag`、`Bookmark` | |
+| 文件中的連結（索引用） | `graph::Link`、`LinkKind`、`graph::links` | core 模組 `graph/`；和 `link/` 的 `Link`（連結解析）不同 |
+| 以書庫根目錄解析的連結目標 | `LinkTarget::resolve_in` | `/` 開頭的連結以書庫根目錄為基準 |
+| 反向連結 | `Backlink`、`backlinks` | |
+| 斷鏈 | `BrokenLink`、`BrokenReason`、`broken_links`、`check`、`Page::set_broken`、`Colors.broken` | `check` 檢查目前的原文（含未存的編輯） |
+| 連結改寫 | `Rewrite`、`retarget`、`rebase` | `retarget` 改連到被移動文件的連結；`rebase` 改被移動文件自己的相對連結 |
+| 移動文件（改名／移動） | `MovePlan`、`PlannedEdit`、`MoveReport`、`plan_move`、`execute`、`move_document`、`GraphError`；app 的 `RelocateMessage`、`Prompt::Move`、`Choice::Move` | |
+| 連結關係的 app 狀態與訊息 | `Links`、`LinkMessage` | app 模組 `browser/links/` |
 
 表中沒有的新概念，在工作日誌交接段提出，由協調者補進本表。
 
