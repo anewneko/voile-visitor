@@ -7,6 +7,7 @@ use iced::{Center, Color, Element, Fill, Shrink, Theme, border};
 use voile_core::link::History;
 
 use super::library::LibraryMessage;
+use super::links::{LinkMessage, RelocateMessage};
 use super::middle_click::middle_click;
 use super::tab::{Content, Tab};
 use super::{APP_NAME, Browser, Message};
@@ -103,6 +104,14 @@ impl Browser {
                 self.active_document().map(|_| Message::Reload)
             ),
             nav_button("存檔", "存檔（Ctrl+S）", can_save.then_some(Message::Save)),
+            nav_button(
+                "改名／移動…",
+                "改名或移動這份文件，並更新連到它的連結（F2；只限書庫內的文件）",
+                self.can_move()
+                    .then_some(Message::Links(LinkMessage::Relocate(
+                        RelocateMessage::Start
+                    )))
+            ),
             self.lock_button(),
             address,
             nav_button("開啟檔案…", "開啟檔案（Ctrl+O）", Some(Message::OpenDialog)),
@@ -139,6 +148,7 @@ impl Browser {
                     tab.locked,
                     Message::Page,
                     Message::Editor,
+                    self.backlinks_footer(tab),
                 );
                 let page = keyed_column([(tab.serial, body)]).height(Fill);
                 let page = middle_click(

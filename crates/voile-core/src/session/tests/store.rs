@@ -81,6 +81,7 @@ fn sample() -> Session {
             text: "書庫 索引".to_owned(),
             library: Some(PathBuf::from("/筆記")),
         }),
+        backlinks_collapsed: true,
     }
 }
 
@@ -276,4 +277,24 @@ fn the_search_tab_is_optional_and_keeps_its_query() {
     assert!(text.contains("\"search\""), "{text}");
     assert!(!text.contains("\"library\""), "{text}");
     assert_eq!(store.load().unwrap(), Some(open));
+}
+
+#[test]
+fn backlinks_open_unless_collapsed_and_are_written_only_when_collapsed() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
+    fs::write(store.file(), b"{\"version\": 1, \"tabs\": []}").unwrap();
+    let session = store.load().unwrap().unwrap();
+    assert!(!session.backlinks_collapsed);
+    store.save(&session).unwrap();
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert!(!text.contains("backlinks_collapsed"), "{text}");
+    store
+        .save(&Session {
+            backlinks_collapsed: true,
+            ..session
+        })
+        .unwrap();
+    assert!(store.load().unwrap().unwrap().backlinks_collapsed);
 }

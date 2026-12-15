@@ -13,6 +13,7 @@ mod target;
 mod tests;
 
 pub use anchor::{Anchor, AnchorGenerator, anchors, find_anchor, slug};
+pub(crate) use decode::{decode_or_keep, percent_decode};
 pub use history::{History, HistoryEntry, HistoryError, ScrollPosition};
 pub use path::{MARKDOWN_EXTENSIONS, is_markdown_path, normalize};
 pub use target::LinkTarget;

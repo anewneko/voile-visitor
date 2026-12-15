@@ -127,6 +127,7 @@ impl Browser {
 
     fn restore_session(&mut self, previous: Session) -> Task<Message> {
         self.dark = previous.dark;
+        self.links.collapsed = previous.backlinks_collapsed;
         let active = previous.active_index();
         let theme = self.theme();
         let mut focus = Task::none();
@@ -321,6 +322,7 @@ impl Browser {
             dark: self.dark,
             library: self.library_tab_state(),
             search: self.search_tab_state(),
+            backlinks_collapsed: self.links.collapsed,
         }
     }
 }

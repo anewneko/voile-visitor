@@ -1,0 +1,128 @@
+//! 連結關係：文件之間的連結、反向連結、斷鏈，以及移動或改名時更新連結。
+//!
+//! 只在同一個書庫內計算：連到其他書庫或書庫外的連結照常可以點開，但不列入反向連結與斷鏈。
+//! 每份文件的連結與標題錨點在掃描時存進書庫索引（[`crate::library`]），查詢時不重讀檔案。
+//! 連結的解讀和點開時相同（[`crate::link::LinkTarget::resolve_in`]）：`/` 開頭的連結指向書庫根目錄。
+//!
+//! 改寫連結只替換連結目標那一小段原文，其他內容逐位元組保持不變。
+
+mod dest;
+mod extract;
+mod locate;
+mod query;
+mod relocate;
+mod rewrite;
+
+#[cfg(test)]
+mod tests;
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+use thiserror::Error;
+
+use crate::document::Document;
+use crate::library::{LibraryError, LinkRecord, join, relative_to};
+use crate::link::{anchors, slug};
+
+pub use extract::{Link, LinkKind, links};
+pub use query::{Backlink, BrokenLink, BrokenReason, backlinks, broken_links, check};
+pub use relocate::{MovePlan, MoveReport, PlannedEdit, execute, move_document, plan_move};
+pub use rewrite::{Rewrite, rebase, retarget};
+
+/// 連結關係操作的錯誤。
+#[derive(Debug, Error)]
+pub enum GraphError {
+    /// 書庫或索引的錯誤。
+    #[error(transparent)]
+    Library(#[from] LibraryError),
+    /// 文件不在任何書庫內。
+    #[error("{} 不在任何書庫內", path.display())]
+    NotInLibrary {
+        /// 文件路徑。
+        path: PathBuf,
+    },
+    /// 新位置和原本的文件不在同一個書庫內。
+    #[error("{} 和原本的文件不在同一個書庫內", path.display())]
+    OutsideLibrary {
+        /// 新位置。
+        path: PathBuf,
+    },
+    /// 新位置不會被書庫收錄。
+    #[error(
+        "{} 不會被書庫收錄：副檔名要是 .md 或 .markdown，而且不能在 . 開頭的資料夾或 node_modules 內",
+        path.display()
+    )]
+    Unindexed {
+        /// 新位置。
+        path: PathBuf,
+    },
+    /// 新位置已經有檔案或資料夾。
+    #[error("{} 已經存在", path.display())]
+    Exists {
+        /// 新位置。
+        path: PathBuf,
+    },
+    /// 新位置和原本的位置相同。
+    #[error("新位置和原本的位置相同")]
+    SamePath,
+    /// 讀取檔案失敗（含檔案不存在）。
+    #[error("無法讀取 {}：{source}", path.display())]
+    Read {
+        /// 檔案路徑。
+        path: PathBuf,
+        /// 底層的 I/O 錯誤。
+        source: io::Error,
+    },
+    /// 檔案內容不是 UTF-8 文字。
+    #[error("{} 不是 UTF-8 文字", path.display())]
+    NotUtf8 {
+        /// 檔案路徑。
+        path: PathBuf,
+    },
+    /// 移動或改名失敗；檔案都沒有變動。
+    #[error("無法把 {} 移到 {}：{source}", from.display(), to.display())]
+    Move {
+        /// 原本的位置。
+        from: PathBuf,
+        /// 新位置。
+        to: PathBuf,
+        /// 底層的 I/O 錯誤。
+        source: io::Error,
+    },
+}
+
+pub(crate) fn index_entries(
+    root: &Path,
+    relative: &str,
+    text: &str,
+) -> (Vec<LinkRecord>, Vec<String>) {
+    let document = Document::new(text);
+    let path = join(root, relative);
+    let names = anchors(&document)
+        .into_iter()
+        .map(|anchor| anchor.name)
+        .collect();
+    let records = links(&document)
+        .into_iter()
+        .filter(|link| link.kind != LinkKind::Image)
+        .filter_map(|link| {
+            let resolved = dest::resolve(&link.dest, &path, Some(root))?;
+            let target = relative_to(root, &resolved.path).filter(|target| !target.is_empty())?;
+            Some(LinkRecord {
+                target,
+                anchor: resolved.anchor,
+                start: link.span.start,
+                dest: link.dest,
+            })
+        })
+        .collect();
+    (records, names)
+}
+
+fn has_anchor(names: &[String], fragment: &str) -> bool {
+    names.iter().any(|name| name == fragment) || {
+        let wanted = slug(fragment);
+        names.contains(&wanted)
+    }
+}

@@ -1,5 +1,8 @@
+mod moving;
+
 use iced::widget::{Column, button, column, container, opaque, row, text};
 use iced::{Color, Element, Fill, Theme, border};
+use voile_core::graph::MovePlan;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Prompt {
@@ -7,6 +10,7 @@ pub(crate) enum Prompt {
     SaveConflict { closing: bool },
     SaveMissing { closing: bool },
     DraftConflict { draft: String },
+    Move(Box<MovePlan>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,13 +22,14 @@ pub(crate) enum Choice {
     TakeFile,
     Recreate,
     UseDraft,
+    Move,
     Cancel,
 }
 
 struct Card {
     title: String,
     detail: String,
-    note: Option<&'static str>,
+    note: Option<String>,
     choices: Vec<(&'static str, Choice)>,
 }
 
@@ -38,7 +43,7 @@ impl Prompt {
             Self::Close => Card {
                 title: format!("「{name}」有未存的變更"),
                 detail: "關閉前要怎麼處理？".to_owned(),
-                note: Some("保留草稿：下次開啟這個檔案時還原。捨棄：未存的變更會消失。"),
+                note: Some("保留草稿：下次開啟這個檔案時還原。捨棄：未存的變更會消失。".to_owned()),
                 choices: vec![
                     ("存檔", Choice::Save),
                     ("保留草稿", Choice::KeepDraft),
@@ -68,12 +73,13 @@ impl Prompt {
             Self::DraftConflict { .. } => Card {
                 title: "上次未存的編輯與檔案不符".to_owned(),
                 detail: format!("「{name}」在你上次編輯後被其他程式修改過。"),
-                note: Some("目前顯示的是檔案現在的內容，選擇之前不能編輯。"),
+                note: Some("目前顯示的是檔案現在的內容，選擇之前不能編輯。".to_owned()),
                 choices: vec![
                     ("使用我的草稿", Choice::UseDraft),
                     ("採用檔案的（刪除草稿）", Choice::TakeFile),
                 ],
             },
+            Self::Move(plan) => moving::card(plan),
         }
     }
 }

@@ -6,6 +6,7 @@
 
 mod fulltext;
 mod index;
+mod links;
 mod metadata;
 mod open;
 mod paths;
@@ -22,9 +23,11 @@ use std::path::PathBuf;
 use thiserror::Error;
 
 pub(crate) use fulltext::{Candidate, FulltextReader, Shard};
+pub(crate) use links::LinkRecord;
 pub use metadata::Metadata;
 pub(crate) use metadata::{clean_tag, list_item_tag};
 pub use open::Library;
+pub(crate) use paths::{is_ignored, join, path_key, relative_key, relative_to};
 pub use paths::{is_indexed_name, is_skipped_dir};
 pub use query::IndexedDocument;
 pub use registry::{LibraryEntry, LibraryId, Overlap, Registry, Scope};

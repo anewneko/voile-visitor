@@ -194,7 +194,15 @@ impl FulltextReader {
             .map_err(|error| self.error(error))
     }
 
-    fn error(&self, source: rusqlite::Error) -> LibraryError {
+    pub(crate) fn connection(&self) -> &Connection {
+        &self.connection
+    }
+
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub(crate) fn error(&self, source: rusqlite::Error) -> LibraryError {
         LibraryError::Index {
             path: self.file.clone(),
             source,

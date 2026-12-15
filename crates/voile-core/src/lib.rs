@@ -5,6 +5,7 @@
 
 pub mod document;
 pub mod draft;
+pub mod graph;
 pub mod instance;
 pub mod library;
 pub mod link;

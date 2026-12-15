@@ -6,9 +6,10 @@ use std::time::Duration;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use super::LibraryError;
+use super::links::{self, LinkRecord};
 use super::paths::{path_key, relative_key};
 
-pub(crate) const SCHEMA_VERSION: &str = "2";
+pub(crate) const SCHEMA_VERSION: &str = "3";
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 const SIDE_FILES: [&str; 2] = ["-wal", "-shm"];
 
@@ -39,6 +40,8 @@ END;
 ";
 
 const DROP: &str = "
+DROP TABLE IF EXISTS links;
+DROP TABLE IF EXISTS anchors;
 DROP TABLE IF EXISTS fulltext;
 DROP TABLE IF EXISTS tags;
 DROP TABLE IF EXISTS documents;
@@ -59,6 +62,8 @@ pub(crate) struct Record {
     pub(crate) tags: Vec<String>,
     pub(crate) problem: Option<String>,
     pub(crate) body: String,
+    pub(crate) links: Vec<LinkRecord>,
+    pub(crate) anchors: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,6 +159,7 @@ impl Index {
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         transaction.execute_batch(DROP)?;
         transaction.execute_batch(SCHEMA)?;
+        transaction.execute_batch(links::SCHEMA)?;
         transaction.execute(
             "INSERT INTO meta (key, value) VALUES ('version', ?1), ('root', ?2)",
             [SCHEMA_VERSION, root_key],
@@ -256,7 +262,7 @@ fn upsert(transaction: &rusqlite::Transaction<'_>, record: &Record) -> rusqlite:
             tag
         ])?;
     }
-    Ok(())
+    links::write(transaction, id, &record.links, &record.anchors)
 }
 
 fn is_busy(error: &rusqlite::Error) -> bool {

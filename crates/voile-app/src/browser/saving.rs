@@ -234,6 +234,7 @@ impl Browser {
                 }
                 Task::none()
             }
+            (Prompt::Move(plan), Choice::Move) => self.confirm_move(*plan),
             (prompt, _) => {
                 loaded.prompt = Some(prompt);
                 Task::none()

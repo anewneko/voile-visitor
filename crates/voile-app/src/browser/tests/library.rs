@@ -164,3 +164,18 @@ fn wait_for(receiver: &mpsc::Receiver<usize>, expected: usize) -> Result<usize, 
     }
     Err(format!("等不到 {expected} 份，最後是 {last:?}"))
 }
+
+#[test]
+fn rooted_links_open_from_the_library_root() {
+    let files = Files::new();
+    let start = files.write("books/sub/start.md", "# 起點\n");
+    let target = files.write("books/b.md", "# 乙\n");
+    let mut registry = Registry::load(&files.path("config")).unwrap();
+    registry.add(&files.path("books")).unwrap();
+    let mut harness = Harness::new(&[start]);
+    harness.browser.libraries = Libraries::new(registry);
+    harness.send(Message::Page(crate::render::Message::LinkClicked(
+        "/b.md".to_owned(),
+    )));
+    assert_eq!(harness.active_path(), target);
+}
