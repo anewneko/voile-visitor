@@ -97,6 +97,10 @@ cargo xtask style
 | 檢索 | `SearchQuery`、`SearchHit`、`SearchResults`、`Snippet` | core 模組 `search/` |
 | 搜尋分頁 | `Content::Search`、`SearchPage`、`SearchMessage`、`SearchTabState` | app 模組 `browser/search/`；`SearchTabState` 在 core `session/` |
 | 文字標示（命中醒目標示，之後的頁內搜尋共用） | `Highlight`、`Marks`、`MarkTarget`、`Page::set_marks` | app 模組 `render/marks.rs` |
+| 渲染畫面的選取與位置 | `Selection`、`Spot`、`PieceKey` | app 模組 `render/select/`；`Spot` 是「區塊序號＋片段序號＋片段內位元組偏移」 |
+| 可選取的渲染文字、頁面選取面 | `Piece`、`Surface` | `Piece` 取代 `rich_text`，渲染層的文字一律用它（`inline::rich`／`inline::code`） |
+| 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |
+| 核取框 | `Document::toggled_task_mark`、`render::Message::ToggleTask`、`editor::Message::ToggleTask`、`ListItem::marker` | 切換規則在 core `document/task.rs`；`ListItem::marker` 是核取框在區塊原文中的位元組偏移，由 app 的渲染解析提供 |
 | 標籤增減的結果、錯誤 | `Retagged`、`TagError` | core 模組 `tags/` |
 | 標籤、書籤、反向連結 | `Tag`、`Bookmark`、`Backlink` | |
 
