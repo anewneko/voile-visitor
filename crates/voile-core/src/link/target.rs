@@ -37,6 +37,23 @@ impl LinkTarget {
 
     /// 同 [`LinkTarget::resolve`]，但由 `exists` 判斷檔案是否存在（測試或虛擬檔案系統用）。
     pub fn resolve_with(raw: &str, base_dir: &Path, exists: impl Fn(&Path) -> bool) -> Self {
+        Self::resolve_in_with(raw, base_dir, None, exists)
+    }
+
+    /// 解析文件中的連結：同 [`LinkTarget::resolve`]，但以 `/` 開頭的路徑（例如 `/x.md`）指向
+    /// `root`（文件所在書庫的根目錄）。`root` 為 `None`（不在任何書庫內）時指向磁碟根目錄。
+    /// `file:` 網址一律是磁碟上的絕對路徑。
+    pub fn resolve_in(raw: &str, base_dir: &Path, root: Option<&Path>) -> Self {
+        Self::resolve_in_with(raw, base_dir, root, Path::exists)
+    }
+
+    /// 同 [`LinkTarget::resolve_in`]，但由 `exists` 判斷檔案是否存在。
+    pub fn resolve_in_with(
+        raw: &str,
+        base_dir: &Path,
+        root: Option<&Path>,
+        exists: impl Fn(&Path) -> bool,
+    ) -> Self {
         let text = strip_angle_brackets(raw.trim());
         if text.is_empty() {
             return Self::SameDocument { anchor: None };
@@ -46,8 +63,12 @@ impl LinkTarget {
                 anchor: decode_anchor(fragment),
             };
         }
+        let mut root = root;
         let text = match scheme_of(text) {
-            Some(scheme) if scheme.eq_ignore_ascii_case("file") => file_url_path(text),
+            Some(scheme) if scheme.eq_ignore_ascii_case("file") => {
+                root = None;
+                file_url_path(text)
+            }
             Some(scheme)
                 if EXTERNAL_SCHEMES
                     .iter()
@@ -62,6 +83,10 @@ impl LinkTarget {
             Some((path, fragment)) => (path, Some(fragment)),
             None => (text, None),
         };
+        let (path_text, base_dir) = match (root, strip_root_slash(path_text)) {
+            (Some(root), Some(inside)) => (inside, root),
+            _ => (path_text, base_dir),
+        };
         Self::File {
             path: choose_path(path_text, base_dir, exists),
             anchor: fragment.and_then(decode_anchor),
@@ -73,6 +98,11 @@ fn strip_angle_brackets(text: &str) -> &str {
     text.strip_prefix('<')
         .and_then(|inner| inner.strip_suffix('>'))
         .map_or(text, str::trim)
+}
+
+fn strip_root_slash(path_text: &str) -> Option<&str> {
+    let rest = path_text.strip_prefix(['/', '\\'])?;
+    (!rest.starts_with(['/', '\\'])).then_some(rest)
 }
 
 fn scheme_of(text: &str) -> Option<&str> {

@@ -201,3 +201,42 @@ fn markdown_extensions_are_recognized_case_insensitively() {
         assert!(!is_markdown_path(Path::new(path)), "{path}");
     }
 }
+
+#[test]
+fn rooted_links_point_to_the_library_root_when_given() {
+    let root = Path::new("/notes");
+    let resolve_in =
+        |raw: &str, root: Option<&Path>| LinkTarget::resolve_in_with(raw, &base(), root, |_| false);
+    assert_eq!(
+        resolve_in("/x.md#a", Some(root)),
+        file(root.join("x.md"), Some("a"))
+    );
+    assert_eq!(
+        resolve_in("/deep/y.md", Some(root)),
+        file(root.join("deep").join("y.md"), None)
+    );
+    assert_eq!(
+        resolve_in("/x.md", None),
+        file(Path::new("/x.md").to_path_buf(), None)
+    );
+    assert_eq!(
+        resolve_in("a.md", Some(root)),
+        file(base().join("a.md"), None)
+    );
+    assert_eq!(
+        resolve_in("/x.md", Some(root)),
+        resolve_in("\\x.md", Some(root))
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn file_urls_ignore_the_library_root() {
+    let target = LinkTarget::resolve_in_with(
+        "file:///C:/a.md",
+        &base(),
+        Some(Path::new(r"D:\lib")),
+        |_| false,
+    );
+    assert_eq!(target, file(PathBuf::from(r"C:\a.md"), None));
+}

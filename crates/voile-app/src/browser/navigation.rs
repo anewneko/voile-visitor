@@ -12,7 +12,12 @@ impl Browser {
         let Some(tab) = self.active_tab() else {
             return Task::none();
         };
-        let target = LinkTarget::resolve(raw, &tab.base_dir());
+        let root = self
+            .libraries
+            .registry()
+            .and_then(|registry| registry.library_of(tab.path()))
+            .map(|entry| entry.root().to_path_buf());
+        let target = LinkTarget::resolve_in(raw, &tab.base_dir(), root.as_deref());
         self.go_to(target, new_tab, true)
     }
 

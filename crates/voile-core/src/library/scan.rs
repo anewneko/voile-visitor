@@ -220,7 +220,7 @@ fn read_record(root: &Path, relative: &str) -> Option<Record> {
     let path = join(root, relative);
     let stamp = fs::metadata(&path).ok().map(|meta| stamp_of(&meta))?;
     match fs::read(&path) {
-        Ok(bytes) => Some(record_from(relative, stamp, bytes)),
+        Ok(bytes) => Some(record_from(root, relative, stamp, bytes)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         Err(error) => Some(Record {
             path: relative.to_owned(),
@@ -232,13 +232,16 @@ fn read_record(root: &Path, relative: &str) -> Option<Record> {
             tags: Vec::new(),
             problem: Some(format!("無法讀取：{error}")),
             body: String::new(),
+            links: Vec::new(),
+            anchors: Vec::new(),
         }),
     }
 }
-fn record_from(relative: &str, stamp: Stamp, bytes: Vec<u8>) -> Record {
+fn record_from(root: &Path, relative: &str, stamp: Stamp, bytes: Vec<u8>) -> Record {
     match String::from_utf8(bytes) {
         Ok(text) => {
             let metadata = Metadata::parse(&text);
+            let (links, anchors) = crate::graph::index_entries(root, relative, &text);
             Record {
                 path: relative.to_owned(),
                 stamp,
@@ -246,6 +249,8 @@ fn record_from(relative: &str, stamp: Stamp, bytes: Vec<u8>) -> Record {
                 tags: metadata.tags,
                 problem: None,
                 body: text,
+                links,
+                anchors,
             }
         }
         Err(_) => Record {
@@ -255,6 +260,8 @@ fn record_from(relative: &str, stamp: Stamp, bytes: Vec<u8>) -> Record {
             tags: Vec::new(),
             problem: Some("不是 UTF-8 文字".to_owned()),
             body: String::new(),
+            links: Vec::new(),
+            anchors: Vec::new(),
         },
     }
 }
