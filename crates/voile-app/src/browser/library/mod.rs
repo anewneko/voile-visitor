@@ -139,6 +139,9 @@ impl Browser {
             }
             LibraryMessage::Worker(id, status) => {
                 let ready = matches!(status, Status::Ready { .. });
+                if ready {
+                    self.links.index_changed(&id);
+                }
                 self.library_status(id, status);
                 if ready {
                     self.refresh_search()

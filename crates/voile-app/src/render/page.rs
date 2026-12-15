@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use iced::Theme;
 use iced::widget::Id;
@@ -19,6 +19,7 @@ pub(crate) struct Page {
     pub(super) block_ids: Vec<Id>,
     marks: Option<Marks>,
     pub(super) selection: Option<Selection>,
+    pub(super) broken: HashSet<String>,
 }
 
 pub(crate) struct RenderedBlock {
@@ -45,6 +46,7 @@ impl Page {
             block_ids: Vec::new(),
             marks: None,
             selection: None,
+            broken: HashSet::new(),
         };
         page.sync(document);
         page
@@ -98,6 +100,19 @@ impl Page {
         if self.marks.take().is_some() {
             self.apply_marks();
         }
+    }
+
+    pub(crate) fn set_broken(&mut self, broken: HashSet<String>) {
+        self.broken = broken;
+    }
+
+    pub(crate) fn has_broken(&self) -> bool {
+        !self.broken.is_empty()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn broken(&self) -> &HashSet<String> {
+        &self.broken
     }
 
     #[cfg(test)]

@@ -3,6 +3,7 @@ mod input;
 mod instance;
 mod label;
 mod library;
+mod links;
 mod lock;
 mod middle_click;
 mod navigation;
@@ -93,6 +94,7 @@ pub(crate) struct Browser {
     requests: Option<PathBuf>,
     libraries: library::Libraries,
     searches: search::Searches,
+    links: links::Links,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -134,6 +136,7 @@ pub(crate) enum Message {
     Search(search::SearchMessage),
     StatusExpired(u64),
     ToggleLock,
+    Links(links::LinkMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -172,6 +175,7 @@ impl Browser {
             requests: None,
             libraries: library::Libraries::default(),
             searches: search::Searches::default(),
+            links: links::Links::default(),
         };
         browser.refresh_waiting_drafts();
         let task = browser.start(paths, resume);

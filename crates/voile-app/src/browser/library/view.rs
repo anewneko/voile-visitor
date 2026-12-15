@@ -86,11 +86,16 @@ impl Browser {
             .padding([5, 10])
             .style(button::secondary);
         let actions = row![
+            self.broken_button(entry),
             tooltip(rescan, hint(RESCAN_HINT), tooltip::Position::Bottom),
             tooltip(remove, hint(REMOVE_HINT), tooltip::Position::Bottom),
         ]
         .spacing(8);
-        container(row![details, actions].spacing(12).align_y(Center))
+        let mut card = column![row![details, actions].spacing(12).align_y(Center)].spacing(10);
+        if let Some(broken) = self.broken_section(entry) {
+            card = card.push(broken);
+        }
+        container(card)
             .padding([12, 16])
             .width(Fill)
             .style(container::bordered_box)

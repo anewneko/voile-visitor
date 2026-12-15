@@ -204,7 +204,7 @@ impl Browser {
     }
 }
 
-fn refresh(loaded: &mut Loaded, text: String) {
+pub(super) fn refresh(loaded: &mut Loaded, text: String) {
     loaded.base = ContentHash::of(&text);
     loaded.document.set_source(text);
     loaded.page.sync(&loaded.document);

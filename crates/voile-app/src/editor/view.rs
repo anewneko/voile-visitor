@@ -53,6 +53,7 @@ pub(crate) fn view<'a, M: Clone + 'a>(
     locked: bool,
     on_page: impl Fn(render::Message) -> M + Clone + 'a,
     on_editor: impl Fn(Message) -> M + Clone + 'a,
+    footer: Option<Element<'a, M>>,
 ) -> Element<'a, M> {
     let open = on_editor.clone();
     let clickable = move |id, rendered| {
@@ -68,37 +69,51 @@ pub(crate) fn view<'a, M: Clone + 'a>(
     };
     let Some(session) = &state.session else {
         let body = if page.len() == 0 {
-            frame(empty_hint(locked).map(on_editor))
+            frame(empty_hint(locked).map(on_editor), footer)
         } else {
-            page.view_with(on_page, move |_, id, rendered| clickable(id, rendered))
+            page.view_with_footer(
+                on_page,
+                move |_, id, rendered| clickable(id, rendered),
+                footer,
+            )
         };
         return mouse_area(body).into();
     };
     let mut editor = Some(editor(session).map(on_editor.clone()));
     let body = match Placement::of(document, session.range) {
-        Placement::Empty => frame(editor.take().unwrap_or_else(|| space().into())),
-        placement => page.view_with(on_page, move |index, id, rendered| {
-            let mut take = || editor.take().unwrap_or_else(|| space().into());
-            match placement {
-                Placement::Replace { first, .. } if index == first => take(),
-                Placement::Replace { first, last } if (first..last).contains(&index) => {
-                    space().height(0).into()
+        Placement::Empty => frame(editor.take().unwrap_or_else(|| space().into()), footer),
+        placement => page.view_with_footer(
+            on_page,
+            move |index, id, rendered| {
+                let mut take = || editor.take().unwrap_or_else(|| space().into());
+                match placement {
+                    Placement::Replace { first, .. } if index == first => take(),
+                    Placement::Replace { first, last } if (first..last).contains(&index) => {
+                        space().height(0).into()
+                    }
+                    Placement::Before(at) if index == at => {
+                        column![take(), clickable(id, rendered)]
+                            .spacing(render::BLOCK_SPACING)
+                            .into()
+                    }
+                    Placement::After(at) if index == at => column![clickable(id, rendered), take()]
+                        .spacing(render::BLOCK_SPACING)
+                        .into(),
+                    _ => clickable(id, rendered),
                 }
-                Placement::Before(at) if index == at => column![take(), clickable(id, rendered)]
-                    .spacing(render::BLOCK_SPACING)
-                    .into(),
-                Placement::After(at) if index == at => column![clickable(id, rendered), take()]
-                    .spacing(render::BLOCK_SPACING)
-                    .into(),
-                _ => clickable(id, rendered),
-            }
-        }),
+            },
+            footer,
+        ),
     };
     mouse_area(body).on_press(on_editor(Message::Close)).into()
 }
 
-fn frame<'a, M: 'a>(content: Element<'a, M>) -> Element<'a, M> {
+fn frame<'a, M: 'a>(content: Element<'a, M>, footer: Option<Element<'a, M>>) -> Element<'a, M> {
     let body = container(content).padding([32, 40]).max_width(MAX_WIDTH);
+    let body = match footer {
+        Some(footer) => render::with_footer(body, footer),
+        None => body.into(),
+    };
     scrollable(container(body).center_x(Fill))
         .width(Fill)
         .height(Fill)

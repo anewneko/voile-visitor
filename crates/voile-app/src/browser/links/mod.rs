@@ -1,0 +1,104 @@
+mod broken;
+mod check;
+mod open;
+mod relocate;
+mod view;
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use iced::Task;
+use voile_core::graph::{Backlink, BrokenLink};
+use voile_core::library::LibraryId;
+
+use super::tab::TabId;
+use super::{Browser, Message};
+pub(crate) use relocate::RelocateMessage;
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum LinkMessage {
+    Checked(TabId, Arc<Checked>),
+    ToggleBacklinks,
+    Backlink(usize),
+    Listed(LibraryId, u64, Arc<Result<Vec<BrokenLink>, String>>),
+    ToggleBroken(LibraryId),
+    Broken {
+        library: LibraryId,
+        index: usize,
+        background: bool,
+    },
+    Relocate(RelocateMessage),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Checked {
+    pub(crate) serial: u64,
+    pub(crate) path: PathBuf,
+    pub(crate) backlinks: Result<Option<Vec<Backlink>>, String>,
+    pub(crate) broken: HashSet<String>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Links {
+    pub(crate) collapsed: bool,
+    revision: u64,
+    revisions: HashMap<LibraryId, u64>,
+    serial: u64,
+    subject: Option<check::Subject>,
+    shown: HashMap<TabId, Arc<Checked>>,
+    lists: HashMap<LibraryId, broken::BrokenList>,
+    expanded: HashSet<LibraryId>,
+}
+
+impl Links {
+    pub(crate) fn index_changed(&mut self, id: &LibraryId) {
+        self.revision += 1;
+        *self.revisions.entry(id.clone()).or_default() += 1;
+    }
+
+    fn next_serial(&mut self) -> u64 {
+        self.serial += 1;
+        self.serial
+    }
+}
+
+fn links(message: LinkMessage) -> Message {
+    Message::Links(message)
+}
+
+impl Browser {
+    pub(super) fn links(&mut self, message: LinkMessage) -> Task<Message> {
+        match message {
+            LinkMessage::Checked(tab, checked) => {
+                self.checked(tab, checked);
+                Task::none()
+            }
+            LinkMessage::ToggleBacklinks => {
+                self.links.collapsed = !self.links.collapsed;
+                Task::none()
+            }
+            LinkMessage::Backlink(index) => self.open_backlink(index),
+            LinkMessage::Listed(library, revision, result) => {
+                self.listed(&library, revision, result);
+                Task::none()
+            }
+            LinkMessage::ToggleBroken(library) => {
+                if !self.links.expanded.remove(&library) {
+                    self.links.expanded.insert(library);
+                }
+                Task::none()
+            }
+            LinkMessage::Broken {
+                library,
+                index,
+                background,
+            } => self.open_broken(&library, index, background),
+            LinkMessage::Relocate(message) => self.moving(message),
+        }
+    }
+
+    pub(super) fn sync_links(&mut self) -> Task<Message> {
+        Task::batch([self.check_active(), self.list_broken()])
+    }
+}

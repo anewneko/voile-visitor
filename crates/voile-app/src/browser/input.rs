@@ -3,6 +3,7 @@ use iced::keyboard::{self, Key, Modifiers};
 use iced::{Event, event, mouse, touch, window};
 
 use super::Message;
+use super::links::{LinkMessage, RelocateMessage};
 use super::session::SessionMessage;
 
 pub(crate) fn to_message(
@@ -60,6 +61,11 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         Key::Named(Named::BrowserBack) => return Some(Message::Back),
         Key::Named(Named::BrowserForward) => return Some(Message::Forward),
         Key::Named(Named::F5) => return Some(Message::Reload),
+        Key::Named(Named::F2) => {
+            return Some(Message::Links(LinkMessage::Relocate(
+                RelocateMessage::Start,
+            )));
+        }
         Key::Named(Named::Escape) => return Some(Message::Escape),
         Key::Named(Named::Tab) if modifiers.command() => {
             return Some(Message::CycleTab {

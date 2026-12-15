@@ -2,6 +2,8 @@ mod block;
 mod inline;
 pub(crate) mod style;
 
+use std::collections::HashSet;
+
 use iced::widget::{column, container, scrollable};
 use iced::{Element, Fill, padding};
 use voile_core::document::{BlockId, BlockKind};
@@ -12,11 +14,13 @@ use super::select::{self, PieceKey, Selection};
 use style::{BLOCK_SPACING, Colors, MAX_WIDTH, TEXT_SIZE};
 
 const HEADING_GAP: f32 = 10.0;
+const PAGE_PADDING: [f32; 2] = [32.0, 40.0];
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Look<'a> {
     pub colors: Colors,
     pub links: &'a [String],
+    pub broken: &'a HashSet<String>,
     pub size: f32,
     pub depth: usize,
     pub block: usize,
@@ -35,6 +39,12 @@ impl Look<'_> {
     pub(crate) fn selected(&self) -> Option<(usize, usize)> {
         self.selection?.within(self.key())
     }
+
+    pub(crate) fn is_broken(&self, link: usize) -> bool {
+        self.links
+            .get(link)
+            .is_some_and(|dest| self.broken.contains(dest))
+    }
 }
 
 impl Page {
@@ -43,10 +53,20 @@ impl Page {
         self.view_with(|message| message, |_, _, rendered| rendered)
     }
 
+    #[cfg(test)]
     pub(crate) fn view_with<'a, M: 'a>(
         &'a self,
         on_message: impl Fn(Message) -> M + Clone + 'a,
+        slot: impl FnMut(usize, BlockId, Element<'a, M>) -> Element<'a, M>,
+    ) -> Element<'a, M> {
+        self.view_with_footer(on_message, slot, None)
+    }
+
+    pub(crate) fn view_with_footer<'a, M: 'a>(
+        &'a self,
+        on_message: impl Fn(Message) -> M + Clone + 'a,
         mut slot: impl FnMut(usize, BlockId, Element<'a, M>) -> Element<'a, M>,
+        footer: Option<Element<'a, M>>,
     ) -> Element<'a, M> {
         let colors = Colors::from_theme(&self.theme);
         let blocks = self.blocks.iter().zip(&self.block_ids).enumerate().map(
@@ -54,6 +74,7 @@ impl Page {
                 let look = Look {
                     colors,
                     links: &block.parsed.links,
+                    broken: &self.broken,
                     size: TEXT_SIZE,
                     depth: 0,
                     block: index,
@@ -75,14 +96,27 @@ impl Page {
         );
         let body = column(blocks)
             .spacing(BLOCK_SPACING)
-            .padding([32, 40])
+            .padding(PAGE_PADDING)
             .max_width(MAX_WIDTH);
         let select = move |selection| on_message(Message::Select(selection));
         let body = select::surface(body, self.selection.is_some(), select);
+        let body = match footer {
+            Some(footer) => with_footer(body, footer),
+            None => body.into(),
+        };
         scrollable(container(body).center_x(Fill))
             .id(self.scroll_id.clone())
             .width(Fill)
             .height(Fill)
             .into()
     }
+}
+
+pub(crate) fn with_footer<'a, M: 'a>(
+    body: impl Into<Element<'a, M>>,
+    footer: Element<'a, M>,
+) -> Element<'a, M> {
+    let [vertical, horizontal] = PAGE_PADDING;
+    let footer = container(footer).padding(padding::horizontal(horizontal).bottom(vertical));
+    column![body.into(), footer].max_width(MAX_WIDTH).into()
 }

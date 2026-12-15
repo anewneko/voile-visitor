@@ -1,6 +1,7 @@
 use iced::Task;
 use iced::widget::operation;
 
+use super::links::LinkMessage;
 use super::{Browser, Go, Message};
 use crate::editor;
 use crate::render;
@@ -9,7 +10,8 @@ impl Browser {
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
         let before = self.status.clone();
         let task = self.route(message);
-        Task::batch([task, self.track_status(before.as_deref())])
+        let checked = self.sync_links();
+        Task::batch([task, checked, self.track_status(before.as_deref())])
     }
 
     fn route(&mut self, message: Message) -> Task<Message> {
@@ -22,6 +24,7 @@ impl Browser {
                 | Message::MiddleClick(_)
                 | Message::TabHovered(_)
                 | Message::StatusExpired(_)
+                | Message::Links(LinkMessage::Checked(..) | LinkMessage::Listed(..))
         ) {
             self.session.unpin();
         }
@@ -118,6 +121,7 @@ impl Browser {
                 Task::none()
             }
             Message::ToggleLock => self.toggle_lock(),
+            Message::Links(message) => self.links(message),
         }
     }
 

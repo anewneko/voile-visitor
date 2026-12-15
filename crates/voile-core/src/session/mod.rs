@@ -41,6 +41,9 @@ pub struct Session {
     /// 搜尋分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search: Option<SearchTabState>,
+    /// 文件頁面最後的「反向連結」區塊是否收合（所有分頁共用）；舊檔沒有這個欄位時為展開，展開時不寫出。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub backlinks_collapsed: bool,
 }
 
 /// 書庫分頁的位置。書庫分頁不是文件，所以不放在 [`Session::tabs`] 裡。

@@ -84,7 +84,12 @@ fn spans<'a>(runs: &'a [Run], look: Look<'a>) -> Vec<Span<'a, usize>> {
                 }
             }
             if let Some(link) = run.link {
-                piece = piece.color(look.colors.link).underline(true).link(link);
+                let color = if look.is_broken(link) {
+                    look.colors.broken
+                } else {
+                    look.colors.link
+                };
+                piece = piece.color(color).underline(true).link(link);
             }
             highlighted(piece, run.highlight, look)
         })
@@ -119,6 +124,8 @@ fn code_border(first: bool, last: bool) -> Border {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use iced::{Color, Theme};
     use voile_core::document::Document;
 
@@ -129,13 +136,23 @@ mod tests {
     use crate::render::view::style::{Colors, TEXT_SIZE};
 
     fn colors_by_text(source: &str, theme: &Theme) -> Vec<(String, Option<Color>)> {
+        colors_with_broken(source, theme, &[])
+    }
+
+    fn colors_with_broken(
+        source: &str,
+        theme: &Theme,
+        broken: &[&str],
+    ) -> Vec<(String, Option<Color>)> {
         let page = Page::new(&Document::new(source), theme);
         let Node::Paragraph(runs) = &page.nodes(0)[0] else {
             panic!("應為段落");
         };
+        let broken: HashSet<String> = broken.iter().map(|dest| (*dest).to_owned()).collect();
         let look = Look {
             colors: Colors::from_theme(theme),
             links: page.links(0),
+            broken: &broken,
             size: TEXT_SIZE,
             depth: 0,
             block: 0,
@@ -174,13 +191,28 @@ mod tests {
     }
 
     #[test]
+    fn broken_links_take_the_error_color() {
+        let source = "[好的](./a.md) [斷的](./gone.md) [*斷的強調*](./gone.md)";
+        for theme in [Theme::Light, Theme::Dark] {
+            let colors = Colors::from_theme(&theme);
+            let spans = colors_with_broken(source, &theme, &["./gone.md"]);
+            assert_eq!(color_of(&spans, "好的"), Some(colors.link));
+            assert_eq!(color_of(&spans, "斷的"), Some(colors.broken));
+            assert_eq!(color_of(&spans, "斷的強調"), Some(colors.broken));
+        }
+    }
+
+    #[test]
     fn emphasis_accent_differs_between_themes_and_from_text_and_links() {
         let light = Colors::from_theme(&Theme::Light);
         let dark = Colors::from_theme(&Theme::Dark);
         assert_ne!(light.emphasis, dark.emphasis);
+        assert_ne!(light.broken, dark.broken);
         for colors in [light, dark] {
             assert_ne!(colors.emphasis, colors.text);
             assert_ne!(colors.emphasis, colors.link);
+            assert_ne!(colors.broken, colors.link);
+            assert_ne!(colors.broken, colors.emphasis);
         }
     }
 }
