@@ -56,6 +56,7 @@ pub(crate) enum Mark {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ListItem {
     pub task: Option<bool>,
+    pub marker: Option<usize>,
     pub body: Vec<Node>,
 }
 

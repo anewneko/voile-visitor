@@ -9,6 +9,7 @@ mod navigation;
 mod saving;
 mod screen;
 mod search;
+mod selection;
 mod session;
 mod status;
 mod tab;
@@ -99,6 +100,7 @@ pub(crate) enum Message {
     Page(render::Message),
     Editor(editor::Message),
     UndoKey { redo: bool },
+    CopyKey,
     MiddleClick(bool),
     ModifiersChanged(keyboard::Modifiers),
     Back,

@@ -42,7 +42,13 @@ fn markdown(text: &str, kind: BlockKind, context: &Context, dark: bool) -> Parse
     let parser =
         Parser::new_with_broken_link_callback(text, context::options(kind), Some(callback));
     let mut builder = Builder::new(context, dark);
-    for event in parser {
+    for (event, range) in parser.into_offset_iter() {
+        if matches!(event, Event::TaskListMarker(_)) {
+            builder.marker = text
+                .get(range.clone())
+                .and_then(|mark| mark.find('['))
+                .map(|open| range.start + open + 1);
+        }
         builder.event(event);
     }
     builder.finish()
@@ -57,6 +63,7 @@ enum Frame {
     },
     Item {
         task: Option<bool>,
+        marker: Option<usize>,
     },
     Footnote {
         number: usize,
@@ -81,6 +88,7 @@ struct Builder<'a> {
     code: Option<(Option<String>, String)>,
     html: Option<String>,
     table: Option<TableState>,
+    marker: Option<usize>,
 }
 
 impl<'a> Builder<'a> {
@@ -95,6 +103,7 @@ impl<'a> Builder<'a> {
             code: None,
             html: None,
             table: None,
+            marker: None,
         }
     }
 
@@ -133,8 +142,9 @@ impl<'a> Builder<'a> {
                 self.push_node(Node::Rule);
             }
             Event::TaskListMarker(done) => {
-                if let Some((Frame::Item { task }, _)) = self.frames.last_mut() {
+                if let Some((Frame::Item { task, marker }, _)) = self.frames.last_mut() {
                     *task = Some(done);
+                    *marker = self.marker.take();
                 }
             }
             Event::InlineMath(_) | Event::DisplayMath(_) => {}
@@ -157,7 +167,10 @@ impl<'a> Builder<'a> {
             Tag::Item => {
                 self.flush_paragraph();
                 let frame = match self.frames.last() {
-                    Some((Frame::List { .. }, _)) => Frame::Item { task: None },
+                    Some((Frame::List { .. }, _)) => Frame::Item {
+                        task: None,
+                        marker: None,
+                    },
                     _ => Frame::Flattened,
                 };
                 self.frames.push((frame, Vec::new()));
@@ -300,9 +313,13 @@ impl<'a> Builder<'a> {
             Frame::Root => self.frames.push((Frame::Root, nodes)),
             Frame::Quote => self.push_node(Node::Quote(nodes)),
             Frame::List { start, items } => self.push_node(Node::List { start, items }),
-            Frame::Item { task } => {
+            Frame::Item { task, marker } => {
                 if let Some((Frame::List { items, .. }, _)) = self.frames.last_mut() {
-                    items.push(ListItem { task, body: nodes });
+                    items.push(ListItem {
+                        task,
+                        marker,
+                        body: nodes,
+                    });
                 }
             }
             Frame::Footnote { number } => self.push_node(Node::Footnote {
@@ -323,6 +340,7 @@ impl<'a> Builder<'a> {
                 Some(item) => item.body.push(node),
                 None => items.push(ListItem {
                     task: None,
+                    marker: None,
                     body: vec![node],
                 }),
             },

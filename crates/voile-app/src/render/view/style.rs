@@ -21,6 +21,7 @@ pub(crate) struct Colors {
     pub rule: Color,
     pub mark: Color,
     pub mark_current: Color,
+    pub selection: Color,
 }
 
 impl Colors {
@@ -39,6 +40,7 @@ impl Colors {
                 rule: Color { a: 0.2, ..text },
                 mark: color!(0x6b_5a_14),
                 mark_current: color!(0xb3_7d_00),
+                selection: color!(0x3d_7e_d6, 0.55),
             }
         } else {
             Self {
@@ -52,6 +54,7 @@ impl Colors {
                 rule: Color { a: 0.15, ..text },
                 mark: color!(0xff_ef_9e),
                 mark_current: color!(0xff_b9_38),
+                selection: color!(0x33_8f_ff, 0.4),
             }
         }
     }

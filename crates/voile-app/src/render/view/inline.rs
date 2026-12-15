@@ -1,12 +1,13 @@
+use iced::Padding;
 use iced::border::{Border, Radius};
-use iced::widget::text::Span;
-use iced::widget::{rich_text, span};
-use iced::{Element, Padding};
+use iced::widget::span;
+use iced::widget::text::{Span, Wrapping};
 
 use super::Look;
 use super::style::CODE_LINE_HEIGHT;
 use crate::render::Message;
 use crate::render::model::{Code, Highlight, Mark, Run};
+use crate::render::select::{Piece, piece};
 
 const CODE_RADIUS: f32 = 4.0;
 const CODE_PADDING: f32 = 3.0;
@@ -17,15 +18,15 @@ pub(super) fn rich<'a>(
     look: Look<'a>,
     size: f32,
     line_height: f32,
-) -> Element<'a, Message> {
+) -> Piece<'a, Message> {
     let links = look.links;
-    rich_text(spans(runs, look))
+    piece(spans(runs, look), look.key())
         .size(size)
         .line_height(line_height)
+        .selected(look.selected(), look.colors.selection)
         .on_link_click(move |index: usize| {
             Message::LinkClicked(links.get(index).cloned().unwrap_or_default())
         })
-        .into()
 }
 
 pub(super) fn code<'a>(
@@ -33,7 +34,7 @@ pub(super) fn code<'a>(
     look: Look<'a>,
     size: f32,
     faded: bool,
-) -> Element<'a, Message> {
+) -> Piece<'a, Message> {
     let spans: Vec<Span<'a, usize>> = code
         .runs
         .iter()
@@ -49,11 +50,11 @@ pub(super) fn code<'a>(
             highlighted(piece, run.highlight, look)
         })
         .collect();
-    rich_text(spans)
+    piece(spans, look.key())
         .size(size)
         .line_height(CODE_LINE_HEIGHT)
-        .wrapping(iced::widget::text::Wrapping::None)
-        .into()
+        .wrapping(Wrapping::None)
+        .selected(look.selected(), look.colors.selection)
 }
 
 fn spans<'a>(runs: &'a [Run], look: Look<'a>) -> Vec<Span<'a, usize>> {
@@ -137,6 +138,9 @@ mod tests {
             links: page.links(0),
             size: TEXT_SIZE,
             depth: 0,
+            block: 0,
+            piece: 0,
+            selection: None,
         };
         spans(runs, look)
             .into_iter()

@@ -5,7 +5,8 @@ use super::Look;
 use super::inline;
 use super::style::{CODE_SIZE, LINE_HEIGHT, RAW_SIZE, SMALL_SIZE, heading_size};
 use crate::render::Message;
-use crate::render::model::{Alignment, Code, ListItem, Node, Table};
+use crate::render::model::{Alignment, Code, ListItem, Node, Run, Table};
+use crate::render::select;
 
 const BULLETS: [&str; 3] = ["•", "◦", "▪"];
 const INNER_SPACING: f32 = 10.0;
@@ -15,31 +16,37 @@ pub(super) fn nodes<'a>(nodes: &'a [Node], look: Look<'a>) -> Element<'a, Messag
     if let [only] = nodes {
         return node(only, look);
     }
-    column(nodes.iter().map(|item| node(item, look)))
-        .spacing(INNER_SPACING)
-        .into()
+    let mut piece = look.piece;
+    column(nodes.iter().map(|item| {
+        let inner = Look { piece, ..look };
+        piece += select::count(std::slice::from_ref(item));
+        node(item, inner)
+    }))
+    .spacing(INNER_SPACING)
+    .into()
 }
 
 fn node<'a>(node: &'a Node, look: Look<'a>) -> Element<'a, Message> {
     match node {
         Node::Heading { level, text } => heading(*level, text, look),
-        Node::Paragraph(runs) => inline::rich(runs, look, look.size, LINE_HEIGHT),
+        Node::Paragraph(runs) => inline::rich(runs, look, look.size, LINE_HEIGHT)
+            .width(Fill)
+            .into(),
         Node::Code(code) => code_block(code, look),
         Node::List { start, items } => list(*start, items, look),
         Node::Quote(body) => quote(body, look),
         Node::Rule => separator(look),
         Node::Table(table) => grid(table, look),
         Node::Footnote { number, body } => footnote(*number, body, look),
-        Node::Raw(code) => inline::code(code, look, RAW_SIZE, true),
+        Node::Raw(code) => inline::code(code, look, RAW_SIZE, true).into(),
     }
 }
 
-fn heading<'a>(
-    level: u8,
-    runs: &'a [crate::render::model::Run],
-    look: Look<'a>,
-) -> Element<'a, Message> {
-    let title = inline::rich(runs, look, heading_size(level), HEADING_LINE_HEIGHT);
+fn heading<'a>(level: u8, runs: &'a [Run], look: Look<'a>) -> Element<'a, Message> {
+    let title: Element<'a, Message> =
+        inline::rich(runs, look, heading_size(level), HEADING_LINE_HEIGHT)
+            .width(Fill)
+            .into();
     if level <= 2 {
         column![title, separator(look)].spacing(6).into()
     } else {
@@ -86,9 +93,12 @@ fn list<'a>(start: Option<u64>, items: &'a [ListItem], look: Look<'a>) -> Elemen
         let digits = last.max(1).ilog10() + 1;
         look.size * (0.6 * f32::from(u8::try_from(digits).unwrap_or(u8::MAX)) + 0.6)
     });
+    let mut piece = look.piece;
     column(items.iter().zip(0_u64..).map(|(item, offset)| {
+        let inner = Look { piece, ..inner };
+        piece += select::count(&item.body);
         let marker: Element<'a, Message> = match (item.task, start) {
-            (Some(done), _) => task_marker(done, look),
+            (Some(done), _) => task_marker(done, item.marker, look),
             (None, Some(first)) => text(format!("{}.", first.saturating_add(offset)))
                 .size(look.size)
                 .line_height(LINE_HEIGHT)
@@ -110,19 +120,23 @@ fn list<'a>(start: Option<u64>, items: &'a [ListItem], look: Look<'a>) -> Elemen
     .into()
 }
 
-fn task_marker(done: bool, look: Look<'_>) -> Element<'static, Message> {
+fn task_marker(done: bool, marker: Option<usize>, look: Look<'_>) -> Element<'static, Message> {
     let line = look.size * LINE_HEIGHT;
-    container(checkbox(done).size(look.size * 0.9).style(|theme, status| {
-        let is_checked = match status {
-            checkbox::Status::Active { is_checked }
-            | checkbox::Status::Hovered { is_checked }
-            | checkbox::Status::Disabled { is_checked } => is_checked,
-        };
-        checkbox::primary(theme, checkbox::Status::Active { is_checked })
-    }))
-    .center_y(line)
-    .width(look.size)
-    .into()
+    let block = look.block;
+    let toggle = marker.map(|at| move |_| Message::ToggleTask { block, at });
+    let boxed = checkbox(done)
+        .size(look.size * 0.9)
+        .on_toggle_maybe(toggle)
+        .style(|theme, status| {
+            let status = match status {
+                checkbox::Status::Disabled { is_checked } => {
+                    checkbox::Status::Active { is_checked }
+                }
+                other => other,
+            };
+            checkbox::primary(theme, status)
+        });
+    container(boxed).center_y(line).width(look.size).into()
 }
 
 fn quote<'a>(body: &'a [Node], look: Look<'a>) -> Element<'a, Message> {
@@ -143,6 +157,11 @@ fn quote<'a>(body: &'a [Node], look: Look<'a>) -> Element<'a, Message> {
 }
 
 fn grid<'a>(data: &'a Table, look: Look<'a>) -> Element<'a, Message> {
+    let width = data.header.len();
+    let cell_look = move |row: usize, index: usize| Look {
+        piece: look.piece + row * width + index,
+        ..look
+    };
     let columns = data.header.iter().enumerate().map(move |(index, header)| {
         let align = match data.alignments.get(index) {
             Some(Alignment::Center) => alignment::Horizontal::Center,
@@ -150,21 +169,27 @@ fn grid<'a>(data: &'a Table, look: Look<'a>) -> Element<'a, Message> {
             Some(Alignment::Left) | None => alignment::Horizontal::Left,
         };
         table::column(
-            inline::rich(header, look, look.size, LINE_HEIGHT),
-            move |cells: &'a Vec<Vec<crate::render::model::Run>>| -> Element<'a, Message> {
+            inline::rich(header, cell_look(0, index), look.size, LINE_HEIGHT),
+            move |(row, cells): (usize, &'a Vec<Vec<Run>>)| -> Element<'a, Message> {
                 match cells.get(index) {
-                    Some(cell) => inline::rich(cell, look, look.size, LINE_HEIGHT),
+                    Some(cell) => {
+                        inline::rich(cell, cell_look(row + 1, index), look.size, LINE_HEIGHT).into()
+                    }
                     None => text("").into(),
                 }
             },
         )
         .align_x(align)
     });
-    scrollable(table(columns, &data.rows).padding_x(12).padding_y(6))
-        .direction(scrollable::Direction::Horizontal(
-            scrollable::Scrollbar::default().width(6).scroller_width(6),
-        ))
-        .into()
+    scrollable(
+        table(columns, data.rows.iter().enumerate())
+            .padding_x(12)
+            .padding_y(6),
+    )
+    .direction(scrollable::Direction::Horizontal(
+        scrollable::Scrollbar::default().width(6).scroller_width(6),
+    ))
+    .into()
 }
 
 fn footnote<'a>(number: usize, body: &'a [Node], look: Look<'a>) -> Element<'a, Message> {

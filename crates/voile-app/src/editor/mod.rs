@@ -4,6 +4,7 @@ mod history;
 mod indent;
 mod position;
 mod session;
+mod task;
 mod view;
 mod word;
 
@@ -48,6 +49,10 @@ pub(crate) enum Message {
     Close,
     Undo,
     Redo,
+    ToggleTask {
+        block: BlockId,
+        at: usize,
+    },
 }
 
 pub(crate) struct State {
@@ -117,6 +122,10 @@ impl State {
         self.modified = false;
     }
 
+    pub(crate) fn is_editing(&self) -> bool {
+        self.session.is_some()
+    }
+
     pub(crate) fn sync_modified(&mut self, document: &Document) {
         self.modified = document.source() != self.baseline;
     }
@@ -168,6 +177,7 @@ impl State {
             }
             Message::Undo => self.restore(document, false),
             Message::Redo => self.restore(document, true),
+            Message::ToggleTask { block, at } => self.toggle_task(document, block, at),
         };
         if step.changed {
             page.sync(document);

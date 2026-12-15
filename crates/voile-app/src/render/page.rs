@@ -9,6 +9,7 @@ use super::highlight;
 use super::marks::{MarkTarget, Marks};
 use super::model::Node;
 use super::parse::{self, Parsed};
+use super::select::Selection;
 
 pub(crate) struct Page {
     pub(super) blocks: Vec<RenderedBlock>,
@@ -17,6 +18,7 @@ pub(crate) struct Page {
     pub(super) scroll_id: Id,
     pub(super) block_ids: Vec<Id>,
     marks: Option<Marks>,
+    pub(super) selection: Option<Selection>,
 }
 
 pub(crate) struct RenderedBlock {
@@ -42,6 +44,7 @@ impl Page {
             scroll_id: Id::unique(),
             block_ids: Vec::new(),
             marks: None,
+            selection: None,
         };
         page.sync(document);
         page
@@ -76,6 +79,7 @@ impl Page {
             })
             .collect();
         self.context = context;
+        self.selection = None;
         while self.block_ids.len() < self.blocks.len() {
             self.block_ids.push(Id::unique());
         }
@@ -126,13 +130,6 @@ impl Page {
         self.blocks.len()
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "showcase 移除後只剩測試使用；保留給 WP3、WP6 依序號查識別碼"
-        )
-    )]
     pub(crate) fn block_id(&self, index: usize) -> Option<BlockId> {
         self.blocks.get(index).map(|block| block.id)
     }
