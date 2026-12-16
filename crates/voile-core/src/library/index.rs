@@ -29,9 +29,10 @@ CREATE TABLE IF NOT EXISTS tags (
     document INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
     position INTEGER NOT NULL,
     tag TEXT NOT NULL,
+    key TEXT NOT NULL,
     PRIMARY KEY (document, position)
 );
-CREATE INDEX IF NOT EXISTS tags_by_name ON tags(tag);
+CREATE INDEX IF NOT EXISTS tags_by_key ON tags(key);
 CREATE VIRTUAL TABLE IF NOT EXISTS fulltext USING fts5(
     path, body, tokenize = 'trigram', detail = none
 );
@@ -257,13 +258,14 @@ fn upsert(transaction: &rusqlite::Transaction<'_>, record: &Record) -> rusqlite:
         params![id, record.path, record.body],
     )?;
     transaction.execute("DELETE FROM tags WHERE document = ?1", [id])?;
-    let mut insert =
-        transaction.prepare("INSERT INTO tags (document, position, tag) VALUES (?1, ?2, ?3)")?;
+    let mut insert = transaction
+        .prepare("INSERT INTO tags (document, position, tag, key) VALUES (?1, ?2, ?3, ?4)")?;
     for (position, tag) in record.tags.iter().enumerate() {
         insert.execute(params![
             id,
             i64::try_from(position).unwrap_or(i64::MAX),
-            tag
+            tag,
+            super::metadata::tag_key(tag)
         ])?;
     }
     links::write(transaction, id, &record.links, &record.anchors)

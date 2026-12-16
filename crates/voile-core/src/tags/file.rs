@@ -24,7 +24,7 @@ fn retag_file(path: &Path, tags: &[String], change: Change) -> Result<Retagged, 
     Ok(retagged)
 }
 
-fn read(path: &Path) -> Result<(String, ContentHash), TagError> {
+pub(super) fn read(path: &Path) -> Result<(String, ContentHash), TagError> {
     let bytes = fs::read(path).map_err(|source| TagError::Read {
         path: path.to_path_buf(),
         source,

@@ -1,15 +1,17 @@
-//! 標籤的增減：改寫文件 frontmatter 中的 `tags`。
+//! 標籤的增減與歸檔：改寫文件 frontmatter 中的 `tags` 與 `archived`。
 //!
 //! 只替換 frontmatter 裡 `tags` 那幾行，其餘文字逐位元組保留（含 BOM、換行格式）。沒有 frontmatter
 //! 時在文件開頭新增一段。沿用原本的寫法：行內清單（`[a, b]`）照樣寫成行內清單，區塊清單（`- a`）
 //! 照樣一行一個、沿用原本的縮排；原本是字串（`tags: a, b`）或空值時改寫成行內清單。
 //!
-//! 標籤的比對規則和索引相同（見 [`crate::library::Metadata`]）：去掉前後空白與開頭的 `#` 之後，
-//! 字串完全相同才算同一個標籤。改寫後會再解析一次，確認標籤和預期相同才回傳。
+//! 標籤的比對規則和索引相同（見 [`crate::library::tag_key`]）：去掉前後空白與開頭的 `#` 之後，
+//! 不分大小寫相同就是同一個標籤；檔案中保留原本的寫法。改寫後會再解析一次，確認標籤和預期相同才回傳。
 
+mod archive;
 mod edit;
 mod entry;
 mod file;
+mod list;
 mod scalar;
 
 #[cfg(test)]
@@ -18,9 +20,11 @@ mod tests;
 use thiserror::Error;
 
 use crate::draft::SaveError;
-use crate::library::{Metadata, clean_tag};
+use crate::library::{Metadata, clean_tag, same_tag};
 
+pub use archive::{set_archived, set_archived_in_file};
 pub use file::{add_to_file, remove_from_file};
+pub use list::{Tag, TagList, list_tags};
 
 /// 一次增減標籤的結果。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,6 +71,12 @@ pub enum TagError {
         /// 原因。
         reason: &'static str,
     },
+    /// `archived` 的寫法無法只改那一行而不影響其他內容。
+    #[error("frontmatter 的 archived {reason}，無法自動修改，請直接編輯檔案")]
+    UnsupportedArchived {
+        /// 原因。
+        reason: &'static str,
+    },
     /// 讀取檔案失敗。
     #[error("無法讀取 {}：{source}", path.display())]
     Read {
@@ -106,9 +116,20 @@ pub(crate) fn retag(source: &str, tags: &[String], change: Change) -> Result<Ret
     let wanted = clean_all(tags)?;
     let located = entry::locate(source)?;
     let before = Metadata::parse(source).tags;
-    let (changed, unchanged): (Vec<String>, Vec<String>) = wanted
-        .into_iter()
-        .partition(|tag| before.contains(tag) == (change == Change::Remove));
+    let present = |tag: &String| before.iter().any(|known| same_tag(known, tag));
+    let (changed, unchanged): (Vec<String>, Vec<String>) = match change {
+        Change::Add => wanted.into_iter().partition(|tag| !present(tag)),
+        Change::Remove => {
+            let (gone, missing): (Vec<String>, Vec<String>) =
+                wanted.iter().cloned().partition(|tag| present(tag));
+            let removed = before
+                .iter()
+                .filter(|known| gone.iter().any(|tag| same_tag(known, tag)))
+                .cloned()
+                .collect();
+            (removed, missing)
+        }
+    };
     let after: Vec<String> = match change {
         Change::Add => before.iter().chain(&changed).cloned().collect(),
         Change::Remove => before
@@ -153,7 +174,7 @@ fn clean_all(tags: &[String]) -> Result<Vec<String>, TagError> {
         if tag.chars().any(char::is_control) {
             return Err(invalid("含有換行或控制字元"));
         }
-        if !result.contains(&tag) {
+        if !result.iter().any(|known| same_tag(known, &tag)) {
             result.push(tag);
         }
     }

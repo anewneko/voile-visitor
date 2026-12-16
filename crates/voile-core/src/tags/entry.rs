@@ -95,7 +95,7 @@ pub(super) fn locate(source: &str) -> Result<Located, TagError> {
     }))
 }
 
-fn split_lines(source: &str, start: usize, end: usize) -> Vec<Line> {
+pub(super) fn split_lines(source: &str, start: usize, end: usize) -> Vec<Line> {
     let mut lines = Vec::new();
     let mut position = start;
     while position < end {
@@ -139,13 +139,15 @@ fn tags_value(source: &str, body: &[Line]) -> Result<Option<Yaml>, TagError> {
 }
 
 fn key_end(line: &str) -> Option<usize> {
-    KEYS.iter().find_map(|key| {
-        let rest = line.strip_prefix(key)?;
-        let after_space = rest.trim_start_matches([' ', '\t']);
-        let after_colon = after_space.strip_prefix(':')?;
-        (after_colon.is_empty() || after_colon.starts_with([' ', '\t']))
-            .then(|| line.len() - after_colon.len())
-    })
+    KEYS.iter().find_map(|key| key_end_for(line, key))
+}
+
+pub(super) fn key_end_for(line: &str, key: &str) -> Option<usize> {
+    let rest = line.strip_prefix(key)?;
+    let after_space = rest.trim_start_matches([' ', '\t']);
+    let after_colon = after_space.strip_prefix(':')?;
+    (after_colon.is_empty() || after_colon.starts_with([' ', '\t']))
+        .then(|| line.len() - after_colon.len())
 }
 
 fn find_entry(source: &str, body: &[Line], value: Option<Yaml>) -> Result<Option<Entry>, TagError> {

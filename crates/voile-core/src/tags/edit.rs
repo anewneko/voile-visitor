@@ -2,6 +2,7 @@ use super::entry::{BlockList, Entry, Located, Style};
 use super::scalar::{self, FlowList};
 use super::{Change, TagError};
 use crate::document::LineEnding;
+use crate::library::same_tag;
 
 const SEPARATOR: &str = ", ";
 
@@ -157,7 +158,7 @@ fn block_splices(
 }
 
 fn is_changed(tag: Option<&String>, changed: &[String]) -> bool {
-    tag.is_some_and(|tag| changed.contains(tag))
+    tag.is_some_and(|tag| changed.iter().any(|known| same_tag(known, tag)))
 }
 
 fn flow(tags: &[String]) -> String {

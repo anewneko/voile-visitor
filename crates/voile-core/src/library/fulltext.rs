@@ -137,10 +137,11 @@ impl FulltextReader {
             conditions.push(String::from("fulltext MATCH ?3"));
         }
         for tag in tags {
-            values.push(Value::Text(tag.clone()));
+            values.push(Value::Text(super::metadata::tag_key(tag)));
             let n = values.len();
             conditions.push(format!(
-                "rowid IN (SELECT document FROM tags WHERE tag = ?{n})"
+                "rowid IN (SELECT document FROM tags WHERE key = ?{n} \
+                 OR (key >= ?{n} || '/' AND key < ?{n} || '0'))"
             ));
         }
         let sql = format!(
