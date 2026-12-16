@@ -89,6 +89,7 @@ fn rescanning_restarts_the_worker_with_a_rebuild() {
         id.clone(),
         Status::Ready {
             count: 1,
+            archived: 0,
             rebuilt: false,
         },
     )));
@@ -109,6 +110,7 @@ fn worker_reports_are_kept_and_problems_reach_the_status_bar() {
     let id = only_id(&harness);
     let ready = Status::Ready {
         count: 3,
+        archived: 0,
         rebuilt: true,
     };
     harness.send(library(LibraryMessage::Worker(id.clone(), ready.clone())));

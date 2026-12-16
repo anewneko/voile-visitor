@@ -1,7 +1,7 @@
-use iced::widget::operation;
 use iced::{Task, clipboard};
 
 use super::tab::Loaded;
+use super::update::unless_typing;
 use super::{Browser, Message};
 use crate::editor;
 use crate::render::Selection;
@@ -37,13 +37,7 @@ impl Browser {
         let Some(text) = self.selected_text() else {
             return Task::none();
         };
-        operation::is_focused(Self::address_id()).then(move |address| {
-            if address {
-                Task::none()
-            } else {
-                clipboard::write(text.clone())
-            }
-        })
+        unless_typing(move || clipboard::write(text.clone()))
     }
 
     pub(super) fn selected_text(&self) -> Option<String> {

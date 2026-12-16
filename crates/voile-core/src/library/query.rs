@@ -18,6 +18,8 @@ pub struct IndexedDocument {
     pub title: Option<String>,
     /// frontmatter 的 `tags`，依原本順序。
     pub tags: Vec<String>,
+    /// 是否已歸檔（frontmatter 的 `archived: true`）。
+    pub archived: bool,
     /// 無法解析時的原因（例如不是 UTF-8 文字）；文件仍會列入索引。
     pub problem: Option<String>,
 }
@@ -60,6 +62,18 @@ pub(crate) fn count(index: &Index) -> Result<usize, LibraryError> {
     Ok(usize::try_from(count).unwrap_or(0))
 }
 
+pub(crate) fn archived_count(index: &Index) -> Result<usize, LibraryError> {
+    let count: i64 = index
+        .connection()
+        .query_row(
+            "SELECT COUNT(*) FROM documents WHERE archived <> 0",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|error| index.error(error))?;
+    Ok(usize::try_from(count).unwrap_or(0))
+}
+
 pub(crate) fn documents(index: &Index, root: &Path) -> Result<Vec<IndexedDocument>, LibraryError> {
     let fail = |error| index.error(error);
     let connection = index.connection();
@@ -77,7 +91,7 @@ pub(crate) fn documents(index: &Index, root: &Path) -> Result<Vec<IndexedDocumen
         tags.entry(id).or_default().push(tag);
     }
     let mut statement = connection
-        .prepare("SELECT id, path, title, problem FROM documents ORDER BY key")
+        .prepare("SELECT id, path, title, problem, archived FROM documents ORDER BY key")
         .map_err(fail)?;
     let rows = statement
         .query_map([], |row| document_row(row, root))
@@ -101,7 +115,7 @@ pub(crate) fn document(
     let connection = index.connection();
     let found = connection
         .query_row(
-            "SELECT id, path, title, problem FROM documents WHERE key = ?1",
+            "SELECT id, path, title, problem, archived FROM documents WHERE key = ?1",
             [relative_key(relative)],
             |row| document_row(row, root),
         )
@@ -130,6 +144,7 @@ fn document_row(row: &Row<'_>, root: &Path) -> rusqlite::Result<(i64, IndexedDoc
             relative,
             title: row.get(2)?,
             tags: Vec::new(),
+            archived: row.get(4)?,
             problem: row.get(3)?,
         },
     ))

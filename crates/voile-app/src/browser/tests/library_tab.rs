@@ -106,6 +106,7 @@ fn each_library_shows_its_name_root_count_and_state() {
     assert!(shows(&harness.browser, "掃描中 3／10"));
     let ready = Status::Ready {
         count: 5,
+        archived: 0,
         rebuilt: false,
     };
     report(&mut harness, &books, ready);
@@ -245,6 +246,7 @@ fn the_welcome_page_summarises_libraries_and_offers_to_manage_them() {
     let id = add(&mut harness, files.path("books"));
     let ready = Status::Ready {
         count: 1,
+        archived: 0,
         rebuilt: false,
     };
     report(&mut harness, &id, ready);
@@ -277,6 +279,7 @@ fn library_snapshots() {
     let external = add(&mut harness, files.path("外接硬碟"));
     let ready = Status::Ready {
         count: 1284,
+        archived: 0,
         rebuilt: false,
     };
     report(&mut harness, &notes, ready);

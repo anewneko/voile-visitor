@@ -15,6 +15,7 @@ mod session;
 mod status;
 mod tab;
 mod tabs;
+mod tagging;
 mod timer;
 mod update;
 mod view;
@@ -58,7 +59,8 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
             browser.requests.clone_from(&requests);
             browser.libraries = library::Libraries::load();
             let searched = browser.refresh_search();
-            (browser, Task::batch([task, searched]))
+            let tagged = browser.refresh_tags();
+            (browser, Task::batch([task, searched, tagged]))
         },
         Browser::update,
         Browser::view,
@@ -95,6 +97,7 @@ pub(crate) struct Browser {
     libraries: library::Libraries,
     searches: search::Searches,
     links: links::Links,
+    tagging: tagging::Tagging,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -137,6 +140,7 @@ pub(crate) enum Message {
     StatusExpired(u64),
     ToggleLock,
     Links(links::LinkMessage),
+    Tagging(tagging::TagMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -176,6 +180,7 @@ impl Browser {
             libraries: library::Libraries::default(),
             searches: search::Searches::default(),
             links: links::Links::default(),
+            tagging: tagging::Tagging::default(),
         };
         browser.refresh_waiting_drafts();
         let task = browser.start(paths, resume);

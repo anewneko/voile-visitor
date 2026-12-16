@@ -4,7 +4,7 @@ use std::path::Path;
 use std::thread;
 
 use super::rank::{self, Scored};
-use crate::library::{FulltextReader, LibraryError, Shard};
+use crate::library::{Filter, FulltextReader, LibraryError, Shard};
 
 const MAX_THREADS: usize = 4;
 const MIN_DOCUMENTS_PER_THREAD: usize = 500;
@@ -17,8 +17,7 @@ pub(crate) struct Source<'a> {
 
 pub(crate) fn gather(
     source: &Source<'_>,
-    terms: &[String],
-    tags: &[String],
+    filter: &Filter<'_>,
 ) -> Result<Vec<Scored>, LibraryError> {
     let threads = thread::available_parallelism()
         .map_or(1, NonZero::get)
@@ -34,11 +33,11 @@ pub(crate) fn gather(
             .map(|shard| {
                 scope.spawn(move || {
                     let reader = FulltextReader::open(file, root)?;
-                    score_shard(&reader, terms, tags, shard)
+                    score_shard(&reader, filter, shard)
                 })
             })
             .collect();
-        let mut scored = score_shard(source.reader, terms, tags, own)?;
+        let mut scored = score_shard(source.reader, filter, own)?;
         for worker in workers {
             let part = worker
                 .join()
@@ -51,13 +50,12 @@ pub(crate) fn gather(
 
 fn score_shard(
     reader: &FulltextReader,
-    terms: &[String],
-    tags: &[String],
+    filter: &Filter<'_>,
     shard: Shard,
 ) -> Result<Vec<Scored>, LibraryError> {
     Ok(reader
-        .candidates(terms, tags, shard)?
+        .candidates(filter, shard)?
         .into_iter()
-        .filter_map(|candidate| rank::score(candidate, terms))
+        .filter_map(|candidate| rank::score(candidate, filter.terms))
         .collect())
 }

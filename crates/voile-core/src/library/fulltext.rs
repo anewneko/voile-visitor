@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rusqlite::types::Value;
-use rusqlite::{Connection, OpenFlags, OptionalExtension, params_from_iter};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params, params_from_iter};
 
 use super::LibraryError;
 use super::index::SCHEMA_VERSION;
@@ -18,6 +18,15 @@ pub(crate) struct Candidate {
     pub(crate) document: IndexedDocument,
     pub(crate) body: String,
 }
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Filter<'a> {
+    pub(crate) terms: &'a [String],
+    pub(crate) tags: &'a [String],
+    pub(crate) include_archived: bool,
+}
+
+type ShardDocument = (String, Option<String>, bool);
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Shard {
@@ -109,14 +118,18 @@ impl FulltextReader {
 
     pub(crate) fn candidates(
         &self,
-        terms: &[String],
-        tags: &[String],
+        filter: &Filter<'_>,
         shard: Shard,
     ) -> Result<Vec<Candidate>, LibraryError> {
+        let Filter {
+            terms,
+            tags,
+            include_archived,
+        } = *filter;
         if terms.is_empty() && tags.is_empty() {
             return Ok(Vec::new());
         }
-        let mut documents = self.documents(shard)?;
+        let mut documents = self.documents(shard, include_archived)?;
         let mut conditions = vec![String::from("rowid BETWEEN ?1 AND ?2")];
         let mut values = vec![Value::Integer(shard.first), Value::Integer(shard.last)];
         if let Some(expression) = trigram_expression(terms) {
@@ -124,10 +137,11 @@ impl FulltextReader {
             conditions.push(String::from("fulltext MATCH ?3"));
         }
         for tag in tags {
-            values.push(Value::Text(tag.clone()));
+            values.push(Value::Text(super::metadata::tag_key(tag)));
             let n = values.len();
             conditions.push(format!(
-                "rowid IN (SELECT document FROM tags WHERE tag = ?{n})"
+                "rowid IN (SELECT document FROM tags WHERE key = ?{n} \
+                 OR (key >= ?{n} || '/' AND key < ?{n} || '0'))"
             ));
         }
         let sql = format!(
@@ -144,7 +158,7 @@ impl FulltextReader {
         let mut found = Vec::new();
         while let Some(row) = rows.next().map_err(|error| self.error(error))? {
             let id: i64 = row.get(0).map_err(|error| self.error(error))?;
-            let Some((relative, title)) = documents.remove(&id) else {
+            let Some((relative, title, archived)) = documents.remove(&id) else {
                 continue;
             };
             found.push(Candidate {
@@ -154,6 +168,7 @@ impl FulltextReader {
                     relative,
                     title,
                     tags: Vec::new(),
+                    archived,
                     problem: None,
                 },
                 body: row.get(1).map_err(|error| self.error(error))?,
@@ -165,17 +180,18 @@ impl FulltextReader {
     fn documents(
         &self,
         shard: Shard,
-    ) -> Result<HashMap<i64, (String, Option<String>)>, LibraryError> {
+        include_archived: bool,
+    ) -> Result<HashMap<i64, ShardDocument>, LibraryError> {
         let mut statement = self
             .connection
             .prepare(
-                "SELECT id, path, title FROM documents \
-                 WHERE problem IS NULL AND id BETWEEN ?1 AND ?2",
+                "SELECT id, path, title, archived FROM documents \
+                 WHERE problem IS NULL AND id BETWEEN ?1 AND ?2 AND (archived = 0 OR ?3)",
             )
             .map_err(|error| self.error(error))?;
         statement
-            .query_map([shard.first, shard.last], |row| {
-                Ok((row.get(0)?, (row.get(1)?, row.get(2)?)))
+            .query_map(params![shard.first, shard.last, include_archived], |row| {
+                Ok((row.get(0)?, (row.get(1)?, row.get(2)?, row.get(3)?)))
             })
             .map_err(|error| self.error(error))?
             .collect::<rusqlite::Result<_>>()

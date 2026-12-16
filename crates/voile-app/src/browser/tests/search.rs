@@ -259,6 +259,7 @@ fn results_follow_library_updates() {
     let id = library_id(&harness, "books");
     let ready = Status::Ready {
         count: 2,
+        archived: 0,
         rebuilt: false,
     };
     harness.send(Message::Library(LibraryMessage::Worker(id, ready)));

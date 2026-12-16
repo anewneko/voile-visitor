@@ -31,7 +31,9 @@ impl Browser {
     }
 
     pub(super) fn refuses_edit(&mut self, message: &editor::Message) -> bool {
-        if !self.active_locked() || *message == editor::Message::Close {
+        if !self.active_locked()
+            || matches!(message, editor::Message::Close | editor::Message::Retext(_))
+        {
             return false;
         }
         if matches!(

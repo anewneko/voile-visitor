@@ -16,6 +16,9 @@ pub(crate) struct Book {
     pub(crate) title: String,
     #[schemars(description = "frontmatter 的 tags")]
     pub(crate) tags: Vec<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(description = "已歸檔（frontmatter 的 archived: true）時為 true")]
+    pub(crate) archived: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(description = "無法解析時的原因，例如不是 UTF-8 文字")]
     pub(crate) problem: Option<String>,
@@ -29,6 +32,7 @@ impl Book {
             library: entry.name(),
             relative: document.relative,
             tags: document.tags,
+            archived: document.archived,
             problem: document.problem,
         }
     }

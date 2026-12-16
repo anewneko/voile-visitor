@@ -69,6 +69,11 @@ impl Library {
         query::count(&self.index)
     }
 
+    /// 索引中已歸檔（frontmatter `archived: true`）的文件數。
+    pub fn archived_count(&self) -> Result<usize, LibraryError> {
+        query::archived_count(&self.index)
+    }
+
     /// 索引中的所有文件，依路徑排序。
     pub fn documents(&self) -> Result<Vec<IndexedDocument>, LibraryError> {
         query::documents(&self.index, self.entry.root())

@@ -32,6 +32,7 @@ pub(crate) struct Libraries {
     problem: Option<String>,
     status: HashMap<LibraryId, Status>,
     counts: HashMap<LibraryId, usize>,
+    archived: HashMap<LibraryId, usize>,
     jobs: HashMap<LibraryId, (u64, bool)>,
     next_generation: u64,
 }
@@ -72,6 +73,10 @@ impl Libraries {
 
     pub(crate) fn count(&self, id: &LibraryId) -> Option<usize> {
         self.counts.get(id).copied()
+    }
+
+    pub(crate) fn archived(&self, id: &LibraryId) -> usize {
+        self.archived.get(id).copied().unwrap_or(0)
     }
 
     pub(crate) fn can_add(&self) -> bool {
@@ -144,7 +149,7 @@ impl Browser {
                 }
                 self.library_status(id, status);
                 if ready {
-                    self.refresh_search()
+                    Task::batch([self.refresh_search(), self.refresh_tags()])
                 } else {
                     Task::none()
                 }
@@ -179,15 +184,17 @@ impl Browser {
             Ok(Some(entry)) => {
                 libraries.status.remove(id);
                 libraries.counts.remove(id);
+                libraries.archived.remove(id);
                 libraries.jobs.remove(id);
                 self.status = Some(format!(
                     "已移除書庫「{}」（資料夾內的檔案不受影響）",
                     entry.name()
                 ));
-                after(
+                let discard = after(
                     DISCARD_DELAY,
                     Message::Library(LibraryMessage::Discard(entry)),
-                )
+                );
+                Task::batch([discard, self.refresh_tags()])
             }
             Ok(None) => Task::none(),
             Err(error) => {
@@ -203,6 +210,9 @@ impl Browser {
         };
         if let Status::Ready { count, .. } | Status::Unavailable { count, .. } = &status {
             self.libraries.counts.insert(id.clone(), *count);
+        }
+        if let Status::Ready { archived, .. } = &status {
+            self.libraries.archived.insert(id.clone(), *archived);
         }
         match &status {
             Status::Ready { rebuilt: true, .. } => {

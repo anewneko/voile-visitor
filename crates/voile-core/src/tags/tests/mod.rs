@@ -1,3 +1,5 @@
+mod archive;
+mod case;
 mod errors;
 mod file;
 mod inline;

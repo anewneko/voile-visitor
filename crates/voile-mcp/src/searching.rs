@@ -20,9 +20,14 @@ pub(crate) struct SeekParams {
     #[schemars(description = "只找這個書庫：名稱（資料夾名稱）或根目錄路徑；不填時找全部書庫")]
     #[serde(default)]
     pub(crate) library: Option<String>,
-    #[schemars(description = "文件的 frontmatter 必須有這些標籤（全部都要有）")]
+    #[schemars(
+        description = "文件的 frontmatter 必須有這些標籤（全部都要有；不分大小寫，篩選 a 也包含下層標籤 a/b）"
+    )]
     #[serde(default)]
     pub(crate) tags: Vec<String>,
+    #[schemars(description = "也找已歸檔的文件；預設不找")]
+    #[serde(default)]
+    pub(crate) include_archived: bool,
     #[schemars(description = "最多回傳幾筆，預設 20，最多 200")]
     #[serde(default)]
     pub(crate) limit: Option<usize>,
@@ -67,6 +72,7 @@ pub(crate) fn seek(config: &Path, params: &SeekParams) -> Result<SeekResults, St
         text: params.query.clone(),
         scope: libraries::scope(&registry, params.library.as_deref())?,
         tags: params.tags.clone(),
+        include_archived: params.include_archived,
     };
     if query.is_empty() {
         return Err("請給要找的詞（query）或標籤（tags）".to_owned());

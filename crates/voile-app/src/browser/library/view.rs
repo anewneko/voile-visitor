@@ -36,6 +36,9 @@ impl Browser {
             body = body.push(text(EMPTY).size(15));
         } else {
             body = body.push(self.library_search_box());
+            if let Some(tags) = self.tag_cloud() {
+                body = body.push(tags);
+            }
             let rows = entries.iter().map(|entry| self.library_row(entry));
             body = body.push(Column::with_children(rows).spacing(10));
         }
@@ -132,7 +135,9 @@ impl Browser {
     }
 
     fn count_label(&self, entry: &LibraryEntry) -> String {
+        let archived = self.libraries.archived(entry.id());
         match self.libraries.count(entry.id()) {
+            Some(count) if archived > 0 => format!("文件 {count} 份（已歸檔 {archived} 份）"),
             Some(count) => format!("文件 {count} 份"),
             None => "文件數尚未得知".to_owned(),
         }

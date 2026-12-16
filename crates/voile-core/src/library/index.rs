@@ -9,7 +9,7 @@ use super::LibraryError;
 use super::links::{self, LinkRecord};
 use super::paths::{path_key, relative_key};
 
-pub(crate) const SCHEMA_VERSION: &str = "3";
+pub(crate) const SCHEMA_VERSION: &str = "4";
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 const SIDE_FILES: [&str; 2] = ["-wal", "-shm"];
 
@@ -22,15 +22,17 @@ CREATE TABLE IF NOT EXISTS documents (
     size INTEGER NOT NULL,
     modified INTEGER NOT NULL,
     title TEXT,
-    problem TEXT
+    problem TEXT,
+    archived INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS tags (
     document INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
     position INTEGER NOT NULL,
     tag TEXT NOT NULL,
+    key TEXT NOT NULL,
     PRIMARY KEY (document, position)
 );
-CREATE INDEX IF NOT EXISTS tags_by_name ON tags(tag);
+CREATE INDEX IF NOT EXISTS tags_by_key ON tags(key);
 CREATE VIRTUAL TABLE IF NOT EXISTS fulltext USING fts5(
     path, body, tokenize = 'trigram', detail = none
 );
@@ -60,6 +62,7 @@ pub(crate) struct Record {
     pub(crate) stamp: Stamp,
     pub(crate) title: Option<String>,
     pub(crate) tags: Vec<String>,
+    pub(crate) archived: bool,
     pub(crate) problem: Option<String>,
     pub(crate) body: String,
     pub(crate) links: Vec<LinkRecord>,
@@ -232,10 +235,11 @@ impl Index {
 
 fn upsert(transaction: &rusqlite::Transaction<'_>, record: &Record) -> rusqlite::Result<()> {
     let id: i64 = transaction.query_row(
-        "INSERT INTO documents (key, path, size, modified, title, problem)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+        "INSERT INTO documents (key, path, size, modified, title, problem, archived)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
          ON CONFLICT (key) DO UPDATE SET path = excluded.path, size = excluded.size,
-             modified = excluded.modified, title = excluded.title, problem = excluded.problem
+             modified = excluded.modified, title = excluded.title, problem = excluded.problem,
+             archived = excluded.archived
          RETURNING id",
         params![
             relative_key(&record.path),
@@ -244,6 +248,7 @@ fn upsert(transaction: &rusqlite::Transaction<'_>, record: &Record) -> rusqlite:
             record.stamp.modified,
             record.title,
             record.problem,
+            record.archived,
         ],
         |row| row.get(0),
     )?;
@@ -253,13 +258,14 @@ fn upsert(transaction: &rusqlite::Transaction<'_>, record: &Record) -> rusqlite:
         params![id, record.path, record.body],
     )?;
     transaction.execute("DELETE FROM tags WHERE document = ?1", [id])?;
-    let mut insert =
-        transaction.prepare("INSERT INTO tags (document, position, tag) VALUES (?1, ?2, ?3)")?;
+    let mut insert = transaction
+        .prepare("INSERT INTO tags (document, position, tag, key) VALUES (?1, ?2, ?3, ?4)")?;
     for (position, tag) in record.tags.iter().enumerate() {
         insert.execute(params![
             id,
             i64::try_from(position).unwrap_or(i64::MAX),
-            tag
+            tag,
+            super::metadata::tag_key(tag)
         ])?;
     }
     links::write(transaction, id, &record.links, &record.anchors)

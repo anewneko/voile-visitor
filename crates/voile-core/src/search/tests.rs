@@ -1,5 +1,7 @@
+mod archived;
 mod matching;
 mod perf;
+mod tagging;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -220,7 +222,7 @@ fn tags_filter_and_list_documents_without_text() {
     };
     assert_eq!(found(query("內容", &["rust"])), ["a.md", "b.md"]);
     assert_eq!(found(query("", &["rust", "筆記"])), ["a.md"]);
-    assert_eq!(found(query("", &["Rust"])), Vec::<String>::new());
+    assert_eq!(found(query("", &["Rust"])), ["a.md", "b.md"]);
     let listed = search(&shelf.registry, &query("", &["rust"]), 50);
     assert_eq!(listed.hits[0].snippet.text, "內容甲");
     assert_eq!(found(query("", &[])).len(), 0);

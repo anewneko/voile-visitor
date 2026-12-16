@@ -17,7 +17,9 @@ pub(crate) struct CatalogParams {
     #[schemars(description = "只列這個書庫：名稱（資料夾名稱）或根目錄路徑；不填時列全部書庫")]
     #[serde(default)]
     pub(crate) library: Option<String>,
-    #[schemars(description = "只列 frontmatter 有這些標籤的文件（全部都要有）")]
+    #[schemars(
+        description = "只列 frontmatter 有這些標籤的文件（全部都要有；不分大小寫，篩選 a 也包含下層標籤 a/b）"
+    )]
     #[serde(default)]
     pub(crate) tags: Vec<String>,
     #[schemars(
@@ -25,6 +27,9 @@ pub(crate) struct CatalogParams {
     )]
     #[serde(default)]
     pub(crate) folder: Option<String>,
+    #[schemars(description = "也列出已歸檔的文件；預設不列出")]
+    #[serde(default)]
+    pub(crate) include_archived: bool,
     #[schemars(description = "略過前面幾筆，用來分頁；預設 0")]
     #[serde(default)]
     pub(crate) offset: Option<usize>,
@@ -81,12 +86,13 @@ pub(crate) fn catalog(config: &Path, params: &CatalogParams) -> Result<Catalog, 
             Err(error) => problems.push(format!("書庫「{}」：{error}", entry.name())),
         }
     }
-    let tagged = tagged(&registry, &scope, &params.tags);
+    let tagged = tagged(&registry, &scope, &params.tags, params.include_archived);
     let mut books = Vec::new();
     for (entry, documents) in opened {
         books.extend(
             documents
                 .into_iter()
+                .filter(|document| params.include_archived || !document.archived)
                 .filter(|document| in_folder(document, &folder))
                 .filter(|document| {
                     tagged
@@ -110,7 +116,12 @@ pub(crate) fn catalog(config: &Path, params: &CatalogParams) -> Result<Catalog, 
     })
 }
 
-fn tagged(registry: &Registry, scope: &Scope, tags: &[String]) -> Option<HashSet<PathBuf>> {
+fn tagged(
+    registry: &Registry,
+    scope: &Scope,
+    tags: &[String],
+    include_archived: bool,
+) -> Option<HashSet<PathBuf>> {
     if tags.is_empty() {
         return None;
     }
@@ -118,6 +129,7 @@ fn tagged(registry: &Registry, scope: &Scope, tags: &[String]) -> Option<HashSet
         text: String::new(),
         scope: scope.clone(),
         tags: tags.to_vec(),
+        include_archived,
     };
     let results = search(registry, &query, usize::MAX);
     Some(
@@ -262,5 +274,22 @@ mod tests {
         assert_eq!(result.total, 1);
         assert_eq!(result.books[0].library, "other");
         assert_eq!(result.libraries.len(), 1);
+    }
+
+    #[test]
+    fn archived_books_are_listed_only_when_asked() {
+        let fixture = Fixture::new("catalog-archived");
+        fixture.write("a.md", "---\ntags: [Rust]\n---\n");
+        fixture.write("b.md", "---\ntags: [rust/x]\narchived: true\n---\n");
+        let plain = CatalogParams::default();
+        assert_eq!(relatives(&plain, &fixture), ["a.md"]);
+        let tagged = CatalogParams {
+            tags: vec!["RUST".to_owned()],
+            include_archived: true,
+            ..CatalogParams::default()
+        };
+        assert_eq!(relatives(&tagged, &fixture), ["a.md", "b.md"]);
+        let result = catalog(fixture.config(), &tagged).unwrap();
+        assert!(result.books[1].archived);
     }
 }

@@ -9,8 +9,10 @@ const YAML_FENCE: &str = "---";
 pub struct Metadata {
     /// frontmatter 的 `title`，沒有時是第一個一級標題的文字；都沒有時為 `None`。
     pub title: Option<String>,
-    /// frontmatter 的 `tags`，依原本順序、去掉開頭的 `#` 與重複。
+    /// frontmatter 的 `tags`，依原本順序、去掉開頭的 `#` 與重複（不分大小寫，保留第一次出現的寫法）。
     pub tags: Vec<String>,
+    /// 是否已歸檔：frontmatter 的 `archived` 是 YAML 布林 `true`。
+    pub archived: bool,
 }
 
 impl Metadata {
@@ -40,8 +42,15 @@ impl Metadata {
         Self {
             title,
             tags: tags(&yaml["tags"]),
+            archived: is_archived(&yaml),
         }
     }
+}
+
+const ARCHIVED_KEY: &str = "archived";
+
+fn is_archived(yaml: &Yaml) -> bool {
+    matches!(yaml[ARCHIVED_KEY], Yaml::Boolean(true))
 }
 
 fn parse_yaml(block: &str) -> Option<Yaml> {
@@ -75,7 +84,7 @@ fn tags(value: &Yaml) -> Vec<String> {
     };
     let mut result: Vec<String> = Vec::new();
     for tag in raw.iter().filter_map(|tag| clean_tag(tag)) {
-        if !result.contains(&tag) {
+        if !result.iter().any(|known| same_tag(known, &tag)) {
             result.push(tag);
         }
     }
@@ -89,4 +98,20 @@ pub(crate) fn list_item_tag(value: &Yaml) -> Option<String> {
 pub(crate) fn clean_tag(raw: &str) -> Option<String> {
     let tag = raw.trim().trim_start_matches('#').trim();
     (!tag.is_empty()).then(|| tag.to_owned())
+}
+
+/// 標籤的比對鍵：不分大小寫（Unicode 小寫）。兩個標籤的鍵相同就是同一個標籤。
+pub fn tag_key(tag: &str) -> String {
+    tag.to_lowercase()
+}
+
+pub(crate) fn same_tag(a: &str, b: &str) -> bool {
+    tag_key(a) == tag_key(b)
+}
+
+/// 標籤 `tag` 是否符合篩選 `filter`：同一個標籤，或是它的下層標籤（篩選 `a` 符合 `a/b`）。
+pub fn tag_matches(tag: &str, filter: &str) -> bool {
+    let (tag, filter) = (tag_key(tag), tag_key(filter));
+    tag.strip_prefix(filter.as_str())
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }

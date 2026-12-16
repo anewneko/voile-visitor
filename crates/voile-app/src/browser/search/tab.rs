@@ -6,12 +6,13 @@ use crate::browser::tab::Tab;
 use crate::browser::{Browser, Go, Message};
 
 impl Browser {
-    pub(super) fn open_search_tab(&mut self, text: String) -> Task<Message> {
+    pub(super) fn open_search_tab(&mut self, text: String, tags: Vec<String>) -> Task<Message> {
         if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.search_page().is_some()) {
             let id = tab.id;
             if let Some(page) = tab.search_page_mut() {
                 page.input.clone_from(&text);
                 page.text = text;
+                page.tags = tags;
             }
             if self.active == Some(id) {
                 return self.show_active(false);
@@ -24,8 +25,11 @@ impl Browser {
             .active
             .and_then(|active| self.tab_index(active))
             .map_or(self.tabs.len(), |index| index + 1);
-        self.tabs
-            .insert(at, Tab::search(id, serial, SearchPage::new(text, None)));
+        let page = SearchPage {
+            tags,
+            ..SearchPage::new(text, None)
+        };
+        self.tabs.insert(at, Tab::search(id, serial, page));
         if self.active.is_some() {
             self.leave_then(Go::Activate(id))
         } else {
@@ -42,6 +46,8 @@ impl Browser {
             active: self.active == Some(tab.id),
             text: page.text.clone(),
             library: page.library.clone(),
+            tags: page.tags.clone(),
+            archived: page.include_archived,
         })
     }
 
@@ -70,7 +76,11 @@ impl Browser {
         let id = self.new_tab_id();
         let serial = self.new_serial();
         let at = state.position.min(self.tabs.len());
-        let page = SearchPage::new(state.text, state.library);
+        let page = SearchPage {
+            tags: state.tags,
+            include_archived: state.archived,
+            ..SearchPage::new(state.text, state.library)
+        };
         self.tabs.insert(at, Tab::search(id, serial, page));
         if state.active || self.active.is_none() {
             self.active = Some(id);

@@ -3,6 +3,7 @@ mod edit;
 mod history;
 mod indent;
 mod position;
+mod retext;
 mod session;
 mod task;
 mod view;
@@ -53,6 +54,7 @@ pub(crate) enum Message {
         block: BlockId,
         at: usize,
     },
+    Retext(String),
 }
 
 pub(crate) struct State {
@@ -178,6 +180,7 @@ impl State {
             Message::Undo => self.restore(document, false),
             Message::Redo => self.restore(document, true),
             Message::ToggleTask { block, at } => self.toggle_task(document, block, at),
+            Message::Retext(text) => self.retext(document, &text),
         };
         if step.changed {
             page.sync(document);

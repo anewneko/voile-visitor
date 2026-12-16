@@ -22,10 +22,10 @@ use std::path::PathBuf;
 
 use thiserror::Error;
 
-pub(crate) use fulltext::{Candidate, FulltextReader, Shard};
+pub(crate) use fulltext::{Candidate, Filter, FulltextReader, Shard};
 pub(crate) use links::LinkRecord;
-pub use metadata::Metadata;
-pub(crate) use metadata::{clean_tag, list_item_tag};
+pub use metadata::{Metadata, tag_key, tag_matches};
+pub(crate) use metadata::{clean_tag, list_item_tag, same_tag};
 pub use open::Library;
 pub(crate) use paths::{is_ignored, join, path_key, relative_key, relative_to};
 pub use paths::{is_indexed_name, is_skipped_dir};

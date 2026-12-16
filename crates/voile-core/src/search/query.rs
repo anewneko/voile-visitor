@@ -7,17 +7,20 @@ pub struct SearchQuery {
     pub text: String,
     /// 搜尋全部書庫或其中一個。
     pub scope: Scope,
-    /// 文件的 frontmatter 必須有這些標籤（全部都要有，字串完全相同）。
+    /// 文件的 frontmatter 必須有這些標籤（全部都要有；不分大小寫，篩選 `a` 也符合下層標籤 `a/b`）。
     pub tags: Vec<String>,
+    /// 是否也列出已歸檔的文件（預設不列出）。
+    pub include_archived: bool,
 }
 
 impl SearchQuery {
-    /// 在全部書庫中搜尋 `text`，不限標籤。
+    /// 在全部書庫中搜尋 `text`，不限標籤，不含已歸檔的文件。
     pub fn new(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
             scope: Scope::All,
             tags: Vec::new(),
+            include_archived: false,
         }
     }
 
