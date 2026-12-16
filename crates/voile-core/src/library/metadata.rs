@@ -11,6 +11,8 @@ pub struct Metadata {
     pub title: Option<String>,
     /// frontmatter 的 `tags`，依原本順序、去掉開頭的 `#` 與重複。
     pub tags: Vec<String>,
+    /// 是否已歸檔：frontmatter 的 `archived` 是 YAML 布林 `true`。
+    pub archived: bool,
 }
 
 impl Metadata {
@@ -40,8 +42,15 @@ impl Metadata {
         Self {
             title,
             tags: tags(&yaml["tags"]),
+            archived: is_archived(&yaml),
         }
     }
+}
+
+const ARCHIVED_KEY: &str = "archived";
+
+fn is_archived(yaml: &Yaml) -> bool {
+    matches!(yaml[ARCHIVED_KEY], Yaml::Boolean(true))
 }
 
 fn parse_yaml(block: &str) -> Option<Yaml> {

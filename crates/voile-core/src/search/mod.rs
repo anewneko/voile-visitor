@@ -20,7 +20,7 @@ mod tests;
 use gather::{Source, gather};
 
 use crate::document::{Document, SourceRange};
-use crate::library::{FulltextReader, IndexedDocument, LibraryEntry, Registry};
+use crate::library::{Filter, FulltextReader, IndexedDocument, LibraryEntry, Registry};
 
 pub use find::find_terms;
 pub use query::{SearchQuery, terms};
@@ -66,6 +66,11 @@ pub fn search(registry: &Registry, query: &SearchQuery, limit: usize) -> SearchR
     if terms.is_empty() && query.tags.is_empty() {
         return results;
     }
+    let filter = Filter {
+        terms: &terms,
+        tags: &query.tags,
+        include_archived: query.include_archived,
+    };
     let mut readers = Vec::new();
     let mut scored = Vec::new();
     for entry in registry.select(&query.scope) {
@@ -76,7 +81,7 @@ pub fn search(registry: &Registry, query: &SearchQuery, limit: usize) -> SearchR
                 file: &file,
                 root: entry.root(),
             };
-            Ok((gather(&source, &terms, &query.tags)?, reader))
+            Ok((gather(&source, &filter)?, reader))
         });
         match found {
             Ok((found, reader)) => {

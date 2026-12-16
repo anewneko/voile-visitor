@@ -9,15 +9,18 @@ pub struct SearchQuery {
     pub scope: Scope,
     /// 文件的 frontmatter 必須有這些標籤（全部都要有，字串完全相同）。
     pub tags: Vec<String>,
+    /// 是否也列出已歸檔的文件（預設不列出）。
+    pub include_archived: bool,
 }
 
 impl SearchQuery {
-    /// 在全部書庫中搜尋 `text`，不限標籤。
+    /// 在全部書庫中搜尋 `text`，不限標籤，不含已歸檔的文件。
     pub fn new(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
             scope: Scope::All,
             tags: Vec::new(),
+            include_archived: false,
         }
     }
 

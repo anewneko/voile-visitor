@@ -67,6 +67,7 @@ pub(crate) fn seek(config: &Path, params: &SeekParams) -> Result<SeekResults, St
         text: params.query.clone(),
         scope: libraries::scope(&registry, params.library.as_deref())?,
         tags: params.tags.clone(),
+        include_archived: true,
     };
     if query.is_empty() {
         return Err("請給要找的詞（query）或標籤（tags）".to_owned());

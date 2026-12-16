@@ -88,6 +88,7 @@ impl SearchPage {
             text: self.text.clone(),
             scope: chosen.map_or(Scope::All, |entry| Scope::One(entry.id().clone())),
             tags: self.tags.clone(),
+            include_archived: false,
         }
     }
 

@@ -1,3 +1,4 @@
+mod archived;
 mod matching;
 mod perf;
 

@@ -55,6 +55,7 @@ fn invalid_or_missing_frontmatter_is_not_an_error() {
         Metadata {
             title: Some("標題".to_owned()),
             tags: Vec::new(),
+            archived: false,
         }
     );
     assert_eq!(Metadata::parse(""), Metadata::default());
@@ -75,4 +76,20 @@ fn frontmatter_later_in_the_document_is_ordinary_text() {
         tags("# 標題\n\n---\ntags: [a]\n---\n"),
         Vec::<String>::new()
     );
+}
+
+#[test]
+fn archived_is_a_true_boolean_field() {
+    let archived = |source: &str| Metadata::parse(source).archived;
+    assert!(archived("---\narchived: true\n---\n"));
+    assert!(archived(
+        "\u{feff}---\r\ntags: [a]\r\narchived: True\r\n---\r\n"
+    ));
+    assert!(!archived("---\narchived: false\n---\n"));
+    assert!(!archived("---\narchived: yes\n---\n"));
+    assert!(!archived("---\narchived: [true]\n---\n"));
+    assert!(!archived("---\ntags: [archived]\n---\n"));
+    assert!(!archived("---\narchived: true\ntags: [unclosed\n---\n"));
+    assert!(!archived("+++\narchived = true\n+++\n"));
+    assert!(!archived("# 標題\n\n---\narchived: true\n---\n"));
 }

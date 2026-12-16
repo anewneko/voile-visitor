@@ -82,7 +82,7 @@ impl FulltextReader {
         let mut statement = self
             .connection()
             .prepare(
-                "SELECT d.path, d.title, d.problem, COUNT(*), MIN(l.start) \
+                "SELECT d.path, d.title, d.problem, COUNT(*), MIN(l.start), d.archived \
                  FROM links l JOIN documents d ON d.id = l.document \
                  WHERE l.target_key = ?1 AND d.key != ?1 \
                  GROUP BY d.id ORDER BY d.key",
@@ -97,6 +97,7 @@ impl FulltextReader {
                         relative,
                         title: row.get(1)?,
                         tags: Vec::new(),
+                        archived: row.get(5)?,
                         problem: row.get(2)?,
                     },
                     count: from_i64(row.get(3)?),

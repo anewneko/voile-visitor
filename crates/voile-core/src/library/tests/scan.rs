@@ -211,3 +211,19 @@ fn an_unavailable_root_keeps_the_old_index() {
     assert_eq!(relatives(&library), ["a.md"]);
     assert!(library.scan(|_| {}).unwrap().is_empty());
 }
+
+#[test]
+fn tags_edited_outside_the_app_reach_the_index() {
+    let fixture = Fixture::new("apply-tags");
+    let path = fixture.books.write("a.md", "---\ntags: [舊]\n---\n# 甲\n");
+    let mut library = fixture.scanned();
+    let tags = |library: &crate::library::Library| library.document(&path).unwrap().unwrap().tags;
+    assert_eq!(tags(&library), ["舊"]);
+    fs::write(&path, "---\ntags:\n  - 新\n  - 另一個\n---\n# 甲\n").unwrap();
+    library.apply(std::slice::from_ref(&path)).unwrap();
+    assert_eq!(tags(&library), ["新", "另一個"]);
+    fs::write(&path, "# 甲，拿掉 frontmatter\n").unwrap();
+    library.scan(|_| {}).unwrap();
+    assert_eq!(tags(&library), Vec::<String>::new());
+    assert!(!library.document(&path).unwrap().unwrap().archived);
+}

@@ -118,6 +118,7 @@ fn tagged(registry: &Registry, scope: &Scope, tags: &[String]) -> Option<HashSet
         text: String::new(),
         scope: scope.clone(),
         tags: tags.to_vec(),
+        include_archived: true,
     };
     let results = search(registry, &query, usize::MAX);
     Some(

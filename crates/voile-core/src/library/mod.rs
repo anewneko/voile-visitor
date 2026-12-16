@@ -22,7 +22,7 @@ use std::path::PathBuf;
 
 use thiserror::Error;
 
-pub(crate) use fulltext::{Candidate, FulltextReader, Shard};
+pub(crate) use fulltext::{Candidate, Filter, FulltextReader, Shard};
 pub(crate) use links::LinkRecord;
 pub use metadata::Metadata;
 pub(crate) use metadata::{clean_tag, list_item_tag};

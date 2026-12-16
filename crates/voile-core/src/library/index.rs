@@ -9,7 +9,7 @@ use super::LibraryError;
 use super::links::{self, LinkRecord};
 use super::paths::{path_key, relative_key};
 
-pub(crate) const SCHEMA_VERSION: &str = "3";
+pub(crate) const SCHEMA_VERSION: &str = "4";
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 const SIDE_FILES: [&str; 2] = ["-wal", "-shm"];
 
@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS documents (
     size INTEGER NOT NULL,
     modified INTEGER NOT NULL,
     title TEXT,
-    problem TEXT
+    problem TEXT,
+    archived INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS tags (
     document INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
@@ -60,6 +61,7 @@ pub(crate) struct Record {
     pub(crate) stamp: Stamp,
     pub(crate) title: Option<String>,
     pub(crate) tags: Vec<String>,
+    pub(crate) archived: bool,
     pub(crate) problem: Option<String>,
     pub(crate) body: String,
     pub(crate) links: Vec<LinkRecord>,
@@ -232,10 +234,11 @@ impl Index {
 
 fn upsert(transaction: &rusqlite::Transaction<'_>, record: &Record) -> rusqlite::Result<()> {
     let id: i64 = transaction.query_row(
-        "INSERT INTO documents (key, path, size, modified, title, problem)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+        "INSERT INTO documents (key, path, size, modified, title, problem, archived)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
          ON CONFLICT (key) DO UPDATE SET path = excluded.path, size = excluded.size,
-             modified = excluded.modified, title = excluded.title, problem = excluded.problem
+             modified = excluded.modified, title = excluded.title, problem = excluded.problem,
+             archived = excluded.archived
          RETURNING id",
         params![
             relative_key(&record.path),
@@ -244,6 +247,7 @@ fn upsert(transaction: &rusqlite::Transaction<'_>, record: &Record) -> rusqlite:
             record.stamp.modified,
             record.title,
             record.problem,
+            record.archived,
         ],
         |row| row.get(0),
     )?;
