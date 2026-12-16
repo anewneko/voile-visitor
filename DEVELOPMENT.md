@@ -47,7 +47,7 @@ cargo xtask style
 
 | 指令 | 內容 |
 |------|------|
-| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定） |
+| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定）；標籤列與搜尋分頁的截圖（`tag_snapshots`）固定輸出到 `%TEMP%\voile-wpc-snapshots\` |
 | `cargo test --release -p voile-app perf -- --ignored --nocapture` | 開頁、重建畫面、拖曳選取的效能 |
 | `cargo test --release -p voile-core library_perf -- --ignored --nocapture` | 書庫掃描的效能 |
 | `cargo test --release -p voile-core search_perf -- --ignored --nocapture` | 全文搜尋的效能 |

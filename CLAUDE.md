@@ -92,7 +92,7 @@ cargo xtask style
 | 書庫 | `Library`、`LibraryEntry`、`LibraryId`、`Registry` | core 模組 `library/`；`Registry` 是登錄清單 `libraries.json`，`LibraryId` 是根目錄路徑的 SHA-256 |
 | 索引中的文件 | `IndexedDocument` | |
 | 書庫範圍 | `Scope`（`All`、`One`） | 查詢全部或單一書庫 |
-| frontmatter 中繼資料 | `Metadata` | `title`、`tags` |
+| frontmatter 中繼資料 | `Metadata` | `title`、`tags`、`archived` |
 | 書庫分頁 | `Content::Library`、`LibraryTabState`、`LibraryMessage` | app 模組 `browser/library/` |
 | 檢索 | `SearchQuery`、`SearchHit`、`SearchResults`、`Snippet` | core 模組 `search/` |
 | 搜尋分頁 | `Content::Search`、`SearchPage`、`SearchMessage`、`SearchTabState` | app 模組 `browser/search/`；`SearchTabState` 在 core `session/` |
@@ -102,7 +102,12 @@ cargo xtask style
 | 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |
 | 核取框 | `Document::toggled_task_mark`、`render::Message::ToggleTask`、`editor::Message::ToggleTask`、`ListItem::marker` | 切換規則在 core `document/task.rs`；`ListItem::marker` 是核取框在區塊原文中的位元組偏移，由 app 的渲染解析提供 |
 | 標籤增減的結果、錯誤 | `Retagged`、`TagError` | core 模組 `tags/` |
-| 標籤、書籤 | `Tag`、`Bookmark` | |
+| 標籤比對 | `tag_key`、`tag_matches` | core `library/metadata.rs`；`tag_key` 不分大小寫，`tag_matches` 含下層（`a` 符合 `a/b`） |
+| 標籤列表 | `Tag`、`TagList`、`list_tags` | core 模組 `tags/`；`Tag` 是標籤名稱與文件數 |
+| 歸檔 | `archived`（`Metadata`、`IndexedDocument` 的欄位）、`set_archived`、`set_archived_in_file`、`include_archived`、`Library::archived_count` | frontmatter `archived: true` |
+| 文件標籤列的 app 狀態與訊息 | `Tagging`、`TagMessage` | app 模組 `browser/tagging/` |
+| 以新全文替換分頁文字（一個復原步驟） | `editor::Message::Retext` | app 模組 `editor/retext.rs` |
+| 書籤 | `Bookmark` | |
 | 文件中的連結（索引用） | `graph::Link`、`LinkKind`、`graph::links` | core 模組 `graph/`；和 `link/` 的 `Link`（連結解析）不同 |
 | 以書庫根目錄解析的連結目標 | `LinkTarget::resolve_in` | `/` 開頭的連結以書庫根目錄為基準 |
 | 反向連結 | `Backlink`、`backlinks` | |
