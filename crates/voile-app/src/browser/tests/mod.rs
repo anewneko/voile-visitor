@@ -19,5 +19,8 @@ mod selection;
 mod session;
 mod status;
 mod tabs;
+mod tag_search;
+mod tag_snapshots;
+mod tagging;
 mod ui;
 mod watching;

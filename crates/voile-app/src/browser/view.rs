@@ -18,7 +18,11 @@ pub(super) const BAR_TEXT_SIZE: f32 = 14.0;
 
 impl Browser {
     pub(crate) fn view(&self) -> Element<'_, Message> {
-        let mut layout = column![self.tab_bar(), self.toolbar(), self.content()];
+        let mut layout = column![self.tab_bar(), self.toolbar()];
+        if let Some(tags) = self.tag_bar() {
+            layout = layout.push(tags);
+        }
+        layout = layout.push(self.content());
         if let Some(status) = &self.status {
             layout = layout.push(
                 container(text(status).size(13))

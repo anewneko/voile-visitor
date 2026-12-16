@@ -62,6 +62,18 @@ pub(crate) fn count(index: &Index) -> Result<usize, LibraryError> {
     Ok(usize::try_from(count).unwrap_or(0))
 }
 
+pub(crate) fn archived_count(index: &Index) -> Result<usize, LibraryError> {
+    let count: i64 = index
+        .connection()
+        .query_row(
+            "SELECT COUNT(*) FROM documents WHERE archived <> 0",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|error| index.error(error))?;
+    Ok(usize::try_from(count).unwrap_or(0))
+}
+
 pub(crate) fn documents(index: &Index, root: &Path) -> Result<Vec<IndexedDocument>, LibraryError> {
     let fail = |error| index.error(error);
     let connection = index.connection();

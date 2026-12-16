@@ -80,6 +80,8 @@ fn sample() -> Session {
             active: false,
             text: "書庫 索引".to_owned(),
             library: Some(PathBuf::from("/筆記")),
+            tags: vec!["rust".to_owned(), "筆記/草稿".to_owned()],
+            archived: true,
         }),
         backlinks_collapsed: true,
     }
@@ -269,6 +271,8 @@ fn the_search_tab_is_optional_and_keeps_its_query() {
             active: true,
             text: "兩字".to_owned(),
             library: None,
+            tags: Vec::new(),
+            archived: false,
         }),
         ..session
     };
@@ -276,6 +280,8 @@ fn the_search_tab_is_optional_and_keeps_its_query() {
     let text = fs::read_to_string(store.file()).unwrap();
     assert!(text.contains("\"search\""), "{text}");
     assert!(!text.contains("\"library\""), "{text}");
+    assert!(!text.contains("\"tags\""), "{text}");
+    assert!(!text.contains("\"archived\""), "{text}");
     assert_eq!(store.load().unwrap(), Some(open));
 }
 

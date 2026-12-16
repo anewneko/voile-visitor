@@ -227,3 +227,23 @@ fn tags_edited_outside_the_app_reach_the_index() {
     assert_eq!(tags(&library), Vec::<String>::new());
     assert!(!library.document(&path).unwrap().unwrap().archived);
 }
+
+#[test]
+fn archived_documents_are_counted_separately() {
+    let fixture = Fixture::new("archived-count");
+    fixture
+        .books
+        .write("a.md", "---\narchived: true\n---\n# 甲\n");
+    let b = fixture.books.write("b.md", "# 乙\n");
+    fixture
+        .books
+        .write("c.md", "---\narchived: false\n---\n# 丙\n");
+    let mut library = fixture.scanned();
+    assert_eq!(
+        (library.count().unwrap(), library.archived_count().unwrap()),
+        (3, 1)
+    );
+    fs::write(&b, "---\narchived: true\n---\n# 乙\n").unwrap();
+    library.apply(std::slice::from_ref(&b)).unwrap();
+    assert_eq!(library.archived_count().unwrap(), 2);
+}

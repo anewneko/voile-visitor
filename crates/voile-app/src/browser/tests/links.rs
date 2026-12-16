@@ -42,6 +42,7 @@ pub(super) fn index_changed(harness: &mut Harness) -> LibraryId {
         id.clone(),
         Status::Ready {
             count: 0,
+            archived: 0,
             rebuilt: false,
         },
     )));

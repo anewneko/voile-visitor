@@ -22,9 +22,19 @@ pub(crate) struct Job {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Status {
     Opening,
-    Scanning { done: usize, total: usize },
-    Ready { count: usize, rebuilt: bool },
-    Unavailable { reason: String, count: usize },
+    Scanning {
+        done: usize,
+        total: usize,
+    },
+    Ready {
+        count: usize,
+        archived: usize,
+        rebuilt: bool,
+    },
+    Unavailable {
+        reason: String,
+        count: usize,
+    },
     Failed(String),
 }
 
@@ -99,7 +109,11 @@ fn run(job: &Job, sender: &stream::UnboundedSender<Status>) {
 fn status_after(library: &Library, result: Result<(), LibraryError>, rebuilt: bool) -> Status {
     let count = library.count();
     match (result, count) {
-        (Ok(()), Ok(count)) => Status::Ready { count, rebuilt },
+        (Ok(()), Ok(count)) => Status::Ready {
+            count,
+            archived: library.archived_count().unwrap_or(0),
+            rebuilt,
+        },
         (Err(error @ LibraryError::Unavailable { .. }), count) => Status::Unavailable {
             reason: error.to_string(),
             count: count.unwrap_or(0),

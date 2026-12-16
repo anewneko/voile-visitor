@@ -70,6 +70,12 @@ pub struct SearchTabState {
     /// 只搜尋這個書庫（以根目錄記錄）；搜尋全部書庫時為 `None`，也不寫出。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<PathBuf>,
+    /// 篩選的標籤（文件要全部都有）；沒有篩選時為空，也不寫出。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    /// 是否包含已歸檔的文件；不包含時不寫出。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub archived: bool,
 }
 
 /// 一個分頁的狀態。

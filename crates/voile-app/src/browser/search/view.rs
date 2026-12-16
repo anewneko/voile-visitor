@@ -1,14 +1,15 @@
 use iced::font::Weight;
 use iced::widget::text::Span;
 use iced::widget::{
-    Column, Row, button, column, container, mouse_area, rich_text, row, scrollable, span, text,
-    text_input,
+    Column, Row, button, checkbox, column, combo_box, container, mouse_area, rich_text, row,
+    scrollable, span, text, text_input,
 };
 use iced::{Center, Color, Element, Fill, Font, mouse};
 use voile_core::search::{SearchHit, SearchResults, Snippet};
 use voile_core::watch::same_path;
 
 use super::{SearchMessage, SearchPage};
+use crate::browser::tagging::badge;
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
 use crate::render::DEFAULT_FONT;
@@ -43,9 +44,7 @@ impl Browser {
         if let Some(scopes) = self.scope_row(page) {
             body = body.push(scopes);
         }
-        if let Some(filters) = filter_row(page) {
-            body = body.push(filters);
-        }
+        body = body.push(self.filter_row(page));
         body = body.push(text(summary(page)).size(14).style(faded_text));
         if let Some(results) = &page.results {
             body = body.push(self.result_list(results));
@@ -78,6 +77,37 @@ impl Browser {
             ));
         }
         Some(scopes.into())
+    }
+
+    fn filter_row<'a>(&'a self, page: &'a SearchPage) -> Element<'a, Message> {
+        let mut filters = Row::new()
+            .spacing(6)
+            .align_y(Center)
+            .push(text("標籤").size(13).style(faded_text));
+        for tag in &page.tags {
+            filters = filters.push(
+                button(text(format!("{tag} ×")).size(13))
+                    .on_press(search(SearchMessage::RemoveTag(tag.clone())))
+                    .padding([4, 10])
+                    .style(button::primary),
+            );
+        }
+        let add = combo_box(self.tagging.options(), "加標籤…", None, |option| {
+            search(SearchMessage::AddTag(option.name))
+        })
+        .size(13.0)
+        .padding([4, 8])
+        .width(200);
+        let archived = checkbox(page.include_archived)
+            .label("包含已歸檔")
+            .on_toggle(|include| search(SearchMessage::IncludeArchived(include)))
+            .text_size(13);
+        filters
+            .push(add)
+            .push(archived)
+            .wrap()
+            .vertical_spacing(6)
+            .into()
     }
 
     fn result_list<'a>(&'a self, results: &'a SearchResults) -> Element<'a, Message> {
@@ -123,24 +153,17 @@ fn scope_button<'a>(
         .into()
 }
 
-fn filter_row(page: &SearchPage) -> Option<Element<'_, Message>> {
-    if page.tags.is_empty() {
-        return None;
-    }
-    Some(
-        text(format!("標籤：{}", page.tags.join("、")))
-            .size(13)
-            .into(),
-    )
-}
-
 fn summary(page: &SearchPage) -> String {
     let text = page.text.trim();
     match &page.results {
         None if page.is_searching() => "搜尋中…".to_owned(),
         None => HELP.to_owned(),
         Some(results) if results.total == 0 && results.problems.is_empty() => {
-            format!("沒有找到包含「{text}」的文件。")
+            if text.is_empty() {
+                "沒有找到符合這些標籤的文件。".to_owned()
+            } else {
+                format!("沒有找到包含「{text}」的文件。")
+            }
         }
         Some(results) => {
             let found = format!("找到 {} 份文件", results.total);
@@ -167,12 +190,11 @@ fn result_card(index: usize, hit: &SearchHit, accent: Color) -> Element<'_, Mess
     if hit.matches > 0 {
         details.push(format!("命中 {} 處", hit.matches));
     }
-    let card = column![
-        head,
-        text(details.join("　")).size(12).style(faded_text),
-        rich_text(snippet_spans(&hit.snippet, accent)).size(14),
-    ]
-    .spacing(4);
+    let mut card = column![head, text(details.join("　")).size(12).style(faded_text)].spacing(4);
+    if let Some(labels) = labels(hit) {
+        card = card.push(labels);
+    }
+    let card = card.push(rich_text(snippet_spans(&hit.snippet, accent)).size(14));
     let card = container(card)
         .padding([10, 14])
         .width(Fill)
@@ -188,6 +210,25 @@ fn result_card(index: usize, hit: &SearchHit, accent: Color) -> Element<'_, Mess
         }))
         .interaction(mouse::Interaction::Pointer)
         .into()
+}
+
+fn labels(hit: &SearchHit) -> Option<Element<'_, Message>> {
+    let document = &hit.document;
+    if document.tags.is_empty() && !document.archived {
+        return None;
+    }
+    let mut labels = Row::new().spacing(8).align_y(Center);
+    if document.archived {
+        labels = labels.push(badge("已歸檔"));
+    }
+    if !document.tags.is_empty() {
+        labels = labels.push(
+            text(format!("標籤：{}", document.tags.join("、")))
+                .size(12)
+                .style(faded_text),
+        );
+    }
+    Some(labels.into())
 }
 
 fn snippet_spans(snippet: &Snippet, accent: Color) -> Vec<Span<'_, ()>> {

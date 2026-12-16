@@ -1,7 +1,10 @@
-use iced::Task;
-use iced::widget::operation;
+use iced::advanced::widget::operation::{Focusable, Outcome};
+use iced::advanced::widget::{self, Operation};
+use iced::widget::{Id, operation};
+use iced::{Rectangle, Task};
 
 use super::links::LinkMessage;
+use super::tagging::{self, TagMessage};
 use super::{Browser, Go, Message};
 use crate::editor;
 use crate::render;
@@ -25,6 +28,7 @@ impl Browser {
                 | Message::TabHovered(_)
                 | Message::StatusExpired(_)
                 | Message::Links(LinkMessage::Checked(..) | LinkMessage::Listed(..))
+                | Message::Tagging(TagMessage::Listed(..))
         ) {
             self.session.unpin();
         }
@@ -45,13 +49,8 @@ impl Browser {
                 } else {
                     editor::Message::Undo
                 };
-                operation::is_focused(Self::address_id()).then(move |address| {
-                    if address {
-                        Task::none()
-                    } else {
-                        Task::done(Message::Editor(message.clone()))
-                    }
-                })
+                let message = Message::Editor(message);
+                unless_typing(move || Task::done(message.clone()))
             }
             Message::MiddleClick(pressed) => {
                 self.middle_click = pressed;
@@ -122,6 +121,7 @@ impl Browser {
             }
             Message::ToggleLock => self.toggle_lock(),
             Message::Links(message) => self.links(message),
+            Message::Tagging(message) => self.tagging(message),
         }
     }
 
@@ -163,5 +163,32 @@ impl Browser {
                 loaded.page.set_theme(&theme);
             }
         }
+    }
+}
+
+pub(super) fn unless_typing(task: impl Fn() -> Task<Message> + Send + 'static) -> Task<Message> {
+    widget::operate(Typing { found: false }).then(
+        move |typing| {
+            if typing { Task::none() } else { task() }
+        },
+    )
+}
+
+struct Typing {
+    found: bool,
+}
+
+impl Operation<bool> for Typing {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<bool>)) {
+        operate(self);
+    }
+
+    fn focusable(&mut self, id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Focusable) {
+        let input = id.is_some_and(|id| *id == Browser::address_id() || *id == tagging::input_id());
+        self.found |= input && state.is_focused();
+    }
+
+    fn finish(&self) -> Outcome<bool> {
+        Outcome::Some(self.found)
     }
 }

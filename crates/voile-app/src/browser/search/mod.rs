@@ -9,7 +9,7 @@ use std::thread;
 
 use iced::Task;
 use iced::futures::channel::oneshot;
-use voile_core::library::{LibraryEntry, Scope};
+use voile_core::library::{LibraryEntry, Scope, tag_key};
 use voile_core::search::{SearchQuery, SearchResults, search, terms};
 use voile_core::watch::same_path;
 
@@ -28,6 +28,9 @@ pub(crate) enum SearchMessage {
     Pick { index: usize, background: bool },
     LibraryInput(String),
     LibrarySubmit,
+    AddTag(String),
+    RemoveTag(String),
+    IncludeArchived(bool),
 }
 
 #[derive(Debug, Default)]
@@ -48,6 +51,7 @@ pub(crate) struct SearchPage {
     pub(crate) text: String,
     pub(crate) library: Option<PathBuf>,
     pub(crate) tags: Vec<String>,
+    pub(crate) include_archived: bool,
     pub(crate) results: Option<Arc<SearchResults>>,
     pub(crate) pending: Option<u64>,
 }
@@ -64,15 +68,20 @@ impl SearchPage {
 
     pub(crate) fn title(&self) -> String {
         let text = self.text.trim();
-        if text.is_empty() {
-            "搜尋".to_owned()
-        } else {
-            format!("搜尋：{text}")
+        match (text.is_empty(), self.tags.is_empty()) {
+            (false, _) => format!("搜尋：{text}"),
+            (true, false) => format!("標籤：{}", self.tags.join("、")),
+            (true, true) => "搜尋".to_owned(),
         }
     }
 
     pub(crate) fn hint(&self) -> String {
-        format!("搜尋書庫：{}", self.text.trim())
+        let hint = format!("搜尋書庫：{}", self.text.trim());
+        if self.tags.is_empty() {
+            hint
+        } else {
+            format!("{hint}　標籤：{}", self.tags.join("、"))
+        }
     }
 
     pub(crate) fn terms(&self) -> Vec<String> {
@@ -88,7 +97,7 @@ impl SearchPage {
             text: self.text.clone(),
             scope: chosen.map_or(Scope::All, |entry| Scope::One(entry.id().clone())),
             tags: self.tags.clone(),
-            include_archived: false,
+            include_archived: self.include_archived,
         }
     }
 
@@ -147,15 +156,47 @@ impl Browser {
                     self.start_search(text)
                 }
             }
+            SearchMessage::AddTag(tag) => {
+                self.tagging.reset_options();
+                if let Some(page) = self.search_page_mut()
+                    && !page
+                        .tags
+                        .iter()
+                        .any(|known| tag_key(known) == tag_key(&tag))
+                {
+                    page.tags.push(tag);
+                }
+                self.run_search()
+            }
+            SearchMessage::RemoveTag(tag) => {
+                if let Some(page) = self.search_page_mut() {
+                    page.tags.retain(|known| *known != tag);
+                }
+                self.run_search()
+            }
+            SearchMessage::IncludeArchived(include) => {
+                if let Some(page) = self.search_page_mut() {
+                    page.include_archived = include;
+                }
+                self.run_search()
+            }
         }
     }
 
     pub(super) fn start_search(&mut self, text: String) -> Task<Message> {
+        self.start_search_with(text, Vec::new())
+    }
+
+    pub(in crate::browser) fn search_by_tag(&mut self, tag: String) -> Task<Message> {
+        self.start_search_with(String::new(), vec![tag])
+    }
+
+    fn start_search_with(&mut self, text: String, tags: Vec<String>) -> Task<Message> {
         if self.libraries.entries().is_empty() {
             self.status = Some(NO_LIBRARY.to_owned());
             return Task::none();
         }
-        let shown = self.open_search_tab(text);
+        let shown = self.open_search_tab(text, tags);
         let searched = self.run_search();
         Task::batch([shown, searched])
     }

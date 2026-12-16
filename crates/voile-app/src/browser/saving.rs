@@ -125,7 +125,7 @@ impl Browser {
             .collect();
     }
 
-    fn save(&mut self, id: TabId, closing: bool) -> Task<Message> {
+    pub(super) fn save(&mut self, id: TabId, closing: bool) -> Task<Message> {
         let Some((path, loaded)) = self.loaded_tab_mut(id) else {
             return Task::none();
         };
