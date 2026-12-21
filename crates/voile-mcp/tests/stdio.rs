@@ -133,11 +133,14 @@ fn answers_the_reading_tools_over_stdio() {
     assert_eq!(
         names,
         [
+            "archive_book",
             "catalog",
             "list_tags",
+            "move_book",
             "read_book",
             "seek",
             "tag_book",
+            "unarchive_book",
             "untag_book"
         ]
     );
@@ -226,4 +229,42 @@ fn tags_books_over_stdio() {
         fs::read_to_string(&broken).unwrap(),
         "---\ntitle: [壞\n---\n"
     );
+}
+
+#[test]
+fn organizes_books_over_stdio() {
+    let base = TempDir::new("stdio-organize");
+    let config = base.0.join("config");
+    let books = base.0.join("books");
+    fs::create_dir_all(&config).unwrap();
+    fs::create_dir_all(&books).unwrap();
+    fs::write(books.join("舊.md"), "# 魔法書\n").unwrap();
+    let index = books.join("目錄.md");
+    fs::write(&index, "[魔法](舊.md)\n").unwrap();
+    Registry::load(&config).unwrap().add(&books).unwrap();
+    let mut client = Client::start(&config);
+
+    let moved = client.call("move_book", &json!({ "path": "舊.md", "to": "書架/新.md" }));
+    assert_ne!(moved["isError"], true, "{moved}");
+    assert_eq!(moved["structuredContent"]["book"]["relative"], "書架/新.md");
+    assert_eq!(fs::read_to_string(&index).unwrap(), "[魔法](書架/新.md)\n");
+
+    let archived = client.call("archive_book", &json!({ "path": "書架/新.md" }));
+    assert_eq!(archived["structuredContent"]["book"]["archived"], true);
+    let listed = client.call("catalog", &json!({}));
+    assert_eq!(listed["structuredContent"]["total"], 1);
+
+    let restored = client.call("unarchive_book", &json!({ "path": "書架/新.md" }));
+    assert_eq!(restored["structuredContent"]["written"], true);
+    assert_eq!(
+        fs::read_to_string(books.join("書架/新.md")).unwrap(),
+        "---\n---\n# 魔法書\n"
+    );
+
+    let refused = client.call(
+        "move_book",
+        &json!({ "path": "目錄.md", "to": "書架/新.md" }),
+    );
+    assert_eq!(refused["isError"], true);
+    assert!(text(&refused, 0).contains("已經存在"));
 }

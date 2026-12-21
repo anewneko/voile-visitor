@@ -68,7 +68,7 @@ pub(crate) fn retag(config: &Path, params: &TagParams, change: Change) -> Result
     })
 }
 
-fn explain(path: &Path, error: TagError) -> String {
+pub(crate) fn explain(path: &Path, error: TagError) -> String {
     match error {
         TagError::Save(SaveError::Conflict { .. }) => format!(
             "{} 在讀取之後被其他程式修改，沒有寫入。請再呼叫一次",

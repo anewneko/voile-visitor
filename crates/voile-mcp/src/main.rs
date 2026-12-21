@@ -1,6 +1,7 @@
 mod books;
 mod libraries;
 mod listing;
+mod organizing;
 mod reading;
 mod retagging;
 mod searching;
