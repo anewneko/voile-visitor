@@ -7,6 +7,7 @@ use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabiliti
 use rmcp::{Json, ServerHandler, tool, tool_handler, tool_router};
 
 use crate::listing::{self, Catalog, CatalogParams};
+use crate::organizing::{self, Archived, MoveParams, Moved};
 use crate::reading::{self, ReadParams};
 use crate::retagging::{self, Change, Retagged, TagParams};
 use crate::searching::{self, SeekParams, SeekResults};
@@ -14,7 +15,8 @@ use crate::tagging::{self, ListTagsParams, TagList};
 
 const INSTRUCTIONS: &str = "ヴワルビジター（voile-visitor）的書庫：使用者登錄的 Markdown 資料夾。\
 可以用 seek 全文檢索、catalog 依書庫／資料夾／標籤列出文件、list_tags 看有哪些標籤、read_book 讀全文，\
-用 tag_book／untag_book 為文件加上或移除標籤（frontmatter 的 tags）。\
+用 tag_book／untag_book 為文件加上或移除標籤（frontmatter 的 tags），\
+用 move_book 移動或改名文件（連到它的連結一起更新），用 archive_book／unarchive_book 歸檔或取消歸檔。\
 預設查全部書庫，用 library 參數（書庫名稱或根目錄）限定一個。回傳的 path 是絕對路徑。\
 這個 server 不提供寫入內容的工具：要修改文件內容時，直接編輯 path 指向的 md 檔，voile-visitor 會自動反映。";
 
@@ -119,6 +121,56 @@ impl Server {
         Parameters(params): Parameters<TagParams>,
     ) -> Result<Json<Retagged>, String> {
         self.retag(params, Change::Remove).await
+    }
+
+    #[tool(
+        name = "move_book",
+        description = "移動或改名書庫中的一份文件，並改寫書庫內連到它的連結（以及它自己對外的相對連結）。\
+只能在同一個書庫內移動，新位置要是 .md 或 .markdown 而且還沒有檔案；需要的資料夾會自動建立。\
+回傳移動後的文件資訊、改寫了哪些文件、沒有改寫的文件與原因。"
+    )]
+    async fn relocate(
+        &self,
+        Parameters(params): Parameters<MoveParams>,
+    ) -> Result<Json<Moved>, String> {
+        let config = Arc::clone(&self.config);
+        blocking(move || organizing::move_book(&config, &params))
+            .await
+            .map(Json)
+    }
+
+    #[tool(
+        name = "archive_book",
+        description = "把書庫中的一份文件歸檔：在 frontmatter 加上 archived: true，不移動檔案。\
+歸檔的文件預設不會出現在 seek、catalog、list_tags 的結果中（include_archived 可以包含）。"
+    )]
+    async fn archive(
+        &self,
+        Parameters(params): Parameters<ReadParams>,
+    ) -> Result<Json<Archived>, String> {
+        self.mark_archived(params, true).await
+    }
+
+    #[tool(
+        name = "unarchive_book",
+        description = "取消一份文件的歸檔：刪掉 frontmatter 的 archived 那一行。"
+    )]
+    async fn unarchive(
+        &self,
+        Parameters(params): Parameters<ReadParams>,
+    ) -> Result<Json<Archived>, String> {
+        self.mark_archived(params, false).await
+    }
+
+    async fn mark_archived(
+        &self,
+        params: ReadParams,
+        archived: bool,
+    ) -> Result<Json<Archived>, String> {
+        let config = Arc::clone(&self.config);
+        blocking(move || organizing::set_archived(&config, &params, archived))
+            .await
+            .map(Json)
     }
 
     async fn retag(&self, params: TagParams, change: Change) -> Result<Json<Retagged>, String> {
