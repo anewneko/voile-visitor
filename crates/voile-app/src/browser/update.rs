@@ -208,7 +208,10 @@ impl Operation<bool> for Typing {
 
     fn focusable(&mut self, id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Focusable) {
         let input = id.is_some_and(|id| {
-            *id == Browser::address_id() || *id == tagging::input_id() || *id == find::input_id()
+            *id == Browser::address_id()
+                || *id == tagging::input_id()
+                || *id == find::input_id()
+                || super::batch::is_input(id)
         });
         self.found |= input && state.is_focused();
     }

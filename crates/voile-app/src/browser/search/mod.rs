@@ -13,6 +13,7 @@ use voile_core::library::{LibraryEntry, Scope, tag_key};
 use voile_core::search::{SearchQuery, SearchResults, search, terms};
 use voile_core::watch::same_path;
 
+use super::batch::{Batch, BatchMessage};
 use super::{Browser, Message};
 pub(crate) use address::search_text;
 
@@ -31,6 +32,7 @@ pub(crate) enum SearchMessage {
     AddTag(String),
     RemoveTag(String),
     IncludeArchived(bool),
+    Batch(BatchMessage),
 }
 
 #[derive(Debug, Default)]
@@ -54,6 +56,7 @@ pub(crate) struct SearchPage {
     pub(crate) include_archived: bool,
     pub(crate) results: Option<Arc<SearchResults>>,
     pub(crate) pending: Option<u64>,
+    pub(crate) batch: Batch,
 }
 
 impl SearchPage {
@@ -135,6 +138,9 @@ impl Browser {
                     && page.pending == Some(serial)
                 {
                     page.pending = None;
+                    page.batch
+                        .selection
+                        .update(results.hits.iter().map(|hit| &hit.document));
                     page.results = Some(results);
                 }
                 Task::none()
@@ -180,6 +186,7 @@ impl Browser {
                 }
                 self.run_search()
             }
+            SearchMessage::Batch(message) => self.batch(message),
         }
     }
 
@@ -239,7 +246,7 @@ impl Browser {
         self.tabs.iter().find_map(|tab| tab.search_page())
     }
 
-    fn search_page_mut(&mut self) -> Option<&mut SearchPage> {
+    pub(in crate::browser) fn search_page_mut(&mut self) -> Option<&mut SearchPage> {
         self.tabs.iter_mut().find_map(|tab| tab.search_page_mut())
     }
 }

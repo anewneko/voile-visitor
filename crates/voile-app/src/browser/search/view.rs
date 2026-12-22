@@ -9,6 +9,7 @@ use voile_core::search::{SearchHit, SearchResults, Snippet};
 use voile_core::watch::same_path;
 
 use super::{SearchMessage, SearchPage};
+use crate::browser::batch::BatchMessage;
 use crate::browser::tagging::badge;
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
@@ -53,8 +54,11 @@ impl Browser {
         }
         body = body.push(self.filter_row(page));
         body = body.push(text(summary(page)).size(14).style(faded_text));
+        if let Some(batch) = self.batch_view(page) {
+            body = body.push(batch);
+        }
         if let Some(results) = &page.results {
-            body = body.push(self.result_list(results));
+            body = body.push(self.result_list(page, results));
         }
         scrollable(container(body).padding(24).center_x(Fill))
             .height(Fill)
@@ -118,7 +122,11 @@ impl Browser {
             .into()
     }
 
-    fn result_list<'a>(&'a self, results: &'a SearchResults) -> Element<'a, Message> {
+    fn result_list<'a>(
+        &'a self,
+        page: &'a SearchPage,
+        results: &'a SearchResults,
+    ) -> Element<'a, Message> {
         let accent = render::Colors::from_theme(&self.theme()).emphasis;
         let mut list = Column::new().spacing(8);
         for (entry, problem) in &results.problems {
@@ -129,7 +137,8 @@ impl Browser {
             );
         }
         for (index, hit) in results.hits.iter().enumerate() {
-            list = list.push(result_card(index, hit, accent));
+            let checked = page.batch.selection.contains(&hit.document.path);
+            list = list.push(result_card(index, hit, accent, checked));
         }
         if results.total > results.hits.len() {
             list = list.push(
@@ -189,7 +198,12 @@ fn summary(page: &SearchPage) -> String {
     }
 }
 
-fn result_card(index: usize, hit: &SearchHit, accent: Color) -> Element<'_, Message> {
+fn result_card(
+    index: usize,
+    hit: &SearchHit,
+    accent: Color,
+    checked: bool,
+) -> Element<'_, Message> {
     let head = row![
         text(hit.document.display_title()).size(17),
         text(hit.library.name()).size(12).style(faded_text),
@@ -212,7 +226,7 @@ fn result_card(index: usize, hit: &SearchHit, accent: Color) -> Element<'_, Mess
         .padding([10, 14])
         .width(Fill)
         .style(theme::style::card);
-    mouse_area(card)
+    let card = mouse_area(card)
         .on_press(search(SearchMessage::Pick {
             index,
             background: false,
@@ -221,8 +235,11 @@ fn result_card(index: usize, hit: &SearchHit, accent: Color) -> Element<'_, Mess
             index,
             background: true,
         }))
-        .interaction(mouse::Interaction::Pointer)
-        .into()
+        .interaction(mouse::Interaction::Pointer);
+    let pick = checkbox(checked).on_toggle(move |selected| {
+        search(SearchMessage::Batch(BatchMessage::Check(index, selected)))
+    });
+    row![pick, card].spacing(8).align_y(Center).into()
 }
 
 fn labels(hit: &SearchHit) -> Option<Element<'_, Message>> {
