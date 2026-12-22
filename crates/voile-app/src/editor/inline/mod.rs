@@ -13,7 +13,7 @@ mod state;
 mod widget;
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 pub(crate) use runs::Look;
 #[cfg(test)]

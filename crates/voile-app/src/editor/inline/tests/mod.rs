@@ -4,4 +4,4 @@ mod ime;
 mod lab;
 mod mapping;
 mod markup;
-mod perf;
+pub(in crate::editor) mod perf;
