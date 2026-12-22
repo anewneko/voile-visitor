@@ -36,6 +36,7 @@ pub(crate) struct LinkRecord {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SourceLink {
     pub(crate) source: String,
+    pub(crate) title: Option<String>,
     pub(crate) link: LinkRecord,
 }
 
@@ -113,7 +114,7 @@ impl FulltextReader {
         let mut statement = self
             .connection()
             .prepare(
-                "SELECT d.path, l.target, l.anchor, l.start, l.dest \
+                "SELECT d.path, l.target, l.anchor, l.start, l.dest, d.title \
                  FROM links l JOIN documents d ON d.id = l.document \
                  ORDER BY d.key, l.position",
             )
@@ -122,6 +123,7 @@ impl FulltextReader {
             .query_map([], |row| {
                 Ok(SourceLink {
                     source: row.get(0)?,
+                    title: row.get(5)?,
                     link: LinkRecord {
                         target: row.get(1)?,
                         anchor: row.get(2)?,

@@ -6,8 +6,6 @@ use crate::browser::tab::{Loaded, Tab};
 use crate::browser::{Browser, Message};
 use crate::editor;
 
-const SEPARATORS: [char; 3] = [',', '，', '、'];
-
 pub(in crate::browser) struct Target<'a> {
     pub(in crate::browser) metadata: Metadata,
     pub(in crate::browser) enabled: bool,
@@ -32,14 +30,7 @@ impl Browser {
     }
 
     pub(super) fn add_typed_tags(&mut self) -> Task<Message> {
-        let words: Vec<String> = self
-            .tagging
-            .input
-            .split(|c: char| c.is_whitespace() || SEPARATORS.contains(&c))
-            .map(|word| word.trim_start_matches('#'))
-            .filter(|word| !word.is_empty())
-            .map(str::to_owned)
-            .collect();
+        let words = tags::split_tags(&self.tagging.input);
         if words.is_empty() || self.taggable().is_none() {
             return Task::none();
         }

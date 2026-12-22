@@ -1,9 +1,10 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::is_markdown_path;
+use crate::watch::same_path;
 
 /// 頁面的捲動位置：以區塊為準，不記像素，文件內容或視窗大小改變後仍大致正確。
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -151,6 +152,21 @@ impl History {
         self.entries.truncate(self.current + 1);
         self.entries.push(entry);
         self.current = self.entries.len() - 1;
+    }
+
+    /// 文件被移動或改名後，把各頁中路徑是 `from` 的改成 `to`（比對方式同
+    /// [`crate::watch::same_path`]），捲動位置、錨點照舊。`skip_current` 為 true 時不改目前這一頁。
+    /// 回傳是否有任何一頁被改到。
+    pub fn relocate(&mut self, from: &Path, to: &Path, skip_current: bool) -> bool {
+        let mut changed = false;
+        for (index, entry) in self.entries.iter_mut().enumerate() {
+            if (skip_current && index == self.current) || !same_path(&entry.path, from) {
+                continue;
+            }
+            entry.path = to.to_path_buf();
+            changed = true;
+        }
+        changed
     }
 
     /// 是否有上一頁。

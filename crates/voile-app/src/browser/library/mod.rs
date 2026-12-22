@@ -147,9 +147,10 @@ impl Browser {
                 if ready {
                     self.links.index_changed(&id);
                 }
-                self.library_status(id, status);
+                self.library_status(id.clone(), status);
                 if ready {
-                    Task::batch([self.refresh_search(), self.refresh_tags()])
+                    let followed = self.follow_moves(&id);
+                    Task::batch([self.refresh_search(), self.refresh_tags(), followed])
                 } else {
                     Task::none()
                 }

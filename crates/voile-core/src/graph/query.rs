@@ -6,8 +6,8 @@ use super::extract::{LinkKind, links};
 use super::has_anchor;
 use crate::document::Document;
 use crate::library::{
-    FulltextReader, IndexedDocument, LibraryEntry, LibraryError, Registry, join, relative_key,
-    relative_to,
+    FulltextReader, IndexedDocument, LibraryEntry, LibraryError, Metadata, Registry, join,
+    relative_key, relative_to,
 };
 use crate::link::anchors;
 
@@ -38,6 +38,8 @@ pub struct BrokenLink {
     pub source: PathBuf,
     /// 連結所在的文件相對於書庫根目錄的路徑，以 `/` 分隔。
     pub relative: String,
+    /// 連結所在文件的標題（frontmatter 的 `title` 或第一個一級標題）；都沒有時為 `None`。
+    pub title: Option<String>,
     /// 連結目標，和 [`super::Link::dest`] 相同（渲染層拿到的連結字串）。
     pub dest: String,
     /// 連結在原文中的位元組偏移。
@@ -86,6 +88,7 @@ pub fn broken_links(
             broken.push(BrokenLink {
                 source: join(entry.root(), &item.source),
                 relative: item.source,
+                title: item.title,
                 dest: link.dest,
                 start: link.start,
                 reason,
@@ -117,6 +120,7 @@ pub fn check(
         .map(|anchor| anchor.name)
         .collect();
     checker.known.insert(relative_key(&relative), Some(own));
+    let title = Metadata::parse(document.source()).title;
     let mut broken = Vec::new();
     for link in links(document) {
         if link.kind == LinkKind::Image {
@@ -140,6 +144,7 @@ pub fn check(
             broken.push(BrokenLink {
                 source: path.to_path_buf(),
                 relative: relative.clone(),
+                title: title.clone(),
                 dest: link.dest,
                 start: link.span.start,
                 reason,

@@ -1,5 +1,6 @@
 mod drafts;
 mod editing;
+mod follow;
 mod harness;
 mod input;
 mod instance;

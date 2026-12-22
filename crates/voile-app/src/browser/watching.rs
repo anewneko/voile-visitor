@@ -67,7 +67,7 @@ impl Browser {
         }
     }
 
-    fn check(&mut self, changed: &Path, attempt: u8) -> Task<Message> {
+    pub(in crate::browser) fn check(&mut self, changed: &Path, attempt: u8) -> Task<Message> {
         let ids: Vec<TabId> = self
             .tabs
             .iter()
@@ -126,7 +126,10 @@ impl Browser {
                 }
                 Some(Task::none())
             }
-            Ok(Reaction::Missing) => Some(self.vanished(id, &path)),
+            Ok(Reaction::Missing) => Some(match self.moved_away(id, &path) {
+                Some(to) => Task::batch([self.check(&to, 0), retry(to, 1)]),
+                None => self.vanished(id, &path),
+            }),
             Err(WatchError::InvalidUtf8 { .. }) => Some(self.reload_tab(id)),
             Err(_) => None,
         }
@@ -153,7 +156,7 @@ impl Browser {
         self.reload_tab(id)
     }
 
-    fn reload_tab(&mut self, id: TabId) -> Task<Message> {
+    pub(in crate::browser) fn reload_tab(&mut self, id: TabId) -> Task<Message> {
         let theme = self.theme();
         let serial = self.new_serial();
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {

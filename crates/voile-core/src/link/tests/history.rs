@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::link::{History, HistoryEntry, HistoryError, ScrollPosition};
 
@@ -145,4 +145,46 @@ fn invalid_history_data_is_rejected() {
     assert!(serde_json::from_str::<History>(empty).is_err());
     let out_of_range = r#"{"entries":[{"path":"a.md","anchor":null,"position":null}],"current":3}"#;
     assert!(serde_json::from_str::<History>(out_of_range).is_err());
+}
+
+#[test]
+fn relocating_rewrites_every_page_of_the_moved_document() {
+    let mut history = History::new(entry("a.md"));
+    history.push(HistoryEntry::linked(
+        PathBuf::from("b.md"),
+        Some("節".to_owned()),
+    ));
+    history.current_mut().position = Some(ScrollPosition {
+        block: 3,
+        within: 1.0,
+    });
+    history.push(entry("a.md"));
+    history.back();
+    assert!(history.relocate(Path::new("a.md"), Path::new("子/新.md"), false));
+    assert_eq!(paths(&history), ["子/新.md", "b.md", "子/新.md"]);
+    assert!(history.relocate(Path::new("b.md"), Path::new("c.md"), false));
+    let current = history.current();
+    assert_eq!(current.path, PathBuf::from("c.md"));
+    assert_eq!(current.anchor.as_deref(), Some("節"));
+    assert!(current.linked);
+    assert_eq!(current.position.map(|position| position.block), Some(3));
+    assert!(!history.relocate(Path::new("a.md"), Path::new("d.md"), false));
+}
+
+#[test]
+fn relocating_can_leave_the_current_page_alone() {
+    let mut history = History::new(entry("a.md"));
+    history.push(entry("b.md"));
+    history.push(entry("a.md"));
+    assert!(history.relocate(Path::new("a.md"), Path::new("新.md"), true));
+    assert_eq!(paths(&history), ["新.md", "b.md", "a.md"]);
+    assert!(!history.relocate(Path::new("a.md"), Path::new("新.md"), true));
+}
+
+#[cfg(windows)]
+#[test]
+fn relocating_ignores_case_and_slashes_on_windows() {
+    let mut history = History::new(entry(r"C:\書\A.md"));
+    assert!(history.relocate(Path::new("c:/書/a.md"), Path::new(r"C:\書\b.md"), false));
+    assert_eq!(history.current().path, PathBuf::from(r"C:\書\b.md"));
 }

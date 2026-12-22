@@ -1,4 +1,5 @@
 mod extract;
+mod moves;
 mod query;
 mod relocate;
 mod rewrite;

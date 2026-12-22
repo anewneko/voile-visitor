@@ -44,8 +44,8 @@ fn unarchiving_removes_the_line_only() {
         "---\ntitle: 甲\ntags: [a]\n---\n本文\n"
     );
     assert_eq!(
-        restored("\u{feff}---\r\narchived: true # 舊\r\n---\r\n"),
-        "\u{feff}---\r\n---\r\n"
+        restored("\u{feff}---\r\narchived: true # 舊\r\ntitle: 甲\r\n---\r\n"),
+        "\u{feff}---\r\ntitle: 甲\r\n---\r\n"
     );
 }
 

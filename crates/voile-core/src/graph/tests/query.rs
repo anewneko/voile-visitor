@@ -89,6 +89,8 @@ fn broken_links_report_missing_files_and_anchors() {
         ]
     );
     assert_eq!(broken[0].source, fixture.path("a.md"));
+    assert_eq!(broken[0].title.as_deref(), Some("本文"));
+    assert_eq!(broken[4].title, None);
 }
 
 #[test]
@@ -101,6 +103,7 @@ fn check_uses_the_current_text_of_the_document() {
     let broken = check(&document, &path, &fixture.registry).unwrap();
     let dests: Vec<&str> = broken.iter().map(|link| link.dest.as_str()).collect();
     assert_eq!(dests, ["#舊標題", "c.md"]);
+    assert_eq!(broken[0].title.as_deref(), Some("新標題"));
     let text = document.source();
     assert!(text[broken[1].start..].starts_with("[d](c.md)"));
 }
