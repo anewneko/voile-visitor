@@ -1,6 +1,7 @@
 use super::find::{contains, occurrences};
 use crate::document::SourceRange;
 use crate::library::Candidate;
+use crate::privacy;
 
 const TITLE_WEIGHT: f64 = 2.0;
 const NAME_WEIGHT: f64 = 1.5;
@@ -65,4 +66,15 @@ fn ln_1p_f(value: f64) -> f64 {
 
 fn body_len(body: &str) -> f64 {
     f64::from(u32::try_from(body.len()).unwrap_or(u32::MAX))
+}
+
+pub(crate) fn conceal(mut candidate: Candidate) -> Candidate {
+    if let std::borrow::Cow::Owned(body) = privacy::redact(&candidate.body) {
+        candidate.body = body;
+    }
+    candidate.document.title = candidate
+        .document
+        .title
+        .map(|title| privacy::redact(&title).into_owned());
+    candidate
 }

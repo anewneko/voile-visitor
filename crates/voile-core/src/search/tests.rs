@@ -1,4 +1,5 @@
 mod archived;
+mod concealed;
 mod matching;
 mod perf;
 mod tagging;

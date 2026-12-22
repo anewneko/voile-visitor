@@ -2,6 +2,7 @@ use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag};
 
 use super::block::BlockKind;
 use super::range::SourceRange;
+use crate::privacy;
 
 const BOM: &str = "\u{feff}";
 
@@ -45,7 +46,8 @@ pub(super) fn parse_blocks(source: &str) -> Vec<ParsedBlock> {
             SourceRange::new(body_start, content_start),
         ));
     }
-    collect_top_level(&source[content_start..], content_start, &mut raw);
+    let marked = privacy::mark_private(source);
+    collect_top_level(&marked[content_start..], content_start, &mut raw);
     finalize(source, body_start, raw)
 }
 
@@ -93,7 +95,7 @@ fn collect_top_level(text: &str, offset: usize, out: &mut Vec<ParsedBlock>) {
 
 fn append_heading_text(block: Option<&mut ParsedBlock>, fragment: &str) {
     if let Some(text) = block.and_then(|block| block.heading_text.as_mut()) {
-        text.push_str(fragment);
+        text.push_str(&privacy::restore_markers(fragment));
     }
 }
 

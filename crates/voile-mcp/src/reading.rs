@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use voile_core::library::{IndexedDocument, Library, LibraryEntry, Registry};
+use voile_core::privacy;
 
 use crate::books::Book;
 use crate::libraries;
@@ -42,7 +43,7 @@ pub(crate) fn read_book(config: &Path, params: &ReadParams) -> Result<BookText, 
         .map_err(|_| format!("{} 不是 UTF-8 文字，無法讀取", path.display()))?;
     Ok(BookText {
         book: Book::new(&open.entry, open.document),
-        content,
+        content: privacy::redact(&content).into_owned(),
     })
 }
 
@@ -232,5 +233,26 @@ mod tests {
         std::fs::write(&path, [0xff, 0xfe, 0x00, 0x41]).unwrap();
         let error = read_book(fixture.config(), &params(&path.display().to_string()));
         assert!(error.unwrap_err().contains("UTF-8"));
+    }
+
+    #[test]
+    fn private_content_is_redacted_and_the_rest_is_untouched() {
+        let fixture = Fixture::new("read-private");
+        let text = "# 主機 >!內網!<
+
+帳號：admin
+密碼：>!hunter2!<
+`>!程式碼!<`";
+        let path = fixture.write("帳密.md", text);
+        let read = read_book(fixture.config(), &params(&path.display().to_string())).unwrap();
+        assert_eq!(
+            read.content,
+            "# 主機 >!（已遮蔽）!<
+
+帳號：admin
+密碼：>!（已遮蔽）!<
+`>!程式碼!<`"
+        );
+        assert_eq!(read.book.title, "主機 >!（已遮蔽）!<");
     }
 }

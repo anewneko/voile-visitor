@@ -18,7 +18,9 @@ const INSTRUCTIONS: &str = "ヴワルビジター（voile-visitor）的書庫：
 用 tag_book／untag_book 為文件加上或移除標籤（frontmatter 的 tags），\
 用 move_book 移動或改名文件（連到它的連結一起更新），用 archive_book／unarchive_book 歸檔或取消歸檔。\
 預設查全部書庫，用 library 參數（書庫名稱或根目錄）限定一個。回傳的 path 是絕對路徑。\
-這個 server 不提供寫入內容的工具：要修改文件內容時，直接編輯 path 指向的 md 檔，voile-visitor 會自動反映。";
+這個 server 不提供寫入內容的工具：要修改文件內容時，直接編輯 path 指向的 md 檔，voile-visitor 會自動反映。\
+文件中用 >!…!< 包住的是使用者的防窺內容（例如帳號密碼），所有工具回傳時都換成 >!（已遮蔽）!<，seek 也不比對防窺的內容。\
+編輯含防窺的文件時只替換要改的地方，不要用讀到的遮蔽版本覆寫整份檔案，否則防窺的原文會遺失。";
 
 #[derive(Clone)]
 pub(crate) struct Server {
@@ -37,7 +39,7 @@ impl Server {
 
     #[tool(
         name = "seek",
-        description = "在書庫中全文檢索 Markdown 文件（中文單字、兩字詞也找得到，比對的是原文）。\
+        description = "在書庫中全文檢索 Markdown 文件（中文單字、兩字詞也找得到，比對的是原文，但不比對防窺 >!…!< 的內容）。\
 回傳依相關度排序的文件：路徑、標題、標籤、命中次數、所在章節、命中處的片段。"
     )]
     async fn search(
@@ -52,7 +54,7 @@ impl Server {
 
     #[tool(
         name = "read_book",
-        description = "讀取書庫中一份 Markdown 文件的全文（原樣，不做任何轉換）。\
+        description = "讀取書庫中一份 Markdown 文件的全文（原樣，只有防窺 >!…!< 的內容換成「（已遮蔽）」）。\
 第一段是文件資訊（路徑、書庫、標題、標籤），第二段是全文。"
     )]
     async fn read(
