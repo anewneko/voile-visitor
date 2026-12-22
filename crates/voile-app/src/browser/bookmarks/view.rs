@@ -10,6 +10,7 @@ use voile_core::bookmarks::{Bookmark, Visit, now};
 use super::{BookmarkMessage, Pane, bookmark};
 use crate::browser::view::{BAR_TEXT_SIZE, faded_text, hint};
 use crate::browser::{Browser, Message};
+use crate::render;
 use crate::theme;
 
 const NO_BOOKMARKS: &str = "還沒有書籤。在文件頁面按工具列的「☆」（Ctrl+D）加入；\
@@ -44,10 +45,11 @@ impl Browser {
         .spacing(6);
         let filter = text_input("篩選：名稱、章節或路徑…", &self.bookmarks.filter)
             .on_input(|text| bookmark(BookmarkMessage::Filter(text)))
-            .padding(6);
+            .padding(6)
+            .style(theme::style::input);
         let mut body = column![
             row![text(pane.title()).size(26), space::horizontal(), switch].align_y(Center),
-            filter,
+            theme::focus_ring(filter),
         ]
         .spacing(14)
         .max_width(860);
@@ -182,11 +184,17 @@ impl Browser {
 }
 
 fn pane_button<'a>(pane: Pane, current: Pane) -> Element<'a, Message> {
-    button(text(pane.title()).size(13))
+    let selected = pane == current;
+    let font = if selected {
+        render::ui_bold_font()
+    } else {
+        render::ui_font()
+    };
+    button(text(pane.title()).size(13).font(font))
         .on_press(bookmark(BookmarkMessage::Show(pane)))
         .padding([4, 12])
-        .style(if pane == current {
-            theme::style::primary_button
+        .style(if selected {
+            theme::style::selected_button
         } else {
             theme::style::secondary_button
         })

@@ -45,7 +45,8 @@ impl Browser {
         }
         let add = button(text("新增書庫…"))
             .on_press_maybe(libraries.can_add().then_some(library(LibraryMessage::Add)))
-            .padding([6, 14]);
+            .padding([6, 14])
+            .style(theme::style::primary_button);
         body = body.push(add).push(text(RULES).size(12).style(faded_text));
         scrollable(container(body).padding(24).center_x(Fill))
             .height(Fill)
@@ -56,11 +57,16 @@ impl Browser {
         let input = text_input("搜尋書庫…", self.searches.library_input())
             .on_input(|text| Message::Search(SearchMessage::LibraryInput(text)))
             .on_submit(Message::Search(SearchMessage::LibrarySubmit))
-            .padding(6);
+            .padding(6)
+            .style(theme::style::input);
         let go = button(text("搜尋"))
             .on_press(Message::Search(SearchMessage::LibrarySubmit))
-            .padding([6, 14]);
-        row![input, go].spacing(8).align_y(Center).into()
+            .padding([6, 14])
+            .style(theme::style::primary_button);
+        row![theme::focus_ring(input), go]
+            .spacing(8)
+            .align_y(Center)
+            .into()
     }
 
     fn library_row<'a>(&'a self, entry: &'a LibraryEntry) -> Element<'a, Message> {

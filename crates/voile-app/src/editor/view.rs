@@ -9,6 +9,7 @@ use voile_core::document::{Document, SourceRange};
 use super::click::click;
 use super::{EDITOR_ID, Message, PADDING_X, PADDING_Y, Session, State};
 use crate::render::{self, DEFAULT_FONT, LINE_HEIGHT, MAX_WIDTH, Page, TEXT_SIZE};
+use crate::theme;
 
 const EMPTY_HINT: &str = "空白文件，點這裡開始輸入";
 const LOCKED_HINT: &str = "空白文件。此分頁已鎖定編輯（Ctrl+E 解除）";
@@ -129,7 +130,7 @@ fn empty_hint<'a>(locked: bool) -> Element<'a, Message> {
 }
 
 fn editor(session: &Session) -> Element<'_, Message> {
-    iced::widget::text_editor(&session.content)
+    let editor = iced::widget::text_editor(&session.content)
         .id(EDITOR_ID)
         .on_action(Message::Action)
         .font(DEFAULT_FONT)
@@ -138,8 +139,8 @@ fn editor(session: &Session) -> Element<'_, Message> {
         .wrapping(Wrapping::WordOrGlyph)
         .padding([PADDING_Y, PADDING_X])
         .key_binding(bindings)
-        .style(style)
-        .into()
+        .style(style);
+    theme::focus_ring(editor).into()
 }
 
 pub(super) fn bindings(key: KeyPress) -> Option<Binding<Message>> {
@@ -165,30 +166,27 @@ pub(super) fn bindings(key: KeyPress) -> Option<Binding<Message>> {
     Binding::from_key_press(key)
 }
 
-fn style(theme: &Theme, status: Status) -> text_editor::Style {
-    let palette = theme.extended_palette();
-    let accent = match status {
-        Status::Focused { .. } => palette.primary.weak.color,
-        _ => palette.background.strong.color,
-    };
+fn style(theme: &Theme, _status: Status) -> text_editor::Style {
+    let scheme = theme::scheme(theme);
     text_editor::Style {
         background: Color {
             a: 0.5,
-            ..palette.background.weak.color
+            ..scheme.window
         }
         .into(),
         border: Border {
-            color: accent,
+            color: scheme.border,
             width: 1.0,
             radius: 6.0.into(),
         },
-        ..text_editor::default(theme, status)
+        placeholder: scheme.muted,
+        value: scheme.text,
+        selection: scheme.selection,
     }
 }
 
 fn faded(theme: &Theme) -> text::Style {
-    let base = theme.extended_palette().background.base.text;
     text::Style {
-        color: Some(Color { a: 0.5, ..base }),
+        color: Some(theme::scheme(theme).muted),
     }
 }

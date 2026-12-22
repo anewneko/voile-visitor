@@ -253,7 +253,11 @@ impl Browser {
 fn problem<'a>(title: &'a str, detail: &'a str, tab: &'a Tab) -> Element<'a, Message> {
     let mut actions = row![].spacing(8);
     if tab.history.can_go_back() {
-        actions = actions.push(button(text("回上一頁")).on_press(Message::Back));
+        actions = actions.push(
+            button(text("回上一頁"))
+                .on_press(Message::Back)
+                .style(theme::style::primary_button),
+        );
     }
     actions = actions.push(
         button(text("重新載入"))

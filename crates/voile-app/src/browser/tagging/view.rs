@@ -43,8 +43,13 @@ impl Browser {
             .on_submit_maybe(when(TagMessage::Submit))
             .size(SIZE)
             .padding([3, 6])
-            .width(160);
-        items = items.push(tooltip(input, hint(INPUT_HINT), tooltip::Position::Bottom));
+            .width(160)
+            .style(theme::style::input);
+        items = items.push(tooltip(
+            theme::focus_ring(input),
+            hint(INPUT_HINT),
+            tooltip::Position::Bottom,
+        ));
         let (label, tip) = if target.metadata.archived {
             ("取消歸檔", UNARCHIVE_HINT)
         } else {
