@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use iced::Theme;
 use iced::widget::Id;
@@ -11,15 +12,18 @@ use super::model::Node;
 use super::parse::{self, Parsed};
 use super::select::Selection;
 
+static REVISIONS: AtomicU64 = AtomicU64::new(0);
+
 pub(crate) struct Page {
     pub(super) blocks: Vec<RenderedBlock>,
     context: Context,
     pub(super) theme: Theme,
     pub(super) scroll_id: Id,
     pub(super) block_ids: Vec<Id>,
-    marks: Option<Marks>,
+    pub(super) marks: Option<Marks>,
     pub(super) selection: Option<Selection>,
     pub(super) broken: HashSet<String>,
+    revision: u64,
 }
 
 pub(crate) struct RenderedBlock {
@@ -27,7 +31,8 @@ pub(crate) struct RenderedBlock {
     pub(super) kind: BlockKind,
     source: String,
     pub(super) parsed: Parsed,
-    marked: Option<Vec<Node>>,
+    pub(super) marked: Option<Vec<Node>>,
+    pub(super) hits: usize,
 }
 
 impl RenderedBlock {
@@ -47,6 +52,7 @@ impl Page {
             marks: None,
             selection: None,
             broken: HashSet::new(),
+            revision: 0,
         };
         page.sync(document);
         page
@@ -76,12 +82,14 @@ impl Page {
                         source: source.to_owned(),
                         parsed: parse::parse(source, block.kind(), &context, dark),
                         marked: None,
+                        hits: 0,
                     },
                 }
             })
             .collect();
         self.context = context;
         self.selection = None;
+        self.revision = REVISIONS.fetch_add(1, Ordering::Relaxed) + 1;
         while self.block_ids.len() < self.blocks.len() {
             self.block_ids.push(Id::unique());
         }
@@ -122,11 +130,12 @@ impl Page {
 
     fn apply_marks(&mut self) {
         for (index, block) in self.blocks.iter_mut().enumerate() {
-            block.marked = self
-                .marks
-                .as_ref()
-                .and_then(|marks| marks.mark_block(index, &block.parsed.nodes));
+            block.apply_marks(self.marks.as_ref(), index);
         }
+    }
+
+    pub(crate) fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub(crate) fn set_theme(&mut self, theme: &Theme) {

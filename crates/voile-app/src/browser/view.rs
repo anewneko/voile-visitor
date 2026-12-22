@@ -7,6 +7,7 @@ use iced::{Center, Color, Element, Fill, Shrink, Theme, border};
 use voile_core::link::History;
 
 use super::bookmarks::{BookmarkMessage, Pane};
+use super::find;
 use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
 use super::middle_click::middle_click;
@@ -173,6 +174,9 @@ impl Browser {
                     Message::MiddleClick(false),
                 );
                 let mut layers = stack![page].width(Fill).height(Fill);
+                if tab.find.open {
+                    layers = layers.push(find::bar(&tab.find));
+                }
                 if let Some(prompt) = &loaded.prompt {
                     let id = tab.id;
                     layers = layers.push(

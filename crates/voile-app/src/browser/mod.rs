@@ -1,5 +1,6 @@
 mod bookmarks;
 mod comparing;
+mod find;
 mod icon;
 mod input;
 mod instance;
@@ -148,6 +149,7 @@ pub(crate) enum Message {
     Links(links::LinkMessage),
     Tagging(tagging::TagMessage),
     Bookmarks(bookmarks::BookmarkMessage),
+    Find(find::FindMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]

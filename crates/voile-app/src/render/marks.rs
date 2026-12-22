@@ -4,6 +4,7 @@ use voile_core::document::{Document, SourceRange};
 use voile_core::search::find_terms;
 
 use super::model::{Code, CodeRun, Highlight, Mark, Node, Run};
+use super::page::{Page, RenderedBlock};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct MarkTarget {
@@ -31,7 +32,7 @@ pub(crate) struct Marks {
 }
 
 impl Marks {
-    pub(crate) fn mark_block(&self, index: usize, nodes: &[Node]) -> Option<Vec<Node>> {
+    pub(crate) fn mark_block(&self, index: usize, nodes: &[Node]) -> (usize, Option<Vec<Node>>) {
         let current = self
             .current
             .filter(|target| target.block == index)
@@ -42,7 +43,47 @@ impl Marks {
             seen: 0,
         };
         let marked = walker.nodes(nodes);
-        (walker.seen > 0).then_some(marked)
+        (walker.seen, (walker.seen > 0).then_some(marked))
+    }
+}
+
+impl RenderedBlock {
+    pub(super) fn apply_marks(&mut self, marks: Option<&Marks>, index: usize) {
+        (self.hits, self.marked) = marks.map_or((0, None), |marks| {
+            marks.mark_block(index, &self.parsed.nodes)
+        });
+    }
+}
+
+impl Page {
+    pub(crate) fn mark_targets(&self) -> Vec<MarkTarget> {
+        self.blocks
+            .iter()
+            .enumerate()
+            .flat_map(|(block, rendered)| {
+                (0..rendered.hits).map(move |nth| MarkTarget { block, nth })
+            })
+            .collect()
+    }
+
+    pub(crate) fn marked_terms(&self) -> Option<&[String]> {
+        self.marks.as_ref().map(|marks| marks.terms.as_slice())
+    }
+
+    pub(crate) fn set_current_mark(&mut self, current: Option<MarkTarget>) {
+        let Some(marks) = self.marks.as_mut() else {
+            return;
+        };
+        let previous = std::mem::replace(&mut marks.current, current);
+        for index in [previous, current]
+            .into_iter()
+            .flatten()
+            .map(|target| target.block)
+        {
+            if let Some(block) = self.blocks.get_mut(index) {
+                block.apply_marks(self.marks.as_ref(), index);
+            }
+        }
     }
 }
 

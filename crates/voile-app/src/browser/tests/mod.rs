@@ -3,6 +3,7 @@ mod bookmarks_follow;
 mod comparing;
 mod drafts;
 mod editing;
+mod find;
 mod follow;
 mod harness;
 mod input;
