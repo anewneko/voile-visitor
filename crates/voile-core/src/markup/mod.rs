@@ -5,12 +5,15 @@
 //! 包完會重新解析確認結果成立，不成立時（例如會和連結交錯）回傳 `None`。
 
 mod elements;
+mod marker;
 mod pieces;
 
 #[cfg(test)]
 mod tests;
 
 use crate::document::SourceRange;
+
+pub use marker::{Marker, Toggled, toggle_marker};
 
 pub(crate) use elements::{Elements, Kind, crosses, inside};
 pub(crate) use pieces::line_pieces;

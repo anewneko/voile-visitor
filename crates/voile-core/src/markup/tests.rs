@@ -1,3 +1,5 @@
+mod marker;
+
 use super::{Style, TextEdit, apply_edits, has_style, toggle_style};
 use crate::document::SourceRange;
 

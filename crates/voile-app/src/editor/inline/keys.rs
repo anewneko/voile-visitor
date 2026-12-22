@@ -1,6 +1,7 @@
 use iced::keyboard::{self, Modifiers, key::Named};
+use voile_core::markup::{Marker, Style};
 
-use super::state::{Action, Format};
+use super::state::Action;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Key {
@@ -67,8 +68,8 @@ fn shortcut(latin: char, modifiers: Modifiers) -> Option<Key> {
         ('c', _) => Key::Copy { cut: false },
         ('x', _) => Key::Copy { cut: true },
         ('v', _) => Key::Paste,
-        ('b', false) => Key::Action(Action::Format(Format::Bold)),
-        ('i', false) => Key::Action(Action::Format(Format::Italic)),
+        ('b', false) => Key::Action(Action::Format(Marker::Style(Style::Strong))),
+        ('i', false) => Key::Action(Action::Format(Marker::Style(Style::Emphasis))),
         _ => return None,
     })
 }

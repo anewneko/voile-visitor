@@ -35,12 +35,10 @@ pub fn toggle_private(text: &str, ranges: &[SourceRange]) -> Option<Vec<TextEdit
         );
     }
     let merged = merge(&pieces, &elements.private);
-    if merged.iter().any(|piece| {
-        elements
-            .code
-            .iter()
-            .any(|code| crosses(*piece, *code) || inside(*piece, *code))
-    }) {
+    if merged
+        .iter()
+        .any(|piece| elements.code.iter().any(|code| crosses(*piece, *code)))
+    {
         return None;
     }
     let edits: Vec<TextEdit> = merged

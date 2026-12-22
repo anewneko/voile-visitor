@@ -1,4 +1,12 @@
 use iced::widget::text_editor::{Action, Content, Cursor, Motion, Position};
+use voile_core::document::SourceRange;
+
+use crate::render::word_around;
+
+pub(super) fn word_at(source: &str, at: usize) -> Option<SourceRange> {
+    let word = word_around(source, at, false);
+    (word.start < at && at < word.end).then(|| word.into())
+}
 
 pub(super) fn perform(content: &mut Content, action: Action) {
     let (motion, select) = match action {
@@ -93,6 +101,14 @@ pub(crate) fn is_cjk(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_word_at_a_caret_needs_the_caret_strictly_inside() {
+        let word = |at| word_at("ab cd", at).map(|word| (word.start, word.end));
+        assert_eq!(word(4), Some((3, 5)));
+        assert_eq!(word(1), Some((0, 2)));
+        assert_eq!([word(0), word(2), word(3), word(5)], [None; 4]);
+    }
 
     #[test]
     fn runs_of_chinese_extend_to_punctuation_or_spaces() {

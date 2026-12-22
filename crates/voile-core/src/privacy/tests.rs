@@ -147,6 +147,11 @@ fn toggling_extends_out_of_inline_code_and_trims_spaces() {
         toggled(text, inside_code..text.len()).unwrap(),
         "值 >!`abc` 尾!<"
     );
+    let whole_code = text.find("abc").unwrap();
+    assert_eq!(
+        toggled(text, whole_code..whole_code + 3).unwrap(),
+        "值 >!`abc`!< 尾"
+    );
     assert_eq!(toggled("  前後空白  ", 0..14).unwrap(), "  >!前後空白!<  ");
     assert!(toggled("```\ncode\n```", 4..8).is_none());
 }

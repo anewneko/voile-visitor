@@ -23,19 +23,6 @@ pub(crate) struct Style {
     pub link: Option<usize>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Decoration {
-    Strong,
-    Emphasis,
-    Strikethrough,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Styled {
-    pub decoration: Decoration,
-    pub outer: Range<usize>,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Run {
     pub source: Range<usize>,
@@ -53,7 +40,6 @@ impl Run {
 pub(crate) struct Markup {
     pub runs: Vec<Run>,
     pub spans: Vec<Range<usize>>,
-    pub styled: Vec<Styled>,
     pub links: Vec<String>,
 }
 
@@ -74,7 +60,6 @@ impl Markup {
         let mut markup = Self {
             runs: builder.runs,
             spans: builder.spans,
-            styled: builder.styled,
             links: builder.links,
         };
         markup.add_escapes(source);
@@ -133,21 +118,12 @@ impl Markup {
             .iter()
             .find(|span| span.start <= at && at < span.end)
     }
-
-    pub(crate) fn outers(&self, decoration: Decoration) -> Vec<Range<usize>> {
-        self.styled
-            .iter()
-            .filter(|styled| styled.decoration == decoration)
-            .map(|styled| styled.outer.clone())
-            .collect()
-    }
 }
 
 #[derive(Default)]
 struct Builder {
     runs: Vec<Run>,
     spans: Vec<Range<usize>>,
-    styled: Vec<Styled>,
     links: Vec<String>,
     open: Vec<(Tag<'static>, Option<usize>)>,
     verbatim: Option<(usize, Range<usize>)>,
@@ -213,18 +189,6 @@ impl Builder {
     fn start(&mut self, tag: Tag<'static>, range: Range<usize>) {
         if is_inline(&tag) && self.outermost() {
             self.spans.push(range.clone());
-        }
-        let decoration = match &tag {
-            Tag::Strong => Some(Decoration::Strong),
-            Tag::Emphasis => Some(Decoration::Emphasis),
-            Tag::Strikethrough => Some(Decoration::Strikethrough),
-            _ => None,
-        };
-        if let Some(decoration) = decoration {
-            self.styled.push(Styled {
-                decoration,
-                outer: range,
-            });
         }
         let link = if let Tag::Link { dest_url, .. } = &tag {
             self.links.push(dest_url.to_string());

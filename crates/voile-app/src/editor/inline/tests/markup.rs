@@ -1,5 +1,5 @@
 use crate::editor::inline::display::Display;
-use crate::editor::inline::markup::{Decoration, Kind, Markup};
+use crate::editor::inline::markup::{Kind, Markup};
 use crate::render::Context;
 
 fn parse(source: &str) -> Markup {
@@ -64,13 +64,15 @@ fn links_collect_destinations_including_references() {
 }
 
 #[test]
-fn strikethrough_and_emphasis_record_their_outer_ranges() {
+fn strikethrough_and_nested_emphasis_style_their_text() {
     let source = "~~刪~~ ***粗斜***";
     let markup = parse(source);
     assert_eq!(shown(source, None), "刪 粗斜");
     assert!(markup.runs.iter().any(|run| run.style.strikethrough));
-    assert_eq!(markup.outers(Decoration::Strikethrough), vec![0..7]);
-    let bold = markup.outers(Decoration::Strong);
-    let italic = markup.outers(Decoration::Emphasis);
-    assert_eq!(bold.len() + italic.len(), 2);
+    assert!(
+        markup
+            .runs
+            .iter()
+            .any(|run| run.style.strong && run.style.emphasis)
+    );
 }

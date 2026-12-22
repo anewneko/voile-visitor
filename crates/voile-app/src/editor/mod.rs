@@ -203,7 +203,7 @@ impl State {
             Message::Redo => self.restore(document, true),
             Message::ToggleTask { block, at } => self.toggle_task(document, block, at),
             Message::Retext(text) => self.retext(document, &text),
-            Message::TogglePrivate => self.toggle_private(document),
+            Message::TogglePrivate => self.toggle_private(document, page),
         };
         if step.changed {
             page.sync(document);

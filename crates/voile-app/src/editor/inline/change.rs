@@ -1,9 +1,11 @@
+use voile_core::document::SourceRange;
+use voile_core::markup::{Marker, toggle_marker};
+
 use super::edit::{self, Replacement};
-use super::format::{self, Wrap};
-use super::markup::Decoration;
 use super::motion::{next_char, previous_char};
-use super::state::{Effect, Format, Inline, Leave};
+use super::state::{Effect, Inline, Leave};
 use crate::editor::history::{Change, Kind};
+use crate::editor::word::word_at;
 
 impl Inline {
     pub(super) fn insert(&mut self, text: &str) -> Effect {
@@ -75,30 +77,27 @@ impl Inline {
         self.erase(!backward)
     }
 
-    pub(super) fn format(&mut self, format: Format) -> Effect {
-        let (decoration, wrap) = match format {
-            Format::Bold => (Decoration::Strong, Wrap::BOLD),
-            Format::Italic => (Decoration::Emphasis, Wrap::ITALIC),
-        };
+    pub(super) fn format(&mut self, marker: Marker) -> Effect {
         let selection = self.selection().unwrap_or(self.cursor..self.cursor);
-        let toggle = format::toggle_wrap(
-            &self.source,
-            &self.markup.outers(decoration),
-            selection,
-            wrap,
-        );
+        let word = word_at(&self.source, self.cursor);
+        let Some(toggled) = toggle_marker(&self.source, selection.into(), word, marker) else {
+            return Effect::None;
+        };
+        let range = toggled.edit.range.to_range();
+        let SourceRange { start, end } = toggled.selection;
         let cursor_before = self.cursor;
-        let end = toggle.at + toggle.removed.len();
-        self.source.replace_range(toggle.at..end, &toggle.inserted);
-        self.cursor = toggle.selection.end;
-        self.anchor = (!toggle.selection.is_empty()).then_some(toggle.selection.start);
+        let at = range.start;
+        let removed = self.source[range.clone()].to_owned();
+        self.source.replace_range(range, &toggled.edit.text);
+        self.cursor = end;
+        self.anchor = (start < end).then_some(start);
         self.reparse();
         Effect::Edited(Change {
-            at: toggle.at,
-            removed: toggle.removed,
-            inserted: toggle.inserted,
+            at,
+            removed,
+            inserted: toggled.edit.text,
             cursor_before,
-            cursor_after: self.cursor,
+            cursor_after: end,
             kind: Kind::Other,
         })
     }
