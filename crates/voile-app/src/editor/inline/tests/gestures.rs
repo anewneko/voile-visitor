@@ -1,8 +1,10 @@
+use std::time::Duration;
+
 use iced::keyboard::{self, Key, Location, Modifiers, key};
-use iced::{Event, Point, window};
+use iced::{Event, Point, mouse, window};
 use iced_test::core::time;
 
-use super::lab::{Lab, ORIGIN};
+use super::lab::{Lab, ORIGIN, WINDOW};
 use crate::editor::inline::state::{Action, Inline};
 
 const SOURCE: &str = "**粗體** and plain words";
@@ -129,4 +131,32 @@ fn double_click_past_the_end_selects_the_last_word() {
     lab.click(far_right());
     let word = SOURCE.find("words").unwrap();
     assert_eq!(lab.inline.selection(), Some(word..SOURCE.len()));
+}
+
+#[test]
+fn dragging_past_the_bottom_edge_scrolls_and_keeps_selecting() {
+    let mut lab = Lab::new(Inline::at(SOURCE, SOURCE.len()));
+    let inside = mouse::Cursor::Available(start());
+    let press = Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left));
+    lab.events_at(&[press], inside);
+    let below = Point::new(ORIGIN.x + 100.0, WINDOW.height + 10.0);
+    let outside = mouse::Cursor::Available(below);
+    let moved = Event::Mouse(mouse::Event::CursorMoved { position: below });
+    lab.events_at(&[moved], outside);
+    lab.events_at(&[redraw()], outside);
+    std::thread::sleep(Duration::from_millis(20));
+    let (actions, _) = lab.events_at(&[redraw()], outside);
+    assert!(
+        actions
+            .iter()
+            .any(|action| matches!(action, Action::Scroll(dy) if *dy > 0.0)),
+        "{actions:?}"
+    );
+    assert!(
+        actions
+            .iter()
+            .any(|action| matches!(action, Action::Place { select: true, .. })),
+        "{actions:?}"
+    );
+    assert!(lab.inline.selection().is_some());
 }
