@@ -4,7 +4,7 @@ use iced::{Point, Vector};
 
 use super::Spot;
 
-pub(super) const DRAG_DISTANCE: f32 = 4.0;
+pub(crate) const DRAG_DISTANCE: f32 = 4.0;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(super) enum Drag {

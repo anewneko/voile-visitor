@@ -7,7 +7,7 @@ use iced::keyboard::{self, Key, Location, Modifiers, key};
 use super::lab::Lab;
 use crate::editor::inline::state::{Action, Inline};
 
-fn paragraph(chars: usize) -> String {
+pub(in crate::editor) fn paragraph(chars: usize) -> String {
     let mut source = String::new();
     let mut index = 0;
     while source.chars().count() < chars {

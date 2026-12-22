@@ -17,6 +17,9 @@ use super::select::{self, PieceKey, Selection};
 use super::zoom::Zoom;
 use style::{BLOCK_SPACING, Colors, MAX_WIDTH, TEXT_SIZE};
 
+pub(crate) use block::{HEADING_LINE_HEIGHT, heading_frame};
+pub(crate) use inline::text_span;
+
 const HEADING_GAP: f32 = 10.0;
 const PAGE_PADDING: [f32; 2] = [32.0, 40.0];
 

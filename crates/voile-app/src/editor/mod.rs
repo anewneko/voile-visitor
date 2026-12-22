@@ -1,8 +1,8 @@
+mod body;
 mod click;
 mod edit;
 mod history;
 mod indent;
-#[cfg(any(test, feature = "inline-spike"))]
 mod inline;
 mod position;
 mod retext;
@@ -15,19 +15,17 @@ mod word;
 mod tests;
 
 use iced::widget::operation;
-use iced::widget::text_editor::{Action, Content};
+use iced::widget::text_editor::Action;
 use iced::{Point, Rectangle, Size, Task};
 use voile_core::document::{Block, BlockId, Document, SourceRange};
 
-use crate::render::Page;
+use crate::render::{Context, Page};
+use body::{Body, Session};
 use history::History;
 use view::Placement;
 
 pub(crate) use view::view;
 pub(crate) use word::is_cjk;
-
-#[cfg(feature = "inline-spike")]
-pub(crate) use inline::run as inline_spike;
 
 pub(crate) const EDITOR_ID: &str = "voile-block-editor";
 const PADDING_X: f32 = 8.0;
@@ -47,6 +45,7 @@ pub(crate) enum Message {
         editor: Rectangle,
     },
     Action(Action),
+    Inline(inline::Action),
     DeleteWord {
         backward: bool,
     },
@@ -68,24 +67,7 @@ pub(crate) struct State {
     history: History,
     baseline: String,
     modified: bool,
-}
-
-struct Session {
-    range: SourceRange,
-    content: Content,
-}
-
-impl Session {
-    fn new(document: &Document, range: SourceRange, cursor: usize) -> Self {
-        let mut content = Content::with_text(&document.source()[range.to_range()]);
-        let lines = position::lines(&content);
-        let position = position::position_at(&lines, cursor.saturating_sub(range.start));
-        content.move_to(iced::widget::text_editor::Cursor {
-            position,
-            selection: None,
-        });
-        Self { range, content }
-    }
+    context: (Option<u64>, Context),
 }
 
 #[derive(Default)]
@@ -118,6 +100,7 @@ impl State {
             history: History::default(),
             baseline: document.source().to_owned(),
             modified: false,
+            context: (None, Context::default()),
         }
     }
 
@@ -140,21 +123,50 @@ impl State {
 
     pub(crate) fn cursor(&self) -> Option<usize> {
         let session = self.session.as_ref()?;
-        let lines = position::lines(&session.content);
-        Some(session.range.start + position::offset_of(&lines, session.content.cursor().position))
+        Some(session.range.start + session.offset())
     }
 
-    pub(crate) fn resume(&mut self, document: &Document, cursor: usize) -> Task<Message> {
+    pub(crate) fn resume(
+        &mut self,
+        document: &Document,
+        page: &Page,
+        cursor: usize,
+    ) -> Task<Message> {
+        self.refresh_context(page);
         let range = session::settle(document, around(document, cursor), cursor);
-        self.start(document, range, cursor);
+        self.start(document, range, Some(cursor));
         operation::focus(EDITOR_ID)
     }
 
     #[cfg(test)]
-    pub(crate) fn editing(&self) -> Option<(SourceRange, &Content)> {
+    pub(crate) fn editing(
+        &self,
+    ) -> Option<(SourceRange, String, iced::widget::text_editor::Cursor)> {
+        self.session.as_ref().map(|session| {
+            let (position, selection) = session.cursor();
+            let cursor = iced::widget::text_editor::Cursor {
+                position,
+                selection,
+            };
+            (session.range, session.text(), cursor)
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn pending_click(&self) -> Option<Point> {
+        self.session.as_ref().and_then(|session| session.pending)
+    }
+
+    pub(crate) fn is_inline(&self) -> bool {
         self.session
             .as_ref()
-            .map(|session| (session.range, &session.content))
+            .is_some_and(|session| !session.is_source())
+    }
+
+    fn refresh_context(&mut self, page: &Page) {
+        if self.context.0 != Some(page.revision()) {
+            self.context = (Some(page.revision()), page.context().clone());
+        }
     }
 
     pub(crate) fn update(
@@ -163,12 +175,13 @@ impl State {
         page: &mut Page,
         message: Message,
     ) -> (Task<Message>, bool) {
+        self.refresh_context(page);
         let before = self.placement(document);
         let step = match message {
             Message::Open { block, at, size } => self.open(document, block, at, size),
             Message::OpenEmpty => {
                 let end = document.source().len();
-                self.start(document, SourceRange::new(end, end), end);
+                self.start(document, SourceRange::new(end, end), Some(end));
                 Step::default()
             }
             Message::ClickAt { at, size, editor } => {
@@ -176,6 +189,7 @@ impl State {
                 Step::default()
             }
             Message::Action(action) => self.act(document, action),
+            Message::Inline(action) => self.inline(document, page, action),
             Message::DeleteWord { backward } => self.delete_word(document, backward),
             Message::Indent { outdent } => self.indent(document, outdent),
             Message::Close => {
@@ -201,7 +215,7 @@ impl State {
         if step.reveal
             && let (Some(placement), Some(session)) = (after, &self.session)
         {
-            let (from, to) = line_span(&session.content);
+            let (from, to) = session.line_span();
             tasks.push(page.reveal_block(placement.index(), from, to));
         }
         (Task::batch(tasks), step.changed)
@@ -213,16 +227,33 @@ impl State {
             .map(|session| Placement::of(document, session.range))
     }
 
-    fn start(&mut self, document: &Document, range: SourceRange, cursor: usize) {
+    fn start(&mut self, document: &Document, range: SourceRange, cursor: Option<usize>) {
         self.history.seal();
-        self.session = Some(Session::new(document, range, cursor));
+        self.session = Some(self.session_at(document, range, cursor, false));
+    }
+
+    fn session_at(
+        &self,
+        document: &Document,
+        range: SourceRange,
+        cursor: Option<usize>,
+        source: bool,
+    ) -> Session {
+        Session::new(document, range, cursor, &self.context.1, source)
     }
 
     fn open(&mut self, document: &Document, block: BlockId, at: Point, size: Size) -> Step {
         let Some(range) = document.block(block).map(Block::range) else {
             return Step::default();
         };
-        self.start(document, range, range.start);
+        self.start(document, range, None);
+        if let Some(session) = self.session.as_mut().filter(|session| !session.is_source()) {
+            session.pending = Some(at);
+            return Step {
+                task: Some(operation::focus::<Message>(EDITOR_ID)),
+                ..Step::default()
+            };
+        }
         let locate =
             click::locate(EDITOR_ID).map(move |editor| Message::ClickAt { at, size, editor });
         Step {
@@ -232,7 +263,11 @@ impl State {
     }
 
     fn click_at(&mut self, at: Point, size: Size, editor: Rectangle) {
-        let Some(session) = &mut self.session else {
+        let Some(Session {
+            body: Body::Source(content),
+            ..
+        }) = &mut self.session
+        else {
             return;
         };
         let fraction = if size.height > 0.0 {
@@ -245,7 +280,7 @@ impl State {
             (at.x - PADDING_X).max(0.0),
             (fraction * inner).min(inner - 1.0).max(0.0),
         );
-        session.content.perform(Action::Click(point));
+        content.perform(Action::Click(point));
     }
 
     fn restore(&mut self, document: &mut Document, redo: bool) -> Step {
@@ -267,23 +302,13 @@ impl State {
             .replace_range(replaced, new)
             .expect("復原記錄的範圍來自先前的修改，必在字元邊界");
         let range = session::settle(document, around(document, cursor), cursor);
-        self.session = Some(Session::new(document, range, cursor));
+        self.session = Some(self.session_at(document, range, Some(cursor), false));
         Step {
             changed: true,
             reveal: true,
             ..Step::default()
         }
     }
-}
-
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "行號只用來估算捲動比例，精度損失無妨"
-)]
-fn line_span(content: &Content) -> (f32, f32) {
-    let lines = content.line_count().max(1) as f32;
-    let line = content.cursor().position.line as f32;
-    (line / lines, (line + 1.0) / lines)
 }
 
 fn around(document: &Document, cursor: usize) -> SourceRange {

@@ -1,8 +1,8 @@
 use iced::keyboard::{self, Modifiers, key::Named};
 
-use super::state::Action;
+use super::state::{Action, Format};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Key {
     Action(Action),
     Vertical { down: bool, select: bool },
@@ -15,6 +15,7 @@ pub(crate) enum Key {
 pub(crate) fn key(event: &keyboard::Event) -> Option<Key> {
     let keyboard::Event::KeyPressed {
         key,
+        physical_key,
         modifiers,
         text,
         ..
@@ -28,7 +29,7 @@ pub(crate) fn key(event: &keyboard::Event) -> Option<Key> {
         return named_key(named, select, word);
     }
     if modifiers.command() {
-        return shortcut(key, *modifiers);
+        return shortcut(key.to_latin(*physical_key)?, *modifiers);
     }
     let text = text.as_ref()?;
     if text.chars().any(char::is_control) || modifiers.alt() {
@@ -48,25 +49,26 @@ fn named_key(named: Named, select: bool, word: bool) -> Option<Key> {
         Named::ArrowDown => Key::Vertical { down: true, select },
         Named::Home => Key::Home { select },
         Named::End => Key::End { select },
+        Named::Backspace if word => Key::Action(Action::DeleteWord { backward: true }),
+        Named::Delete if word => Key::Action(Action::DeleteWord { backward: false }),
         Named::Backspace => Key::Action(Action::Backspace),
         Named::Delete => Key::Action(Action::Delete),
+        Named::Escape => Key::Action(Action::Escape),
+        Named::Tab if !word => Key::Action(Action::Indent { outdent: select }),
         Named::Enter => Key::Action(Action::Insert("\n".to_owned())),
         Named::Space => Key::Action(Action::Insert(" ".to_owned())),
         _ => return None,
     })
 }
 
-fn shortcut(key: &keyboard::Key, modifiers: Modifiers) -> Option<Key> {
-    let keyboard::Key::Character(c) = key.as_ref() else {
-        return None;
-    };
-    Some(match (c.to_lowercase().as_str(), modifiers.shift()) {
-        ("a", _) => Key::Action(Action::SelectAll),
-        ("c", _) => Key::Copy { cut: false },
-        ("x", _) => Key::Copy { cut: true },
-        ("v", _) => Key::Paste,
-        ("z", false) => Key::Action(Action::Undo),
-        ("z", true) | ("y", _) => Key::Action(Action::Redo),
+fn shortcut(latin: char, modifiers: Modifiers) -> Option<Key> {
+    Some(match (latin.to_ascii_lowercase(), modifiers.shift()) {
+        ('a', _) => Key::Action(Action::SelectAll),
+        ('c', _) => Key::Copy { cut: false },
+        ('x', _) => Key::Copy { cut: true },
+        ('v', _) => Key::Paste,
+        ('b', false) => Key::Action(Action::Format(Format::Bold)),
+        ('i', false) => Key::Action(Action::Format(Format::Italic)),
         _ => return None,
     })
 }

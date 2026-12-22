@@ -116,6 +116,10 @@ impl Page {
             })
     }
 
+    pub(crate) fn scroll_by<M: Send + 'static>(&self, dy: f32) -> Task<M> {
+        operation::scroll_by(self.scroll_id.clone(), AbsoluteOffset { x: 0.0, y: dy })
+    }
+
     #[cfg(test)]
     pub(crate) fn measure_operation(&self) -> impl Operation<PageLayout> + use<> {
         Measure::new(self)

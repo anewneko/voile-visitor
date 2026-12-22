@@ -1,34 +1,60 @@
 use iced::widget::text_editor::{Action, Content, Edit, Motion, Position};
 use voile_core::document::{Block, Document, SourceRange};
 
+use super::body::{self, Body, Session};
 use super::history::{Change, Kind};
 use super::position::{self, LineSpan};
 use super::session;
 use super::word;
-use super::{Session, State, Step};
+use super::{State, Step};
 
 impl State {
     pub(super) fn act(&mut self, document: &mut Document, action: Action) -> Step {
-        let Some(session) = &mut self.session else {
+        if self
+            .session
+            .as_ref()
+            .is_some_and(|session| !session.is_source())
+        {
+            return self.adapted(document, action);
+        }
+        let Some((_, content)) = self.source_body() else {
             return Step::default();
         };
         match action {
             Action::Edit(edit) => self.edit(document, edit),
             Action::Move(motion) => self.motion(document, motion),
             Action::Scroll { .. } => {
-                session.content.perform(action);
+                content.perform(action);
                 Step::default()
             }
             other => {
-                word::perform(&mut session.content, other);
+                word::perform(content, other);
                 self.history.seal();
                 Step::default()
             }
         }
     }
 
+    pub(super) fn source_body(&mut self) -> Option<(SourceRange, &mut Content)> {
+        match self.session.as_mut()? {
+            Session {
+                range,
+                body: Body::Source(content),
+                ..
+            } => Some((*range, content)),
+            _ => None,
+        }
+    }
+
     pub(super) fn delete_word(&mut self, document: &mut Document, backward: bool) -> Step {
-        let Some(session) = &mut self.session else {
+        if self
+            .session
+            .as_ref()
+            .is_some_and(|session| !session.is_source())
+        {
+            return self.perform_inline(document, super::inline::Action::DeleteWord { backward });
+        }
+        let Some((_, content)) = self.source_body() else {
             return Step::default();
         };
         let (edit, motion) = if backward {
@@ -36,25 +62,25 @@ impl State {
         } else {
             (Edit::Delete, Motion::WordRight)
         };
-        let cursor = session.content.cursor();
-        let lines = position::lines(&session.content);
+        let cursor = content.cursor();
+        let lines = position::lines(content);
         let edge = if backward {
             origin()
         } else {
             position::end_of(&lines)
         };
         if cursor.selection.is_none() && cursor.position != edge {
-            word::perform(&mut session.content, Action::Select(motion));
+            word::perform(content, Action::Select(motion));
         }
         self.edit(document, edit)
     }
 
     fn edit(&mut self, document: &mut Document, edit: Edit) -> Step {
-        let Some(session) = &mut self.session else {
+        let Some((range, content)) = self.source_body() else {
             return Step::default();
         };
-        let cursor = session.content.cursor();
-        let lines = position::lines(&session.content);
+        let cursor = content.cursor();
+        let lines = position::lines(content);
         let caret = cursor.selection.is_none();
         match edit {
             Edit::Backspace if caret && cursor.position == origin() => {
@@ -70,10 +96,9 @@ impl State {
             Edit::Backspace | Edit::Delete if caret => Kind::Deleting,
             _ => Kind::Other,
         };
-        let cursor_before = session.range.start + position::offset_of(&lines, cursor.position);
-        session.content.perform(Action::Edit(edit));
-        let raw = session.content.text();
-        let range = session.range;
+        let cursor_before = range.start + position::offset_of(&lines, cursor.position);
+        content.perform(Action::Edit(edit));
+        let raw = content.text();
         let old = &document.source()[range.to_range()];
         let diff = position::diff(old, &raw);
         if diff.start == diff.old_end && diff.start == diff.new_end {
@@ -82,10 +107,7 @@ impl State {
         let removed = old[diff.start..diff.old_end].to_owned();
         let raw_inserted = &raw[diff.start..diff.new_end];
         let inserted = document.line_ending().normalize(raw_inserted).into_owned();
-        let raw_cursor = position::offset_of(
-            &position::lines(&session.content),
-            session.content.cursor().position,
-        );
+        let raw_cursor = position::offset_of(&position::lines(content), content.cursor().position);
         let cursor_after = range.start
             + if raw_cursor <= diff.start {
                 raw_cursor
@@ -128,17 +150,21 @@ impl State {
         rebuild: bool,
     ) -> Step {
         let settled = session::settle(document, range, cursor);
-        if let Some(session) = &mut self.session {
-            if settled == range && !rebuild {
+        let Some(source) = self.session.as_ref().map(Session::is_source) else {
+            return Step::changed();
+        };
+        let keep = settled == range && !rebuild && (source || body::wants_inline(document, range));
+        if keep {
+            if let Some(session) = &mut self.session {
                 session.range = range;
-            } else {
-                *session = Session::new(document, settled, cursor);
             }
+        } else {
+            self.session = Some(self.session_at(document, settled, Some(cursor), source));
         }
         Step::changed()
     }
 
-    fn join_backward(&mut self, document: &mut Document) -> Step {
+    pub(super) fn join_backward(&mut self, document: &mut Document) -> Step {
         let Some(session) = &self.session else {
             return Step::default();
         };
@@ -159,7 +185,7 @@ impl State {
         )
     }
 
-    fn join_forward(&mut self, document: &mut Document) -> Step {
+    pub(super) fn join_forward(&mut self, document: &mut Document) -> Step {
         let Some(session) = &self.session else {
             return Step::default();
         };
@@ -198,13 +224,13 @@ impl State {
     }
 
     fn motion(&mut self, document: &Document, motion: Motion) -> Step {
-        let Some(session) = &mut self.session else {
+        let Some((_, content)) = self.source_body() else {
             return Step::default();
         };
+        let before = content.cursor();
+        word::perform(content, Action::Move(motion));
+        let stuck = before.selection.is_none() && content.cursor() == before;
         self.history.seal();
-        let before = session.content.cursor();
-        word::perform(&mut session.content, Action::Move(motion));
-        let stuck = before.selection.is_none() && session.content.cursor() == before;
         let crossing = matches!(
             motion,
             Motion::Up | Motion::Down | Motion::Left | Motion::Right
@@ -216,16 +242,12 @@ impl State {
         }
     }
 
-    fn cross(&mut self, document: &Document, motion: Motion) -> Step {
-        let Some(session) = &mut self.session else {
+    pub(super) fn cross(&mut self, document: &Document, motion: Motion) -> Step {
+        let Some(session) = &self.session else {
             return Step::default();
         };
         self.history.seal();
-        let cursor = session.content.cursor().position;
-        let chars = session
-            .content
-            .line(cursor.line)
-            .map_or(0, |line| position::char_column(&line.text, cursor.column));
+        let chars = session.column();
         let backward = matches!(motion, Motion::Up | Motion::Left);
         let target = if backward {
             session::previous_block(document, session.range.start)
@@ -235,11 +257,10 @@ impl State {
         let Some(range) = target.map(Block::range) else {
             return Step::default();
         };
-        let content = Content::with_text(&document.source()[range.to_range()]);
-        let lines = position::lines(&content);
-        let position = landing(&content, &lines, motion, chars);
-        let offset = range.start + position::offset_of(&lines, position);
-        *session = Session::new(document, range, offset);
+        let text = &document.source()[range.to_range()];
+        let lines = position::lines_of(text);
+        let offset = range.start + landing(text, &lines, motion, chars);
+        self.session = Some(self.session_at(document, range, Some(offset), false));
         Step::moved()
     }
 }
@@ -248,15 +269,14 @@ fn origin() -> Position {
     Position { line: 0, column: 0 }
 }
 
-fn landing(content: &Content, lines: &[LineSpan], motion: Motion, chars: usize) -> Position {
+fn landing(text: &str, lines: &[LineSpan], motion: Motion, chars: usize) -> usize {
     let line = match motion {
         Motion::Up => lines.len().saturating_sub(1),
         Motion::Down => 0,
-        Motion::Left => return position::end_of(lines),
-        _ => return origin(),
+        Motion::Left => return position::offset_of(lines, position::end_of(lines)),
+        _ => return 0,
     };
-    let column = content
-        .line(line)
-        .map_or(0, |text| position::byte_column(&text.text, chars));
-    Position { line, column }
+    lines.get(line).map_or(0, |span| {
+        span.start + position::byte_column(&text[span.start..span.start + span.text], chars)
+    })
 }

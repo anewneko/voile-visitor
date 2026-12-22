@@ -6,6 +6,8 @@ use iced::{Center, Element, Fill, Length, Shrink, Task};
 use super::bookmarks::BookmarkMessage;
 use super::library::LibraryMessage;
 use super::settings::{Settings, SettingsMessage};
+use super::sidebar::SidebarMessage;
+use super::update::unless_editor_focused;
 use super::{Browser, Message};
 use crate::theme;
 
@@ -57,7 +59,16 @@ impl Browser {
             self.menu = false;
             self.organizer.close_context();
         }
+        if matches!(message, Message::Sidebar(SidebarMessage::Toggle)) && self.editing_inline() {
+            return unless_editor_focused(move || Task::done(message.clone()));
+        }
         self.dispatch(message)
+    }
+
+    fn editing_inline(&self) -> bool {
+        self.active_tab()
+            .and_then(|tab| tab.content.loaded())
+            .is_some_and(|loaded| loaded.editor.is_inline())
     }
 
     pub(super) fn close_dialog(&mut self) -> Task<Message> {

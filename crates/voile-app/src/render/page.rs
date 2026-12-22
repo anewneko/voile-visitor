@@ -12,6 +12,7 @@ use super::model::Node;
 use super::parse::{self, Parsed};
 use super::picture::Pictures;
 use super::select::Selection;
+use super::view::style::Colors;
 
 static REVISIONS: AtomicU64 = AtomicU64::new(0);
 
@@ -121,9 +122,16 @@ impl Page {
         !self.broken.is_empty()
     }
 
-    #[cfg(test)]
     pub(crate) fn broken(&self) -> &HashSet<String> {
         &self.broken
+    }
+
+    pub(crate) fn context(&self) -> &Context {
+        &self.context
+    }
+
+    pub(crate) fn colors(&self) -> Colors {
+        Colors::from_theme(&self.theme)
     }
 
     #[cfg(test)]

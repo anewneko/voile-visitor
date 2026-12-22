@@ -4,10 +4,13 @@ use iced::widget::text::Wrapping;
 use iced::widget::text_editor::{self, Binding, KeyPress, Status};
 use iced::widget::{column, container, mouse_area, scrollable, space, text};
 use iced::{Border, Color, Element, Fill, Theme};
-use voile_core::document::{Document, SourceRange};
+use voile_core::document::{BlockKind, Document, SourceRange};
 
+use super::body::{Body, Session};
 use super::click::click;
-use super::{EDITOR_ID, Message, PADDING_X, PADDING_Y, Session, State};
+use super::inline::{self, Look, inline_editor};
+use super::session::contained;
+use super::{EDITOR_ID, Message, PADDING_X, PADDING_Y, State};
 use crate::render::{self, DEFAULT_FONT, LINE_HEIGHT, MAX_WIDTH, Page, TEXT_SIZE, Zoom};
 use crate::theme;
 
@@ -86,7 +89,7 @@ pub(crate) fn view<'a, M: Clone + 'a>(
         };
         return mouse_area(body).into();
     };
-    let mut editor = Some(editor(session, zoom).map(on_editor.clone()));
+    let mut editor = Some(editor(session, document, page, zoom).map(on_editor.clone()));
     let body = match Placement::of(document, session.range) {
         Placement::Empty => frame(
             editor.take().unwrap_or_else(|| space().into()),
@@ -146,8 +149,17 @@ fn empty_hint<'a>(locked: bool, zoom: Zoom) -> Element<'a, Message> {
     click(hint, |_, _| Message::OpenEmpty).into()
 }
 
-fn editor(session: &Session, zoom: Zoom) -> Element<'_, Message> {
-    let editor = iced::widget::text_editor(&session.content)
+fn editor<'a>(
+    session: &'a Session,
+    document: &Document,
+    page: &Page,
+    zoom: Zoom,
+) -> Element<'a, Message> {
+    let content = match &session.body {
+        Body::Source(content) => content,
+        Body::Inline(inline) => return inline_view(inline, session, document, page, zoom),
+    };
+    let editor = iced::widget::text_editor(content)
         .id(EDITOR_ID)
         .on_action(Message::Action)
         .font(DEFAULT_FONT)
@@ -158,6 +170,49 @@ fn editor(session: &Session, zoom: Zoom) -> Element<'_, Message> {
         .key_binding(bindings)
         .style(style);
     theme::focus_ring(editor).into()
+}
+
+fn inline_view<'a>(
+    inline: &'a inline::Inline,
+    session: &Session,
+    document: &Document,
+    page: &Page,
+    zoom: Zoom,
+) -> Element<'a, Message> {
+    let heading = contained(document, session.range)
+        .iter()
+        .find_map(|block| match block.kind() {
+            BlockKind::Heading { level } => Some(level),
+            _ => None,
+        });
+    let broken = inline
+        .links()
+        .iter()
+        .map(|link| page.broken().contains(link))
+        .collect();
+    let colors = page.colors();
+    let rule = colors.rule;
+    let look = Look {
+        colors,
+        zoom,
+        heading,
+        broken,
+    };
+    let editor: Element<'a, Message> =
+        inline_editor(inline, look, session.pending, inline_message).into();
+    let framed = match heading {
+        Some(level) => render::heading_frame(editor, level, zoom, rule),
+        None => editor,
+    };
+    theme::focus_ring(framed).into()
+}
+
+fn inline_message(action: inline::Action) -> Message {
+    match action {
+        inline::Action::Escape => Message::Close,
+        inline::Action::Indent { outdent } => Message::Indent { outdent },
+        other => Message::Inline(other),
+    }
 }
 
 pub(super) fn bindings(key: KeyPress) -> Option<Binding<Message>> {

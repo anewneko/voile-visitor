@@ -32,11 +32,11 @@ pub(crate) struct Display {
 }
 
 impl Display {
-    pub(crate) fn build(source: &str, markup: &Markup, cursor: usize) -> Self {
+    pub(crate) fn build(source: &str, markup: &Markup, cursor: Option<usize>) -> Self {
         let revealed: Vec<&Range<usize>> = markup
             .spans
             .iter()
-            .filter(|span| span.start <= cursor && cursor <= span.end)
+            .filter(|span| cursor.is_some_and(|at| span.start <= at && at <= span.end))
             .collect();
         let mut display = Self::default();
         let mut at = 0;

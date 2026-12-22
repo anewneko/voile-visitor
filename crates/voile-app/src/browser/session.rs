@@ -177,7 +177,7 @@ impl Browser {
         match offset {
             Some(offset) => loaded
                 .editor
-                .resume(&loaded.document, offset)
+                .resume(&loaded.document, &loaded.page, offset)
                 .map(Message::Editor),
             None => Task::none(),
         }
