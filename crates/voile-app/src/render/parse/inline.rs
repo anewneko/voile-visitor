@@ -1,5 +1,6 @@
-use crate::render::font::{self, Spacing, Weighting};
+use crate::render::font::{self, Face, Spacing, Weighting};
 use crate::render::model::{Highlight, Mark, Run};
+use crate::render::picture::PLACEHOLDER;
 
 #[derive(Debug, Default)]
 pub(super) struct Inlines {
@@ -9,7 +10,6 @@ pub(super) struct Inlines {
     pub emphasis: usize,
     pub strikethrough: usize,
     pub links: Vec<usize>,
-    pub image: usize,
     soft_break: bool,
 }
 
@@ -24,12 +24,7 @@ impl Inlines {
     }
 
     pub fn text(&mut self, text: &str) {
-        let mark = if self.image > 0 {
-            Mark::Faded
-        } else {
-            Mark::Plain
-        };
-        self.push(text, mark);
+        self.push(text, Mark::Plain);
     }
 
     pub fn faded(&mut self, text: &str) {
@@ -38,6 +33,12 @@ impl Inlines {
 
     pub fn footnote_reference(&mut self, text: &str) {
         self.push(text, Mark::FootnoteReference);
+    }
+
+    pub fn image(&mut self, index: usize) {
+        self.resolve_soft_break(PLACEHOLDER);
+        let run = self.run(PLACEHOLDER, Face::Mono, Mark::Image(index));
+        self.runs.push(run);
     }
 
     pub fn code(&mut self, text: &str) {
@@ -128,7 +129,7 @@ impl Inlines {
 
     fn append(&mut self, run: Run) {
         if let Some(last) = self.runs.last_mut()
-            && !matches!(last.mark, Mark::Code { .. })
+            && !matches!(last.mark, Mark::Code { .. } | Mark::Image(_))
             && last.face == run.face
             && last.accent == run.accent
             && last.mark == run.mark

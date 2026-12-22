@@ -1,6 +1,7 @@
 mod blocks;
 mod colors;
 mod fonts;
+mod images;
 mod inlines;
 mod marks;
 mod page;

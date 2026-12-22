@@ -1,6 +1,9 @@
-use super::text::{count, plain_text};
+use std::ops::Range;
+
+use super::text::{Chunk, count, plain_text};
 use super::{PieceKey, Selection, Spot};
 use crate::render::page::Page;
+use crate::render::picture::ImageSpec;
 
 impl Page {
     pub(crate) fn set_selection(&mut self, selection: Option<Selection>) {
@@ -64,11 +67,26 @@ impl Page {
                     out.push(if chunk.same_row { '\t' } else { '\n' });
                 }
                 started = true;
-                out.push_str(&chunk.text[from..to]);
+                copy_range(&mut out, &chunk, from..to, &rendered.parsed.images);
             }
         }
         (!out.is_empty()).then_some(out)
     }
+}
+
+fn copy_range(out: &mut String, chunk: &Chunk, range: Range<usize>, specs: &[ImageSpec]) {
+    let mut at = range.start;
+    for (image, index) in &chunk.images {
+        if image.end <= range.start || image.start >= range.end {
+            continue;
+        }
+        out.push_str(&chunk.text[at..image.start.max(at)]);
+        if let Some(spec) = specs.get(*index) {
+            out.push_str(spec.alt.trim());
+        }
+        at = image.end.min(range.end).max(at);
+    }
+    out.push_str(&chunk.text[at..range.end.max(at)]);
 }
 
 fn floor_boundary(text: &str, offset: usize) -> usize {

@@ -138,9 +138,14 @@ impl Marker<'_> {
         }
     }
 
-    fn found(&mut self, text: &str) -> Vec<(Range<usize>, Highlight)> {
+    fn found(&mut self, text: &str, skip: &[Range<usize>]) -> Vec<(Range<usize>, Highlight)> {
         find_terms(text, self.terms)
             .into_iter()
+            .filter(|range| {
+                !skip
+                    .iter()
+                    .any(|image| range.start < image.end && image.start < range.end)
+            })
             .map(|range| {
                 let highlight = if self.current == Some(self.seen) {
                     Highlight::Current
@@ -155,7 +160,7 @@ impl Marker<'_> {
 
     fn runs(&mut self, runs: &[Run]) -> Vec<Run> {
         let text: String = runs.iter().map(|run| run.text.as_str()).collect();
-        let found = self.found(&text);
+        let found = self.found(&text, &image_ranges(runs));
         if found.is_empty() {
             return runs.to_vec();
         }
@@ -180,7 +185,7 @@ impl Marker<'_> {
     }
 
     fn code(&mut self, code: &Code) -> Code {
-        let found = self.found(&code.text);
+        let found = self.found(&code.text, &[]);
         if found.is_empty() {
             return code.clone();
         }
@@ -226,6 +231,19 @@ fn split(
         pieces.push((at..span.end, Highlight::None));
     }
     pieces
+}
+
+fn image_ranges(runs: &[Run]) -> Vec<Range<usize>> {
+    let mut offset = 0;
+    let mut ranges = Vec::new();
+    for run in runs {
+        let end = offset + run.text.len();
+        if matches!(run.mark, Mark::Image(_)) {
+            ranges.push(offset..end);
+        }
+        offset = end;
+    }
+    ranges
 }
 
 fn edge_mark(mark: Mark, first_piece: bool, last_piece: bool) -> Mark {

@@ -6,6 +6,7 @@ mod marks;
 mod model;
 mod page;
 mod parse;
+mod picture;
 mod select;
 mod view;
 
@@ -21,6 +22,7 @@ pub(crate) use font::{
 pub(crate) use layout::PageLayout;
 pub(crate) use marks::MarkTarget;
 pub(crate) use page::Page;
+pub(crate) use picture::Picture;
 pub(crate) use select::Selection;
 #[cfg(test)]
 pub(crate) use select::{PieceKey, Spot};

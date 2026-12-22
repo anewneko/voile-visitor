@@ -11,6 +11,7 @@ use voile_core::document::{BlockId, BlockKind};
 
 use super::Message;
 use super::page::Page;
+use super::picture::Media;
 use super::select::{self, PieceKey, Selection};
 use style::{BLOCK_SPACING, Colors, MAX_WIDTH, TEXT_SIZE};
 
@@ -27,6 +28,7 @@ pub(crate) struct Look<'a> {
     pub block: usize,
     pub piece: usize,
     pub selection: Option<&'a Selection>,
+    pub media: Media<'a>,
 }
 
 impl Look<'_> {
@@ -81,6 +83,10 @@ impl Page {
                     block: index,
                     piece: 0,
                     selection: self.selection.as_ref(),
+                    media: Media {
+                        specs: &block.parsed.images,
+                        pictures: &self.pictures,
+                    },
                 };
                 let rendered = block::nodes(block.shown(), look).map(on_message.clone());
                 let gap = if index > 0 && matches!(block.kind, BlockKind::Heading { .. }) {

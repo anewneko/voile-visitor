@@ -11,10 +11,12 @@ license = "MIT"
 dirs = { version = "7", default-features = false }
 iced = { version = "=0.14.0", default-features = false }
 iced_test = { version = "=0.14.0", default-features = false }
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 notify = { version = "9", default-features = false }
 open = { version = "5", default-features = false }
 png = { version = "0.18", default-features = false }
 pulldown-cmark = { version = "0.13", default-features = false }
+resvg = { version = "0.45", default-features = false, features = ["text", "system-fonts"] }
 rfd = { version = "0.18", default-features = false }
 rmcp = { version = "3.13", default-features = false }
 rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
@@ -26,6 +28,7 @@ sha2 = { version = "0.10", default-features = false }
 thiserror = { version = "2", default-features = false }
 tokio = { version = "1", default-features = false }
 two-face = { version = "0.4", default-features = false, features = ["syntect-default-fancy"] }
+ureq = { version = "3", default-features = false, features = ["native-tls-no-default", "win-system-proxy"] }
 voile-core = { path = "crates/voile-core" }
 windows-sys = { version = "0.61", default-features = false, features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 winresource = { version = "0.1", default-features = false }

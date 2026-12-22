@@ -1,3 +1,4 @@
+mod image;
 mod inline;
 
 use pulldown_cmark::{
@@ -8,6 +9,8 @@ use voile_core::document::BlockKind;
 use super::context::{self, Context};
 use super::highlight;
 use super::model::{Alignment, ListItem, Node, Run, Table};
+use super::picture::ImageSpec;
+use image::is_line_break;
 use inline::Inlines;
 
 const MAX_DEPTH: usize = 16;
@@ -16,20 +19,26 @@ const MAX_DEPTH: usize = 16;
 pub(crate) struct Parsed {
     pub nodes: Vec<Node>,
     pub links: Vec<String>,
+    pub images: Vec<ImageSpec>,
 }
 
 pub(crate) fn parse(text: &str, kind: BlockKind, context: &Context, dark: bool) -> Parsed {
     match kind {
-        BlockKind::Frontmatter
-        | BlockKind::LinkDefinitions
-        | BlockKind::Html
-        | BlockKind::Other => Parsed {
-            nodes: vec![Node::Raw(highlight::raw(highlight::normalize_code_text(
-                text,
-            )))],
-            links: Vec::new(),
-        },
+        BlockKind::Html => {
+            image::html(text, Builder::new(context, dark)).unwrap_or_else(|| raw(text))
+        }
+        BlockKind::Frontmatter | BlockKind::LinkDefinitions | BlockKind::Other => raw(text),
         _ => markdown(text, kind, context, dark),
+    }
+}
+
+fn raw(text: &str) -> Parsed {
+    Parsed {
+        nodes: vec![Node::Raw(highlight::raw(highlight::normalize_code_text(
+            text,
+        )))],
+        links: Vec::new(),
+        images: Vec::new(),
     }
 }
 
@@ -89,6 +98,9 @@ struct Builder<'a> {
     html: Option<String>,
     table: Option<TableState>,
     marker: Option<usize>,
+    image: Option<ImageSpec>,
+    image_depth: usize,
+    images: Vec<ImageSpec>,
 }
 
 impl<'a> Builder<'a> {
@@ -104,10 +116,16 @@ impl<'a> Builder<'a> {
             html: None,
             table: None,
             marker: None,
+            image: None,
+            image_depth: 0,
+            images: Vec::new(),
         }
     }
 
     fn event(&mut self, event: Event<'_>) {
+        if self.alt_text(&event) {
+            return;
+        }
         match event {
             Event::Start(tag) => self.start(tag),
             Event::End(tag) => self.end(tag),
@@ -127,7 +145,7 @@ impl<'a> Builder<'a> {
             Event::InlineHtml(html) => {
                 if is_line_break(&html) {
                     self.inlines.hard_break();
-                } else {
+                } else if !self.inline_html_image(&html) {
                     self.inlines.faded(&html);
                 }
             }
@@ -210,10 +228,7 @@ impl<'a> Builder<'a> {
                 self.links.push(dest_url.into_string());
                 self.inlines.links.push(self.links.len() - 1);
             }
-            Tag::Image { .. } => {
-                self.inlines.faded("[圖片：");
-                self.inlines.image += 1;
-            }
+            Tag::Image { dest_url, .. } => self.open_image(&dest_url),
             _ => {}
         }
     }
@@ -239,8 +254,11 @@ impl<'a> Builder<'a> {
             }
             TagEnd::HtmlBlock => {
                 if let Some(html) = self.html.take() {
-                    let text = highlight::normalize_code_text(&html);
-                    self.push_node(Node::Raw(highlight::raw(text)));
+                    let node = match self.html_block_images(&html) {
+                        Some(runs) => Node::Paragraph(runs),
+                        None => Node::Raw(highlight::raw(highlight::normalize_code_text(&html))),
+                    };
+                    self.push_node(node);
                 }
             }
             TagEnd::TableHead => {
@@ -278,10 +296,7 @@ impl<'a> Builder<'a> {
             TagEnd::Link => {
                 let _ = self.inlines.links.pop();
             }
-            TagEnd::Image => {
-                self.inlines.image = self.inlines.image.saturating_sub(1);
-                self.inlines.faded("]");
-            }
+            TagEnd::Image => self.close_image(),
             _ => {}
         }
     }
@@ -368,6 +383,7 @@ impl<'a> Builder<'a> {
         Parsed {
             nodes,
             links: self.links,
+            images: self.images,
         }
     }
 }
@@ -378,13 +394,4 @@ fn alignment(alignment: CmarkAlignment) -> Alignment {
         CmarkAlignment::Center => Alignment::Center,
         CmarkAlignment::Right => Alignment::Right,
     }
-}
-
-fn is_line_break(html: &str) -> bool {
-    let tag: String = html
-        .chars()
-        .filter(|ch| !ch.is_whitespace())
-        .collect::<String>()
-        .to_ascii_lowercase();
-    matches!(tag.as_str(), "<br>" | "<br/>")
 }

@@ -10,6 +10,7 @@ use super::highlight;
 use super::marks::{MarkTarget, Marks};
 use super::model::Node;
 use super::parse::{self, Parsed};
+use super::picture::Pictures;
 use super::select::Selection;
 
 static REVISIONS: AtomicU64 = AtomicU64::new(0);
@@ -23,6 +24,7 @@ pub(crate) struct Page {
     pub(super) marks: Option<Marks>,
     pub(super) selection: Option<Selection>,
     pub(super) broken: HashSet<String>,
+    pub(super) pictures: Pictures,
     revision: u64,
 }
 
@@ -52,6 +54,7 @@ impl Page {
             marks: None,
             selection: None,
             broken: HashSet::new(),
+            pictures: Pictures::new(),
             revision: 0,
         };
         page.sync(document);

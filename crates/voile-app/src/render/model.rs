@@ -51,6 +51,7 @@ pub(crate) enum Mark {
     Code { first: bool, last: bool },
     Faded,
     FootnoteReference,
+    Image(usize),
 }
 
 #[derive(Debug, Clone, PartialEq)]
