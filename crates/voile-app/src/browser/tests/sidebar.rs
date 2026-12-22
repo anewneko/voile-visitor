@@ -247,3 +247,82 @@ fn the_sidebar_can_be_hidden_and_comes_back_after_a_restart() {
     assert!(restored.is_folder_open(&notes));
     assert!(!restored.is_shelf_open(&root));
 }
+
+fn index_updated(harness: &mut Harness) {
+    let id = library_id(harness, "books");
+    let ready = Status::Ready {
+        count: 4,
+        archived: 0,
+        rebuilt: false,
+    };
+    harness.send(Message::Library(LibraryMessage::Worker(id, ready)));
+}
+
+#[test]
+fn collapsed_folders_stay_collapsed_when_the_tree_is_listed_again() {
+    let (files, paths) = shelf();
+    let mut harness = listed(&files, &paths[3..]);
+    let notes = files.path("books/notes");
+    let root = files.path("books");
+    assert!(harness.browser.sidebar.is_folder_open(&notes));
+    sidebar(&mut harness, SidebarMessage::Expand(notes.clone()));
+    index_updated(&mut harness);
+    harness.send(Message::Reload);
+    assert!(!harness.browser.sidebar.is_folder_open(&notes));
+    sidebar(&mut harness, SidebarMessage::Shelf(root.clone()));
+    index_updated(&mut harness);
+    harness.send(Message::Reload);
+    assert!(!harness.browser.sidebar.is_shelf_open(&root));
+}
+
+#[test]
+fn switching_to_another_document_reveals_it_again() {
+    let (files, paths) = shelf();
+    let bottom = paths[3].clone();
+    let alpha = paths[1].clone();
+    let mut harness = listed(&files, &[bottom.clone(), alpha.clone()]);
+    assert_eq!(harness.active_path(), bottom);
+    let notes = files.path("books/notes");
+    sidebar(&mut harness, SidebarMessage::Expand(notes.clone()));
+    harness.send(Message::CycleTab { forward: true });
+    assert_eq!(harness.active_path(), alpha);
+    assert!(!harness.browser.sidebar.is_folder_open(&notes));
+    harness.send(Message::CycleTab { forward: true });
+    assert_eq!(harness.active_path(), bottom);
+    assert!(harness.browser.sidebar.is_folder_open(&notes));
+    assert!(shows(&harness.browser, "bottom.md"));
+}
+
+#[test]
+fn coming_back_to_the_same_document_keeps_folders_collapsed() {
+    let (files, paths) = shelf();
+    let mut harness = listed(&files, &paths[3..]);
+    let notes = files.path("books/notes");
+    sidebar(&mut harness, SidebarMessage::Expand(notes.clone()));
+    harness.send(Message::Library(LibraryMessage::Open));
+    assert!(harness.browser.active_document().is_none());
+    harness.send(Message::CycleTab { forward: true });
+    assert_eq!(harness.active_path(), paths[3]);
+    assert!(!harness.browser.sidebar.is_folder_open(&notes));
+}
+
+#[test]
+fn a_document_opened_before_the_tree_arrives_is_revealed_when_it_does() {
+    let (files, paths) = shelf();
+    let mut harness = with_libraries(&files, &paths[3..], &["books"]);
+    let notes = files.path("books/notes");
+    assert!(!harness.browser.sidebar.is_folder_open(&notes));
+    let task = harness.browser.refresh_tree();
+    harness.drive(task);
+    assert!(harness.browser.sidebar.is_folder_open(&notes));
+    assert!(
+        harness
+            .browser
+            .sidebar
+            .is_folder_open(&files.path("books/notes/deep"))
+    );
+    sidebar(&mut harness, SidebarMessage::Expand(notes.clone()));
+    let task = harness.browser.refresh_tree();
+    harness.drive(task);
+    assert!(!harness.browser.sidebar.is_folder_open(&notes));
+}
