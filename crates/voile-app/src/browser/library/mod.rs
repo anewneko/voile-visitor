@@ -1,4 +1,4 @@
-mod tab;
+mod dialog;
 mod view;
 mod worker;
 
@@ -117,7 +117,7 @@ impl Browser {
 
     pub(super) fn library(&mut self, message: LibraryMessage) -> Task<Message> {
         match message {
-            LibraryMessage::Open => self.open_library_tab(),
+            LibraryMessage::Open => self.open_library_dialog(),
             LibraryMessage::Add => pick_folder(),
             LibraryMessage::Chosen(Some(root)) => {
                 self.add_library(&root);

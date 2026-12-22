@@ -10,9 +10,11 @@ use voile_core::draft::{ContentHash, Draft};
 
 use super::harness::{Files, Harness, long_document};
 use super::search::{settings, type_address, with_libraries};
+use crate::browser::dialog::Dialog;
 use crate::browser::input::shortcut;
 use crate::browser::library::LibraryMessage;
 use crate::browser::menu::MenuMessage;
+use crate::browser::search::SearchMessage;
 use crate::browser::tab::TabId;
 use crate::browser::{Browser, Message};
 
@@ -150,22 +152,27 @@ fn back_returns_to_the_welcome_page_and_forward_to_the_same_spot() {
 }
 
 #[test]
-fn the_library_and_searches_open_beside_a_new_tab_that_stays_put() {
+fn the_library_and_searches_open_over_a_new_tab_that_stays_put() {
     let files = Files::new();
-    files.write("books/魔法.md", "# 魔法\n\n詠唱的方法\n");
+    let magic = files.write("books/魔法.md", "# 魔法\n\n詠唱的方法\n");
     let mut harness = with_libraries(&files, &[], &["books"]);
     let blank = open_new_tab(&mut harness);
     harness.send(Message::Library(LibraryMessage::Open));
-    assert!(harness.active().is_library());
+    assert_eq!(harness.browser.dialog, Some(Dialog::Library));
+    assert_eq!(harness.active().id, blank);
+    harness.send(Message::CloseDialog);
     type_address(&mut harness, "詠唱");
-    assert!(harness.active().search_page().is_some());
-    harness.send(Message::TabPressed(blank));
-    harness.send(Message::DragEnded);
-    type_address(&mut harness, "詠唱");
-    assert!(harness.active().search_page().is_some());
+    assert_eq!(harness.browser.dialog, Some(Dialog::Search));
+    assert_eq!(harness.active().id, blank);
+    assert_eq!(harness.browser.tabs.len(), 1);
+    harness.send(Message::Search(SearchMessage::Pick {
+        index: 0,
+        background: false,
+    }));
+    assert_eq!(harness.active_path(), magic);
     let kept = harness.browser.tabs.iter().find(|tab| tab.id == blank);
     assert!(kept.expect("新分頁還在").is_blank());
-    assert_eq!(harness.browser.tabs.len(), 3);
+    assert_eq!(harness.browser.tabs.len(), 2);
 }
 
 #[test]

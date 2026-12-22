@@ -7,7 +7,6 @@ use super::harness::{Files, Harness};
 use super::search::settings;
 use crate::browser::chrome::format_label;
 use crate::browser::input::shortcut;
-use crate::browser::library::LibraryMessage;
 use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::{Browser, Message};
@@ -45,7 +44,7 @@ fn the_path_bar_shows_the_full_path_only_on_document_tabs() {
     let mut harness = Harness::new(std::slice::from_ref(&path));
     harness.browser.address.clear();
     assert!(shows(&harness.browser, &full));
-    harness.send(Message::Library(LibraryMessage::Open));
+    harness.send(Message::NewTab);
     assert!(!shows(&harness.browser, &full));
 }
 

@@ -3,6 +3,8 @@ use iced::advanced::widget::operation::focusable;
 use iced::widget::{button, center, column, container, mouse_area, opaque, row, text};
 use iced::{Center, Element, Fill, Length, Shrink, Task};
 
+use super::bookmarks::BookmarkMessage;
+use super::library::LibraryMessage;
 use super::settings::{Settings, SettingsMessage};
 use super::{Browser, Message};
 use crate::theme;
@@ -15,18 +17,15 @@ const TITLE_SIZE: f32 = 15.0;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Dialog {
     Settings(Settings),
+    Library,
+    Search,
+    Bookmarks,
+    Outline,
     Organize(Box<super::organize::Organize>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DialogSize {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "中型彈窗給 WP Y 的書庫、書籤等彈窗用，目前只有測試使用"
-        )
-    )]
     Medium,
     Large,
 }
@@ -46,7 +45,10 @@ impl Browser {
     pub(super) fn shortcut(&mut self, message: Message) -> Task<Message> {
         let toggles_dialog = matches!(
             message,
-            Message::Escape | Message::Settings(SettingsMessage::Toggle(_))
+            Message::Escape
+                | Message::Settings(SettingsMessage::Toggle(_))
+                | Message::Bookmarks(BookmarkMessage::Open(_))
+                | Message::Library(LibraryMessage::Open)
         );
         if self.dialog.is_some() && !toggles_dialog {
             return Task::none();
@@ -62,11 +64,29 @@ impl Browser {
         Task::none()
     }
 
+    pub(super) fn is_showing(&self, dialog: &Dialog) -> bool {
+        self.dialog.as_ref() == Some(dialog)
+    }
+
     pub(super) fn dialog_view(&self) -> Option<Element<'_, Message>> {
-        match self.dialog.as_ref()? {
-            Dialog::Settings(settings) => Some(self.settings_view(settings)),
-            Dialog::Organize(organize) => Some(Self::organize_view(organize)),
-        }
+        Some(match self.dialog.as_ref()? {
+            Dialog::Settings(settings) => self.settings_view(settings),
+            Dialog::Library => frame("書庫", self.library_page(), DialogSize::Medium),
+            Dialog::Search => {
+                let page = self.search_page();
+                frame(page.title(), self.search_view(page), DialogSize::Large)
+            }
+            Dialog::Bookmarks => frame(
+                self.bookmarks.pane.title(),
+                self.bookmark_page(),
+                DialogSize::Large,
+            ),
+            Dialog::Outline => {
+                let page = self.outline.as_ref()?;
+                frame(page.title(), Self::outline_view(page), DialogSize::Large)
+            }
+            Dialog::Organize(organize) => Self::organize_view(organize),
+        })
     }
 }
 

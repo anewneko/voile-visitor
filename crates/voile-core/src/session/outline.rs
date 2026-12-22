@@ -2,15 +2,10 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// 跨文件大綱分頁的位置、資料夾、收合的項目、篩選字。和書庫分頁一樣不放在 [`super::Session::tabs`] 裡；
-/// 重開時重新讀取索引。
+/// 大綱彈窗的資料夾、收合的項目、篩選字。舊檔的大綱分頁另有 `position`、`active`，讀取時略過；
+/// 再開彈窗時重新讀取索引。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct OutlineTabState {
-    /// 在分頁列中的位置，把所有特殊分頁都算進去（0 是最左邊）；超過分頁數時放在最後。
-    pub position: usize,
-    /// 是否為目前分頁；是的話 [`super::Session::active`] 為 `None`。不是時不寫出。
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub active: bool,
+pub struct OutlineDialogState {
     /// 列出大綱的資料夾（絕對路徑，可以是書庫根目錄）。
     pub folder: PathBuf,
     /// 收合的文件與標題；預設全部展開，所以只記收合的。沒有時不寫出。

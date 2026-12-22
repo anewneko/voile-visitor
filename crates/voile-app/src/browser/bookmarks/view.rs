@@ -1,8 +1,7 @@
 use std::path::Path;
 
 use iced::widget::{
-    Column, button, column, container, mouse_area, row, scrollable, space, text, text_input,
-    tooltip,
+    Column, button, column, container, mouse_area, row, scrollable, text, text_input, tooltip,
 };
 use iced::{Center, Element, Fill, mouse};
 use voile_core::bookmarks::{Bookmark, Visit, now};
@@ -37,7 +36,8 @@ impl Browser {
         tooltip(toggle, hint(tip), tooltip::Position::Bottom).into()
     }
 
-    pub(in crate::browser) fn bookmark_page(&self, pane: Pane) -> Element<'_, Message> {
+    pub(in crate::browser) fn bookmark_page(&self) -> Element<'_, Message> {
+        let pane = self.bookmarks.pane;
         let switch = row![
             pane_button(Pane::Bookmarks, pane),
             pane_button(Pane::Visits, pane)
@@ -47,12 +47,9 @@ impl Browser {
             .on_input(|text| bookmark(BookmarkMessage::Filter(text)))
             .padding(6)
             .style(theme::style::input);
-        let mut body = column![
-            row![text(pane.title()).size(26), space::horizontal(), switch].align_y(Center),
-            theme::focus_ring(filter),
-        ]
-        .spacing(14)
-        .max_width(860);
+        let mut body = column![switch, theme::focus_ring(filter),]
+            .spacing(14)
+            .max_width(860);
         if let Some(problem) = self.bookmarks.problem() {
             body = body.push(text(problem).size(13).style(text::danger));
         }

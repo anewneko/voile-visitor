@@ -229,7 +229,7 @@ impl Browser {
     fn organize_form(&mut self) -> Option<&mut Organize> {
         match self.dialog.as_mut()? {
             Dialog::Organize(organize) => Some(organize),
-            Dialog::Settings(_) => None,
+            _ => None,
         }
     }
 

@@ -138,12 +138,12 @@ fn clicking_a_document_opens_it_like_a_bookmark() {
     sidebar(&mut harness, SidebarMessage::Open(zeta.clone()));
     assert_eq!(harness.browser.tabs.len(), 1);
     assert_eq!(harness.active_path(), *zeta);
-    harness.send(Message::Library(LibraryMessage::Open));
+    harness.send(Message::NewTab);
     sidebar(&mut harness, SidebarMessage::Open(inner.clone()));
-    assert_eq!(harness.browser.tabs.len(), 3);
+    assert_eq!(harness.browser.tabs.len(), 2);
     assert_eq!(harness.active_path(), *inner);
     sidebar(&mut harness, SidebarMessage::Open(zeta.clone()));
-    assert_eq!(harness.browser.tabs.len(), 3);
+    assert_eq!(harness.browser.tabs.len(), 2);
     assert_eq!(harness.active_path(), *zeta);
     assert_eq!(harness.browser.tabs[0].path(), zeta);
 }
@@ -299,7 +299,7 @@ fn coming_back_to_the_same_document_keeps_folders_collapsed() {
     let mut harness = listed(&files, &paths[3..]);
     let notes = files.path("books/notes");
     sidebar(&mut harness, SidebarMessage::Expand(notes.clone()));
-    harness.send(Message::Library(LibraryMessage::Open));
+    harness.send(Message::NewTab);
     assert!(harness.browser.active_document().is_none());
     harness.send(Message::CycleTab { forward: true });
     assert_eq!(harness.active_path(), paths[3]);

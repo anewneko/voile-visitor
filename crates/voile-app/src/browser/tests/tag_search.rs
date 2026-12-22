@@ -4,6 +4,7 @@ use super::harness::{Files, Harness};
 use super::search::with_libraries;
 use super::tagging::{clicked, shows, tag};
 use crate::browser::Message;
+use crate::browser::dialog::Dialog;
 use crate::browser::library::{LibraryMessage, Status};
 use crate::browser::search::SearchMessage;
 use crate::browser::tagging::TagMessage;
@@ -13,7 +14,7 @@ fn search(harness: &mut Harness, message: SearchMessage) {
 }
 
 fn found(harness: &Harness) -> Vec<String> {
-    let page = harness.browser.search_page().expect("有搜尋分頁");
+    let page = harness.browser.search_page();
     page.results.as_ref().map_or_else(Vec::new, |results| {
         results
             .hits
@@ -24,7 +25,11 @@ fn found(harness: &Harness) -> Vec<String> {
 }
 
 fn title(harness: &Harness) -> String {
-    harness.active().title()
+    harness.browser.search_page().title()
+}
+
+fn showing_search(harness: &Harness) -> bool {
+    harness.browser.dialog == Some(Dialog::Search)
 }
 
 fn books(files: &Files) {
@@ -54,9 +59,13 @@ fn clicking_a_tag_on_a_document_searches_for_it() {
     let filter = Message::Tagging(TagMessage::Filter("Rust".to_owned()));
     assert!(clicked(&harness.browser, "Rust").contains(&filter));
     harness.send(filter);
+    assert!(showing_search(&harness));
     assert_eq!(title(&harness), "標籤：Rust");
     assert_eq!(found(&harness), ["a.md"]);
-    assert_eq!(harness.browser.address, "");
+    assert_eq!(
+        harness.browser.address,
+        files.path("books/a.md").display().to_string()
+    );
     assert!(shows(&harness.browser, "Rust ×"));
     assert!(shows(&harness.browser, "標籤：Rust"));
 }
@@ -76,7 +85,7 @@ fn the_filter_row_adds_removes_tags_and_includes_archived_documents() {
     search(&mut harness, SearchMessage::AddTag("RUST/iced".to_owned()));
     assert_eq!(found(&harness), ["b.md"]);
     search(&mut harness, SearchMessage::AddTag("rust/ICED".to_owned()));
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     assert_eq!(page.tags, ["rust", "RUST/iced"]);
     let remove = Message::Search(SearchMessage::RemoveTag("rust".to_owned()));
     assert!(clicked(&harness.browser, "rust ×").contains(&remove));
@@ -85,7 +94,7 @@ fn the_filter_row_adds_removes_tags_and_includes_archived_documents() {
         &mut harness,
         SearchMessage::RemoveTag("RUST/iced".to_owned()),
     );
-    assert!(harness.browser.search_page().unwrap().results.is_none());
+    assert!(harness.browser.search_page().results.is_none());
     search(&mut harness, SearchMessage::Input("甲".to_owned()));
     search(&mut harness, SearchMessage::Submit);
     search(&mut harness, SearchMessage::AddTag("筆記".to_owned()));
@@ -104,11 +113,9 @@ fn typing_in_the_address_bar_starts_without_the_tag_filter() {
     tag(&mut harness, TagMessage::Filter("筆記".to_owned()));
     harness.send(Message::AddressChanged("甲".to_owned()));
     harness.send(Message::AddressSubmitted);
+    assert!(showing_search(&harness));
     assert_eq!(title(&harness), "搜尋：甲");
-    assert_eq!(
-        harness.browser.search_page().unwrap().tags,
-        Vec::<String>::new()
-    );
+    assert_eq!(harness.browser.search_page().tags, Vec::<String>::new());
     assert_eq!(found(&harness), ["a.md"]);
 }
 
@@ -133,6 +140,7 @@ fn the_library_page_lists_tags_and_archived_counts() {
     let filter = Message::Tagging(TagMessage::Filter("筆記".to_owned()));
     assert!(clicked(&harness.browser, "筆記 1").contains(&filter));
     harness.send(filter);
+    assert!(showing_search(&harness));
     assert_eq!(title(&harness), "標籤：筆記");
     assert_eq!(found(&harness), ["c.md"]);
 }
@@ -151,8 +159,9 @@ fn the_tag_filter_comes_back_after_a_restart() {
     drop(first);
 
     let second = Harness::with_stores(&[], &drafts, Some(&session));
-    let page = second.browser.search_page().expect("搜尋分頁還在");
+    let page = second.browser.search_page();
     assert_eq!(page.tags, ["rust"]);
     assert!(page.include_archived);
     assert_eq!(title(&second), "標籤：rust");
+    assert!(second.browser.dialog.is_none());
 }

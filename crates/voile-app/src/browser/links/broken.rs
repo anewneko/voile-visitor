@@ -5,6 +5,7 @@ use voile_core::graph::{BrokenLink, broken_links};
 use voile_core::library::LibraryId;
 
 use super::{LinkMessage, links};
+use crate::browser::dialog::Dialog;
 use crate::browser::library::Status;
 use crate::browser::search::in_background;
 use crate::browser::{Browser, Message};
@@ -18,10 +19,7 @@ pub(super) struct BrokenList {
 
 impl Browser {
     pub(super) fn list_broken(&mut self) -> Task<Message> {
-        if !self
-            .active_tab()
-            .is_some_and(super::super::tab::Tab::is_library)
-        {
+        if !self.is_showing(&Dialog::Library) {
             return Task::none();
         }
         let Some(registry) = self.libraries.registry().cloned() else {
@@ -87,6 +85,9 @@ impl Browser {
         };
         let path = link.source.clone();
         let start = link.start;
+        if !background {
+            self.dialog = None;
+        }
         self.open_in_tab(&path, start, background)
     }
 

@@ -2,10 +2,10 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::store::TempDir;
-use crate::session::{OutlineNode, OutlineTabState, Session};
+use crate::session::{OutlineDialogState, OutlineNode, Session};
 
 #[test]
-fn the_outline_tab_round_trips_and_old_files_have_none() {
+fn the_outline_dialog_round_trips_and_old_files_have_none() {
     let dir = TempDir::new();
     let store = dir.store();
     fs::create_dir_all(store.file().parent().unwrap()).unwrap();
@@ -20,9 +20,7 @@ fn the_outline_tab_round_trips_and_old_files_have_none() {
     );
     let folder = PathBuf::from("/書庫/notes");
     let with_outline = Session {
-        outline: Some(OutlineTabState {
-            position: 2,
-            active: true,
+        outline: Some(OutlineDialogState {
             folder: folder.clone(),
             collapsed: vec![
                 OutlineNode::document(folder.join("a.md")),
@@ -38,17 +36,15 @@ fn the_outline_tab_round_trips_and_old_files_have_none() {
 }
 
 #[test]
-fn a_plain_outline_tab_writes_only_position_and_folder() {
-    let state = OutlineTabState {
-        position: 0,
-        active: false,
+fn a_plain_outline_dialog_writes_only_its_folder() {
+    let state = OutlineDialogState {
         folder: PathBuf::from("/書庫"),
         collapsed: Vec::new(),
         filter: String::new(),
         archived: false,
     };
     let text = serde_json::to_string(&state).unwrap();
-    assert_eq!(text, "{\"position\":0,\"folder\":\"/書庫\"}");
+    assert_eq!(text, "{\"folder\":\"/書庫\"}");
     let node = serde_json::to_string(&OutlineNode::document(PathBuf::from("/a.md"))).unwrap();
     assert_eq!(node, "{\"path\":\"/a.md\"}");
 }

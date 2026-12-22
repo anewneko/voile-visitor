@@ -35,7 +35,7 @@ fn search_snapshots() {
     type_address(&mut harness, "索引");
     snap(&mut harness, &dir, "search");
     let index = {
-        let page = harness.browser.search_page().unwrap();
+        let page = harness.browser.search_page();
         let hits = &page.results.as_ref().unwrap().hits;
         hits.iter()
             .position(|hit| hit.document.relative == "書庫設計.md")

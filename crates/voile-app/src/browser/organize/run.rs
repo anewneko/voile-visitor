@@ -111,7 +111,7 @@ impl Browser {
                 .map(|destination| (destination.path, destination.anchor))
         };
         let mut moved: Vec<TabId> = Vec::new();
-        for tab in self.tabs.iter_mut().filter(|tab| tab.keeps_history()) {
+        for tab in &mut self.tabs {
             let before = tab.path().to_path_buf();
             let stays =
                 initiator == Some(tab.id) && !deleted.iter().any(|path| same_path(path, &before));
