@@ -1,4 +1,4 @@
-use super::display::Bias;
+use super::display::{Bias, Display};
 use super::edit;
 use super::state::{Effect, Inline, Leave};
 use crate::render::word_around;
@@ -47,14 +47,15 @@ impl Inline {
         }
     }
 
-    pub(super) fn select_word(&mut self, display: usize, bias: Bias) -> Effect {
-        let word = word_around(&self.display.text, display, bias == Bias::Before);
+    pub(super) fn select_word(&mut self, bias: Bias) -> Effect {
+        let hidden = Display::build(&self.source, &self.markup, None);
+        let at = hidden.display_of(self.cursor);
+        let word = word_around(&hidden.text, at, bias == Bias::Before);
         if word.is_empty() {
-            let source = self.display.source_of(display, bias);
-            return self.move_to(source, false);
+            return self.move_to(self.cursor, false);
         }
-        let start = self.display.source_of(word.start, Bias::After);
-        let end = self.display.source_of(word.end, Bias::Before);
+        let start = hidden.source_of(word.start, Bias::After);
+        let end = hidden.source_of(word.end, Bias::Before);
         self.anchor = Some(start);
         self.cursor = end.max(start);
         self.refresh();

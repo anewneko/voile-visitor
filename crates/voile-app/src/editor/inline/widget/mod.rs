@@ -2,6 +2,7 @@ mod input;
 
 use std::time::{Duration, Instant};
 
+use crate::editor::inline::display::Bias;
 use iced::advanced::graphics::text::Paragraph;
 use iced::advanced::renderer::Renderer as _;
 use iced::advanced::text::{Difference, Paragraph as _, Renderer as _, Span};
@@ -42,6 +43,7 @@ struct Click {
     at: Instant,
     point: Point,
     count: u8,
+    bias: Bias,
 }
 
 #[derive(Default)]

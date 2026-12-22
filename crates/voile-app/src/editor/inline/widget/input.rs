@@ -144,10 +144,15 @@ impl<M> InlineEditor<'_, M> {
             }
             _ => 1,
         };
+        let bias = match (count, state.click) {
+            (1, _) | (_, None) => hit_at(state, layout, at).1,
+            (_, Some(first)) => first.bias,
+        };
         state.click = Some(Click {
             at: now,
             point: at,
             count,
+            bias,
         });
         state.drag = None;
         match count {
@@ -155,10 +160,7 @@ impl<M> InlineEditor<'_, M> {
                 self.place(state, layout, at, state.modifiers.shift(), shell);
                 state.drag = Some(Drag { at, tick: None });
             }
-            2 => {
-                let (display, bias) = hit_at(state, layout, at);
-                self.publish(shell, Action::SelectWord { display, bias });
-            }
+            2 => self.publish(shell, Action::SelectWord { bias }),
             _ => self.publish(shell, Action::SelectAll),
         }
         shell.capture_event();

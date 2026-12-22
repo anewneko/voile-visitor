@@ -8,10 +8,7 @@ pub(crate) fn adapt(inline: &Inline, action: EditorAction) -> Vec<Action> {
     match action {
         EditorAction::Move(motion) => moved(inline, motion, false),
         EditorAction::Select(motion) => moved(inline, motion, true),
-        EditorAction::SelectWord => vec![Action::SelectWord {
-            display: inline.display().display_of(inline.cursor()),
-            bias: Bias::After,
-        }],
+        EditorAction::SelectWord => vec![Action::SelectWord { bias: Bias::After }],
         EditorAction::SelectLine => {
             let (start, end) = line_edges(inline);
             vec![

@@ -18,18 +18,33 @@ pub(super) const ORIGIN: Point = Point::new(20.0, 30.0);
 
 pub(super) struct Lab {
     pub inline: Inline,
+    pub pending: Option<Point>,
+    pub clipboard: Memory,
     renderer: iced::Renderer,
     cache: Cache,
 }
 
-fn view(inline: &Inline) -> Element<'_, Action> {
+#[derive(Default)]
+pub(super) struct Memory(pub Option<String>);
+
+impl clipboard::Clipboard for Memory {
+    fn read(&self, _kind: clipboard::Kind) -> Option<String> {
+        self.0.clone()
+    }
+
+    fn write(&mut self, _kind: clipboard::Kind, contents: String) {
+        self.0 = Some(contents);
+    }
+}
+
+fn view(inline: &Inline, pending: Option<Point>) -> Element<'_, Action> {
     let look = Look {
         colors: Colors::from_theme(&theme::theme(true)),
         zoom: Zoom::default(),
         heading: None,
         broken: Vec::new(),
     };
-    container(inline_editor(inline, look, None, |action| action))
+    container(inline_editor(inline, look, pending, |action| action))
         .padding(iced::Padding {
             top: ORIGIN.y,
             left: ORIGIN.x,
@@ -46,6 +61,8 @@ impl Lab {
             .expect("可建立無視窗渲染器");
         let mut lab = Self {
             inline,
+            pending: None,
+            clipboard: Memory::default(),
             renderer,
             cache: Cache::new(),
         };
@@ -63,7 +80,7 @@ impl Lab {
         cursor: mouse::Cursor,
     ) -> (Vec<Action>, Option<Rectangle>) {
         let mut ui = UserInterface::build(
-            view(&self.inline),
+            view(&self.inline, self.pending),
             WINDOW,
             std::mem::take(&mut self.cache),
             &mut self.renderer,
@@ -73,7 +90,7 @@ impl Lab {
             events,
             cursor,
             &mut self.renderer,
-            &mut clipboard::Null,
+            &mut self.clipboard,
             &mut actions,
         );
         self.cache = ui.into_cache();

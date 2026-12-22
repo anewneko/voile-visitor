@@ -38,7 +38,6 @@ pub(crate) enum Action {
         select: bool,
     },
     SelectWord {
-        display: usize,
         bias: Bias,
     },
     SelectAll,
@@ -214,7 +213,7 @@ impl Inline {
                 target,
             } => self.vertical(down, select, target),
             Action::Seek { source, select } => self.move_to(source.min(self.source.len()), select),
-            Action::SelectWord { display, bias } => self.select_word(display, bias),
+            Action::SelectWord { bias } => self.select_word(bias),
             Action::SelectAll => {
                 self.anchor = Some(0);
                 self.cursor = self.source.len();
