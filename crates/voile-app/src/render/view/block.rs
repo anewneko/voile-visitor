@@ -59,7 +59,7 @@ fn heading<'a>(level: u8, runs: &'a [Run], look: Look<'a>) -> Element<'a, Messag
 }
 
 fn separator(look: Look<'_>) -> Element<'static, Message> {
-    let color = look.colors.rule;
+    let color = look.colors.rule();
     rule::horizontal(1)
         .style(move |_| rule::Style {
             color,

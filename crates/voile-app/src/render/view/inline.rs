@@ -158,7 +158,7 @@ fn figure_style(look: Look<'_>) -> FigureStyle {
         scale: look.zoom.factor(),
         action: colors.link,
         text: colors.faded,
-        frame: colors.rule,
+        frame: colors.rule(),
         background: colors.code_background,
     }
 }

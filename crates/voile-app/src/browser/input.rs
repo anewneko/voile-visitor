@@ -7,6 +7,7 @@ use super::bookmarks::{BookmarkMessage, Pane};
 use super::find::FindMessage;
 use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
+use super::marking::MarkMessage;
 use super::organize::{OrganizeMessage, Start};
 use super::session::SessionMessage;
 use super::settings::{Section, SettingsMessage};
@@ -112,6 +113,7 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
             Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Bookmarks)))
         }
         'o' | 'O' => Some(Message::OpenDialog),
+        'p' | 'P' if modifiers.shift() => Some(Message::Mark(MarkMessage::PrivateKey)),
         't' | 'T' => Some(Message::NewTab),
         'w' | 'W' => Some(Message::CloseActiveTab),
         'l' | 'L' if modifiers.shift() => Some(Message::Library(LibraryMessage::Open)),

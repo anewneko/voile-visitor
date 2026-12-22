@@ -60,8 +60,7 @@ fn markdown(text: &str, kind: BlockKind, context: &Context, dark: bool) -> Parse
                 .and_then(|mark| mark.find('['))
                 .map(|open| range.start + open + 1);
         }
-        let exact = matches!(&event, Event::Text(piece) if marked.get(range.clone()) == Some(piece.as_ref()));
-        builder.inlines.locate(range, exact);
+        builder.inlines.locate(range, &event, &marked);
         builder.event(event);
     }
     builder.finish()

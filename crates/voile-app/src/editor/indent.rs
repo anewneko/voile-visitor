@@ -125,7 +125,7 @@ impl State {
         step
     }
 
-    fn reselect(&mut self, anchor: Option<usize>) {
+    pub(super) fn reselect(&mut self, anchor: Option<usize>) {
         let Some(session) = &mut self.session else {
             return;
         };

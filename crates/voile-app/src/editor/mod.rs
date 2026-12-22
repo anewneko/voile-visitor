@@ -1,4 +1,5 @@
 mod click;
+mod conceal;
 mod edit;
 mod history;
 mod indent;
@@ -61,6 +62,7 @@ pub(crate) enum Message {
         at: usize,
     },
     Retext(String),
+    TogglePrivate,
 }
 
 pub(crate) struct State {
@@ -187,6 +189,7 @@ impl State {
             Message::Redo => self.restore(document, true),
             Message::ToggleTask { block, at } => self.toggle_task(document, block, at),
             Message::Retext(text) => self.retext(document, &text),
+            Message::TogglePrivate => self.toggle_private(document),
         };
         if step.changed {
             page.sync(document);

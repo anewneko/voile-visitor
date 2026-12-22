@@ -12,6 +12,7 @@ mod label;
 mod library;
 mod links;
 mod lock;
+mod marking;
 mod menu;
 mod middle_click;
 mod navigation;
@@ -139,6 +140,7 @@ pub(crate) struct Browser {
     images: imaging::Images,
     zooming: zoom::Zooming,
     organizer: organize::Organizer,
+    marking: marking::Marking,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -195,6 +197,7 @@ pub(crate) enum Message {
     Outline(outline::OutlineMessage),
     Zoom(zoom::ZoomMessage),
     Organize(organize::OrganizeMessage),
+    Mark(marking::MarkMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -245,6 +248,7 @@ impl Browser {
             images: imaging::Images::default(),
             zooming: zoom::Zooming::default(),
             organizer: organize::Organizer::default(),
+            marking: marking::Marking::default(),
         };
         let task = browser.start(paths, resume);
         browser.refresh_waiting_drafts();

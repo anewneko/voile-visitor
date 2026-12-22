@@ -21,7 +21,6 @@ pub(crate) struct Colors {
     pub code_background: Color,
     pub inline_code_background: Color,
     pub quote_bar: Color,
-    pub rule: Color,
     pub mark: Color,
     pub mark_current: Color,
     pub selection: Color,
@@ -29,6 +28,13 @@ pub(crate) struct Colors {
 }
 
 impl Colors {
+    pub(crate) fn rule(&self) -> Color {
+        Color {
+            a: 0.6,
+            ..self.quote_bar
+        }
+    }
+
     pub(crate) fn from_theme(theme: &Theme) -> Self {
         let scheme = theme::scheme(theme);
         let text = scheme.text;
@@ -41,10 +47,6 @@ impl Colors {
             code_background: scheme.window,
             inline_code_background: Color { a: 0.1, ..text },
             quote_bar: scheme.border,
-            rule: Color {
-                a: 0.6,
-                ..scheme.border
-            },
             mark: text,
             mark_current: text,
             selection: scheme.selection,

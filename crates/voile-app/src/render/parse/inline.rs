@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use pulldown_cmark::Event;
 use voile_core::privacy::{CLOSE_SENTINEL, OPEN_SENTINEL};
 
 use crate::render::font::{self, Face, Spacing, Weighting};
@@ -17,7 +18,7 @@ pub(super) struct Inlines {
     soft_break: bool,
     private: bool,
     at: Range<usize>,
-    exact: bool,
+    exact: Option<usize>,
 }
 
 impl Inlines {
@@ -25,9 +26,11 @@ impl Inlines {
         self.runs.is_empty()
     }
 
-    pub fn locate(&mut self, at: Range<usize>, exact: bool) {
+    pub fn locate(&mut self, at: Range<usize>, event: &Event<'_>, source: &str) {
+        let exact =
+            matches!(event, Event::Text(text) if source.get(at.clone()) == Some(text.as_ref()));
+        self.exact = exact.then_some(at.start);
         self.at = at;
-        self.exact = exact;
     }
 
     pub fn take(&mut self) -> Vec<Run> {
@@ -41,22 +44,21 @@ impl Inlines {
             self.push(text, Mark::Plain);
             return;
         }
-        let base = self.at.clone();
         let mut start = 0;
         let markers = text
             .char_indices()
             .filter(|(_, ch)| matches!(*ch, OPEN_SENTINEL | CLOSE_SENTINEL));
         for (index, marker) in markers {
-            self.push_part(text, start..index, &base);
+            self.push_part(text, start..index);
             self.private = marker == OPEN_SENTINEL;
             start = index + marker.len_utf8();
         }
-        self.push_part(text, start..text.len(), &base);
+        self.push_part(text, start..text.len());
     }
 
-    fn push_part(&mut self, text: &str, part: Range<usize>, base: &Range<usize>) {
-        if self.exact {
-            self.at = base.start + part.start..base.start + part.end;
+    fn push_part(&mut self, text: &str, part: Range<usize>) {
+        if let Some(base) = self.exact {
+            self.at = base + part.start..base + part.end;
         }
         self.push(&text[part], Mark::Plain);
     }
