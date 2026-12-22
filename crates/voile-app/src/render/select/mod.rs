@@ -1,4 +1,5 @@
 mod click;
+mod decorate;
 mod figure;
 mod geometry;
 mod gesture;
@@ -14,11 +15,15 @@ mod word;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use click::double_click_interval;
+pub(crate) use decorate::{Decor, decorate};
 pub(crate) use figure::{Figure, FigureStyle, initial_span};
-pub(crate) use geometry::Extent;
+pub(crate) use geometry::{Extent, Hit, cursor_at, highlights, hit, offset_of};
+pub(crate) use gesture::DRAG_DISTANCE;
 pub(crate) use piece::{Piece, piece};
 pub(crate) use surface::surface;
 pub(crate) use text::count;
+pub(crate) use word::around as word_around;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct PieceKey {

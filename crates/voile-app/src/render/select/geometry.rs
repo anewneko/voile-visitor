@@ -81,7 +81,7 @@ fn line_starts(buffer: &Buffer) -> Vec<usize> {
         .collect()
 }
 
-pub(super) fn offset_of(buffer: &Buffer, cursor: Cursor) -> usize {
+pub(crate) fn offset_of(buffer: &Buffer, cursor: Cursor) -> usize {
     let before: usize = buffer
         .lines
         .iter()
@@ -95,7 +95,7 @@ pub(super) fn offset_of(buffer: &Buffer, cursor: Cursor) -> usize {
     before + within
 }
 
-fn cursor_at(buffer: &Buffer, offset: usize, affinity: Affinity) -> Cursor {
+pub(crate) fn cursor_at(buffer: &Buffer, offset: usize, affinity: Affinity) -> Cursor {
     let mut start = 0;
     for (index, line) in buffer.lines.iter().enumerate() {
         let end = start + line.text().len();
@@ -119,7 +119,7 @@ fn run_span(run: &LayoutRun<'_>, starts: &[usize]) -> (usize, usize) {
     }
 }
 
-pub(super) fn highlights(buffer: &Buffer, from: usize, to: usize, width: f32) -> Vec<Rectangle> {
+pub(crate) fn highlights(buffer: &Buffer, from: usize, to: usize, width: f32) -> Vec<Rectangle> {
     let total = text_len(buffer);
     let beyond = to > total;
     let to = to.min(total);
@@ -157,12 +157,12 @@ pub(super) fn highlights(buffer: &Buffer, from: usize, to: usize, width: f32) ->
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Hit {
+pub(crate) struct Hit {
     pub offset: usize,
     pub leans_back: bool,
 }
 
-pub(super) fn hit(buffer: &Buffer, size: Size, at: Point) -> Hit {
+pub(crate) fn hit(buffer: &Buffer, size: Size, at: Point) -> Hit {
     let x = at.x.clamp(0.0, size.width.max(0.0));
     let y = at.y.clamp(0.0, (size.height - 0.5).max(0.0));
     buffer.hit(x, y).map_or(

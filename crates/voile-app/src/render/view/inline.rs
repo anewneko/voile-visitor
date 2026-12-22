@@ -4,11 +4,12 @@ use iced::widget::text::Span;
 use iced::{Fill, Padding};
 
 use super::Look;
-use super::style::CODE_LINE_HEIGHT;
+use super::style::{CODE_LINE_HEIGHT, Colors};
 use crate::render::Message;
 use crate::render::model::{Code, Highlight, Mark, Run};
 use crate::render::picture::{ImageSpec, Shown};
 use crate::render::select::{Figure, FigureStyle, Piece, initial_span, piece};
+use crate::render::zoom::Zoom;
 
 const CODE_RADIUS: f32 = 4.0;
 const CODE_PADDING: f32 = 3.0;
@@ -59,7 +60,7 @@ pub(super) fn code<'a>(
             let piece = span(&code.text[run.range.clone()])
                 .font(run.face.font())
                 .color_maybe(color);
-            highlighted(piece, run.highlight, look)
+            highlighted(piece, run.highlight, &look.colors)
         })
         .collect();
     piece(spans, look.key())
@@ -85,40 +86,46 @@ fn spans<'a>(runs: &'a [Run], look: Look<'a>, line: f32) -> Vec<Span<'a, usize>>
                     None => figure,
                 };
             }
-            let mut piece = span(run.text.as_str())
-                .font(run.face.font())
-                .strikethrough(run.strikethrough);
-            if run.accent {
-                piece = piece.color(look.colors.emphasis);
-            }
-            match run.mark {
-                Mark::Plain | Mark::Image(_) => {}
-                Mark::Faded => piece = piece.color(look.colors.faded),
-                Mark::FootnoteReference => {
-                    piece = piece.color(look.colors.link).size(look.px(FOOTNOTE_SIZE));
-                }
-                Mark::Code { first, last } => {
-                    piece = piece
-                        .background(look.colors.inline_code_background)
-                        .border(code_border(first, last, look.px(CODE_RADIUS)))
-                        .padding(Padding {
-                            left: if first { look.px(CODE_PADDING) } else { 0.0 },
-                            right: if last { look.px(CODE_PADDING) } else { 0.0 },
-                            ..Padding::ZERO
-                        });
-                }
-            }
-            if let Some(link) = run.link {
-                let color = if look.is_broken(link) {
-                    look.colors.broken
-                } else {
-                    look.colors.link
-                };
-                piece = piece.color(color).underline(true).link(link);
-            }
-            highlighted(piece, run.highlight, look)
+            let broken = run.link.is_some_and(|link| look.is_broken(link));
+            text_span(run, &look.colors, look.zoom, broken)
         })
         .collect()
+}
+
+pub(crate) fn text_span<'a>(
+    run: &'a Run,
+    colors: &Colors,
+    zoom: Zoom,
+    broken: bool,
+) -> Span<'a, usize> {
+    let mut piece = span(run.text.as_str())
+        .font(run.face.font())
+        .strikethrough(run.strikethrough);
+    if run.accent {
+        piece = piece.color(colors.emphasis);
+    }
+    match run.mark {
+        Mark::Plain | Mark::Image(_) => {}
+        Mark::Faded => piece = piece.color(colors.faded),
+        Mark::FootnoteReference => {
+            piece = piece.color(colors.link).size(zoom.scale(FOOTNOTE_SIZE));
+        }
+        Mark::Code { first, last } => {
+            piece = piece
+                .background(colors.inline_code_background)
+                .border(code_border(first, last, zoom.scale(CODE_RADIUS)))
+                .padding(Padding {
+                    left: if first { zoom.scale(CODE_PADDING) } else { 0.0 },
+                    right: if last { zoom.scale(CODE_PADDING) } else { 0.0 },
+                    ..Padding::ZERO
+                });
+        }
+    }
+    if let Some(link) = run.link {
+        let color = if broken { colors.broken } else { colors.link };
+        piece = piece.color(color).underline(true).link(link);
+    }
+    highlighted(piece, run.highlight, colors)
 }
 
 fn figures(runs: &[Run], look: Look<'_>) -> Vec<Figure> {
@@ -148,12 +155,12 @@ fn figure_style(look: Look<'_>) -> FigureStyle {
 fn highlighted<'a>(
     piece: Span<'a, usize>,
     highlight: Highlight,
-    look: Look<'_>,
+    colors: &Colors,
 ) -> Span<'a, usize> {
     match highlight {
         Highlight::None => piece,
-        Highlight::Match => piece.background(look.colors.mark),
-        Highlight::Current => piece.background(look.colors.mark_current),
+        Highlight::Match => piece.background(colors.mark),
+        Highlight::Current => piece.background(colors.mark_current),
     }
 }
 

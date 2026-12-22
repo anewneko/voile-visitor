@@ -3,7 +3,7 @@ use std::time::Duration;
 const FALLBACK: Duration = Duration::from_millis(500);
 const LONGEST: Duration = Duration::from_millis(5000);
 
-pub(super) fn double_click_interval() -> Duration {
+pub(crate) fn double_click_interval() -> Duration {
     sanitize(platform::double_click_millis())
 }
 

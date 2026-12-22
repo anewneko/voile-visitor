@@ -14,21 +14,29 @@ mod zoom;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use context::Context;
 #[cfg(test)]
 pub(crate) use font::bundled as bundled_fonts;
 pub(crate) use font::{
     BODY as DEFAULT_FONT, heading as heading_font, load as load_fonts, mono as mono_font,
     ui as ui_font, ui_bold as ui_bold_font,
 };
+pub(crate) use font::{Face, Spacing, Weighting, code_face, prose_accent, prose_face, segments};
 pub(crate) use layout::PageLayout;
 pub(crate) use marks::MarkTarget;
+pub(crate) use model::{Highlight, Mark, Run};
 pub(crate) use page::Page;
 pub(crate) use picture::Picture;
-pub(crate) use select::Selection;
+pub(crate) use select::{
+    DRAG_DISTANCE, Decor, Hit, Selection, cursor_at, decorate, double_click_interval, highlights,
+    hit, offset_of, word_around,
+};
 #[cfg(test)]
 pub(crate) use select::{PieceKey, Spot};
-pub(crate) use view::style::{BLOCK_SPACING, Colors, LINE_HEIGHT, MAX_WIDTH, TEXT_SIZE};
-pub(crate) use view::{page_padding, with_footer};
+pub(crate) use view::style::{
+    BLOCK_SPACING, Colors, LINE_HEIGHT, MAX_WIDTH, TEXT_SIZE, heading_size,
+};
+pub(crate) use view::{HEADING_LINE_HEIGHT, heading_frame, page_padding, text_span, with_footer};
 pub(crate) use zoom::Zoom;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
