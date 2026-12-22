@@ -185,6 +185,28 @@ impl History {
         changed
     }
 
+    /// 文件內容被搬移、拆分或合併後，依 `remap` 把各頁的 (路徑, 錨點) 換到新位置。`remap` 對沒有
+    /// 變動的頁回傳 `None`。換到別份文件的頁清掉捲動位置，改用新錨點定位；新分頁的歡迎頁不改。
+    /// 回傳是否有任何一頁被改到。
+    pub fn remap(
+        &mut self,
+        remap: impl Fn(&Path, Option<&str>) -> Option<(PathBuf, Option<String>)>,
+    ) -> bool {
+        let mut changed = false;
+        for entry in self.entries.iter_mut().filter(|entry| !entry.blank) {
+            let Some((path, anchor)) = remap(&entry.path, entry.anchor.as_deref()) else {
+                continue;
+            };
+            if !same_path(&path, &entry.path) {
+                entry.position = None;
+            }
+            entry.path = path;
+            entry.anchor = anchor;
+            changed = true;
+        }
+        changed
+    }
+
     /// 是否有上一頁。
     pub fn can_go_back(&self) -> bool {
         self.current > 0

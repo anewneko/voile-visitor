@@ -12,6 +12,7 @@ pub mod graph;
 pub mod instance;
 pub mod library;
 pub mod link;
+pub mod organize;
 pub mod search;
 pub mod session;
 pub mod tags;
