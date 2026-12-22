@@ -11,6 +11,7 @@ use crate::browser::Message;
 use crate::browser::library::{Job, Libraries, LibraryMessage, Status, watch_library};
 
 const WAIT: Duration = Duration::from_secs(10);
+const QUIET: Duration = Duration::from_millis(1500);
 
 fn with_registry(files: &Files) -> Harness {
     let mut harness = Harness::new(&[]);
@@ -123,11 +124,7 @@ fn worker_reports_are_kept_and_problems_reach_the_status_bar() {
     assert!(harness.status().contains("磁碟已滿"));
 }
 
-#[test]
-fn the_worker_scans_then_follows_external_changes() {
-    let files = Files::new();
-    files.write("books/a.md", "# 甲\n");
-    files.write("books/sub/b.md", "# 乙\n");
+fn ready_counts(files: &Files) -> mpsc::Receiver<usize> {
     let mut registry = Registry::load(&files.path("config")).unwrap();
     let entry = registry.add(&files.path("books")).unwrap();
     let job = Job {
@@ -147,6 +144,15 @@ fn the_worker_scans_then_follows_external_changes() {
             }
         }
     });
+    receiver
+}
+
+#[test]
+fn the_worker_scans_then_follows_external_changes() {
+    let files = Files::new();
+    files.write("books/a.md", "# 甲\n");
+    files.write("books/sub/b.md", "# 乙\n");
+    let receiver = ready_counts(&files);
     assert_eq!(receiver.recv_timeout(WAIT), Ok(2));
     files.write("books/sub/c.md", "# 丙\n");
     assert_eq!(wait_for(&receiver, 3), Ok(3));
@@ -154,6 +160,19 @@ fn the_worker_scans_then_follows_external_changes() {
     assert_eq!(wait_for(&receiver, 3), Ok(3));
     fs::remove_dir_all(files.path("books/moved")).unwrap();
     assert_eq!(wait_for(&receiver, 1), Ok(1));
+}
+
+#[test]
+fn the_worker_stays_quiet_when_changes_leave_the_index_alone() {
+    let files = Files::new();
+    files.write("books/a.md", "# 甲\n");
+    let receiver = ready_counts(&files);
+    assert_eq!(receiver.recv_timeout(WAIT), Ok(1));
+    files.write("books/.git/index.lock", "鎖\n");
+    files.write("books/notes.txt", "不是 Markdown\n");
+    std::thread::sleep(QUIET);
+    files.write("books/b.md", "# 乙\n");
+    assert_eq!(receiver.recv_timeout(WAIT), Ok(2));
 }
 
 fn wait_for(receiver: &mpsc::Receiver<usize>, expected: usize) -> Result<usize, String> {

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use iced::futures::channel::mpsc as stream;
 use iced::futures::{Stream, StreamExt};
-use voile_core::library::{Library, LibraryEntry, LibraryError, LibraryId, Progress};
+use voile_core::library::{Library, LibraryEntry, LibraryError, LibraryId, Progress, ScanReport};
 use voile_core::watch::{Depth, Watcher};
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
@@ -86,7 +86,8 @@ fn run(job: &Job, sender: &stream::UnboundedSender<Status>) {
     } else {
         library.scan(progress)
     };
-    if !send(status_after(&library, result.map(drop), rebuilt)) {
+    let mut reported = status_after(&library, result.map(drop), rebuilt);
+    if !send(reported.clone()) {
         return;
     }
     let Ok(_watcher) = watcher else {
@@ -95,8 +96,14 @@ fn run(job: &Job, sender: &stream::UnboundedSender<Status>) {
     loop {
         match paths.recv_timeout(CANCEL_CHECK) {
             Ok(changed) => {
-                let result = library.apply(&changed).map(drop);
-                if !send(status_after(&library, result, false)) {
+                let result = library.apply(&changed);
+                let unchanged = result.as_ref().is_ok_and(ScanReport::is_empty);
+                let status = status_after(&library, result.map(drop), false);
+                if unchanged && status == reported {
+                    continue;
+                }
+                reported = status.clone();
+                if !send(status) {
                     return;
                 }
             }

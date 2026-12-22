@@ -36,6 +36,7 @@ pub(crate) struct Sidebar {
     collapsed: HashSet<PathBuf>,
     serial: u64,
     revealed: Option<PathBuf>,
+    pending: bool,
     hovered: Option<PathBuf>,
 }
 
@@ -101,13 +102,31 @@ impl Sidebar {
         }
     }
 
-    fn reveal(&mut self, document: &Path) {
+    fn reveal(&mut self, document: &Path) -> bool {
         for tree in self.shelves.values().filter_map(|tree| tree.as_ref().ok()) {
             if let Some(chain) = folders_to(tree, document) {
                 self.collapsed.remove(&tree.path);
                 self.expanded.extend(chain);
-                return;
+                return true;
             }
+        }
+        false
+    }
+
+    fn follow(&mut self, document: PathBuf) {
+        if self.revealed.as_ref() == Some(&document) {
+            return;
+        }
+        self.pending = !self.reveal(&document);
+        self.revealed = Some(document);
+    }
+
+    fn list(&mut self, shelves: Arc<Shelves>) {
+        self.shelves = shelves;
+        if self.pending
+            && let Some(document) = self.revealed.clone()
+        {
+            self.pending = !self.reveal(&document);
         }
     }
 }
@@ -150,9 +169,7 @@ impl Browser {
             }
             SidebarMessage::Listed(serial, shelves) => {
                 if serial == self.sidebar.serial {
-                    self.sidebar.shelves = shelves;
-                    self.sidebar.revealed = None;
-                    self.reveal_in_sidebar();
+                    self.sidebar.list(shelves);
                 }
                 Task::none()
             }
@@ -184,14 +201,10 @@ impl Browser {
     }
 
     pub(super) fn reveal_in_sidebar(&mut self) {
-        let current = self.active_document().map(|tab| tab.path().to_path_buf());
-        if current == self.sidebar.revealed {
-            return;
+        if let Some(tab) = self.active_document() {
+            let document = tab.path().to_path_buf();
+            self.sidebar.follow(document);
         }
-        if let Some(path) = &current {
-            self.sidebar.reveal(path);
-        }
-        self.sidebar.revealed = current;
     }
 
     fn open_from_tree(&mut self, path: PathBuf, background: bool) -> Task<Message> {
