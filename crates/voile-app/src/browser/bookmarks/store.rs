@@ -59,7 +59,7 @@ impl Browser {
         }
     }
 
-    pub(super) fn save_bookmarks(&mut self) {
+    pub(in crate::browser) fn save_bookmarks(&mut self) {
         let bookmarks = &self.bookmarks;
         let Some(store) = &bookmarks.list_store else {
             return;

@@ -224,10 +224,7 @@ impl Browser {
         if let Some(id) = existing {
             return self.activate(id);
         }
-        if self
-            .active_tab()
-            .is_some_and(super::tab::Tab::keeps_history)
-        {
+        if self.active.is_some() {
             return self.leave_then(Go::Push(HistoryEntry::new(path, None)));
         }
         let id = self.insert_tab(HistoryEntry::new(path, None));

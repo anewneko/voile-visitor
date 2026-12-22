@@ -41,16 +41,15 @@ impl Browser {
             .text_size(13);
         let mut body = column![
             row![
-                text("大綱").size(26),
+                text(page.folder.display().to_string())
+                    .size(13)
+                    .style(faded_text),
                 space::horizontal(),
                 action("全部展開", OutlineMessage::ExpandAll),
                 action("全部收合", OutlineMessage::CollapseAll),
             ]
             .spacing(6)
             .align_y(Center),
-            text(page.folder.display().to_string())
-                .size(13)
-                .style(faded_text),
             row![theme::focus_ring(filter), archived]
                 .spacing(12)
                 .align_y(Center),

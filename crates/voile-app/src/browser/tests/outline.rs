@@ -7,6 +7,7 @@ use voile_core::session::OutlineNode;
 
 use super::harness::{Files, Harness, long_document};
 use super::search::{index, library_id, settings, with_libraries};
+use crate::browser::dialog::Dialog;
 use crate::browser::library::{Libraries, LibraryMessage, Status};
 use crate::browser::outline::{Listing, OutlineMessage, OutlinePage};
 use crate::browser::sidebar::SidebarMessage;
@@ -41,12 +42,7 @@ fn open(harness: &mut Harness, folder: &Path) {
 }
 
 fn page(harness: &Harness) -> &OutlinePage {
-    harness
-        .browser
-        .tabs
-        .iter()
-        .find_map(|tab| tab.outline_page())
-        .expect("有大綱分頁")
+    harness.browser.outline.as_ref().expect("有大綱")
 }
 
 fn titles(harness: &Harness) -> Vec<String> {
@@ -110,10 +106,9 @@ fn the_outline_lists_documents_in_tree_order_without_archived_ones() {
     let files = shelf();
     let mut harness = with_libraries(&files, &[], &["books"]);
     open(&mut harness, &files.path("books"));
-    assert!(harness.active().outline_page().is_some());
-    assert!(!harness.active().is_document());
-    assert!(!harness.active().keeps_history());
-    assert_eq!(harness.active().title(), "大綱：books");
+    assert_eq!(harness.browser.dialog, Some(Dialog::Outline));
+    assert!(harness.browser.tabs.is_empty());
+    assert!(shows(&harness.browser, "大綱：books"));
     assert_eq!(titles(&harness), ["內頁筆記", "首篇", "舊文件", "末篇"]);
     let browser = &harness.browser;
     assert!(shows(browser, "共 3 份文件，另有 1 份已歸檔"));
@@ -193,13 +188,14 @@ fn picking_a_heading_opens_the_document_there() {
         })]
     );
     pick(&mut harness, &guide, Some("設定"), false);
-    assert_eq!(harness.browser.tabs.len(), 2);
+    assert_eq!(harness.browser.dialog, None);
+    assert_eq!(harness.browser.tabs.len(), 1);
     assert_eq!(harness.active_path(), guide);
     assert_eq!(harness.top_block().0, harness.heading_block("設定"));
-    harness.send(Message::CycleTab { forward: false });
-    assert!(harness.active().outline_page().is_some());
+    open(&mut harness, &files.path("books"));
+    assert_eq!(harness.browser.dialog, Some(Dialog::Outline));
     pick(&mut harness, &guide, Some("安裝"), false);
-    assert_eq!(harness.browser.tabs.len(), 2);
+    assert_eq!(harness.browser.tabs.len(), 1);
     assert_eq!(harness.active_path(), guide);
     assert_eq!(harness.top_block().0, harness.heading_block("安裝"));
 }
@@ -210,8 +206,8 @@ fn ctrl_or_middle_click_opens_in_the_background() {
     let mut harness = with_libraries(&files, &[], &["books"]);
     open(&mut harness, &files.path("books"));
     pick(&mut harness, &files.path("books/zeta.md"), None, true);
-    assert_eq!(harness.browser.tabs.len(), 2);
-    assert!(harness.active().outline_page().is_some());
+    assert_eq!(harness.browser.tabs.len(), 1);
+    assert_eq!(harness.browser.dialog, Some(Dialog::Outline));
     assert!(harness.status().starts_with("已在背景分頁開啟"));
     harness.send(Message::ModifiersChanged(Modifiers::CTRL));
     pick(
@@ -220,27 +216,27 @@ fn ctrl_or_middle_click_opens_in_the_background() {
         Some("設定"),
         false,
     );
-    assert_eq!(harness.browser.tabs.len(), 3);
-    assert!(harness.active().outline_page().is_some());
+    assert_eq!(harness.browser.tabs.len(), 2);
+    assert_eq!(harness.browser.dialog, Some(Dialog::Outline));
     harness.send(Message::ModifiersChanged(Modifiers::empty()));
     pick(&mut harness, &files.path("books/gone.md"), None, false);
     assert!(harness.status().starts_with("找不到這份文件"));
 }
 
 #[test]
-fn another_folder_replaces_the_single_outline_tab() {
+fn another_folder_replaces_the_outline_and_the_same_folder_keeps_it() {
     let files = shelf();
     let mut harness = with_libraries(&files, &[], &["books"]);
     open(&mut harness, &files.path("books"));
     send(&mut harness, OutlineMessage::Filter("下載".to_owned()));
+    harness.send(Message::Escape);
+    open(&mut harness, &files.path("books"));
+    assert_eq!(page(&harness).filter, "下載");
     open(&mut harness, &files.path("books/notes"));
-    assert_eq!(harness.browser.tabs.len(), 1);
+    assert!(harness.browser.tabs.is_empty());
     assert_eq!(titles(&harness), ["內頁筆記"]);
     assert_eq!(page(&harness).filter, "");
-    assert_eq!(harness.active().title(), "大綱：notes");
-    harness.send(Message::Back);
-    harness.send(Message::Reload);
-    assert!(harness.active().outline_page().is_some());
+    assert!(shows(&harness.browser, "大綱：notes"));
 }
 
 #[test]
@@ -272,7 +268,7 @@ fn session_harness(files: &Files, session: &Path) -> Harness {
 }
 
 #[test]
-fn the_outline_tab_is_restored_with_its_state() {
+fn the_outline_settings_are_restored_without_opening_the_dialog() {
     let files = shelf();
     let session: PathBuf = files.path("config/session.json");
     let mut first = session_harness(&files, &session);
@@ -289,14 +285,14 @@ fn the_outline_tab_is_restored_with_its_state() {
     first.send(Message::CloseRequested);
     drop(first);
     let mut second = session_harness(&files, &session);
-    assert!(second.active().outline_page().is_some());
+    assert_eq!(second.browser.dialog, None);
     let restored = page(&second);
     assert_eq!(restored.folder, books);
     assert_eq!(restored.filter, "下載");
     assert!(restored.include_archived);
     assert!(restored.collapsed.contains(&zeta));
     assert_eq!(restored.listing, Listing::Loading);
-    let task = second.browser.refresh_outline();
-    second.drive(task);
+    open(&mut second, &books);
+    assert_eq!(page(&second).filter, "下載");
     assert!(shows(&second.browser, "下載舊版"));
 }

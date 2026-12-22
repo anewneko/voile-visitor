@@ -44,7 +44,7 @@ impl Browser {
     ) -> Vec<TabId> {
         self.relocate_bookmarks(from, to);
         let mut moved = Vec::new();
-        for tab in self.tabs.iter_mut().filter(|tab| tab.keeps_history()) {
+        for tab in &mut self.tabs {
             let keep_current = keep_loaded_pages && tab.content.loaded().is_some();
             let before = tab.path().to_path_buf();
             tab.history.relocate(from, to, keep_current);

@@ -69,12 +69,10 @@ impl Browser {
             .iter()
             .filter(|path| self.holds_changes(path))
             .count();
-        if let Some(page) = self.search_page_mut() {
-            page.batch.pending = Some(pending);
-        }
+        self.search_page_mut().batch.pending = Some(pending);
     }
 
-    pub(super) fn holds_changes(&self, path: &Path) -> bool {
+    pub(in crate::browser) fn holds_changes(&self, path: &Path) -> bool {
         let modified = self
             .tabs
             .iter()

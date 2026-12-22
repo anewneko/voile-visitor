@@ -7,6 +7,7 @@ use super::find;
 use super::imaging::ImageMessage;
 use super::links::LinkMessage;
 use super::outline::{self, OutlineMessage};
+use super::search::SearchMessage;
 use super::settings::SettingsMessage;
 use super::sidebar::SidebarMessage;
 use super::tagging::{self, TagMessage};
@@ -51,6 +52,7 @@ impl Browser {
                         | ImageMessage::Changed(_)
                 )
                 | Message::Outline(OutlineMessage::Listed(..))
+                | Message::Search(SearchMessage::Scrolled(_))
                 | Message::Settings(
                     SettingsMessage::CacheMeasured(_) | SettingsMessage::CacheCleared(_)
                 )
@@ -133,6 +135,10 @@ impl Browser {
                 }
                 Task::none()
             }
+            Message::Escape if self.organizer.context_open() => {
+                self.organizer.close_context();
+                Task::none()
+            }
             Message::Escape if self.menu => {
                 self.menu = false;
                 Task::none()
@@ -165,6 +171,7 @@ impl Browser {
             Message::Images(message) => self.imaging(message),
             Message::Outline(message) => self.outlining(message),
             Message::Zoom(message) => self.zoom(message),
+            Message::Organize(message) => self.organize(message),
         }
     }
 

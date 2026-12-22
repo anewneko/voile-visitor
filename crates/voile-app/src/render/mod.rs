@@ -22,6 +22,8 @@ pub(crate) use font::{
     ui as ui_font, ui_bold as ui_bold_font,
 };
 pub(crate) use font::{Face, Spacing, Weighting, code_face, prose_accent, prose_face, segments};
+#[cfg(test)]
+pub(crate) use layout::BlockBounds;
 pub(crate) use layout::PageLayout;
 pub(crate) use marks::MarkTarget;
 pub(crate) use model::{Highlight, Mark, Run};

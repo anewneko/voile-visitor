@@ -7,8 +7,9 @@ use voile_core::bookmarks::BookmarkStore;
 use super::harness::{Files, Harness, long_document};
 use super::search::settings;
 use crate::browser::bookmarks::{BookmarkMessage, Bookmarks, Pane, ago};
+use crate::browser::dialog::Dialog;
 use crate::browser::input::shortcut;
-use crate::browser::tab::Content;
+use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::{Browser, Message};
 
 fn send(harness: &mut Harness, message: BookmarkMessage) {
@@ -52,19 +53,24 @@ fn shows(browser: &Browser, label: &str) -> bool {
 }
 
 #[test]
-fn ctrl_d_toggles_and_ctrl_h_opens_the_reading_history() {
-    let ctrl = |c: char| {
-        shortcut(
-            &Key::Character(c.to_string().into()),
-            Some(c),
-            Modifiers::CTRL,
-        )
+fn ctrl_d_toggles_ctrl_h_and_ctrl_shift_o_open_the_lists() {
+    let press = |c: char, modifiers: Modifiers| {
+        shortcut(&Key::Character(c.to_string().into()), Some(c), modifiers)
     };
+    let ctrl = |c: char| press(c, Modifiers::CTRL);
+    let shifted = |c: char| press(c, Modifiers::CTRL | Modifiers::SHIFT);
     assert_eq!(ctrl('d'), Some(Message::Bookmarks(BookmarkMessage::Toggle)));
     assert_eq!(
         ctrl('h'),
         Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Visits)))
     );
+    for key in ['o', 'O'] {
+        assert_eq!(
+            shifted(key),
+            Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Bookmarks)))
+        );
+    }
+    assert_eq!(ctrl('o'), Some(Message::OpenDialog));
 }
 
 #[test]
@@ -98,7 +104,7 @@ fn a_bookmark_at_the_top_points_at_the_whole_document() {
 }
 
 #[test]
-fn bookmarks_open_at_their_section_from_the_bookmark_tab() {
+fn bookmarks_open_at_their_section_in_the_current_tab_and_close_the_dialog() {
     let files = Files::new();
     let path = guide(&files);
     let other = files.write("other.md", "# 其他\n");
@@ -108,13 +114,16 @@ fn bookmarks_open_at_their_section_from_the_bookmark_tab() {
     harness.send(Message::CloseActiveTab);
     harness.send(Message::FilesChosen(vec![other.clone()]));
     send(&mut harness, BookmarkMessage::Open(Pane::Bookmarks));
-    assert!(harness.active().is_bookmarks());
-    assert_eq!(harness.active().title(), "書籤");
+    assert_eq!(harness.browser.dialog, Some(Dialog::Bookmarks));
+    assert_eq!(harness.active().title(), "other.md");
+    assert!(shows(&harness.browser, "書籤"));
     assert!(shows(&harness.browser, "指南"));
     pick(&mut harness, Pane::Bookmarks, &path);
+    assert_eq!(harness.browser.dialog, None);
     assert_eq!(harness.active_path(), path);
     assert_eq!(harness.top_block().0, harness.heading_block("安裝"));
-    assert_eq!(harness.tab_paths().len(), 3);
+    assert_eq!(harness.tab_paths(), std::slice::from_ref(&path));
+    assert!(harness.active().history.can_go_back());
 }
 
 #[test]
@@ -127,7 +136,7 @@ fn picking_a_bookmark_of_an_open_document_jumps_to_its_section() {
     harness.scroll_to(0);
     send(&mut harness, BookmarkMessage::Open(Pane::Bookmarks));
     pick(&mut harness, Pane::Bookmarks, &path);
-    assert_eq!(harness.tab_paths().len(), 2);
+    assert_eq!(harness.tab_paths().len(), 1);
     assert_eq!(harness.active_path(), path);
     assert_eq!(harness.top_block().0, harness.heading_block("設定"));
 }
@@ -147,7 +156,7 @@ fn reading_history_lists_documents_newest_first_and_can_be_cleared() {
     harness.send(Message::Back);
     assert_eq!(visited(&harness), [a.clone(), b.clone()]);
     send(&mut harness, BookmarkMessage::Open(Pane::Visits));
-    assert_eq!(harness.active().title(), "閱讀紀錄");
+    assert_eq!(harness.browser.dialog, Some(Dialog::Bookmarks));
     assert!(shows(&harness.browser, "乙"));
     pick(&mut harness, Pane::Visits, &b);
     assert_eq!(harness.active_path(), b);
@@ -185,7 +194,7 @@ fn missing_documents_are_marked_and_can_be_removed_without_opening() {
     assert!(harness.browser.bookmarks.missing.contains(&path));
     assert!(shows(&harness.browser, "刪除失效的書籤（1 個）"));
     pick(&mut harness, Pane::Bookmarks, &path);
-    assert!(harness.active().is_bookmarks());
+    assert_eq!(harness.browser.dialog, Some(Dialog::Bookmarks));
     assert!(
         harness.status().starts_with("找不到這份文件"),
         "{}",
@@ -234,21 +243,65 @@ fn a_corrupt_bookmark_file_is_set_aside() {
 }
 
 #[test]
-fn the_bookmark_tab_is_restored_with_the_list_it_showed() {
+fn the_bookmark_dialog_is_not_restored_after_a_restart() {
     let files = Files::new();
     let path = files.write("a.md", "# 甲\n");
     let session = files.path("config/session.json");
     let drafts = files.path("config/drafts");
     let mut first = Harness::with_stores(std::slice::from_ref(&path), &drafts, Some(&session));
     send(&mut first, BookmarkMessage::Open(Pane::Visits));
-    first.send(Message::CycleTab { forward: true });
     first.send(Message::CloseRequested);
     drop(first);
     let second = Harness::with_stores(&[], &drafts, Some(&session));
-    let tabs = &second.browser.tabs;
-    assert_eq!(tabs.len(), 2);
-    assert!(matches!(tabs[1].content, Content::Bookmarks(Pane::Visits)));
+    assert_eq!(second.browser.tabs.len(), 1);
+    assert_eq!(second.browser.dialog, None);
     assert_eq!(second.active_path(), path);
+}
+
+#[test]
+fn ctrl_click_keeps_the_dialog_open_and_ctrl_h_toggles_the_history() {
+    let files = Files::new();
+    let a = files.write("a.md", "# 甲\n");
+    let b = files.write("b.md", "# 乙\n");
+    let mut harness = Harness::new(std::slice::from_ref(&a));
+    let visits = || {
+        Message::Shortcut(Box::new(Message::Bookmarks(BookmarkMessage::Open(
+            Pane::Visits,
+        ))))
+    };
+    harness.send(Message::Settings(SettingsMessage::Open(
+        Section::Appearance,
+    )));
+    harness.send(visits());
+    assert_eq!(harness.browser.dialog, Some(Dialog::Bookmarks));
+    assert!(shows(&harness.browser, "閱讀紀錄"));
+    send(
+        &mut harness,
+        BookmarkMessage::Pick {
+            pane: Pane::Visits,
+            path: b.clone(),
+            background: true,
+        },
+    );
+    assert_eq!(harness.browser.dialog, Some(Dialog::Bookmarks));
+    assert_eq!(harness.tab_paths(), [a.clone(), b]);
+    assert_eq!(harness.active_path(), a);
+    harness.send(visits());
+    assert_eq!(harness.browser.dialog, None);
+    send(&mut harness, BookmarkMessage::Open(Pane::Bookmarks));
+    harness.send(visits());
+    assert_eq!(harness.browser.dialog, Some(Dialog::Bookmarks));
+    assert_eq!(harness.browser.bookmarks.pane, Pane::Visits);
+    let bookmarks = || {
+        Message::Shortcut(Box::new(Message::Bookmarks(BookmarkMessage::Open(
+            Pane::Bookmarks,
+        ))))
+    };
+    harness.send(bookmarks());
+    assert_eq!(harness.browser.dialog, Some(Dialog::Bookmarks));
+    assert_eq!(harness.browser.bookmarks.pane, Pane::Bookmarks);
+    harness.send(bookmarks());
+    assert_eq!(harness.browser.dialog, None);
 }
 
 #[test]
@@ -261,4 +314,23 @@ fn times_are_shown_relative_to_now() {
     assert_eq!(ago(now - 26 * 3600, now), "1 天前");
     assert_eq!(ago(now - 45 * 86_400, now), "1 個月前");
     assert_eq!(ago(now - 800 * 86_400, now), "2 年前");
+}
+
+#[test]
+fn picking_from_a_new_tab_fills_that_tab() {
+    let files = Files::new();
+    let a = files.write("a.md", "# 甲\n\n[乙](b.md)\n");
+    let b = files.write("b.md", "# 乙\n");
+    let mut harness = Harness::new(std::slice::from_ref(&a));
+    harness.send(Message::Page(crate::render::Message::LinkClicked(
+        "b.md".to_owned(),
+    )));
+    harness.send(Message::Back);
+    harness.send(Message::NewTab);
+    assert_eq!(harness.browser.tabs.len(), 2);
+    send(&mut harness, BookmarkMessage::Open(Pane::Visits));
+    pick(&mut harness, Pane::Visits, &b);
+    assert_eq!(harness.browser.dialog, None);
+    assert_eq!(harness.tab_paths(), [a, b.clone()]);
+    assert_eq!(harness.active_path(), b);
 }

@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::link::History;
 
-pub use outline::{OutlineNode, OutlineTabState};
+pub use outline::{OutlineDialogState, OutlineNode};
 pub use place::{CursorPlace, Located, Place, ViewPlace};
 pub use store::{SessionError, SessionStore};
 pub use window::{WindowState, WindowTracker};
@@ -37,24 +37,30 @@ pub struct Session {
     /// 是否使用深色主題；舊檔沒有這個欄位時為淺色。
     #[serde(default)]
     pub dark: bool,
-    /// 書庫分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub library: Option<LibraryTabState>,
-    /// 搜尋分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub search: Option<SearchTabState>,
+    /// 搜尋彈窗的查詢條件；沒有搜尋過時為 `None`，也不寫出。重開 app 時不打開彈窗，再開時沿用並重新查詢。
+    /// 寫成 `search_dialog`（舊版讀到時略過）；舊檔的搜尋分頁 `search` 也讀得到，分頁位置略過。
+    #[serde(
+        default,
+        rename = "search_dialog",
+        alias = "search",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub search: Option<SearchDialogState>,
     /// 文件頁面最後的「反向連結」區塊是否收合（所有分頁共用）；舊檔沒有這個欄位時為展開，展開時不寫出。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub backlinks_collapsed: bool,
-    /// 書籤與閱讀紀錄分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bookmarks: Option<BookmarkTabState>,
     /// 書庫檔案樹側欄；舊檔沒有這個欄位時為顯示、書庫展開、資料夾收合，和預設相同時不寫出。
     #[serde(default, skip_serializing_if = "SidebarState::is_default")]
     pub sidebar: SidebarState,
-    /// 跨文件大綱分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub outline: Option<OutlineTabState>,
+    /// 大綱彈窗的資料夾、收合的項目、篩選字；沒有開過時為 `None`，也不寫出。重開 app 時不打開彈窗。
+    /// 寫成 `outline_dialog`（舊版讀到時略過）；舊檔的大綱分頁 `outline` 也讀得到，分頁位置略過。
+    #[serde(
+        default,
+        rename = "outline_dialog",
+        alias = "outline",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub outline: Option<OutlineDialogState>,
     /// 閱讀區的字級縮放倍率（百分比，所有分頁共用）；100% 時為 `None`，也不寫出。
     /// 舊檔沒有這個欄位時為 100%。範圍與步進由 app 決定，讀到超出範圍的值時由 app 修正。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -82,39 +88,11 @@ impl SidebarState {
     }
 }
 
-/// 書籤與閱讀紀錄分頁的位置與顯示的清單。和書庫分頁一樣不放在 [`Session::tabs`] 裡。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BookmarkTabState {
-    /// 在分頁列中的位置，把所有特殊分頁都算進去（0 是最左邊）；超過分頁數時放在最後。
-    pub position: usize,
-    /// 是否為目前分頁；是的話 [`Session::active`] 為 `None`。不是時不寫出。
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub active: bool,
-    /// 顯示閱讀紀錄（否則顯示書籤）；顯示書籤時不寫出。
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub visits: bool,
-}
-
-/// 書庫分頁的位置。書庫分頁不是文件，所以不放在 [`Session::tabs`] 裡。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LibraryTabState {
-    /// 在分頁列中的位置，把書庫分頁本身算進去（0 是最左邊）；超過分頁數時放在最後。
-    pub position: usize,
-    /// 是否為目前分頁；是的話 [`Session::active`] 為 `None`。不是時不寫出。
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub active: bool,
-}
-
-/// 搜尋分頁的位置與查詢。和書庫分頁一樣不放在 [`Session::tabs`] 裡；重開時重新查詢。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SearchTabState {
-    /// 在分頁列中的位置，把書庫分頁與搜尋分頁都算進去（0 是最左邊）；超過分頁數時放在最後。
-    pub position: usize,
-    /// 是否為目前分頁；是的話 [`Session::active`] 為 `None`。不是時不寫出。
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub active: bool,
-    /// 查詢文字。
-    #[serde(default)]
+/// 搜尋彈窗的查詢條件。舊檔的搜尋分頁另有 `position`、`active`，讀取時略過。
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SearchDialogState {
+    /// 查詢文字；沒有時不寫出。
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub text: String,
     /// 只搜尋這個書庫（以根目錄記錄）；搜尋全部書庫時為 `None`，也不寫出。
     #[serde(default, skip_serializing_if = "Option::is_none")]

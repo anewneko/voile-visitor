@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::document::Document;
 use crate::link::{History, HistoryEntry, ScrollPosition};
 use crate::session::{
-    BookmarkTabState, CursorPlace, LibraryTabState, SearchTabState, Session, SessionError,
-    SessionStore, SidebarState, TabState, ViewPlace, WindowState,
+    CursorPlace, SearchDialogState, Session, SessionError, SessionStore, SidebarState, TabState,
+    ViewPlace, WindowState,
 };
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
@@ -71,24 +71,13 @@ fn sample() -> Session {
         tabs: vec![reading, missing],
         active: Some(1),
         dark: true,
-        library: Some(LibraryTabState {
-            position: 1,
-            active: false,
-        }),
-        search: Some(SearchTabState {
-            position: 3,
-            active: false,
+        search: Some(SearchDialogState {
             text: "書庫 索引".to_owned(),
             library: Some(PathBuf::from("/筆記")),
             tags: vec!["rust".to_owned(), "筆記/草稿".to_owned()],
             archived: true,
         }),
         backlinks_collapsed: true,
-        bookmarks: Some(BookmarkTabState {
-            position: 0,
-            active: false,
-            visits: true,
-        }),
         sidebar: SidebarState {
             hidden: true,
             expanded: vec![PathBuf::from("/筆記/notes")],
@@ -243,32 +232,7 @@ fn tabs_saved_before_locking_existed_open_unlocked() {
 }
 
 #[test]
-fn the_library_tab_is_optional_and_written_only_when_open() {
-    let dir = TempDir::new();
-    let store = dir.store();
-    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
-    fs::write(store.file(), b"{\"version\": 1, \"tabs\": []}").unwrap();
-    let session = store.load().unwrap().unwrap();
-    assert_eq!(session.library, None);
-    store.save(&session).unwrap();
-    let text = fs::read_to_string(store.file()).unwrap();
-    assert!(!text.contains("library"), "{text}");
-    let open = Session {
-        library: Some(LibraryTabState {
-            position: 0,
-            active: true,
-        }),
-        ..session
-    };
-    store.save(&open).unwrap();
-    let text = fs::read_to_string(store.file()).unwrap();
-    assert!(text.contains("\"library\""), "{text}");
-    assert!(text.contains("\"active\": true"), "{text}");
-    assert_eq!(store.load().unwrap(), Some(open));
-}
-
-#[test]
-fn the_search_tab_is_optional_and_keeps_its_query() {
+fn the_search_dialog_is_optional_and_keeps_its_query() {
     let dir = TempDir::new();
     let store = dir.store();
     fs::create_dir_all(store.file().parent().unwrap()).unwrap();
@@ -278,23 +242,59 @@ fn the_search_tab_is_optional_and_keeps_its_query() {
     store.save(&session).unwrap();
     assert!(!fs::read_to_string(store.file()).unwrap().contains("search"));
     let open = Session {
-        search: Some(SearchTabState {
-            position: 0,
-            active: true,
+        search: Some(SearchDialogState {
             text: "兩字".to_owned(),
-            library: None,
-            tags: Vec::new(),
-            archived: false,
+            ..SearchDialogState::default()
         }),
         ..session
     };
     store.save(&open).unwrap();
     let text = fs::read_to_string(store.file()).unwrap();
-    assert!(text.contains("\"search\""), "{text}");
+    assert!(text.contains("\"search_dialog\""), "{text}");
     assert!(!text.contains("\"library\""), "{text}");
     assert!(!text.contains("\"tags\""), "{text}");
     assert!(!text.contains("\"archived\""), "{text}");
     assert_eq!(store.load().unwrap(), Some(open));
+}
+
+#[test]
+fn old_special_tabs_turn_into_dialog_state_or_are_skipped() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
+    let old = r#"{"version": 1, "tabs": [], "active": null,
+        "library": {"position": 0, "active": true},
+        "search": {"position": 1, "text": "索引", "library": "/筆記", "tags": ["rust"], "archived": true},
+        "bookmarks": {"position": 2, "visits": true},
+        "outline": {"position": 3, "folder": "/筆記/notes", "filter": "安裝"}}"#;
+    fs::write(store.file(), old).unwrap();
+    let session = store.load().unwrap().unwrap();
+    assert_eq!(
+        session.search,
+        Some(SearchDialogState {
+            text: "索引".to_owned(),
+            library: Some(PathBuf::from("/筆記")),
+            tags: vec!["rust".to_owned()],
+            archived: true,
+        })
+    );
+    let outline = session.outline.clone().unwrap();
+    assert_eq!(outline.folder, PathBuf::from("/筆記/notes"));
+    assert_eq!(outline.filter, "安裝");
+    store.save(&session).unwrap();
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert!(text.contains("\"search_dialog\""), "{text}");
+    assert!(text.contains("\"outline_dialog\""), "{text}");
+    for gone in [
+        "\"position\"",
+        "\"bookmarks\"",
+        "\"active\": true",
+        "\"search\"",
+        "\"outline\"",
+    ] {
+        assert!(!text.contains(gone), "{gone} 不該寫出：{text}");
+    }
+    assert_eq!(store.load().unwrap(), Some(session));
 }
 
 #[test]
@@ -343,33 +343,4 @@ fn new_tabs_keep_their_place_and_history_through_the_file() {
     assert!(restored.tabs[2].history.can_go_forward());
     let text = fs::read_to_string(store.file()).unwrap();
     assert_eq!(text.matches("\"blank\": true").count(), 2, "{text}");
-}
-
-#[test]
-fn the_bookmarks_tab_is_optional_and_remembers_which_list_it_shows() {
-    let dir = TempDir::new();
-    let store = dir.store();
-    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
-    fs::write(store.file(), b"{\"version\": 1, \"tabs\": []}").unwrap();
-    let session = store.load().unwrap().unwrap();
-    assert_eq!(session.bookmarks, None);
-    store.save(&session).unwrap();
-    assert!(
-        !fs::read_to_string(store.file())
-            .unwrap()
-            .contains("bookmarks")
-    );
-    let open = Session {
-        bookmarks: Some(BookmarkTabState {
-            position: 2,
-            active: false,
-            visits: false,
-        }),
-        ..session
-    };
-    store.save(&open).unwrap();
-    let text = fs::read_to_string(store.file()).unwrap();
-    assert!(text.contains("\"bookmarks\""), "{text}");
-    assert!(!text.contains("\"visits\""), "{text}");
-    assert_eq!(store.load().unwrap(), Some(open));
 }

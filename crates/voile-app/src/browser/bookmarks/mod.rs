@@ -1,6 +1,6 @@
+mod dialog;
 mod open;
 mod store;
-mod tab;
 mod view;
 
 #[cfg(test)]
@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use iced::Task;
 use voile_core::bookmarks::{Bookmark, BookmarkList, BookmarkStore, Visit, VisitLog, now};
 
-use super::tab::{Tab, TabId};
+use super::tab::TabId;
 use super::{Browser, Message};
 use crate::render::PageLayout;
 
@@ -28,13 +28,6 @@ impl Pane {
         match self {
             Self::Bookmarks => "書籤",
             Self::Visits => "閱讀紀錄",
-        }
-    }
-
-    pub(crate) fn hint(self) -> &'static str {
-        match self {
-            Self::Bookmarks => "書籤：加入書籤的文件",
-            Self::Visits => "閱讀紀錄：最近讀過的文件",
         }
     }
 }
@@ -71,7 +64,7 @@ pub(crate) struct Bookmarks {
     pub(crate) missing: HashSet<PathBuf>,
     confirm_clear: bool,
     noted: Option<(TabId, PathBuf)>,
-    shown: bool,
+    pub(crate) pane: Pane,
 }
 
 fn bookmark(message: BookmarkMessage) -> Message {
@@ -86,7 +79,7 @@ impl Browser {
                 self.add_bookmark(id, layout.as_ref());
                 Task::none()
             }
-            BookmarkMessage::Open(pane) => self.open_bookmark_tab(pane),
+            BookmarkMessage::Open(pane) => self.open_bookmark_dialog(pane),
             BookmarkMessage::Show(pane) => {
                 self.show_pane(pane);
                 Task::none()
@@ -125,11 +118,6 @@ impl Browser {
     }
 
     pub(super) fn track_reading(&mut self) {
-        let showing = self.active_tab().is_some_and(Tab::is_bookmarks);
-        if showing && !self.bookmarks.shown {
-            self.bookmarks.check_missing();
-        }
-        self.bookmarks.shown = showing;
         let Some((id, path, visit)) = self.active_tab().and_then(|tab| {
             let loaded = tab.content.loaded()?;
             let noted = self.bookmarks.noted.as_ref();
@@ -204,9 +192,7 @@ impl Browser {
     }
 
     fn show_pane(&mut self, pane: Pane) {
-        if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.is_bookmarks()) {
-            tab.content = super::tab::Content::Bookmarks(pane);
-        }
+        self.bookmarks.pane = pane;
         self.bookmarks.confirm_clear = false;
         self.bookmarks.check_missing();
     }

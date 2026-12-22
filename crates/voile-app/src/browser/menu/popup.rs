@@ -7,13 +7,6 @@ const GAP: f32 = 4.0;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Placement {
     BelowEnd,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "在任意位置開啟給 WP V 的分頁右鍵選單用，目前只有測試使用"
-        )
-    )]
     At(Point),
 }
 

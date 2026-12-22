@@ -5,7 +5,9 @@ use iced::{Event, event, mouse, touch, window};
 use super::Message;
 use super::bookmarks::{BookmarkMessage, Pane};
 use super::find::FindMessage;
+use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
+use super::organize::{OrganizeMessage, Start};
 use super::session::SessionMessage;
 use super::settings::{Section, SettingsMessage};
 use super::sidebar::SidebarMessage;
@@ -106,9 +108,13 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         return None;
     }
     match latin? {
+        'o' | 'O' if modifiers.shift() => {
+            Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Bookmarks)))
+        }
         'o' | 'O' => Some(Message::OpenDialog),
         't' | 'T' => Some(Message::NewTab),
         'w' | 'W' => Some(Message::CloseActiveTab),
+        'l' | 'L' if modifiers.shift() => Some(Message::Library(LibraryMessage::Open)),
         'l' | 'L' => Some(Message::FocusAddress),
         'r' | 'R' => Some(Message::Reload),
         's' | 'S' => Some(Message::Save),
@@ -123,6 +129,12 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
             redo: modifiers.shift(),
         }),
         'y' | 'Y' => Some(Message::UndoKey { redo: true }),
+        'm' | 'M' if modifiers.shift() => {
+            Some(Message::Organize(OrganizeMessage::Start(Start::Move {
+                block: None,
+                section: false,
+            })))
+        }
         ',' => Some(Message::Settings(SettingsMessage::Toggle(
             Section::Appearance,
         ))),

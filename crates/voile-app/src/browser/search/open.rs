@@ -10,9 +10,7 @@ use crate::render::MarkTarget;
 
 impl Browser {
     pub(super) fn open_hit(&mut self, index: usize, background: bool) -> Task<Message> {
-        let Some(page) = self.search_page() else {
-            return Task::none();
-        };
+        let page = self.search_page();
         let Some(hit) = page
             .results
             .as_ref()
@@ -33,6 +31,10 @@ impl Browser {
         if background {
             self.status = Some(format!("已在背景分頁開啟：{}", path.display()));
             return Task::none();
+        }
+        self.dialog = None;
+        if self.active == Some(id) {
+            return self.show_active(false);
         }
         self.activate(id)
     }

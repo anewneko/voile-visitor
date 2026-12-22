@@ -29,9 +29,7 @@ impl Action {
 
 impl Browser {
     pub(super) fn run_batch(&mut self) -> Task<Message> {
-        let Some(page) = self.search_page_mut() else {
-            return Task::none();
-        };
+        let page = self.search_page_mut();
         if page.batch.running {
             return Task::none();
         }
@@ -42,10 +40,9 @@ impl Browser {
             .paths
             .into_iter()
             .partition(|path| self.holds_changes(path));
-        if let Some(page) = self.search_page_mut() {
-            page.batch.running = true;
-            page.batch.outcome = None;
-        }
+        let page = self.search_page_mut();
+        page.batch.running = true;
+        page.batch.outcome = None;
         let action = pending.action;
         let work = pending.work;
         Task::perform(
@@ -64,9 +61,7 @@ impl Browser {
     }
 
     pub(super) fn batch_done(&mut self, action: Action, report: &Result<BatchReport, String>) {
-        if let Some(page) = self.search_page_mut() {
-            page.batch.running = false;
-        }
+        self.search_page_mut().batch.running = false;
         let report = match report {
             Ok(report) => report,
             Err(error) => {
@@ -78,13 +73,12 @@ impl Browser {
             self.refresh_open(path);
         }
         self.status = Some(summary(action, report));
-        if let Some(page) = self.search_page_mut() {
-            page.batch.panel = Panel::Closed;
-            page.batch.outcome = Some(Outcome {
-                action,
-                report: report.clone(),
-            });
-        }
+        let page = self.search_page_mut();
+        page.batch.panel = Panel::Closed;
+        page.batch.outcome = Some(Outcome {
+            action,
+            report: report.clone(),
+        });
     }
 
     fn refresh_open(&mut self, path: &PathBuf) {

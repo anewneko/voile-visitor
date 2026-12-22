@@ -117,19 +117,16 @@ impl Browser {
                 Task::none()
             }
             message => {
-                if let Some(page) = self.search_page_mut() {
-                    let shown = page_results(page);
-                    page.batch.update(&shown, message);
-                }
+                let page = self.search_page_mut();
+                let shown = page_results(page);
+                page.batch.update(&shown, message);
                 Task::none()
             }
         }
     }
 
     fn ask_archive(&mut self, action: Action) {
-        let Some(page) = self.search_page_mut() else {
-            return;
-        };
+        let page = self.search_page_mut();
         page.batch.panel = Panel::Closed;
         let change = if action == Action::Archive {
             TagChange::Archive
@@ -141,10 +138,7 @@ impl Browser {
     }
 
     fn submit_batch(&mut self) -> Task<Message> {
-        let Some(page) = self.search_page() else {
-            return Task::none();
-        };
-        let state = &page.batch;
+        let state = &self.search_page().batch;
         match &state.panel {
             Panel::Tags { action, input } => {
                 let tags = split_tags(input);

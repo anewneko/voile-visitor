@@ -1,6 +1,6 @@
 mod address;
+mod dialog;
 mod open;
-mod tab;
 mod view;
 
 use std::path::PathBuf;
@@ -14,11 +14,12 @@ use voile_core::search::{SearchQuery, SearchResults, search, terms};
 use voile_core::watch::same_path;
 
 use super::batch::{Batch, BatchMessage};
+use super::dialog::Dialog;
 use super::{Browser, Message};
 pub(crate) use address::search_text;
 
 const LIMIT: usize = 200;
-const NO_LIBRARY: &str = "沒有書庫可以搜尋（按工具列「書庫」新增）";
+const NO_LIBRARY: &str = "沒有書庫可以搜尋（在「⋯」選單的「書庫」新增）";
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SearchMessage {
@@ -27,6 +28,8 @@ pub(crate) enum SearchMessage {
     Scope(Option<PathBuf>),
     Finished(u64, Arc<SearchResults>),
     Pick { index: usize, background: bool },
+    Show,
+    Scrolled(f32),
     LibraryInput(String),
     LibrarySubmit,
     AddTag(String),
@@ -39,6 +42,7 @@ pub(crate) enum SearchMessage {
 pub(crate) struct Searches {
     serial: u64,
     library_input: String,
+    pub(crate) page: SearchPage,
 }
 
 impl Searches {
@@ -57,6 +61,7 @@ pub(crate) struct SearchPage {
     pub(crate) results: Option<Arc<SearchResults>>,
     pub(crate) pending: Option<u64>,
     pub(crate) batch: Batch,
+    pub(crate) scroll: f32,
 }
 
 impl SearchPage {
@@ -75,15 +80,6 @@ impl SearchPage {
             (false, _) => format!("搜尋：{text}"),
             (true, false) => format!("標籤：{}", self.tags.join("、")),
             (true, true) => "搜尋".to_owned(),
-        }
-    }
-
-    pub(crate) fn hint(&self) -> String {
-        let hint = format!("搜尋書庫：{}", self.text.trim());
-        if self.tags.is_empty() {
-            hint
-        } else {
-            format!("{hint}　標籤：{}", self.tags.join("、"))
         }
     }
 
@@ -113,30 +109,21 @@ impl Browser {
     pub(super) fn search(&mut self, message: SearchMessage) -> Task<Message> {
         match message {
             SearchMessage::Input(text) => {
-                if let Some(page) = self.search_page_mut() {
-                    page.input = text;
-                }
+                self.search_page_mut().input = text;
                 Task::none()
             }
             SearchMessage::Submit => {
-                let Some(page) = self.search_page_mut() else {
-                    return Task::none();
-                };
+                let page = self.search_page_mut();
                 page.text = page.input.trim().to_owned();
-                let text = page.text.clone();
-                self.address = text;
                 self.run_search()
             }
             SearchMessage::Scope(library) => {
-                if let Some(page) = self.search_page_mut() {
-                    page.library = library;
-                }
+                self.search_page_mut().library = library;
                 self.run_search()
             }
             SearchMessage::Finished(serial, results) => {
-                if let Some(page) = self.search_page_mut()
-                    && page.pending == Some(serial)
-                {
+                let page = self.search_page_mut();
+                if page.pending == Some(serial) {
                     page.pending = None;
                     page.batch
                         .selection
@@ -148,6 +135,11 @@ impl Browser {
             SearchMessage::Pick { index, background } => {
                 let background = background || self.modifiers.command();
                 self.open_hit(index, background)
+            }
+            SearchMessage::Show => self.show_search_dialog(),
+            SearchMessage::Scrolled(offset) => {
+                self.search_page_mut().scroll = offset;
+                Task::none()
             }
             SearchMessage::LibraryInput(text) => {
                 self.searches.library_input = text;
@@ -164,26 +156,22 @@ impl Browser {
             }
             SearchMessage::AddTag(tag) => {
                 self.tagging.reset_options();
-                if let Some(page) = self.search_page_mut()
-                    && !page
-                        .tags
-                        .iter()
-                        .any(|known| tag_key(known) == tag_key(&tag))
+                let page = self.search_page_mut();
+                if !page
+                    .tags
+                    .iter()
+                    .any(|known| tag_key(known) == tag_key(&tag))
                 {
                     page.tags.push(tag);
                 }
                 self.run_search()
             }
             SearchMessage::RemoveTag(tag) => {
-                if let Some(page) = self.search_page_mut() {
-                    page.tags.retain(|known| *known != tag);
-                }
+                self.search_page_mut().tags.retain(|known| *known != tag);
                 self.run_search()
             }
             SearchMessage::IncludeArchived(include) => {
-                if let Some(page) = self.search_page_mut() {
-                    page.include_archived = include;
-                }
+                self.search_page_mut().include_archived = include;
                 self.run_search()
             }
             SearchMessage::Batch(message) => self.batch(message),
@@ -203,13 +191,13 @@ impl Browser {
             self.status = Some(NO_LIBRARY.to_owned());
             return Task::none();
         }
-        let shown = self.open_search_tab(text, tags);
+        let shown = self.open_search_dialog(text, tags);
         let searched = self.run_search();
         Task::batch([shown, searched])
     }
 
     pub(super) fn refresh_search(&mut self) -> Task<Message> {
-        if self.search_page().is_some() {
+        if self.is_showing(&Dialog::Search) {
             self.run_search()
         } else {
             Task::none()
@@ -221,9 +209,7 @@ impl Browser {
         let serial = self.searches.serial;
         let registry = self.libraries.registry().cloned();
         let entries = self.libraries.entries().to_vec();
-        let Some(page) = self.search_page_mut() else {
-            return Task::none();
-        };
+        let page = self.search_page_mut();
         let query = page.query(&entries);
         let Some(registry) = registry.filter(|_| !query.is_empty()) else {
             page.pending = None;
@@ -242,12 +228,12 @@ impl Browser {
         )
     }
 
-    pub(super) fn search_page(&self) -> Option<&SearchPage> {
-        self.tabs.iter().find_map(|tab| tab.search_page())
+    pub(in crate::browser) fn search_page(&self) -> &SearchPage {
+        &self.searches.page
     }
 
-    pub(in crate::browser) fn search_page_mut(&mut self) -> Option<&mut SearchPage> {
-        self.tabs.iter_mut().find_map(|tab| tab.search_page_mut())
+    pub(in crate::browser) fn search_page_mut(&mut self) -> &mut SearchPage {
+        &mut self.searches.page
     }
 }
 

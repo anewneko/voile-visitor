@@ -6,6 +6,7 @@ use iced_test::simulator::Simulator;
 use voile_core::library::{Library, LibraryId, Registry};
 
 use super::harness::{Files, Harness, long_document};
+use crate::browser::dialog::Dialog;
 use crate::browser::library::{Libraries, LibraryMessage, Status};
 use crate::browser::search::SearchMessage;
 use crate::browser::sidebar::SidebarMessage;
@@ -72,7 +73,7 @@ fn labels(harness: &Harness) -> Vec<String> {
 }
 
 fn found(harness: &Harness) -> Vec<String> {
-    let page = harness.browser.search_page().expect("有搜尋分頁");
+    let page = harness.browser.search_page();
     let results = page.results.as_ref().expect("已有結果");
     results
         .hits
@@ -82,7 +83,7 @@ fn found(harness: &Harness) -> Vec<String> {
 }
 
 fn on_search_tab(harness: &Harness) -> bool {
-    harness.active().search_page().is_some()
+    harness.browser.dialog == Some(Dialog::Search)
 }
 
 fn shows(browser: &Browser, label: &str) -> bool {
@@ -91,7 +92,8 @@ fn shows(browser: &Browser, label: &str) -> bool {
 }
 
 fn clicked(browser: &Browser, label: &str) -> Vec<Message> {
-    let mut ui = Simulator::with_size(settings(), WINDOW, browser.view());
+    let view = browser.dialog_view().unwrap_or_else(|| browser.view());
+    let mut ui = Simulator::with_size(settings(), WINDOW, view);
     let _ = ui
         .click(label)
         .unwrap_or_else(|_| panic!("找得到「{label}」"));
@@ -99,34 +101,38 @@ fn clicked(browser: &Browser, label: &str) -> Vec<Message> {
 }
 
 #[test]
-fn words_typed_in_the_address_bar_open_a_single_search_tab() {
+fn words_typed_in_the_address_bar_open_the_search_dialog() {
     let files = Files::new();
     files.write("books/a.md", "# 甲\n\n## 整理\n\n書庫的索引\n");
     files.write("books/b.md", "# 乙\n\n其他內容\n");
     let x = files.write("x.md", "# 外面\n");
-    let mut harness = with_libraries(&files, &[x], &["books"]);
+    let mut harness = with_libraries(&files, std::slice::from_ref(&x), &["books"]);
     type_address(&mut harness, "索引");
-    assert_eq!(labels(&harness), ["x.md", "搜尋：索引"]);
+    assert_eq!(labels(&harness), ["x.md"]);
     assert!(on_search_tab(&harness));
     assert_eq!(found(&harness), ["a.md"]);
-    assert_eq!(harness.browser.address, "索引");
-    assert_eq!(harness.browser.title(), "搜尋：索引 — Voile Visitor");
+    assert_eq!(harness.browser.address, x.display().to_string());
+    assert_eq!(harness.browser.title(), "x.md — Voile Visitor");
+    assert!(shows(&harness.browser, "搜尋：索引"));
     assert!(shows(&harness.browser, "找到 1 份文件"));
     assert!(shows(&harness.browser, "a.md　在「甲 › 整理」　命中 1 處"));
 
-    harness.send(Message::TabPressed(harness.browser.tabs[0].id));
+    harness.send(Message::CloseDialog);
     type_address(&mut harness, "其他");
-    assert_eq!(labels(&harness), ["x.md", "搜尋：其他"]);
+    assert_eq!(labels(&harness), ["x.md"]);
     assert!(on_search_tab(&harness));
     assert_eq!(found(&harness), ["b.md"]);
 
+    harness.send(Message::Escape);
     type_address(&mut harness, "? docs/a");
-    assert_eq!(labels(&harness), ["x.md", "搜尋：docs/a"]);
+    assert!(shows(&harness.browser, "搜尋：docs/a"));
     assert!(shows(&harness.browser, "沒有找到包含「docs/a」的文件。"));
 
+    harness.send(Message::CloseDialog);
     type_address(&mut harness, "不存在/的檔案");
-    assert_eq!(harness.browser.tabs.len(), 3);
+    assert_eq!(harness.browser.tabs.len(), 1);
     assert!(harness.is_missing());
+    assert!(!on_search_tab(&harness));
 }
 
 #[test]
@@ -136,7 +142,11 @@ fn without_libraries_the_status_bar_explains_instead_of_searching() {
     attach(&mut harness, &files);
     type_address(&mut harness, "索引");
     assert!(harness.browser.tabs.is_empty());
-    assert_eq!(harness.status(), "沒有書庫可以搜尋（按工具列「書庫」新增）");
+    assert_eq!(
+        harness.status(),
+        "沒有書庫可以搜尋（在「⋯」選單的「書庫」新增）"
+    );
+    assert_eq!(harness.browser.dialog, None);
 }
 
 #[test]
@@ -146,13 +156,14 @@ fn the_search_box_on_the_page_runs_a_new_query() {
     files.write("books/b.md", "rust 與 iced\n");
     let mut harness = with_libraries(&files, &[], &["books"]);
     type_address(&mut harness, "?");
-    assert_eq!(labels(&harness), ["搜尋"]);
+    assert!(harness.browser.tabs.is_empty());
+    assert!(on_search_tab(&harness));
     assert!(shows(&harness.browser, "搜尋"));
     search(&mut harness, SearchMessage::Input("RUST iced".to_owned()));
     search(&mut harness, SearchMessage::Submit);
     assert_eq!(found(&harness), ["b.md"]);
-    assert_eq!(labels(&harness), ["搜尋：RUST iced"]);
-    assert_eq!(harness.browser.address, "RUST iced");
+    assert!(shows(&harness.browser, "搜尋：RUST iced"));
+    assert_eq!(harness.browser.address, "");
 }
 
 #[test]
@@ -175,7 +186,7 @@ fn scope_buttons_limit_the_search_to_one_library() {
     assert!(clicked(&harness.browser, "work").contains(&Message::Search(work.clone())));
     search(&mut harness, work);
     assert_eq!(found(&harness), ["b.md"]);
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     assert_eq!(
         page.results.as_ref().unwrap().hits[0].library.name(),
         "work"
@@ -208,14 +219,17 @@ fn picking_a_result_opens_the_document_at_the_hit() {
     assert!(clicked(&harness.browser, "長文").contains(&Message::Search(pick.clone())));
     search(&mut harness, pick.clone());
     assert_eq!(harness.active_path(), path);
+    assert!(!on_search_tab(&harness));
     let target = harness.heading_block("目標") + 1;
     assert_eq!(harness.top_block().0, target);
 
     harness.scroll_to(0);
-    let search_tab = harness.browser.tabs[0].id;
-    harness.send(Message::TabPressed(search_tab));
+    search(&mut harness, SearchMessage::Show);
+    assert!(on_search_tab(&harness));
+    assert!(shows(&harness.browser, "長文"));
     search(&mut harness, pick);
-    assert_eq!(harness.browser.tabs.len(), 2);
+    assert!(!on_search_tab(&harness));
+    assert_eq!(harness.browser.tabs.len(), 1);
     assert_eq!(harness.active_path(), path);
     assert_eq!(harness.top_block().0, target);
 }
@@ -235,7 +249,7 @@ fn ctrl_or_middle_click_opens_results_in_the_background() {
         },
     );
     assert!(on_search_tab(&harness));
-    assert_eq!(harness.browser.tabs[1].path(), a);
+    assert_eq!(harness.browser.tabs[0].path(), a);
     assert!(harness.status().starts_with("已在背景分頁開啟"));
     harness.send(Message::ModifiersChanged(Modifiers::CTRL));
     search(
@@ -246,7 +260,7 @@ fn ctrl_or_middle_click_opens_results_in_the_background() {
         },
     );
     assert!(on_search_tab(&harness));
-    assert_eq!(harness.browser.tabs.len(), 3);
+    assert_eq!(harness.browser.tabs.len(), 2);
     assert!(harness.browser.tabs.iter().any(|tab| tab.path() == b));
 }
 
@@ -280,12 +294,13 @@ fn the_library_page_has_a_search_box() {
     );
     search(&mut harness, SearchMessage::LibraryInput("甲".to_owned()));
     search(&mut harness, SearchMessage::LibrarySubmit);
-    assert_eq!(labels(&harness), ["書庫", "搜尋：甲"]);
+    assert!(harness.browser.tabs.is_empty());
+    assert!(on_search_tab(&harness));
     assert_eq!(found(&harness), ["a.md"]);
 }
 
 #[test]
-fn the_search_tab_comes_back_after_a_restart() {
+fn the_search_conditions_come_back_after_a_restart_without_opening_the_dialog() {
     let files = Files::new();
     let session = files.path("config/session.json");
     let drafts = files.path("config/drafts");
@@ -300,22 +315,21 @@ fn the_search_tab_comes_back_after_a_restart() {
         ))));
     }
     index(&first);
-    first.send(Message::Library(LibraryMessage::Open));
-    first.send(Message::TabPressed(first.browser.tabs[0].id));
     type_address(&mut first, "共同");
     search(&mut first, SearchMessage::Scope(Some(files.path("work"))));
-    assert_eq!(labels(&first), ["x.md", "搜尋：共同", "書庫"]);
+    assert_eq!(labels(&first), ["x.md"]);
     first.send(Message::CloseRequested);
     drop(first);
 
     let mut second = Harness::with_stores(&[], &drafts, Some(&session));
-    assert_eq!(labels(&second), ["x.md", "搜尋：共同", "書庫"]);
-    assert!(on_search_tab(&second));
+    assert_eq!(labels(&second), ["x.md"]);
+    assert!(!on_search_tab(&second));
     attach(&mut second, &files);
-    let task = second.browser.refresh_search();
-    second.drive(task);
+    search(&mut second, SearchMessage::Show);
+    assert!(on_search_tab(&second));
+    assert_eq!(second.browser.search_page().input, "共同");
     assert_eq!(found(&second), ["b.md"]);
-    assert_eq!(second.browser.address, "共同");
+    assert_eq!(second.browser.address, x.display().to_string());
 }
 
 #[test]
@@ -333,9 +347,23 @@ fn hits_stay_marked_until_escape_or_editing() {
     harness.send(Message::Escape);
     assert!(!harness.loaded().page.has_marks());
 
-    harness.send(Message::TabPressed(harness.browser.tabs[0].id));
     search(&mut harness, pick);
     assert!(harness.loaded().page.has_marks());
     harness.type_at_start(2, "新");
     assert!(!harness.loaded().page.has_marks());
+}
+
+#[test]
+fn the_menu_entry_brings_back_the_last_results_and_scroll_position() {
+    let files = Files::new();
+    files.write("books/a.md", "# 甲\n\n共同的詞\n");
+    let mut harness = with_libraries(&files, &[], &["books"]);
+    type_address(&mut harness, "共同");
+    search(&mut harness, SearchMessage::Scrolled(120.0));
+    harness.send(Message::Escape);
+    assert!(!on_search_tab(&harness));
+    search(&mut harness, SearchMessage::Show);
+    assert!(on_search_tab(&harness));
+    assert_eq!(found(&harness), ["a.md"]);
+    assert!((harness.browser.search_page().scroll - 120.0).abs() < f32::EPSILON);
 }

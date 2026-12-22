@@ -5,7 +5,7 @@ use voile_core::link::{HistoryEntry, ScrollPosition, find_anchor};
 use voile_core::watch::same_path;
 
 use super::Pane;
-use crate::browser::{Browser, Message};
+use crate::browser::{Browser, Go, Message};
 
 impl Browser {
     pub(super) fn pick(&mut self, pane: Pane, path: &Path, background: bool) -> Task<Message> {
@@ -38,25 +38,37 @@ impl Browser {
             .tabs
             .iter_mut()
             .find(|tab| tab.is_document() && same_path(tab.path(), path));
-        let id = match existing {
-            Some(tab) => {
-                let block = tab
-                    .content
-                    .loaded()
-                    .zip(anchor.as_deref())
-                    .and_then(|(loaded, anchor)| find_anchor(&loaded.document, anchor));
-                if let Some(block) = block {
-                    tab.history.current_mut().position =
-                        Some(ScrollPosition { block, within: 0.0 });
-                }
-                tab.id
+        if let Some(tab) = existing {
+            let block = tab
+                .content
+                .loaded()
+                .zip(anchor.as_deref())
+                .and_then(|(loaded, anchor)| find_anchor(&loaded.document, anchor));
+            if let Some(block) = block {
+                tab.history.current_mut().position = Some(ScrollPosition { block, within: 0.0 });
             }
-            None => self.insert_tab(HistoryEntry::new(path.to_path_buf(), anchor)),
-        };
+            let id = tab.id;
+            if background {
+                self.status = Some(format!("已在背景分頁開啟：{}", path.display()));
+                return Task::none();
+            }
+            self.dialog = None;
+            if self.active == Some(id) {
+                return self.show_active(false);
+            }
+            return self.activate(id);
+        }
+        let entry = HistoryEntry::new(path.to_path_buf(), anchor);
         if background {
+            let _ = self.insert_tab(entry);
             self.status = Some(format!("已在背景分頁開啟：{}", path.display()));
             return Task::none();
         }
+        self.dialog = None;
+        if self.active.is_some() {
+            return self.leave_then(Go::Push(entry));
+        }
+        let id = self.insert_tab(entry);
         self.activate(id)
     }
 }
