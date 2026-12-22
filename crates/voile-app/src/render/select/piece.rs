@@ -34,6 +34,12 @@ pub(super) struct PieceState {
     span_pressed: Option<usize>,
 }
 
+impl PieceState {
+    pub(super) fn links(&self) -> Vec<bool> {
+        self.spans.iter().map(|span| span.link.is_some()).collect()
+    }
+}
+
 pub(crate) fn piece<M>(spans: Vec<Span<'_, usize>>, key: PieceKey) -> Piece<'_, M> {
     Piece {
         spans,
@@ -235,7 +241,8 @@ impl<M> Widget<M, Theme, Renderer> for Piece<'_, M> {
         self.draw_decorations(state, renderer, defaults.text_color, layout);
         if let Some((from, to)) = self.selected {
             let translation = layout.position() - Point::ORIGIN;
-            for bounds in geometry::highlights(state.paragraph.buffer(), from, to) {
+            let width = layout.bounds().width;
+            for bounds in geometry::highlights(state.paragraph.buffer(), from, to, width) {
                 renderer.fill_quad(
                     renderer::Quad {
                         bounds: bounds + translation,

@@ -1,4 +1,4 @@
-use iced::advanced::graphics::text::cosmic_text::{Affinity, Buffer, Cursor};
+use iced::advanced::graphics::text::cosmic_text::{Affinity, Buffer, Cursor, LayoutRun};
 use iced::{Point, Rectangle, Size};
 
 pub(super) fn text_len(buffer: &Buffer) -> usize {
@@ -16,6 +16,31 @@ pub(super) fn text_len(buffer: &Buffer) -> usize {
             line.text().len() + ending
         })
         .sum()
+}
+
+pub(super) fn text(buffer: &Buffer) -> String {
+    let lines = buffer.lines.len();
+    let mut out = String::new();
+    for (index, line) in buffer.lines.iter().enumerate() {
+        out.push_str(line.text());
+        if index + 1 < lines {
+            out.push_str(line.ending().as_str());
+        }
+    }
+    out
+}
+
+fn line_starts(buffer: &Buffer) -> Vec<usize> {
+    let mut start = 0;
+    buffer
+        .lines
+        .iter()
+        .map(|line| {
+            let current = start;
+            start += line.text().len() + line.ending().as_str().len();
+            current
+        })
+        .collect()
 }
 
 pub(super) fn offset_of(buffer: &Buffer, cursor: Cursor) -> usize {
@@ -46,17 +71,43 @@ fn cursor_at(buffer: &Buffer, offset: usize, affinity: Affinity) -> Cursor {
     Cursor::new_with_affinity(last, length, affinity)
 }
 
-pub(super) fn highlights(buffer: &Buffer, from: usize, to: usize) -> Vec<Rectangle> {
-    let to = to.min(text_len(buffer));
-    if from >= to {
+fn run_span(run: &LayoutRun<'_>, starts: &[usize]) -> (usize, usize) {
+    let base = starts.get(run.line_i).copied().unwrap_or(0);
+    let start = run.glyphs.iter().map(|glyph| glyph.start).min();
+    let end = run.glyphs.iter().map(|glyph| glyph.end).max();
+    match (start, end) {
+        (Some(start), Some(end)) => (base + start, base + end),
+        _ => (base, base),
+    }
+}
+
+pub(super) fn highlights(buffer: &Buffer, from: usize, to: usize, width: f32) -> Vec<Rectangle> {
+    let total = text_len(buffer);
+    let beyond = to > total;
+    let to = to.min(total);
+    if from > to || (from == to && !beyond) {
         return Vec::new();
     }
     let start = cursor_at(buffer, from, Affinity::After);
     let end = cursor_at(buffer, to, Affinity::Before);
+    let starts = line_starts(buffer);
     buffer
         .layout_runs()
         .filter_map(|run| {
-            let (x, width) = run.highlight(start, end)?;
+            let (run_start, run_end) = run_span(&run, &starts);
+            let continues = to > run_end || (beyond && run_end == total);
+            let touched = from <= run_end && to >= run_start;
+            let text = run.highlight(start, end).filter(|&(_, width)| width > 0.0);
+            let (x, text_width) = match text {
+                Some(found) => found,
+                None if continues && touched => (run.line_w, 0.0),
+                None => return None,
+            };
+            let width = if continues {
+                text_width.max(width - x)
+            } else {
+                text_width
+            };
             (width > 0.0).then(|| {
                 Rectangle::new(
                     Point::new(x, run.line_top),
@@ -67,10 +118,23 @@ pub(super) fn highlights(buffer: &Buffer, from: usize, to: usize) -> Vec<Rectang
         .collect()
 }
 
-pub(super) fn hit(buffer: &Buffer, size: Size, at: Point) -> usize {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Hit {
+    pub offset: usize,
+    pub leans_back: bool,
+}
+
+pub(super) fn hit(buffer: &Buffer, size: Size, at: Point) -> Hit {
     let x = at.x.clamp(0.0, size.width.max(0.0));
     let y = at.y.clamp(0.0, (size.height - 0.5).max(0.0));
-    buffer
-        .hit(x, y)
-        .map_or(0, |cursor| offset_of(buffer, cursor))
+    buffer.hit(x, y).map_or(
+        Hit {
+            offset: 0,
+            leans_back: false,
+        },
+        |cursor| Hit {
+            offset: offset_of(buffer, cursor),
+            leans_back: cursor.affinity == Affinity::Before,
+        },
+    )
 }

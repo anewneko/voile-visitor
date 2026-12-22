@@ -1,4 +1,6 @@
 mod drag;
+mod geometry;
+mod gesture;
 mod text;
 
 use iced::{Rectangle, Settings};

@@ -158,20 +158,26 @@ fn clicking_a_task_checkbox_asks_to_toggle_it() {
 fn selection_snapshots() {
     let dir = std::env::temp_dir().join("voile-wpm-snapshots");
     let _ = std::fs::remove_dir_all(&dir);
+    let wrapped = format!(
+        "{}\n\n```\nfn main() {{\n\n    let x = 1;\n}}\n```\n",
+        "很長的段落會自動換行，".repeat(12)
+    );
+    let samples = [
+        ("mixed", MIXED, spot(1, 0, 3), spot(5, 0, 16)),
+        ("wrapped", wrapped.as_str(), spot(0, 0, 9), spot(1, 0, 20)),
+    ];
     for (name, theme) in [("light", iced::Theme::Light), ("dark", iced::Theme::Dark)] {
-        let mut page = Page::new(&voile_core::document::Document::new(MIXED), &theme);
-        select(&mut page, spot(1, 0, 3), spot(5, 0, 6));
-        let mut ui = Simulator::with_size(settings(), WINDOW, page.view());
-        let snapshot = ui.snapshot(&theme).expect("可截圖");
-        assert!(
-            snapshot
-                .matches_image(dir.join(format!("selection-{name}.png")))
-                .expect("可寫入")
-        );
+        for (sample, source, anchor, focus) in samples {
+            let mut page = Page::new(&voile_core::document::Document::new(source), &theme);
+            select(&mut page, anchor, focus);
+            let mut ui = Simulator::with_size(settings(), WINDOW, page.view());
+            let snapshot = ui.snapshot(&theme).expect("可截圖");
+            let file = dir.join(format!("selection-{sample}-{name}.png"));
+            assert!(snapshot.matches_image(file).expect("可寫入"));
+        }
     }
     eprintln!("截圖：{}", dir.display());
 }
-
 #[test]
 #[ignore = "量測效能：cargo test --release -p voile-app perf -- --ignored --nocapture"]
 fn perf_dragging_over_a_long_page() {

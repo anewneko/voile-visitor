@@ -106,6 +106,7 @@ pub(crate) enum Message {
     Editor(editor::Message),
     UndoKey { redo: bool },
     CopyKey,
+    SelectAllKey,
     MiddleClick(bool),
     ModifiersChanged(keyboard::Modifiers),
     Back,

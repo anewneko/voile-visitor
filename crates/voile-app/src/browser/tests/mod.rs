@@ -16,6 +16,7 @@ mod relocate;
 mod saving;
 mod search;
 mod search_snapshots;
+mod select_keys;
 mod selection;
 mod session;
 mod status;

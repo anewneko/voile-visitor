@@ -1,42 +1,73 @@
 use std::any::Any;
 
 use iced::advanced::graphics::text::Paragraph;
+use iced::advanced::text::Paragraph as _;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::operation::Scrollable;
 use iced::widget::Id;
 use iced::{Point, Rectangle, Vector};
 
-use super::geometry;
 use super::piece::PieceState;
-use super::{PieceKey, Spot};
+use super::{PieceKey, Selection, Spot};
+use super::{geometry, word};
 
 pub(super) struct Found {
     key: PieceKey,
     bounds: Rectangle,
     paragraph: Paragraph,
+    links: Vec<bool>,
 }
 
 impl Found {
-    fn spot(&self, at: Point) -> Spot {
-        let local = Point::new(at.x - self.bounds.x, at.y - self.bounds.y);
+    fn local(&self, at: Point) -> Point {
+        Point::new(at.x - self.bounds.x, at.y - self.bounds.y)
+    }
+
+    fn hit(&self, at: Point) -> geometry::Hit {
+        geometry::hit(self.paragraph.buffer(), self.bounds.size(), self.local(at))
+    }
+
+    pub(super) fn spot(&self, at: Point) -> Spot {
+        self.at(self.hit(at).offset)
+    }
+
+    fn at(&self, offset: usize) -> Spot {
         Spot {
             key: self.key,
-            offset: geometry::hit(self.paragraph.buffer(), self.bounds.size(), local),
+            offset,
         }
     }
 
     fn start(&self) -> Spot {
-        Spot {
-            key: self.key,
-            offset: 0,
-        }
+        self.at(0)
     }
 
     fn end(&self) -> Spot {
-        Spot {
-            key: self.key,
-            offset: geometry::text_len(self.paragraph.buffer()),
+        self.at(geometry::text_len(self.paragraph.buffer()))
+    }
+
+    pub(super) fn word(&self, at: Point) -> Selection {
+        let hit = self.hit(at);
+        let text = geometry::text(self.paragraph.buffer());
+        let range = word::around(&text, hit.offset, hit.leans_back);
+        Selection {
+            anchor: self.at(range.start),
+            focus: self.at(range.end),
         }
+    }
+
+    pub(super) fn whole(&self) -> Selection {
+        Selection {
+            anchor: self.start(),
+            focus: self.end(),
+        }
+    }
+
+    pub(super) fn link_at(&self, at: Point) -> bool {
+        self.paragraph
+            .hit_span(self.local(at))
+            .and_then(|span| self.links.get(span).copied())
+            .unwrap_or(false)
     }
 
     fn spans_row(&self, y: f32) -> bool {
@@ -99,6 +130,7 @@ impl Operation for Probe {
                 key: piece.key,
                 bounds: bounds - self.shift(),
                 paragraph: piece.paragraph.clone(),
+                links: piece.links(),
             });
         }
     }
@@ -107,16 +139,13 @@ impl Operation for Probe {
 pub(super) struct Pieces(Vec<Found>);
 
 impl Pieces {
-    pub(super) fn under(&self, at: Point) -> Option<Spot> {
-        self.0
-            .iter()
-            .find(|found| found.bounds.contains(at))
-            .map(|found| found.spot(at))
+    pub(super) fn find(&self, at: Point) -> Option<&Found> {
+        self.0.iter().find(|found| found.bounds.contains(at))
     }
 
     pub(super) fn nearest(&self, at: Point) -> Option<Spot> {
-        if let Some(spot) = self.under(at) {
-            return Some(spot);
+        if let Some(found) = self.find(at) {
+            return Some(found.spot(at));
         }
         let beside = self
             .0

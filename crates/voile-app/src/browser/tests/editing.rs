@@ -5,7 +5,7 @@ use iced::{Event, Point, Settings, Size, mouse};
 use iced_test::core::input_method;
 use iced_test::simulator::Simulator;
 
-use super::harness::{Files, Harness, long_document};
+use super::harness::{Files, Harness, double_click_elapsed, long_document};
 use crate::browser::Message;
 use crate::editor::{self, EDITOR_ID};
 use crate::render::DEFAULT_FONT;
@@ -30,6 +30,7 @@ fn press_at(harness: &Harness, at: Point) -> Vec<Message> {
         Event::Mouse(mouse::Event::CursorMoved { position: at }),
         Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
         Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+        double_click_elapsed(),
     ]);
     ui.into_messages()
         .filter(|message| !matches!(message, Message::DragEnded))

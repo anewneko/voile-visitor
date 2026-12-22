@@ -1,125 +1,36 @@
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Layout, Shell, Widget, layout, overlay, renderer};
-use iced::{Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse};
+use iced::{Element, Event, Length, Rectangle, Renderer, Size, Theme, Vector, mouse};
 
-use super::probe::{Pieces, Probe};
-use super::{Selection, Spot};
-
-const DRAG_DISTANCE: f32 = 4.0;
+use super::Selection;
+use super::gesture::{Drag, Gesture};
+use super::pointer::{Context, Flow};
 
 pub(crate) struct Surface<'a, M> {
-    content: Element<'a, M>,
-    on_select: Box<dyn Fn(Option<Selection>) -> M + 'a>,
-    selecting: bool,
-}
-
-#[derive(Debug, Clone, Copy, Default)]
-enum Drag {
-    #[default]
-    Idle,
-    Pressed {
-        origin: Point,
-        anchor: Spot,
-    },
-    Dragging {
-        anchor: Spot,
-        focus: Spot,
-    },
+    pub(super) content: Element<'a, M>,
+    pub(super) on_select: Box<dyn Fn(Option<Selection>) -> M + 'a>,
+    pub(super) selection: Option<Selection>,
 }
 
 pub(crate) fn surface<'a, M: 'a>(
     content: impl Into<Element<'a, M>>,
-    selecting: bool,
+    selection: Option<Selection>,
     on_select: impl Fn(Option<Selection>) -> M + 'a,
 ) -> Surface<'a, M> {
     Surface {
         content: content.into(),
         on_select: Box::new(on_select),
-        selecting,
-    }
-}
-
-impl<M> Surface<'_, M> {
-    fn probe(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer) -> Pieces {
-        let mut probe = Probe::default();
-        self.content
-            .as_widget_mut()
-            .operate(&mut tree.children[0], layout, renderer, &mut probe);
-        probe.into_pieces()
-    }
-
-    fn press(
-        &mut self,
-        tree: &mut Tree,
-        layout: Layout<'_>,
-        renderer: &Renderer,
-        at: Option<Point>,
-    ) -> Option<Drag> {
-        let origin = at?;
-        let anchor = self.probe(tree, layout, renderer).under(origin)?;
-        Some(Drag::Pressed { origin, anchor })
-    }
-
-    fn drag(
-        &mut self,
-        tree: &mut Tree,
-        layout: Layout<'_>,
-        renderer: &Renderer,
-        drag: Drag,
-        at: Point,
-    ) -> Drag {
-        let (anchor, previous) = match drag {
-            Drag::Pressed { origin, anchor } if origin.distance(at) > DRAG_DISTANCE => {
-                (anchor, None)
-            }
-            Drag::Dragging { anchor, focus } => (anchor, Some(focus)),
-            other => return other,
-        };
-        let focus = self
-            .probe(tree, layout, renderer)
-            .nearest(at)
-            .unwrap_or(anchor);
-        if previous != Some(focus) {
-            return Drag::Dragging { anchor, focus };
-        }
-        drag
-    }
-
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "與 Widget::update 的參數相同，只是轉給子元件"
-    )]
-    fn forward(
-        &mut self,
-        tree: &mut Tree,
-        event: &Event,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
-        shell: &mut Shell<'_, M>,
-        viewport: &Rectangle,
-    ) {
-        self.content.as_widget_mut().update(
-            &mut tree.children[0],
-            event,
-            layout,
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
+        selection,
     }
 }
 
 impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
     fn tag(&self) -> tree::Tag {
-        tree::Tag::of::<Drag>()
+        tree::Tag::of::<Gesture>()
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(Drag::Idle)
+        tree::State::new(Gesture::default())
     }
 
     fn children(&self) -> Vec<Tree> {
@@ -168,60 +79,21 @@ impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
         shell: &mut Shell<'_, M>,
         viewport: &Rectangle,
     ) {
-        let drag = *tree.state.downcast_ref::<Drag>();
-        match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
-                if let Some(pressed) = self.press(tree, layout, renderer, cursor.position()) {
-                    *tree.state.downcast_mut::<Drag>() = pressed;
-                    shell.capture_event();
-                    return;
-                }
-                if self.selecting {
-                    shell.publish((self.on_select)(None));
-                }
-            }
-            Event::Mouse(mouse::Event::CursorMoved { .. }) => {
-                if let Some(at) = cursor.land().position() {
-                    let next = self.drag(tree, layout, renderer, drag, at);
-                    if let Drag::Dragging { anchor, focus } = next
-                        && !matches!(drag, Drag::Dragging { focus: last, .. } if last == focus)
-                    {
-                        shell.publish((self.on_select)(Some(Selection { anchor, focus })));
-                    }
-                    *tree.state.downcast_mut::<Drag>() = next;
-                }
-            }
-            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                *tree.state.downcast_mut::<Drag>() = Drag::Idle;
-                match drag {
-                    Drag::Pressed { origin, .. } => {
-                        if self.selecting {
-                            shell.publish((self.on_select)(None));
-                        }
-                        let at = mouse::Cursor::Available(origin);
-                        for replay in [
-                            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
-                            event.clone(),
-                        ] {
-                            self.forward(
-                                tree, &replay, layout, at, renderer, clipboard, shell, viewport,
-                            );
-                        }
-                        shell.capture_event();
-                        return;
-                    }
-                    Drag::Dragging { .. } => {
-                        shell.capture_event();
-                        return;
-                    }
-                    Drag::Idle => {}
-                }
-            }
-            _ => {}
+        let mut gesture = *tree.state.downcast_ref::<Gesture>();
+        let mut cx = Context {
+            tree,
+            layout,
+            renderer,
+            clipboard,
+            shell,
+            viewport,
+        };
+        let flow = self.handle(&mut cx, &mut gesture, event, cursor);
+        *cx.tree.state.downcast_mut::<Gesture>() = gesture;
+        match flow {
+            Flow::Forward => self.forward(&mut cx, event, cursor),
+            Flow::Capture => cx.shell.capture_event(),
         }
-        self.forward(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
-        );
     }
 
     fn mouse_interaction(
@@ -232,7 +104,10 @@ impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        if matches!(tree.state.downcast_ref::<Drag>(), Drag::Dragging { .. }) {
+        if matches!(
+            tree.state.downcast_ref::<Gesture>().drag,
+            Drag::Dragging { .. }
+        ) {
             return mouse::Interaction::Text;
         }
         self.content.as_widget().mouse_interaction(

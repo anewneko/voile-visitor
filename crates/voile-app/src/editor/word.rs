@@ -73,7 +73,7 @@ fn run_end(text: &str, column: usize) -> usize {
         .map_or(text.len(), |(index, _)| column + index)
 }
 
-fn is_cjk(c: char) -> bool {
+pub(crate) fn is_cjk(c: char) -> bool {
     matches!(
         c,
         '\u{3005}'
