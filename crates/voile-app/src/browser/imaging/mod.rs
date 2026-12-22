@@ -165,7 +165,7 @@ impl Browser {
         )
     }
 
-    fn library_root(&self, tab: &Tab) -> Option<PathBuf> {
+    pub(in crate::browser) fn library_root(&self, tab: &Tab) -> Option<PathBuf> {
         self.libraries
             .registry()
             .and_then(|registry| registry.library_of(tab.path()))

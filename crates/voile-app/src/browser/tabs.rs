@@ -124,25 +124,6 @@ impl Browser {
         self.activate(self.tabs[next].id)
     }
 
-    pub(super) fn close(&mut self, id: TabId) -> Task<Message> {
-        let Some(index) = self.tab_index(id) else {
-            return Task::none();
-        };
-        self.tabs.remove(index);
-        if self.dragging == Some(id) {
-            self.dragging = None;
-        }
-        if self.tabs.is_empty() {
-            self.refresh_waiting_drafts();
-        }
-        if self.active != Some(id) {
-            return Task::none();
-        }
-        let neighbour = self.tabs.get(index).or_else(|| self.tabs.last());
-        self.active = neighbour.map(|tab| tab.id);
-        self.show_active(true)
-    }
-
     pub(super) fn drag_over(&mut self, id: TabId) {
         let Some(dragged) = self.dragging.filter(|&dragged| dragged != id) else {
             return;

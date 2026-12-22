@@ -20,6 +20,7 @@ use voile_core::draft::DraftStore;
 use voile_core::session::SessionStore;
 
 use crate::browser::session::Resume;
+use crate::browser::sidebar::reveal::{RowPlace, current_row};
 use crate::browser::tab::{Content, Loaded, Tab};
 use crate::browser::{Browser, Message};
 use crate::conflict::{Choice, Prompt};
@@ -179,6 +180,22 @@ impl Harness {
         match measure.finish() {
             Outcome::Some(layout) => layout,
             _ => panic!("量測應有結果"),
+        }
+    }
+
+    pub(super) fn current_tree_row(&mut self) -> RowPlace {
+        let mut find = current_row();
+        let mut ui = UserInterface::build(
+            self.browser.view(),
+            WINDOW,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        ui.operate(&self.renderer, &mut black_box(&mut find));
+        self.cache = ui.into_cache();
+        match find.finish() {
+            Outcome::Some(row) => row,
+            _ => panic!("檔案樹裡應有目前文件"),
         }
     }
 

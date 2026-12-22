@@ -1,7 +1,7 @@
 use iced::widget::{Space, button, container, row, text, tooltip};
 use iced::{Center, Element, Left, Right, Task};
 
-use super::tab::Tab;
+use super::tab::{Tab, TabId};
 use super::view::hint;
 use super::{Browser, Message};
 use crate::editor;
@@ -14,8 +14,13 @@ const KNOB: f32 = 12.0;
 const TRACK_WIDTH: f32 = 30.0;
 
 impl Browser {
-    pub(super) fn toggle_lock(&mut self) -> Task<Message> {
-        let Some(tab) = self.active_tab_mut().filter(|tab| tab.is_document()) else {
+    pub(super) fn toggle_lock(&mut self, id: TabId) -> Task<Message> {
+        let active = self.active == Some(id);
+        let Some(tab) = self
+            .tabs
+            .iter_mut()
+            .find(|tab| tab.id == id && tab.is_document())
+        else {
             return Task::none();
         };
         tab.locked = !tab.locked;
@@ -31,7 +36,13 @@ impl Browser {
             }
             None => Task::none(),
         };
-        self.status = Some(if locked { LOCKED } else { UNLOCKED }.to_owned());
+        let title = tab.title();
+        self.status = Some(match (active, locked) {
+            (true, true) => LOCKED.to_owned(),
+            (true, false) => UNLOCKED.to_owned(),
+            (false, true) => format!("已鎖定分頁「{title}」的編輯"),
+            (false, false) => format!("已解除分頁「{title}」的鎖定"),
+        });
         task
     }
 

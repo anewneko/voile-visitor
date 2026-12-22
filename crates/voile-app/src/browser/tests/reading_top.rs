@@ -42,7 +42,9 @@ fn whatever_comes_first_keeps_a_gap_below_the_toolbar() {
 #[test]
 #[ignore = "產生截圖供人工檢視：cargo test -p voile-app reading_top_snapshots -- --ignored --nocapture"]
 fn reading_top_snapshots() {
-    let dir = std::env::temp_dir().join("voile-wpv-snapshots");
+    let dir = std::env::temp_dir()
+        .join("voile-wpv-snapshots")
+        .join("reading");
     let _ = std::fs::remove_dir_all(&dir);
     let files = Files::new();
     let cases = [

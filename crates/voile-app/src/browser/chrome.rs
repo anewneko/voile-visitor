@@ -4,6 +4,7 @@ use iced::{Center, Element, Fill, Shrink};
 use voile_core::document::{Document, LineEnding};
 
 use super::tab::Tab;
+use super::tab_menu::TabMenuMessage;
 use super::view::{faded_text, hint};
 use super::{Browser, Message};
 use crate::render;
@@ -44,11 +45,11 @@ impl Browser {
         ]
         .spacing(2)
         .align_y(Center);
-        container(bar)
+        let bar = container(bar)
             .padding([4, 6])
             .width(Fill)
-            .style(theme::style::window)
-            .into()
+            .style(theme::style::window);
+        self.with_tab_menu(bar.into())
     }
 
     fn tab_view<'a>(&self, tab: &'a Tab) -> Element<'a, Message> {
@@ -73,6 +74,7 @@ impl Browser {
         let area = mouse_area(styled)
             .on_press(Message::TabPressed(tab.id))
             .on_middle_press(Message::CloseTab(tab.id))
+            .on_right_press(Message::TabMenu(TabMenuMessage::Open(tab.id)))
             .on_enter(Message::TabHovered(tab.id));
         tooltip(area, hint(tab.location()), tooltip::Position::Bottom).into()
     }

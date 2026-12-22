@@ -119,6 +119,7 @@ impl Browser {
             Message::CloseActiveTab => self
                 .active
                 .map_or_else(Task::none, |id| self.request_close(id)),
+            Message::CloseTabs(ids) => self.close_keeping_drafts(&ids),
             Message::CycleTab { forward } => self.cycle(forward),
             Message::ToggleTheme => {
                 self.toggle_theme();
@@ -137,6 +138,10 @@ impl Browser {
             }
             Message::Escape if self.organizer.context_open() => {
                 self.organizer.close_context();
+                Task::none()
+            }
+            Message::Escape if self.tab_menu.is_open() => {
+                self.tab_menu.close();
                 Task::none()
             }
             Message::Escape if self.menu => {
@@ -158,13 +163,16 @@ impl Browser {
                 self.expire_status(serial);
                 Task::none()
             }
-            Message::ToggleLock => self.toggle_lock(),
+            Message::ToggleLock => self
+                .active
+                .map_or_else(Task::none, |id| self.toggle_lock(id)),
             Message::Links(message) => self.links(message),
             Message::Tagging(message) => self.tagging(message),
             Message::Bookmarks(message) => self.bookmarking(message),
             Message::Sidebar(message) => self.sidebar(message),
             Message::Shortcut(message) => self.shortcut(*message),
             Message::Menu(message) => self.menu(message),
+            Message::TabMenu(message) => self.tab_menu(message),
             Message::Settings(message) => self.settings(message),
             Message::CloseDialog => self.close_dialog(),
             Message::Find(message) => self.find(message),

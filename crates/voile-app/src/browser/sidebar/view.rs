@@ -6,6 +6,7 @@ use iced::{Center, Element, Fill, Font, Length, padding};
 use voile_core::library::{Folder, LibraryEntry};
 use voile_core::watch::same_path;
 
+use super::reveal::{current_id, tree_id};
 use super::{SIDEBAR_WIDTH, SidebarMessage};
 use crate::browser::library::{LibraryMessage, Status};
 use crate::browser::tab::Tab;
@@ -53,6 +54,7 @@ impl Browser {
                 rows = self.shelf_rows(rows, entry);
             }
             scrollable(rows.padding(padding::right(8)))
+                .id(tree_id())
                 .height(Fill)
                 .into()
         };
@@ -203,11 +205,14 @@ fn document_row<'a>(
         .width(Fill)
         .padding(padding::left(4.0 + indent(depth)).right(4).top(3).bottom(3))
         .style(style);
-    mouse_area(item)
-        .on_middle_press(sidebar(SidebarMessage::OpenInBackground(
-            path.to_path_buf(),
-        )))
-        .into()
+    let area = mouse_area(item).on_middle_press(sidebar(SidebarMessage::OpenInBackground(
+        path.to_path_buf(),
+    )));
+    if selected {
+        container(area).id(current_id()).into()
+    } else {
+        area.into()
+    }
 }
 
 fn note<'a>(message: String, depth: u16) -> Element<'a, Message> {

@@ -1,3 +1,4 @@
+pub(in crate::browser) mod reveal;
 mod view;
 
 use std::collections::{HashMap, HashSet};
@@ -24,6 +25,7 @@ pub(crate) enum SidebarMessage {
     OpenInBackground(PathBuf),
     Listed(u64, Arc<Shelves>),
     Hover(PathBuf, bool),
+    Reveal(PathBuf),
 }
 
 pub(crate) type Shelves = HashMap<LibraryId, Result<Folder, String>>;
@@ -167,6 +169,7 @@ impl Browser {
                 self.sidebar.hover(folder, entered);
                 Task::none()
             }
+            SidebarMessage::Reveal(path) => self.reveal_document(&path),
             SidebarMessage::Listed(serial, shelves) => {
                 if serial == self.sidebar.serial {
                     self.sidebar.list(shelves);
