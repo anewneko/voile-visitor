@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use iced::Size;
 use voile_core::library::Registry;
@@ -14,10 +14,10 @@ use crate::render::{self, Picture};
 const UNREACHABLE: &str = "http://127.0.0.1:1/x.png";
 const ALSO_UNREACHABLE: &str = "http://127.0.0.1:1/y.png";
 
-fn open(files: &Files, path: &PathBuf) -> Harness {
+fn open(files: &Files, path: &Path) -> Harness {
     let mut harness = Harness::new(&[]);
     harness.browser.images.cache = Some(DiskCache::new(files.path("image-cache")));
-    harness.send(Message::FilesChosen(vec![path.clone()]));
+    harness.send(Message::FilesChosen(vec![path.to_path_buf()]));
     harness
 }
 
@@ -39,8 +39,8 @@ fn write_png(files: &Files, relative: &str, width: u32, height: u32) -> PathBuf 
     path
 }
 
-fn failed(picture: Option<Picture>) -> bool {
-    matches!(picture, Some(Picture::Failed(_)))
+fn failed(harness: &Harness, src: &str) -> bool {
+    matches!(picture(harness, src), Some(Picture::Failed(_)))
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn web_images_wait_for_a_click_and_failures_show_a_reason() {
     harness.send(Message::Page(render::Message::LoadImage(
         UNREACHABLE.to_owned(),
     )));
-    assert!(failed(picture(&harness, UNREACHABLE)));
+    assert!(failed(&harness, UNREACHABLE));
     assert_eq!(harness.loaded().page.blocked_count(), 0);
 }
 
@@ -118,13 +118,13 @@ fn loading_all_web_images_is_remembered_for_the_document() {
     let mut harness = open(&files, &doc);
     assert_eq!(harness.loaded().page.blocked_count(), 2);
     harness.send(Message::Images(ImageMessage::LoadAll));
-    assert!(failed(picture(&harness, UNREACHABLE)));
-    assert!(failed(picture(&harness, ALSO_UNREACHABLE)));
+    assert!(failed(&harness, UNREACHABLE));
+    assert!(failed(&harness, ALSO_UNREACHABLE));
     harness.send(Message::Reload);
-    assert!(failed(picture(&harness, UNREACHABLE)));
-    assert!(failed(picture(&harness, ALSO_UNREACHABLE)));
+    assert!(failed(&harness, UNREACHABLE));
+    assert!(failed(&harness, ALSO_UNREACHABLE));
     harness.send(Message::FilesChosen(vec![other]));
-    assert!(failed(picture(&harness, UNREACHABLE)));
+    assert!(failed(&harness, UNREACHABLE));
 }
 
 #[test]
@@ -140,4 +140,17 @@ fn cached_web_images_show_without_asking() {
     assert_eq!(size(&harness, UNREACHABLE), Some(Size::new(7.0, 3.0)));
     assert_eq!(picture(&harness, ALSO_UNREACHABLE), Some(Picture::Blocked));
     assert_eq!(harness.loaded().page.blocked_count(), 1);
+}
+
+#[test]
+fn the_load_bar_shows_only_while_web_images_wait() {
+    let files = Files::new();
+    let doc = files.write("a.md", &format!("![遠端]({UNREACHABLE})\n"));
+    let plain = files.write("b.md", "沒有圖片\n");
+    let mut harness = open(&files, &plain);
+    assert!(harness.browser.image_bar().is_none());
+    harness.send(Message::FilesChosen(vec![doc]));
+    assert!(harness.browser.image_bar().is_some());
+    harness.send(Message::Images(ImageMessage::LoadAll));
+    assert!(harness.browser.image_bar().is_none());
 }
