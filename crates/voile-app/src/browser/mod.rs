@@ -15,6 +15,7 @@ mod lock;
 mod menu;
 mod middle_click;
 mod navigation;
+mod organize;
 mod outline;
 mod saving;
 mod screen;
@@ -136,6 +137,7 @@ pub(crate) struct Browser {
     preference_store: Option<PreferenceStore>,
     images: imaging::Images,
     zooming: zoom::Zooming,
+    organizer: organize::Organizer,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -191,6 +193,7 @@ pub(crate) enum Message {
     Images(imaging::ImageMessage),
     Outline(outline::OutlineMessage),
     Zoom(zoom::ZoomMessage),
+    Organize(organize::OrganizeMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -239,6 +242,7 @@ impl Browser {
             preference_store: None,
             images: imaging::Images::default(),
             zooming: zoom::Zooming::default(),
+            organizer: organize::Organizer::default(),
         };
         let task = browser.start(paths, resume);
         browser.refresh_waiting_drafts();

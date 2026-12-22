@@ -94,6 +94,10 @@ impl Browser {
                     )))
                 }),
             ),
+        ]
+        .into_iter()
+        .chain(self.organize_entries(pick))
+        .chain([
             Entry::Separator,
             Entry::item(
                 "書庫",
@@ -129,6 +133,7 @@ impl Browser {
                     Section::About,
                 )))),
             ),
-        ]
+        ])
+        .collect()
     }
 }

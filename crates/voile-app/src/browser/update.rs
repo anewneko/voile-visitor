@@ -133,6 +133,10 @@ impl Browser {
                 }
                 Task::none()
             }
+            Message::Escape if self.organizer.context_open() => {
+                self.organizer.close_context();
+                Task::none()
+            }
             Message::Escape if self.menu => {
                 self.menu = false;
                 Task::none()
@@ -165,6 +169,7 @@ impl Browser {
             Message::Images(message) => self.imaging(message),
             Message::Outline(message) => self.outlining(message),
             Message::Zoom(message) => self.zoom(message),
+            Message::Organize(message) => self.organize(message),
         }
     }
 

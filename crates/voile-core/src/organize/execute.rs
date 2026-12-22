@@ -1,0 +1,111 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use super::{FileChange, OrganizeError, Reorganization, Role};
+use crate::draft::{current_hash, save, save_anyway};
+use crate::library::{Library, Registry};
+
+/// [`execute`] 的結果。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OrganizeReport {
+    /// 建立或改寫的檔案與其中改寫的連結數（[`Reorganization::changes`] 中寫入的那些）。
+    pub written: Vec<(PathBuf, usize)>,
+    /// 刪除的檔案。
+    pub deleted: Vec<PathBuf>,
+    /// 只改連結、已更新的其他文件與改寫的連結數。
+    pub updated: Vec<(PathBuf, usize)>,
+    /// 沒有更新的其他文件與原因（例如計畫之後被其他程式修改過）。
+    pub skipped: Vec<(PathBuf, String)>,
+    /// 更新書庫索引失敗時的原因；檔案本身已經處理完，之後的掃描會補上。
+    pub index_problem: Option<String>,
+}
+
+/// 執行 [`super::plan_move_blocks`]、[`super::plan_split`]、[`super::plan_merge`] 的計畫。
+///
+/// 先重讀所有內容會變的檔案：任何一份和計畫時不同（新檔已經存在）就什麼都不寫，回傳
+/// [`OrganizeError::Changed`]。接著依序寫入（新內容所在的地方 → 來源 → 刪除原檔），每份都寫暫存檔
+/// 再改名；中途失敗就停下、不刪除任何檔案，回傳 [`OrganizeError::Interrupted`]。被刪除的檔案先在
+/// 書庫索引記一筆移動紀錄（到合併後的文件）。最後改寫其他文件的連結（計畫後被改過的跳過）並更新索引。
+pub fn execute(
+    registry: &Registry,
+    plan: &Reorganization,
+) -> Result<OrganizeReport, OrganizeError> {
+    for change in &plan.changes {
+        let current = current_hash(&change.path).ok().flatten();
+        if current != change.base {
+            return Err(OrganizeError::Changed {
+                path: change.path.clone(),
+            });
+        }
+    }
+    let library = Library::open(&plan.library, &registry.index_file(&plan.library));
+    let mut report = OrganizeReport::default();
+    let mut problem = None;
+    for change in &plan.changes {
+        let interrupted = |reason: String, report: &OrganizeReport| OrganizeError::Interrupted {
+            path: change.path.clone(),
+            reason,
+            written: report
+                .written
+                .iter()
+                .map(|(path, _)| path.clone())
+                .collect(),
+        };
+        if let Some(text) = &change.text {
+            write(change, text).map_err(|reason| interrupted(reason, &report))?;
+            report.written.push((change.path.clone(), change.links));
+        } else {
+            if let (Ok(library), Some(base), Some(to)) =
+                (&library, change.base, replacement(plan, &change.path))
+                && let Err(error) = library.record_move(&change.path, &to, base)
+            {
+                problem = Some(error.to_string());
+            }
+            fs::remove_file(&change.path)
+                .map_err(|error| interrupted(error.to_string(), &report))?;
+            report.deleted.push(change.path.clone());
+        }
+    }
+    for edit in &plan.others {
+        match save(&edit.path, &edit.rewrite.text, edit.base) {
+            Ok(_) => report.updated.push((edit.path.clone(), edit.rewrite.count)),
+            Err(error) => report.skipped.push((edit.path.clone(), error.to_string())),
+        }
+    }
+    let mut changed: Vec<PathBuf> = plan
+        .changes
+        .iter()
+        .map(|change| change.path.clone())
+        .collect();
+    changed.extend(plan.others.iter().map(|edit| edit.path.clone()));
+    let indexed = library.and_then(|mut library| library.apply(&changed));
+    report.index_problem = problem.or(indexed.err().map(|error| error.to_string()));
+    Ok(report)
+}
+
+fn write(change: &FileChange, text: &str) -> Result<(), String> {
+    let result = if let Some(base) = change.base {
+        save(&change.path, text, base).map(drop)
+    } else {
+        if let Some(parent) = change.path.parent() {
+            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        if fs::symlink_metadata(&change.path).is_ok() {
+            return Err("檔案已經存在".to_owned());
+        }
+        save_anyway(&change.path, text).map(drop)
+    };
+    result.map_err(|error| error.to_string())
+}
+
+fn replacement(plan: &Reorganization, path: &Path) -> Option<PathBuf> {
+    plan.map
+        .replaced()
+        .find(|(from, _)| crate::graph::same_path(from, path))
+        .map(|(_, destination)| destination.path.clone())
+        .filter(|_| {
+            plan.changes
+                .iter()
+                .any(|change| change.role == Role::Deleted && change.path == path)
+        })
+}

@@ -97,6 +97,7 @@ impl Browser {
                     Message::MiddleClick(true),
                     Message::MiddleClick(false),
                 );
+                let page = self.with_context_menu(page.into());
                 let mut corner = column![].spacing(6).align_x(Right);
                 if tab.find.open {
                     corner = corner.push(find::panel(&tab.find));

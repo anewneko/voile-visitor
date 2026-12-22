@@ -15,6 +15,7 @@ const TITLE_SIZE: f32 = 15.0;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Dialog {
     Settings(Settings),
+    Organize(Box<super::organize::Organize>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +65,7 @@ impl Browser {
     pub(super) fn dialog_view(&self) -> Option<Element<'_, Message>> {
         match self.dialog.as_ref()? {
             Dialog::Settings(settings) => Some(self.settings_view(settings)),
+            Dialog::Organize(organize) => Some(Self::organize_view(organize)),
         }
     }
 }

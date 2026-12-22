@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
@@ -18,14 +19,14 @@ struct Encoding {
     non_ascii: bool,
 }
 
-pub(super) struct Written<'a> {
-    fragment: &'a str,
+pub(crate) struct Written<'a> {
+    fragment: Cow<'a, str>,
     style: Style,
     encoding: Encoding,
 }
 
 impl<'a> Written<'a> {
-    pub(super) fn parse(raw: &'a str, root: Option<&Path>) -> Self {
+    pub(crate) fn parse(raw: &'a str, root: Option<&Path>) -> Self {
         let (path, fragment) = raw.find('#').map_or((raw, ""), |at| raw.split_at(at));
         let style = style_of(path, root);
         let encoding = Encoding {
@@ -33,13 +34,25 @@ impl<'a> Written<'a> {
             non_ascii: has_non_ascii_escape(path),
         };
         Self {
-            fragment,
+            fragment: Cow::Borrowed(fragment),
             style,
             encoding,
         }
     }
 
-    pub(super) fn retarget(
+    pub(crate) fn with_anchor(mut self, anchor: Option<&str>) -> Self {
+        self.fragment = match anchor {
+            None => Cow::Borrowed(""),
+            Some(anchor) => Cow::Owned(format!("#{}", encode_anchor(anchor, &self.fragment))),
+        };
+        self
+    }
+
+    pub(crate) fn fragment(&self) -> &str {
+        &self.fragment
+    }
+
+    pub(crate) fn retarget(
         &self,
         document_dir: &Path,
         root: Option<&Path>,
@@ -105,7 +118,7 @@ fn relative_text(document_dir: &Path, target: &Path, dot: bool) -> String {
     }
 }
 
-pub(super) fn relative_path(dir: &Path, target: &Path) -> Option<String> {
+pub(crate) fn relative_path(dir: &Path, target: &Path) -> Option<String> {
     let dir = normalize(dir);
     let target = normalize(target);
     let dir: Vec<Component<'_>> = dir.components().collect();
@@ -156,6 +169,20 @@ fn encode(text: &str, encoding: Encoding, keep_backslash: bool) -> String {
     out
 }
 
+fn encode_anchor(anchor: &str, old: &str) -> String {
+    let escaped = crate::link::percent_decode(old.trim_start_matches('#')).is_some();
+    let mut out = String::with_capacity(anchor.len());
+    for c in anchor.chars() {
+        match c {
+            '%' | ' ' | '<' | '>' | '(' | ')' | '\\' => push_escaped(&mut out, c),
+            c if c.is_control() => push_escaped(&mut out, c),
+            c if !c.is_ascii() && escaped => push_escaped(&mut out, c),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 fn push_escaped(out: &mut String, c: char) {
     let mut buffer = [0u8; 4];
     for byte in c.encode_utf8(&mut buffer).bytes() {
@@ -182,17 +209,17 @@ fn escape_unbalanced_parens(text: &str) -> String {
     text.replace('(', "\\(").replace(')', "\\)")
 }
 
-pub(super) fn same_path(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
     path_key(&normalize(a)) == path_key(&normalize(b))
 }
 
-pub(super) struct Resolved {
-    pub(super) path: PathBuf,
-    pub(super) anchor: Option<String>,
-    pub(super) same_document: bool,
+pub(crate) struct Resolved {
+    pub(crate) path: PathBuf,
+    pub(crate) anchor: Option<String>,
+    pub(crate) same_document: bool,
 }
 
-pub(super) fn resolve(dest: &str, document: &Path, root: Option<&Path>) -> Option<Resolved> {
+pub(crate) fn resolve(dest: &str, document: &Path, root: Option<&Path>) -> Option<Resolved> {
     let dir = document.parent().unwrap_or(Path::new(""));
     match LinkTarget::resolve_in(dest, dir, root) {
         LinkTarget::File { path, anchor } => Some(Resolved {

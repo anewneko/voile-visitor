@@ -25,6 +25,7 @@ use crate::document::{BlockKind, Document};
 use crate::library::{HeadingRecord, LibraryError, LinkRecord, join, relative_to};
 use crate::link::{anchors, slug};
 
+pub(crate) use dest::{Written, resolve, same_path};
 pub use extract::{Link, LinkKind, links};
 pub use query::{Backlink, BrokenLink, BrokenReason, backlinks, broken_links, check};
 pub use relocate::{MovePlan, MoveReport, PlannedEdit, execute, move_document, plan_move};
