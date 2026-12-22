@@ -5,6 +5,7 @@ use iced::{Rectangle, Task};
 
 use super::find;
 use super::links::LinkMessage;
+use super::outline::{self, OutlineMessage};
 use super::sidebar::SidebarMessage;
 use super::tagging::{self, TagMessage};
 use super::{Browser, Go, Message};
@@ -35,6 +36,7 @@ impl Browser {
                 | Message::Links(LinkMessage::Checked(..) | LinkMessage::Listed(..))
                 | Message::Tagging(TagMessage::Listed(..))
                 | Message::Sidebar(SidebarMessage::Listed(..))
+                | Message::Outline(OutlineMessage::Listed(..))
         ) {
             self.session.unpin();
         }
@@ -141,6 +143,7 @@ impl Browser {
                 Task::none()
             }
             Message::Find(message) => self.find(message),
+            Message::Outline(message) => self.outlining(message),
         }
     }
 
@@ -208,7 +211,10 @@ impl Operation<bool> for Typing {
 
     fn focusable(&mut self, id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Focusable) {
         let input = id.is_some_and(|id| {
-            *id == Browser::address_id() || *id == tagging::input_id() || *id == find::input_id()
+            *id == Browser::address_id()
+                || *id == tagging::input_id()
+                || *id == find::input_id()
+                || *id == outline::input_id()
         });
         self.found |= input && state.is_focused();
     }

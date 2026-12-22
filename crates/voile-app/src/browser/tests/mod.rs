@@ -18,6 +18,7 @@ mod lock;
 mod navigation;
 mod new_tab;
 mod opening;
+mod outline;
 mod perf;
 mod relocate;
 mod saving;

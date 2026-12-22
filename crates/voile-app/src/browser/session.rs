@@ -147,7 +147,12 @@ impl Browser {
         }
         let shown = active.or((!self.tabs.is_empty()).then_some(0));
         self.active = shown.map(|index| self.tabs[index].id);
-        self.restore_special_tabs(previous.library, previous.search, previous.bookmarks);
+        self.restore_special_tabs(
+            previous.library,
+            previous.search,
+            previous.bookmarks,
+            previous.outline,
+        );
         focus
     }
 
@@ -326,6 +331,7 @@ impl Browser {
             backlinks_collapsed: self.links.collapsed,
             bookmarks: self.bookmark_tab_state(),
             sidebar: self.sidebar.state(),
+            outline: self.outline_tab_state(),
         }
     }
 }

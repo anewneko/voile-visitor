@@ -75,16 +75,14 @@ fn outline_of_a_subfolder_includes_only_its_documents() {
     let listed = outline(&fixture.registry, &fixture.entry, &notes).unwrap();
     assert_eq!(relatives(&listed), ["notes/sub/x.md", "notes/z.md"]);
     let elsewhere = std::env::temp_dir().join("voile-outline-elsewhere");
-    assert!(
-        outline(&fixture.registry, &fixture.entry, &elsewhere)
-            .unwrap()
-            .is_empty()
+    assert_eq!(
+        outline(&fixture.registry, &fixture.entry, &elsewhere).unwrap(),
+        []
     );
     let missing = fixture.books.path().join("nothing");
-    assert!(
-        outline(&fixture.registry, &fixture.entry, &missing)
-            .unwrap()
-            .is_empty()
+    assert_eq!(
+        outline(&fixture.registry, &fixture.entry, &missing).unwrap(),
+        []
     );
 }
 
@@ -184,7 +182,7 @@ fn every_word_must_appear_in_the_heading_or_document_name() {
             headings: vec![0, 1, 2]
         }]
     );
-    assert!(filter_outline(&sample(), "linux 下載", false).is_empty());
+    assert_eq!(filter_outline(&sample(), "linux 下載", false), []);
 }
 
 #[test]

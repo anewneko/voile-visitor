@@ -12,6 +12,7 @@ mod links;
 mod lock;
 mod middle_click;
 mod navigation;
+mod outline;
 mod saving;
 mod screen;
 mod search;
@@ -74,7 +75,11 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
             let searched = browser.refresh_search();
             let tagged = browser.refresh_tags();
             let tree = browser.refresh_tree();
-            (browser, Task::batch([task, searched, tagged, tree]))
+            let outlined = browser.refresh_outline();
+            (
+                browser,
+                Task::batch([task, searched, tagged, tree, outlined]),
+            )
         },
         Browser::update,
         Browser::view,
@@ -168,6 +173,7 @@ pub(crate) enum Message {
     Sidebar(sidebar::SidebarMessage),
     About(bool),
     Find(find::FindMessage),
+    Outline(outline::OutlineMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
