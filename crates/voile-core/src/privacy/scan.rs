@@ -1,61 +1,124 @@
+use std::collections::BTreeSet;
 use std::ops::Range;
 
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
-
+use super::places::{Places, leaf_of};
 use super::{CLOSE, CLOSE_SENTINEL, OPEN, OPEN_SENTINEL, PrivateSpan};
 
-const BOM: &str = "\u{feff}";
+const MAX_ROUNDS: usize = 16;
+const NEUTRAL: char = '\u{90}';
 
 pub(super) fn private_spans(text: &str) -> Vec<PrivateSpan> {
-    let candidates = candidates(text);
-    if candidates.is_empty() {
-        return candidates;
+    if !has_markers(text) {
+        return Vec::new();
     }
-    let marked = substitute(text, &candidates);
-    let body = usize::from(marked.starts_with(BOM)) * BOM.len();
-    let places = text_places(&marked[body..], body);
-    candidates
-        .into_iter()
-        .filter(|span| {
-            let open = leaf_of(&places, span.open..span.open + OPEN.len());
-            let close = leaf_of(&places, span.close..span.close + CLOSE.len());
-            open.is_some() && open == close
-        })
-        .collect()
+    let mut ignored = BTreeSet::new();
+    let mut spans = Vec::new();
+    for _ in 0..MAX_ROUNDS {
+        spans = candidates(text, &ignored);
+        if spans.is_empty() {
+            return spans;
+        }
+        let places = Places::parse(&substitute(text, &spans));
+        let before = ignored.len();
+        spans.retain(|span| accept(text, *span, &places, &mut ignored));
+        if ignored.len() == before {
+            return spans;
+        }
+        for raw in &places.raw {
+            ignored.extend(markers_in(text, raw.clone()));
+        }
+    }
+    spans
+}
+
+pub(super) fn has_markers(text: &str) -> bool {
+    text.contains(OPEN) && text.contains(CLOSE)
 }
 
 pub(super) fn substitute(text: &str, spans: &[PrivateSpan]) -> String {
     let mut out = String::with_capacity(text.len());
     let mut at = 0;
     for span in spans {
-        out.push_str(&text[at..span.open]);
+        push_neutral(&mut out, &text[at..span.open]);
         out.push(OPEN_SENTINEL);
-        out.push_str(&text[span.open + OPEN.len()..span.close]);
+        push_neutral(&mut out, &text[span.open + OPEN.len()..span.close]);
         out.push(CLOSE_SENTINEL);
         at = span.close + CLOSE.len();
     }
-    out.push_str(&text[at..]);
+    push_neutral(&mut out, &text[at..]);
     out
 }
 
-fn candidates(text: &str) -> Vec<PrivateSpan> {
-    let mut spans = Vec::new();
-    if !text.contains(OPEN) {
-        return spans;
+fn push_neutral(out: &mut String, text: &str) {
+    if text.contains([OPEN_SENTINEL, CLOSE_SENTINEL]) {
+        out.push_str(&text.replace(
+            [OPEN_SENTINEL, CLOSE_SENTINEL],
+            NEUTRAL.encode_utf8(&mut [0; 4]),
+        ));
+    } else {
+        out.push_str(text);
     }
+}
+
+fn accept(text: &str, span: PrivateSpan, places: &Places, ignored: &mut BTreeSet<usize>) -> bool {
+    let open = leaf_of(&places.text, span.open..span.open + OPEN.len());
+    let close = leaf_of(&places.text, span.close..span.close + CLOSE.len());
+    if open.is_none() {
+        ignored.insert(span.open);
+    }
+    let Some(close_leaf) = close else {
+        ignored.insert(span.close);
+        return false;
+    };
+    if open.is_some_and(|leaf| leaf != close_leaf) {
+        ignored.insert(span.open);
+        ignored.extend(
+            text[span.open..span.close]
+                .match_indices(OPEN)
+                .map(|(at, _)| span.open + at)
+                .filter(|at| {
+                    leaf_of(&places.text, *at..at + OPEN.len())
+                        .is_some_and(|leaf| leaf != close_leaf)
+                }),
+        );
+    }
+    open == close
+}
+
+fn markers_in(text: &str, range: Range<usize>) -> impl Iterator<Item = usize> + '_ {
+    let start = range.start;
+    let raw = text.get(range).unwrap_or_default();
+    raw.match_indices(OPEN)
+        .chain(raw.match_indices(CLOSE))
+        .map(move |(at, _)| start + at)
+}
+
+fn candidates(text: &str, ignored: &BTreeSet<usize>) -> Vec<PrivateSpan> {
+    let mut spans = Vec::new();
     let mut line_start = 0;
     for line in text.split_inclusive('\n') {
-        line_candidates(line, line_start, &mut spans);
+        line_candidates(line, line_start, ignored, &mut spans);
         line_start += line.len();
     }
     spans
 }
 
-fn line_candidates(line: &str, offset: usize, out: &mut Vec<PrivateSpan>) {
+fn line_candidates(
+    line: &str,
+    offset: usize,
+    ignored: &BTreeSet<usize>,
+    out: &mut Vec<PrivateSpan>,
+) {
+    let find = |marker: &str, from: usize| {
+        line.get(from..)?
+            .match_indices(marker)
+            .map(|(at, _)| from + at)
+            .find(|at| !is_escaped(line, *at) && !ignored.contains(&(offset + at)))
+    };
     let mut from = 0;
-    while let Some(open) = find_unescaped(line, OPEN, from) {
+    while let Some(open) = find(OPEN, from) {
         let content_start = open + OPEN.len();
-        let Some(close) = find_unescaped(line, CLOSE, content_start) else {
+        let Some(close) = find(CLOSE, content_start) else {
             return;
         };
         if !line[content_start..close].trim().is_empty() {
@@ -68,18 +131,6 @@ fn line_candidates(line: &str, offset: usize, out: &mut Vec<PrivateSpan>) {
     }
 }
 
-fn find_unescaped(line: &str, marker: &str, from: usize) -> Option<usize> {
-    let mut at = from;
-    while let Some(found) = line.get(at..)?.find(marker) {
-        let position = at + found;
-        if !is_escaped(line, position) {
-            return Some(position);
-        }
-        at = position + 1;
-    }
-    None
-}
-
 fn is_escaped(line: &str, position: usize) -> bool {
     let backslashes = line.as_bytes()[..position]
         .iter()
@@ -87,83 +138,4 @@ fn is_escaped(line: &str, position: usize) -> bool {
         .take_while(|byte| **byte == b'\\')
         .count();
     backslashes % 2 == 1
-}
-
-fn options() -> Options {
-    Options::ENABLE_TABLES
-        | Options::ENABLE_STRIKETHROUGH
-        | Options::ENABLE_TASKLISTS
-        | Options::ENABLE_FOOTNOTES
-        | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
-        | Options::ENABLE_PLUSES_DELIMITED_METADATA_BLOCKS
-}
-
-fn text_places(text: &str, offset: usize) -> Vec<(Range<usize>, usize)> {
-    let mut places = Vec::new();
-    let mut leaf = 0usize;
-    let mut raw = 0usize;
-    for (event, range) in Parser::new_ext(text, options()).into_offset_iter() {
-        match event {
-            Event::Start(tag) if !is_inline(&tag) => {
-                leaf += 1;
-                raw += usize::from(is_raw(&tag));
-            }
-            Event::End(tag) if !is_inline_end(tag) => {
-                leaf += 1;
-                raw = raw.saturating_sub(usize::from(is_raw_end(tag)));
-            }
-            Event::Text(_) if raw == 0 => {
-                places.push((range.start + offset..range.end + offset, leaf));
-            }
-            _ => {}
-        }
-    }
-    places.sort_by_key(|(range, _)| range.start);
-    places
-}
-
-fn leaf_of(places: &[(Range<usize>, usize)], wanted: Range<usize>) -> Option<usize> {
-    let index = places.partition_point(|(range, _)| range.start <= wanted.start);
-    let (range, leaf) = places.get(index.checked_sub(1)?)?;
-    (range.start <= wanted.start && wanted.end <= range.end).then_some(*leaf)
-}
-
-fn is_inline(tag: &Tag<'_>) -> bool {
-    matches!(
-        tag,
-        Tag::Emphasis
-            | Tag::Strong
-            | Tag::Strikethrough
-            | Tag::Superscript
-            | Tag::Subscript
-            | Tag::Link { .. }
-            | Tag::Image { .. }
-    )
-}
-
-fn is_inline_end(tag: TagEnd) -> bool {
-    matches!(
-        tag,
-        TagEnd::Emphasis
-            | TagEnd::Strong
-            | TagEnd::Strikethrough
-            | TagEnd::Superscript
-            | TagEnd::Subscript
-            | TagEnd::Link
-            | TagEnd::Image
-    )
-}
-
-fn is_raw(tag: &Tag<'_>) -> bool {
-    matches!(
-        tag,
-        Tag::CodeBlock(_) | Tag::HtmlBlock | Tag::MetadataBlock(_)
-    )
-}
-
-fn is_raw_end(tag: TagEnd) -> bool {
-    matches!(
-        tag,
-        TagEnd::CodeBlock | TagEnd::HtmlBlock | TagEnd::MetadataBlock(_)
-    )
 }

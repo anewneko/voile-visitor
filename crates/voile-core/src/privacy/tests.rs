@@ -1,3 +1,5 @@
+mod leaks;
+
 use super::{
     CLOSE_SENTINEL, OPEN_SENTINEL, is_private, mark_private, private_spans, redact,
     restore_markers, toggle_private,

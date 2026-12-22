@@ -4,14 +4,17 @@
 //! - 同一行內、未跳脫的 `>!` 和其後第一個未跳脫的 `!<` 成對，內容不能是空的或只有空白。
 //!   防窺不能跨行；同一行可以有好幾段。`\>!`、`\!<` 是跳脫。
 //! - 行首的 `>!`（含清單項目、引言之後）在同一行有成對的 `!<` 時是防窺，不是引言。
-//! - 程式碼（行內與區塊）、HTML、連結網址、frontmatter 裡的不算：兩個標記都要落在同一個
-//!   段落、標題或表格儲存格的一般文字裡。
+//! - 程式碼（行內與區塊）、HTML、連結網址、圖片說明、frontmatter 裡的不算：兩個標記都要落在同一個
+//!   段落、標題或表格儲存格的一般文字裡。這些地方的標記不參與配對，不會搶走後面真正防窺的
+//!   另一個標記。給 MCP 的 [`redact`] 另外遮蔽圖片說明裡同一行成對的標記。
 //!
 //! 判斷方式是把成對的標記換成兩個同樣佔 2 位元組的控制字元（[`OPEN_SENTINEL`]、
 //! [`CLOSE_SENTINEL`]）再交給 pulldown-cmark 解析，所以位元組偏移不變；渲染時也用同樣的
 //! 替換（[`mark_private`]），控制字元在解析結果裡是一般文字。
 
 mod edit;
+mod places;
+mod redact;
 mod scan;
 
 #[cfg(test)]
@@ -22,6 +25,7 @@ use std::borrow::Cow;
 use crate::document::SourceRange;
 
 pub use edit::{is_private, toggle_private};
+pub use redact::{redact, redact_plain};
 
 /// 防窺的開頭標記。
 pub const OPEN: &str = ">!";
@@ -61,10 +65,10 @@ pub fn private_spans(text: &str) -> Vec<PrivateSpan> {
 }
 
 /// 把成立的防窺標記換成 [`OPEN_SENTINEL`]、[`CLOSE_SENTINEL`]，位元組長度不變。
-/// 沒有防窺時不複製。
+/// 文字裡原本就有這兩個字元時換成別的控制字元，以免誤認。沒有要換的字元時不複製。
 pub fn mark_private(text: &str) -> Cow<'_, str> {
     let spans = private_spans(text);
-    if spans.is_empty() {
+    if spans.is_empty() && !text.contains([OPEN_SENTINEL, CLOSE_SENTINEL]) {
         return Cow::Borrowed(text);
     }
     Cow::Owned(scan::substitute(text, &spans))
@@ -79,22 +83,4 @@ pub fn restore_markers(text: &str) -> Cow<'_, str> {
         text.replace(OPEN_SENTINEL, OPEN)
             .replace(CLOSE_SENTINEL, CLOSE),
     )
-}
-
-/// 把每段防窺的內容換成 [`REDACTED`]，保留標記，其他部分逐位元組不變。沒有防窺時不複製。
-pub fn redact(text: &str) -> Cow<'_, str> {
-    let spans = private_spans(text);
-    if spans.is_empty() {
-        return Cow::Borrowed(text);
-    }
-    let mut out = String::with_capacity(text.len());
-    let mut at = 0;
-    for span in spans {
-        let content = span.content();
-        out.push_str(&text[at..content.start]);
-        out.push_str(REDACTED);
-        at = content.end;
-    }
-    out.push_str(&text[at..]);
-    Cow::Owned(out)
 }

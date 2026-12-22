@@ -24,7 +24,7 @@ impl ParsedBlock {
     }
 }
 
-fn markdown_options() -> Options {
+pub(crate) fn markdown_options() -> Options {
     Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
@@ -32,15 +32,10 @@ fn markdown_options() -> Options {
 }
 
 pub(super) fn parse_blocks(source: &str) -> Vec<ParsedBlock> {
-    let body_start = if source.starts_with(BOM) {
-        BOM.len()
-    } else {
-        0
-    };
+    let body_start = bom_len(source);
+    let content_start = content_start(source);
     let mut raw = Vec::new();
-    let mut content_start = body_start;
-    if let Some(length) = frontmatter_len(&source[body_start..]) {
-        content_start += length;
+    if content_start > body_start {
         raw.push(ParsedBlock::new(
             BlockKind::Frontmatter,
             SourceRange::new(body_start, content_start),
@@ -49,6 +44,19 @@ pub(super) fn parse_blocks(source: &str) -> Vec<ParsedBlock> {
     let marked = privacy::mark_private(source);
     collect_top_level(&marked[content_start..], content_start, &mut raw);
     finalize(source, body_start, raw)
+}
+
+fn bom_len(source: &str) -> usize {
+    if source.starts_with(BOM) {
+        BOM.len()
+    } else {
+        0
+    }
+}
+
+pub(crate) fn content_start(source: &str) -> usize {
+    let start = bom_len(source);
+    start + frontmatter_len(&source[start..]).unwrap_or(0)
 }
 
 fn frontmatter_len(body: &str) -> Option<usize> {

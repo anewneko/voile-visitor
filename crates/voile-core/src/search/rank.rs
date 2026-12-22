@@ -75,6 +75,6 @@ pub(crate) fn conceal(mut candidate: Candidate) -> Candidate {
     candidate.document.title = candidate
         .document
         .title
-        .map(|title| privacy::redact(&title).into_owned());
+        .map(|title| privacy::redact_plain(&title).into_owned());
     candidate
 }

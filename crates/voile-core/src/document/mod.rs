@@ -23,6 +23,8 @@ pub use error::DocumentError;
 pub use line_ending::LineEnding;
 pub use range::SourceRange;
 
+pub(crate) use parse::{content_start, markdown_options};
+
 use identity::Previous;
 
 /// 一份 Markdown 文件：原始文字（含 BOM、原本的換行）與切分出的頂層區塊。

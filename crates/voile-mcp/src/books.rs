@@ -30,7 +30,7 @@ pub(crate) struct Book {
 impl Book {
     pub(crate) fn new(entry: &LibraryEntry, document: IndexedDocument) -> Self {
         Self {
-            title: privacy::redact(&document.display_title()).into_owned(),
+            title: privacy::redact_plain(&document.display_title()).into_owned(),
             path: document.path,
             library: entry.name(),
             relative: document.relative,

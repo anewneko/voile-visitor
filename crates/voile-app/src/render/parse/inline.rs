@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use pulldown_cmark::Event;
-use voile_core::privacy::{CLOSE_SENTINEL, OPEN_SENTINEL};
+use voile_core::privacy::{self, CLOSE_SENTINEL, OPEN_SENTINEL};
 
 use crate::render::font::{self, Face, Spacing, Weighting};
 use crate::render::model::{Highlight, Mark, Run};
@@ -40,8 +40,8 @@ impl Inlines {
     }
 
     pub fn text(&mut self, text: &str) {
-        if !text.contains([OPEN_SENTINEL, CLOSE_SENTINEL]) {
-            self.push(text, Mark::Plain);
+        if self.exact.is_none() || !text.contains([OPEN_SENTINEL, CLOSE_SENTINEL]) {
+            self.push(&privacy::restore_markers(text), Mark::Plain);
             return;
         }
         let mut start = 0;

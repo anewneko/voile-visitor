@@ -3,6 +3,7 @@ mod colors;
 mod fonts;
 mod images;
 mod inlines;
+mod leaks;
 mod marks;
 mod page;
 mod position;
