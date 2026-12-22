@@ -46,7 +46,7 @@ fn skips_documents_changed_after_preview() {
     let preview = preview_replace(std::slice::from_ref(&a), "貓", "狗").unwrap();
     fs::write(&a, "貓貓\n").unwrap();
     let report = apply_replace(&[(a.clone(), preview.documents[0].base)], "貓", "狗").unwrap();
-    assert!(report.changed.is_empty());
+    assert_eq!(report.changed, Vec::<std::path::PathBuf>::new());
     assert_eq!(report.skipped[0].reason, SkipReason::Changed);
     assert_eq!(read(&a), "貓貓\n");
 }

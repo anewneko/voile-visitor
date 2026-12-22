@@ -10,7 +10,7 @@ fn adds_tags_to_every_document_and_reports_unchanged() {
     let report = apply_tags(&[a.clone(), b.clone()], &TagChange::Add(tags(&["Rust"]))).unwrap();
     assert_eq!(report.changed, vec![a.clone()]);
     assert_eq!(report.unchanged, vec![b.clone()]);
-    assert!(report.skipped.is_empty());
+    assert_eq!(report.skipped, Vec::new());
     assert_eq!(read(&a), "---\ntags: [Rust]\n---\n# 甲\n");
     assert_eq!(read(&b), "---\ntags: [rust]\n---\n# 乙\n");
 }

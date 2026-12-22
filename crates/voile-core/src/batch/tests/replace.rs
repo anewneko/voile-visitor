@@ -35,7 +35,7 @@ fn leaves_frontmatter_untouched() {
 fn only_frontmatter_matches_means_no_change() {
     let source = "---\ntitle: 貓\n---\n# 狗\n";
     assert_eq!(replace_text(source, "貓", "狗").unwrap(), None);
-    assert!(find_matches(source, "貓").is_empty());
+    assert_eq!(find_matches(source, "貓"), Vec::new());
 }
 
 #[test]
