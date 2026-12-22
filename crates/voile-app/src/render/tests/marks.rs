@@ -1,4 +1,3 @@
-use iced::Theme;
 use voile_core::document::{Document, SourceRange};
 
 use crate::render::Page;
@@ -26,7 +25,7 @@ fn marked(runs: &[Run]) -> Vec<(String, Highlight)> {
 #[test]
 fn marks_follow_the_rendered_text_across_runs_and_keep_styles() {
     let document = Document::new("**粗**體和粗體，[粗體連結](a.md)\n");
-    let mut page = Page::new(&document, &Theme::Light);
+    let mut page = Page::new(&document, &crate::theme::theme(false));
     page.set_marks(&terms(&["粗體"]), None);
     let shown = runs(&page, 0);
     assert_eq!(
@@ -62,7 +61,7 @@ fn marks_follow_the_rendered_text_across_runs_and_keep_styles() {
 fn the_current_occurrence_is_marked_differently() {
     let source = "# 書庫\n\n書庫甲，書庫乙。\n";
     let document = Document::new(source);
-    let mut page = Page::new(&document, &Theme::Light);
+    let mut page = Page::new(&document, &crate::theme::theme(false));
     let words = terms(&["書庫"]);
     let second = source.rfind("書庫").unwrap();
     let target =
@@ -85,7 +84,7 @@ fn the_current_occurrence_is_marked_differently() {
 #[test]
 fn inline_and_block_code_are_marked_without_breaking_code_edges() {
     let source = "前 `let index = 1;` 後\n\n```rust\nfn index() {}\n```\n";
-    let mut page = Page::new(&Document::new(source), &Theme::Light);
+    let mut page = Page::new(&Document::new(source), &crate::theme::theme(false));
     page.set_marks(&terms(&["index"]), None);
     let shown = runs(&page, 0);
     let code: Vec<(String, Mark)> = shown
@@ -134,9 +133,9 @@ fn inline_and_block_code_are_marked_without_breaking_code_edges() {
 #[test]
 fn marks_survive_theme_changes_and_sync_and_can_be_cleared() {
     let mut document = Document::new("甲段落\n\n乙段落\n");
-    let mut page = Page::new(&document, &Theme::Light);
+    let mut page = Page::new(&document, &crate::theme::theme(false));
     page.set_marks(&terms(&["段落"]), None);
-    page.set_theme(&Theme::Dark);
+    page.set_theme(&crate::theme::theme(true));
     assert_eq!(marked(&runs(&page, 1)).len(), 1);
     document.set_source("甲段落\n\n乙段落，又一個段落\n".to_owned());
     page.sync(&document);
@@ -151,7 +150,7 @@ fn marks_survive_theme_changes_and_sync_and_can_be_cleared() {
 #[test]
 fn blocks_without_matches_share_the_parsed_nodes() {
     let document = Document::new("甲\n\n乙\n");
-    let mut page = Page::new(&document, &Theme::Light);
+    let mut page = Page::new(&document, &crate::theme::theme(false));
     page.set_marks(&terms(&["乙"]), None);
     assert!(std::ptr::eq(page.shown_nodes(0), page.nodes(0)));
     assert!(!std::ptr::eq(page.shown_nodes(1), page.nodes(1)));
@@ -162,7 +161,7 @@ fn blocks_without_matches_share_the_parsed_nodes() {
 #[test]
 fn mark_targets_count_hits_per_block_and_the_current_one_moves() {
     let document = Document::new("詞與詞\n\n沒有\n\n```\n詞\n```\n");
-    let mut page = Page::new(&document, &Theme::Light);
+    let mut page = Page::new(&document, &crate::theme::theme(false));
     page.set_marks(&terms(&["詞"]), None);
     assert_eq!(
         page.mark_targets(),

@@ -7,6 +7,7 @@ use iced_test::simulator::Simulator;
 
 use super::harness::{Files, Harness, double_click_elapsed, long_document};
 use crate::browser::Message;
+use crate::browser::sidebar::SidebarMessage;
 use crate::editor::{self, EDITOR_ID};
 use crate::render::DEFAULT_FONT;
 
@@ -15,6 +16,7 @@ const WINDOW: (f32, f32) = (1000.0, 700.0);
 fn settings() -> Settings {
     Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     }
 }
@@ -226,6 +228,7 @@ fn scrollbar_clicks_keep_editing_but_margin_clicks_close() {
     let files = Files::new();
     let path = files.write("long.md", &long_document("長文", &["甲"]));
     let mut harness = Harness::new(&[path]);
+    harness.send(Message::Sidebar(SidebarMessage::Toggle));
     open_block(&mut harness, 1);
     let on_scrollbar = press_at(&harness, Point::new(WINDOW.0 - 4.0, 400.0));
     assert!(

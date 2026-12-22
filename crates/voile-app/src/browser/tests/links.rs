@@ -75,6 +75,7 @@ fn shows(browser: &Browser, label: &str) -> bool {
 fn settings() -> Settings {
     Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     }
 }

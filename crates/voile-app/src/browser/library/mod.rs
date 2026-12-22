@@ -150,7 +150,12 @@ impl Browser {
                 self.library_status(id.clone(), status);
                 if ready {
                     let followed = self.follow_moves(&id);
-                    Task::batch([self.refresh_search(), self.refresh_tags(), followed])
+                    Task::batch([
+                        self.refresh_search(),
+                        self.refresh_tags(),
+                        self.refresh_tree(),
+                        followed,
+                    ])
                 } else {
                     Task::none()
                 }
@@ -195,7 +200,7 @@ impl Browser {
                     DISCARD_DELAY,
                     Message::Library(LibraryMessage::Discard(entry)),
                 );
-                Task::batch([discard, self.refresh_tags()])
+                Task::batch([discard, self.refresh_tags(), self.refresh_tree()])
             }
             Ok(None) => Task::none(),
             Err(error) => {

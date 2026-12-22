@@ -1,4 +1,5 @@
 mod blocks;
+mod colors;
 mod fonts;
 mod inlines;
 mod marks;
@@ -9,14 +10,13 @@ mod ui;
 
 pub(crate) const SAMPLE: &str = include_str!("../../../tests/fixtures/showcase.md");
 
-use iced::Theme;
 use voile_core::document::Document;
 
 use super::Page;
 use super::model::{Node, Run};
 
 fn page(source: &str) -> Page {
-    Page::new(&Document::new(source), &Theme::Light)
+    Page::new(&Document::new(source), &crate::theme::theme(false))
 }
 
 fn only_node(source: &str) -> Node {

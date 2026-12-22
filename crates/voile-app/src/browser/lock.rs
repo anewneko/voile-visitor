@@ -4,6 +4,7 @@ use iced::{Element, Task};
 use super::view::{BAR_TEXT_SIZE, hint};
 use super::{Browser, Message};
 use crate::editor;
+use crate::theme;
 
 pub(super) const LOCKED: &str = "此分頁已鎖定編輯（Ctrl+E 解除）";
 const UNLOCKED: &str = "已解除鎖定，點區塊即可編輯";
@@ -60,9 +61,9 @@ impl Browser {
             .on_press_maybe(self.active_document().map(|_| Message::ToggleLock))
             .padding([5, 10])
             .style(if locked {
-                button::primary
+                theme::style::primary_button
             } else {
-                button::secondary
+                theme::style::secondary_button
             });
         tooltip(toggle, hint(tip), tooltip::Position::Bottom).into()
     }

@@ -1,5 +1,5 @@
 use iced::widget::text;
-use iced::{Element, Point, Settings, Theme};
+use iced::{Element, Point, Settings};
 use iced_test::simulator::{self, Simulator};
 
 use super::page;
@@ -10,6 +10,7 @@ const WINDOW: (f32, f32) = (1000.0, 800.0);
 fn settings() -> Settings {
     Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     }
 }
@@ -84,7 +85,7 @@ fn view_with_lets_caller_replace_a_block() {
 #[test]
 fn page_renders_in_both_themes_without_panicking() {
     let source = crate::render::tests::SAMPLE;
-    for theme in [Theme::Light, Theme::Dark] {
+    for theme in [crate::theme::theme(false), crate::theme::theme(true)] {
         let document = voile_core::document::Document::new(source);
         let page = Page::new(&document, &theme);
         let mut ui = Simulator::with_size(settings(), WINDOW, page.view());

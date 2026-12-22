@@ -64,6 +64,7 @@ fn snap(harness: &mut Harness, dir: &Path, name: &str) {
         let browser: &Browser = &harness.browser;
         let settings = Settings {
             default_font: DEFAULT_FONT,
+            fonts: crate::render::bundled_fonts(),
             ..Settings::default()
         };
         let mut ui = Simulator::with_size(settings, WINDOW, browser.view());

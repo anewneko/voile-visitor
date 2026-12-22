@@ -15,6 +15,7 @@ use crate::render::{self, DEFAULT_FONT};
 fn settings() -> Settings {
     Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     }
 }

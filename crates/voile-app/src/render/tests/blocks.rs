@@ -3,13 +3,13 @@ use crate::render::font::Face;
 use crate::render::model::{Alignment, ListItem, Node};
 
 #[test]
-fn headings_keep_levels_one_to_six_and_are_bold() {
+fn headings_keep_levels_one_to_six_and_use_the_heading_face() {
     let source = "# 一\n\n## 二\n\n### 三\n\n#### 四\n\n##### 五\n\n###### 六\n\n標題\n===\n";
     let page = page(source);
     let levels: Vec<u8> = (0..page.len())
         .map(|index| match &page.nodes(index)[0] {
             Node::Heading { level, text } => {
-                assert!(text.iter().all(|run| run.face == Face::Bold));
+                assert!(text.iter().all(|run| run.face == Face::Heading));
                 *level
             }
             other => panic!("應為標題：{other:?}"),

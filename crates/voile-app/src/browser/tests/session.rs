@@ -217,7 +217,7 @@ fn the_dark_theme_comes_back_and_old_files_open_light() {
     first.send(Message::ToggleTheme);
     let second = setup.reopen(first);
     assert!(second.browser.dark);
-    assert_eq!(second.browser.theme(), iced::Theme::Dark);
+    assert_eq!(second.browser.theme(), crate::theme::theme(true));
     assert!(second.loaded().page.is_dark());
 }
 

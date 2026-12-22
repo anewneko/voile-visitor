@@ -19,7 +19,7 @@ fn command_line_paths_open_in_tabs_with_the_first_active() {
     let harness = Harness::new(&[a.clone(), b.clone()]);
     assert_eq!(harness.tab_paths(), [a.clone(), b]);
     assert_eq!(harness.active_path(), a);
-    assert_eq!(harness.browser.title(), "a.md — ヴワルビジター");
+    assert_eq!(harness.browser.title(), "a.md — Voile Visitor");
     assert_eq!(harness.browser.address, a.display().to_string());
 }
 

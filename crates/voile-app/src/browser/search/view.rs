@@ -12,7 +12,8 @@ use super::{SearchMessage, SearchPage};
 use crate::browser::tagging::badge;
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
-use crate::render::DEFAULT_FONT;
+use crate::render::{self, DEFAULT_FONT};
+use crate::theme;
 
 const HELP: &str = "輸入詞後按 Enter。多個詞以空白分開，文件要包含全部的詞；含空白的詞用引號包住。\
                     在網址列輸入不是路徑的文字，或以「?」開頭，也會在這裡搜尋。";
@@ -34,13 +35,19 @@ impl Browser {
             .on_input(|text| search(SearchMessage::Input(text)))
             .on_submit(search(SearchMessage::Submit))
             .size(16)
-            .padding(8);
+            .padding(8)
+            .style(theme::style::input);
         let go = button(text("搜尋"))
             .on_press(search(SearchMessage::Submit))
-            .padding([7, 16]);
-        let mut body = column![row![input, go].spacing(8).align_y(Center)]
-            .spacing(14)
-            .max_width(860);
+            .padding([7, 16])
+            .style(theme::style::primary_button);
+        let mut body = column![
+            row![theme::focus_ring(input), go]
+                .spacing(8)
+                .align_y(Center)
+        ]
+        .spacing(14)
+        .max_width(860);
         if let Some(scopes) = self.scope_row(page) {
             body = body.push(scopes);
         }
@@ -89,7 +96,7 @@ impl Browser {
                 button(text(format!("{tag} ×")).size(13))
                     .on_press(search(SearchMessage::RemoveTag(tag.clone())))
                     .padding([4, 10])
-                    .style(button::primary),
+                    .style(theme::style::primary_button),
             );
         }
         let add = combo_box(self.tagging.options(), "加標籤…", None, |option| {
@@ -97,13 +104,14 @@ impl Browser {
         })
         .size(13.0)
         .padding([4, 8])
-        .width(200);
+        .width(200)
+        .input_style(theme::style::input);
         let archived = checkbox(page.include_archived)
             .label("包含已歸檔")
             .on_toggle(|include| search(SearchMessage::IncludeArchived(include)))
             .text_size(13);
         filters
-            .push(add)
+            .push(theme::focus_ring(add))
             .push(archived)
             .wrap()
             .vertical_spacing(6)
@@ -111,7 +119,7 @@ impl Browser {
     }
 
     fn result_list<'a>(&'a self, results: &'a SearchResults) -> Element<'a, Message> {
-        let accent = self.theme().extended_palette().primary.strong.color;
+        let accent = render::Colors::from_theme(&self.theme()).emphasis;
         let mut list = Column::new().spacing(8);
         for (entry, problem) in &results.problems {
             list = list.push(
@@ -142,13 +150,18 @@ fn scope_button<'a>(
     selected: bool,
     library: Option<std::path::PathBuf>,
 ) -> Element<'a, Message> {
-    button(text(label).size(13))
+    let font = if selected {
+        render::ui_bold_font()
+    } else {
+        render::ui_font()
+    };
+    button(text(label).size(13).font(font))
         .on_press(search(SearchMessage::Scope(library)))
         .padding([4, 10])
         .style(if selected {
-            button::primary
+            theme::style::selected_button
         } else {
-            button::secondary
+            theme::style::secondary_button
         })
         .into()
 }
@@ -198,7 +211,7 @@ fn result_card(index: usize, hit: &SearchHit, accent: Color) -> Element<'_, Mess
     let card = container(card)
         .padding([10, 14])
         .width(Fill)
-        .style(container::bordered_box);
+        .style(theme::style::card);
     mouse_area(card)
         .on_press(search(SearchMessage::Pick {
             index,

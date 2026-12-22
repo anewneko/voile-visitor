@@ -22,6 +22,7 @@ fn ctrl_s(harness: &mut Harness) {
 fn clicks(harness: &Harness, label: &str) -> Vec<Message> {
     let settings = Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     };
     let mut ui = Simulator::with_size(settings, (1000.0, 700.0), harness.browser.view());
@@ -37,7 +38,7 @@ fn ctrl_s_writes_crlf_files_and_clears_the_marker_and_draft() {
     let files = Files::new();
     let path = files.write("a.md", "# 標題\r\n\r\n段落\r\n");
     let mut harness = Harness::new(std::slice::from_ref(&path));
-    assert_eq!(harness.browser.title(), "a.md — ヴワルビジター");
+    assert_eq!(harness.browser.title(), "a.md — Voile Visitor");
     harness.type_at_start(1, "新\n");
     assert!(harness.browser.title().starts_with("● a.md"));
     assert!(harness.store().load(&path).unwrap().is_some());
@@ -47,7 +48,7 @@ fn ctrl_s_writes_crlf_files_and_clears_the_marker_and_draft() {
         "# 標題\r\n\r\n新\r\n段落\r\n"
     );
     assert!(!harness.active().is_modified());
-    assert_eq!(harness.browser.title(), "a.md — ヴワルビジター");
+    assert_eq!(harness.browser.title(), "a.md — Voile Visitor");
     assert_eq!(harness.store().load(&path).unwrap(), None);
     assert!(harness.status().starts_with("已存檔"));
 }
@@ -259,6 +260,7 @@ fn save_snapshots() {
     let shoot = |harness: &Harness, name: &str| {
         let settings = Settings {
             default_font: DEFAULT_FONT,
+            fonts: crate::render::bundled_fonts(),
             ..Settings::default()
         };
         let theme = harness.browser.theme();

@@ -1,5 +1,7 @@
 mod bookmarks;
 mod bookmarks_follow;
+mod brand_snapshots;
+mod chrome;
 mod comparing;
 mod drafts;
 mod editing;
@@ -24,6 +26,8 @@ mod search_snapshots;
 mod select_keys;
 mod selection;
 mod session;
+mod sidebar;
+mod sidebar_layout;
 mod status;
 mod tabs;
 mod tag_search;

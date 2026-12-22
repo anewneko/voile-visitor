@@ -1,0 +1,85 @@
+#[cfg(test)]
+mod contrast;
+mod focus;
+mod palette;
+pub(crate) mod style;
+
+#[cfg(test)]
+pub(crate) mod tests;
+
+use std::sync::LazyLock;
+
+use iced::{Color, Theme, color};
+
+#[cfg(test)]
+pub(crate) use contrast::contrast;
+pub(crate) use focus::focus_ring;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Scheme {
+    pub window: Color,
+    pub reading: Color,
+    pub text: Color,
+    pub muted: Color,
+    pub link: Color,
+    pub button: Color,
+    pub button_text: Color,
+    pub border: Color,
+    pub selection: Color,
+    pub selection_text: Color,
+    pub focus: Color,
+    pub danger: Color,
+    pub dark: bool,
+}
+
+pub(crate) const DARK: Scheme = Scheme {
+    window: color!(0x24_1b_2b),
+    reading: color!(0x2e_24_35),
+    text: color!(0xfb_f7_ee),
+    muted: color!(0xcb_be_cd),
+    link: color!(0xf3_cf_72),
+    button: color!(0x9f_34_4b),
+    button_text: color!(0xfb_f7_ee),
+    border: color!(0x89_79_8f),
+    selection: color!(0x53_40_57),
+    selection_text: color!(0xfb_f7_ee),
+    focus: color!(0xf3_cf_72),
+    danger: color!(0xff_8a_80),
+    dark: true,
+};
+
+pub(crate) const LIGHT: Scheme = Scheme {
+    window: color!(0xee_e6_db),
+    reading: color!(0xfb_f7_ee),
+    text: color!(0x24_1b_2b),
+    muted: color!(0x63, 0x50, 0x64),
+    link: color!(0x84_2e_45),
+    button: color!(0x90_2e_47),
+    button_text: color!(0xfb_f7_ee),
+    border: color!(0x8c_7c_87),
+    selection: color!(0xe9_d1_d7),
+    selection_text: color!(0x42_20_36),
+    focus: color!(0x74_23_3d),
+    danger: color!(0xa3_26_1e),
+    dark: false,
+};
+
+static DARK_THEME: LazyLock<Theme> = LazyLock::new(|| palette::theme(&DARK, "Voile Visitor 深色"));
+static LIGHT_THEME: LazyLock<Theme> =
+    LazyLock::new(|| palette::theme(&LIGHT, "Voile Visitor 淺色"));
+
+pub(crate) fn theme(dark: bool) -> Theme {
+    if dark {
+        DARK_THEME.clone()
+    } else {
+        LIGHT_THEME.clone()
+    }
+}
+
+pub(crate) fn scheme(theme: &Theme) -> &'static Scheme {
+    if theme.extended_palette().is_dark {
+        &DARK
+    } else {
+        &LIGHT
+    }
+}

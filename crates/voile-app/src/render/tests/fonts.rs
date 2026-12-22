@@ -26,6 +26,7 @@ fn attrs(face: Face) -> cosmic_text::Attrs<'static> {
 }
 
 fn shaped_families(text: &str, face: Face) -> Vec<(char, u16, String)> {
+    assert!(crate::render::load_fonts(), "內建字型應可載入");
     let mut guard = font_system().write().expect("字型系統鎖可取得");
     let fonts = guard.raw();
     let mut buffer = cosmic_text::Buffer::new(fonts, cosmic_text::Metrics::new(16.0, 20.0));
@@ -56,6 +57,10 @@ fn shaped_families(text: &str, face: Face) -> Vec<(char, u16, String)> {
 }
 
 fn assert_shaped_by_own_font(text: &str, face: Face) {
+    assert_shaped(text, face, |_| false);
+}
+
+fn assert_shaped(text: &str, face: Face, may_fall_back: impl Fn(char) -> bool) {
     let Family::Name(expected) = face.font().family else {
         panic!("字型應指定名稱");
     };
@@ -64,6 +69,13 @@ fn assert_shaped_by_own_font(text: &str, face: Face) {
             continue;
         }
         assert_ne!(glyph, 0, "{face:?} 中「{ch}」缺字");
+        if family != expected && may_fall_back(ch) {
+            assert!(
+                family.starts_with("Microsoft JhengHei"),
+                "「{ch}」用了 {family}"
+            );
+            continue;
+        }
         assert_eq!(family, expected, "{face:?} 中「{ch}」改用了後備字型");
     }
 }
@@ -72,6 +84,8 @@ fn assert_shaped_by_own_font(text: &str, face: Face) {
 fn every_face_is_installed_and_shapes_its_own_script() {
     assert_shaped_by_own_font("臺灣說骨直角，「引號」。", Face::Body);
     assert_shaped_by_own_font("粗體中文 Bold", Face::Bold);
+    assert_shaped_by_own_font("書庫索引 Heading ヴワルビジター", Face::Heading);
+    assert_shaped_by_own_font("ヴワルビジター", Face::Body);
     assert_shaped_by_own_font("emphasis text", Face::LatinItalic);
     assert_shaped_by_own_font("bold italic", Face::LatinBoldItalic);
     assert_shaped_by_own_font("fn main() { let x = 1; }", Face::Mono);
@@ -81,6 +95,7 @@ fn every_face_is_installed_and_shapes_its_own_script() {
 
 #[test]
 fn monospace_face_has_equal_advance_for_ascii() {
+    assert!(crate::render::load_fonts(), "內建字型應可載入");
     let mut guard = font_system().write().expect("字型系統鎖可取得");
     let fonts = guard.raw();
     let mut buffer = cosmic_text::Buffer::new(fonts, cosmic_text::Metrics::new(16.0, 20.0));
@@ -110,7 +125,7 @@ fn every_code_run_in_showcase_is_shaped_without_fallback() {
                 for run in &code.runs {
                     let piece = code.text[run.range.clone()].trim();
                     if !piece.is_empty() {
-                        assert_shaped_by_own_font(piece, run.face);
+                        assert_shaped(piece, run.face, |ch| !ch.is_ascii());
                         checked += 1;
                     }
                 }
@@ -118,4 +133,21 @@ fn every_code_run_in_showcase_is_shaped_without_fallback() {
         }
     }
     assert!(checked > 10);
+}
+
+#[test]
+#[ignore = "量測字型載入：cargo test --release -p voile-app perf_loading_bundled_fonts -- --ignored --nocapture"]
+fn perf_loading_bundled_fonts() {
+    let start = std::time::Instant::now();
+    let faces = font_system()
+        .write()
+        .expect("字型系統鎖可取得")
+        .raw()
+        .db()
+        .len();
+    let system = start.elapsed();
+    let start = std::time::Instant::now();
+    assert!(crate::render::load_fonts(), "內建字型應可載入");
+    let bundled = start.elapsed();
+    println!("系統字型 {faces} 個：{system:?}；載入內建字型：{bundled:?}");
 }

@@ -1,12 +1,23 @@
+mod bundle;
+
 use std::ops::Range;
 
 use iced::Font;
 use iced::font::{Family, Style, Weight};
 
-pub(crate) const BODY: Font = Font::with_name("Microsoft JhengHei");
+#[cfg(test)]
+pub(crate) use bundle::bundled;
+pub(crate) use bundle::load;
+use bundle::{MONO_FALLBACK, SANS_FALLBACK};
+
+pub(crate) const BODY: Font = Font::with_name(bundle::SANS);
 const BODY_BOLD: Font = Font {
     weight: Weight::Bold,
     ..BODY
+};
+const HEADING: Font = Font {
+    weight: Weight::Bold,
+    ..Font::with_name(bundle::SERIF)
 };
 const LATIN_ITALIC: Font = Font {
     family: Family::Name("Segoe UI"),
@@ -17,7 +28,7 @@ const LATIN_BOLD_ITALIC: Font = Font {
     weight: Weight::Bold,
     ..LATIN_ITALIC
 };
-pub(crate) const MONO: Font = Font::with_name("Consolas");
+pub(crate) const MONO: Font = Font::with_name(bundle::MONO);
 const MONO_BOLD: Font = Font {
     weight: Weight::Bold,
     ..MONO
@@ -31,6 +42,7 @@ const MONO_ITALIC: Font = Font {
 pub(crate) enum Face {
     Body,
     Bold,
+    Heading,
     LatinItalic,
     LatinBoldItalic,
     Mono,
@@ -40,25 +52,61 @@ pub(crate) enum Face {
 
 impl Face {
     pub(crate) fn font(self) -> Font {
-        match self {
+        self.font_for(bundle::uses_fallback())
+    }
+
+    pub(crate) fn font_for(self, fallback: bool) -> Font {
+        let font = match self {
             Face::Body => BODY,
             Face::Bold => BODY_BOLD,
+            Face::Heading => HEADING,
             Face::LatinItalic => LATIN_ITALIC,
             Face::LatinBoldItalic => LATIN_BOLD_ITALIC,
             Face::Mono => MONO,
             Face::MonoBold => MONO_BOLD,
             Face::MonoItalic => MONO_ITALIC,
-        }
+        };
+        if fallback { replace_family(font) } else { font }
     }
+}
+
+pub(crate) fn ui() -> Font {
+    Face::Body.font()
+}
+
+pub(crate) fn ui_bold() -> Font {
+    Face::Bold.font()
+}
+
+pub(crate) fn heading() -> Font {
+    Face::Heading.font()
+}
+
+pub(crate) fn mono() -> Font {
+    Face::Mono.font()
+}
+
+fn replace_family(font: Font) -> Font {
+    let family = match font.family {
+        Family::Name(bundle::SANS | bundle::SERIF) => Family::Name(SANS_FALLBACK),
+        Family::Name(bundle::MONO) => Family::Name(MONO_FALLBACK),
+        other => other,
+    };
+    Font { family, ..font }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Weighting {
     pub strong: bool,
     pub emphasis: bool,
+    pub heading: bool,
 }
 
 pub(crate) fn prose_face(weighting: Weighting, wide: bool) -> Face {
+    let latin_italic = weighting.emphasis && !wide;
+    if weighting.heading && !latin_italic {
+        return Face::Heading;
+    }
     match (weighting.strong, weighting.emphasis, wide) {
         (false, true, false) => Face::LatinItalic,
         (true, true, false) => Face::LatinBoldItalic,

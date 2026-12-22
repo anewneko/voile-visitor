@@ -1,4 +1,6 @@
+mod about;
 mod bookmarks;
+mod chrome;
 mod comparing;
 mod find;
 mod icon;
@@ -15,6 +17,7 @@ mod screen;
 mod search;
 mod selection;
 mod session;
+mod sidebar;
 mod status;
 mod tab;
 mod tabs;
@@ -36,13 +39,15 @@ use voile_core::draft::DraftStore;
 use voile_core::link::HistoryEntry;
 use voile_core::session::SessionStore;
 
-use crate::render::{self, DEFAULT_FONT, PageLayout};
+use crate::render::{self, PageLayout};
 use crate::{conflict, editor};
 use session::{Resume, SessionMessage, SessionState};
 use tab::{Tab, TabId};
 
-const APP_NAME: &str = "ヴワルビジター";
+const APP_NAME: &str = "Voile Visitor";
+const JAPANESE_NAME: &str = "ヴワルビジター";
 const DRAFT_DELAY: Duration = Duration::from_secs(1);
+const FONT_FALLBACK: &str = "內建字型無法載入，改用微軟正黑體與 Consolas";
 
 pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
     let lock = match instance::launch(&paths) {
@@ -50,6 +55,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
         instance::Launch::HandedOver => return Ok(()),
     };
     let requests = lock.as_ref().map(|lock| lock.requests().to_path_buf());
+    let fonts_loaded = render::load_fonts();
     let resume = Resume::load(SessionStore::in_config_dir());
     let window = window::Settings {
         icon: icon::window_icon(),
@@ -62,9 +68,13 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
             browser.requests.clone_from(&requests);
             browser.libraries = library::Libraries::load();
             browser.load_bookmarks();
+            if !fonts_loaded {
+                browser.status = Some(FONT_FALLBACK.to_owned());
+            }
             let searched = browser.refresh_search();
             let tagged = browser.refresh_tags();
-            (browser, Task::batch([task, searched, tagged]))
+            let tree = browser.refresh_tree();
+            (browser, Task::batch([task, searched, tagged, tree]))
         },
         Browser::update,
         Browser::view,
@@ -72,13 +82,17 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
     .title(Browser::title)
     .theme(Browser::theme)
     .subscription(Browser::subscription)
-    .default_font(DEFAULT_FONT)
+    .default_font(render::ui_font())
     .window(window)
     .run();
     drop(lock);
     result
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "各旗標彼此獨立（主題、中鍵、阻擋關閉、About），不是狀態機"
+)]
 pub(crate) struct Browser {
     tabs: Vec<Tab>,
     active: Option<TabId>,
@@ -103,6 +117,8 @@ pub(crate) struct Browser {
     links: links::Links,
     tagging: tagging::Tagging,
     bookmarks: bookmarks::Bookmarks,
+    sidebar: sidebar::Sidebar,
+    about: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -149,6 +165,8 @@ pub(crate) enum Message {
     Links(links::LinkMessage),
     Tagging(tagging::TagMessage),
     Bookmarks(bookmarks::BookmarkMessage),
+    Sidebar(sidebar::SidebarMessage),
+    About(bool),
     Find(find::FindMessage),
 }
 
@@ -191,6 +209,8 @@ impl Browser {
             links: links::Links::default(),
             tagging: tagging::Tagging::default(),
             bookmarks: bookmarks::Bookmarks::default(),
+            sidebar: sidebar::Sidebar::default(),
+            about: false,
         };
         let task = browser.start(paths, resume);
         browser.refresh_waiting_drafts();
@@ -205,7 +225,7 @@ impl Browser {
     }
 
     pub(crate) fn theme(&self) -> Theme {
-        if self.dark { Theme::Dark } else { Theme::Light }
+        crate::theme::theme(self.dark)
     }
 
     pub(crate) fn subscription(&self) -> Subscription<Message> {

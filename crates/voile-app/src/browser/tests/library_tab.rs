@@ -15,6 +15,7 @@ const WINDOW: (f32, f32) = (1000.0, 700.0);
 fn settings() -> Settings {
     Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     }
 }
@@ -74,7 +75,7 @@ fn the_entry_opens_a_single_library_tab_and_switches_back_to_it() {
     harness.send(open.clone());
     assert!(harness.active().is_library());
     assert_eq!(labels(&harness), ["a.md", "書庫"]);
-    assert_eq!(harness.browser.title(), "書庫 — ヴワルビジター");
+    assert_eq!(harness.browser.title(), "書庫 — Voile Visitor");
     harness.send(Message::TabPressed(harness.browser.tabs[0].id));
     harness.send(open);
     assert_eq!(harness.browser.tabs.len(), 2);

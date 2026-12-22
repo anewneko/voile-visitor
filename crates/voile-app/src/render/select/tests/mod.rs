@@ -17,13 +17,14 @@ const MIXED: &str = "# 標題\n\n段落**粗體**與 `code`。\n\n- 項目一\n-
 fn page(source: &str) -> Page {
     Page::new(
         &voile_core::document::Document::new(source),
-        &iced::Theme::Light,
+        &crate::theme::theme(false),
     )
 }
 
 fn settings() -> Settings {
     Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     }
 }

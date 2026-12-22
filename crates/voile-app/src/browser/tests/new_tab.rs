@@ -84,7 +84,7 @@ fn a_new_tab_opens_last_shows_the_welcome_page_and_focuses_the_address_bar() {
     let blank = open_new_tab(&mut harness);
     assert_eq!(ids(&harness).last(), Some(&blank));
     assert!(harness.active().is_blank());
-    assert_eq!(harness.browser.title(), "新分頁 — ヴワルビジター");
+    assert_eq!(harness.browser.title(), "新分頁 — Voile Visitor");
     assert_eq!(harness.browser.address, "");
     assert!(address_focused(&mut harness));
     assert!(shows(&harness.browser, "新分頁"));
@@ -134,7 +134,7 @@ fn back_returns_to_the_welcome_page_and_forward_to_the_same_spot() {
     assert_eq!(harness.active().id, blank);
     assert!(harness.active().is_blank());
     assert_eq!(harness.browser.address, "");
-    assert_eq!(harness.browser.title(), "新分頁 — ヴワルビジター");
+    assert_eq!(harness.browser.title(), "新分頁 — Voile Visitor");
     assert!(!harness.active().history.can_go_back());
     harness.send(Message::Back);
     assert!(harness.active().is_blank());
@@ -296,7 +296,7 @@ fn new_tabs_come_back_with_their_place_history_and_being_active() {
     assert!(tabs[2].is_blank());
     assert_eq!(second.browser.active, Some(tabs[2].id));
     assert_eq!(second.browser.address, "");
-    assert_eq!(second.browser.title(), "新分頁 — ヴワルビジター");
+    assert_eq!(second.browser.title(), "新分頁 — Voile Visitor");
     second.send(Message::Forward);
     assert_eq!(second.active_path(), long);
     assert_eq!(second.top_block().0, 15);

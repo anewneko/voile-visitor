@@ -24,7 +24,7 @@ fn pressing_a_tab_switches_to_it_and_cycling_wraps_around() {
     harness.send(Message::TabPressed(b));
     harness.send(Message::DragEnded);
     assert_eq!(harness.browser.active, Some(b));
-    assert_eq!(harness.browser.title(), "b.md — ヴワルビジター");
+    assert_eq!(harness.browser.title(), "b.md — Voile Visitor");
     harness.send(Message::CycleTab { forward: true });
     assert_eq!(harness.browser.active, Some(c));
     harness.send(Message::CycleTab { forward: true });
@@ -49,7 +49,7 @@ fn closing_the_active_tab_activates_its_neighbour() {
     harness.send(Message::CloseTab(c));
     assert!(harness.browser.tabs.is_empty());
     assert_eq!(harness.browser.active, None);
-    assert_eq!(harness.browser.title(), "ヴワルビジター");
+    assert_eq!(harness.browser.title(), "Voile Visitor");
     assert_eq!(harness.browser.address, "");
 }
 
@@ -112,7 +112,7 @@ fn toggling_the_theme_applies_to_every_tab() {
     let files = Files::new();
     let mut harness = three_tabs(&files);
     harness.send(Message::ToggleTheme);
-    assert_eq!(harness.view_theme(), iced::Theme::Dark);
+    assert_eq!(harness.view_theme(), crate::theme::theme(true));
     harness.send(Message::ToggleTheme);
-    assert_eq!(harness.view_theme(), iced::Theme::Light);
+    assert_eq!(harness.view_theme(), crate::theme::theme(false));
 }

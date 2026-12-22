@@ -1,86 +1,49 @@
-use iced::widget::text::Wrapping;
 use iced::widget::{
-    Column, button, column, container, keyed_column, mouse_area, row, scrollable, stack, text,
-    text_input, tooltip,
+    Column, button, column, container, keyed_column, row, scrollable, stack, text, text_input,
+    tooltip,
 };
-use iced::{Center, Color, Element, Fill, Shrink, Theme, border};
+use iced::{Center, Element, Fill, Shrink, Theme};
 use voile_core::link::History;
 
+use super::about::TAGLINE;
 use super::bookmarks::{BookmarkMessage, Pane};
 use super::find;
 use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
 use super::middle_click::middle_click;
 use super::tab::{Content, Tab};
-use super::{APP_NAME, Browser, Message};
-use crate::{conflict, editor};
+use super::{APP_NAME, Browser, JAPANESE_NAME, Message};
+use crate::theme;
+use crate::{conflict, editor, render};
 
-const TAB_WIDTH: f32 = 200.0;
 pub(super) const BAR_TEXT_SIZE: f32 = 14.0;
 
 impl Browser {
     pub(crate) fn view(&self) -> Element<'_, Message> {
-        let mut layout = column![self.tab_bar(), self.toolbar()];
+        let mut reading = column![];
+        if let Some(path) = self.path_bar() {
+            reading = reading.push(path);
+        }
         if let Some(tags) = self.tag_bar() {
-            layout = layout.push(tags);
+            reading = reading.push(tags);
         }
-        layout = layout.push(self.content());
-        if let Some(status) = &self.status {
-            layout = layout.push(
-                container(text(status).size(13))
-                    .padding([4, 10])
-                    .width(Fill)
-                    .style(bar_style),
-            );
-        }
-        layout.width(Fill).height(Fill).into()
-    }
-
-    fn tab_bar(&self) -> Element<'_, Message> {
-        let tabs = self.tabs.iter().map(|tab| self.tab_view(tab));
-        let add = button(text("+").size(16))
-            .on_press(Message::NewTab)
-            .padding([2, 10])
-            .style(button::text);
-        let tabs = scrollable(row(tabs).spacing(2))
-            .direction(scrollable::Direction::Horizontal(
-                scrollable::Scrollbar::new().width(3).scroller_width(3),
-            ))
-            .width(Shrink);
-        let bar = row![
-            tabs,
-            tooltip(add, hint("新分頁（Ctrl+T）"), tooltip::Position::Bottom),
-        ]
-        .spacing(2)
-        .align_y(Center);
-        container(bar)
-            .padding([4, 6])
+        reading = reading.push(self.content());
+        let reading = container(reading.width(Fill).height(Fill))
             .width(Fill)
-            .style(bar_style)
-            .into()
-    }
-
-    fn tab_view<'a>(&self, tab: &'a Tab) -> Element<'a, Message> {
-        let active = self.active == Some(tab.id);
-        let label = text(self.marked_label(tab))
-            .size(13)
-            .wrapping(Wrapping::None);
-        let close = button(text("×").size(14))
-            .on_press(Message::CloseTab(tab.id))
-            .padding([0, 4])
-            .style(button::text);
-        let body = row![container(label).width(Fill).clip(true), close]
-            .spacing(4)
-            .align_y(Center);
-        let styled = container(body)
-            .padding([4, 8])
-            .width(TAB_WIDTH)
-            .style(move |theme| tab_style(theme, active));
-        let area = mouse_area(styled)
-            .on_press(Message::TabPressed(tab.id))
-            .on_middle_press(Message::CloseTab(tab.id))
-            .on_enter(Message::TabHovered(tab.id));
-        tooltip(area, hint(tab.location()), tooltip::Position::Bottom).into()
+            .height(Fill)
+            .style(theme::style::reading);
+        let mut workspace = row![];
+        if self.sidebar.is_shown() {
+            workspace = workspace.push(self.sidebar_view());
+        }
+        let workspace = workspace.push(reading).height(Fill);
+        let layout = column![self.tab_bar(), self.toolbar(), workspace, self.status_bar()];
+        let window = container(layout.width(Fill).height(Fill)).style(theme::style::window);
+        let mut layers = stack![window].width(Fill).height(Fill);
+        if self.about {
+            layers = layers.push(Self::about_view());
+        }
+        layers.into()
     }
 
     fn toolbar(&self) -> Element<'_, Message> {
@@ -96,8 +59,10 @@ impl Browser {
             .on_input(Message::AddressChanged)
             .on_submit(Message::AddressSubmitted)
             .size(BAR_TEXT_SIZE)
-            .padding(6);
+            .padding(6)
+            .style(theme::style::input);
         let bar = row![
+            self.sidebar_button(),
             nav_button("←", "上一頁（Alt+←）", can_back.then_some(Message::Back)),
             nav_button(
                 "→",
@@ -119,7 +84,7 @@ impl Browser {
                     )))
             ),
             self.lock_button(),
-            address,
+            theme::focus_ring(address),
             self.bookmark_button(),
             nav_button("開啟檔案…", "開啟檔案（Ctrl+O）", Some(Message::OpenDialog)),
             nav_button(
@@ -212,23 +177,32 @@ fn nav_button<'a>(label: &'a str, tip: &'a str, message: Option<Message>) -> Ele
     let button = button(text(label).size(BAR_TEXT_SIZE))
         .on_press_maybe(message)
         .padding([5, 10])
-        .style(button::secondary);
+        .style(theme::style::secondary_button);
     tooltip(button, hint(tip), tooltip::Position::Bottom).into()
 }
 
 pub(super) fn hint<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
     container(text(label).size(12))
         .padding([3, 6])
-        .style(container::rounded_box)
+        .style(theme::style::tooltip)
         .into()
 }
 
 impl Browser {
     fn welcome(&self) -> Element<'_, Message> {
         let mut body = column![
-            text(APP_NAME).size(30),
+            column![
+                text(APP_NAME).size(34).font(render::heading_font()),
+                text(JAPANESE_NAME).size(13).style(faded_text),
+            ]
+            .spacing(2)
+            .align_x(Center),
+            text(TAGLINE).size(17).font(render::heading_font()),
             text("按「開啟檔案…」（Ctrl+O）、把 .md 檔拖進視窗，或在上方網址列輸入路徑。").size(15),
-            button(text("開啟檔案…")).on_press(Message::OpenDialog),
+            button(text("開啟檔案…"))
+                .on_press(Message::OpenDialog)
+                .padding([6, 14])
+                .style(theme::style::primary_button),
         ]
         .spacing(16)
         .align_x(Center);
@@ -236,6 +210,11 @@ impl Browser {
             body = body.push(self.draft_list());
         }
         body = body.push(self.library_summary());
+        let about = button(text(format!("關於 {APP_NAME}（F1）")).size(13))
+            .on_press(Message::About(true))
+            .padding([4, 10])
+            .style(theme::style::text_button);
+        body = body.push(about);
         container(body).center(Fill).padding(24).into()
     }
 
@@ -254,7 +233,7 @@ impl Browser {
                 .on_press(Message::FilesChosen(vec![path.clone()]))
                 .width(Fill)
                 .padding([6, 10])
-                .style(button::text)
+                .style(theme::style::text_button)
                 .into()
         });
         let list = scrollable(Column::with_children(entries).spacing(2)).height(Shrink);
@@ -274,12 +253,16 @@ impl Browser {
 fn problem<'a>(title: &'a str, detail: &'a str, tab: &'a Tab) -> Element<'a, Message> {
     let mut actions = row![].spacing(8);
     if tab.history.can_go_back() {
-        actions = actions.push(button(text("回上一頁")).on_press(Message::Back));
+        actions = actions.push(
+            button(text("回上一頁"))
+                .on_press(Message::Back)
+                .style(theme::style::primary_button),
+        );
     }
     actions = actions.push(
         button(text("重新載入"))
             .on_press(Message::Reload)
-            .style(button::secondary),
+            .style(theme::style::secondary_button),
     );
     let body: Column<'a, Message> = column![
         text(title).size(26),
@@ -295,31 +278,5 @@ fn problem<'a>(title: &'a str, detail: &'a str, tab: &'a Tab) -> Element<'a, Mes
 }
 
 pub(super) fn faded_text(theme: &Theme) -> text::Style {
-    let base = theme.extended_palette().background.base.text;
-    text::Style {
-        color: Some(Color { a: 0.65, ..base }),
-    }
-}
-
-fn bar_style(theme: &Theme) -> container::Style {
-    let palette = theme.extended_palette();
-    container::Style::default()
-        .background(palette.background.weak.color)
-        .color(palette.background.weak.text)
-}
-
-fn tab_style(theme: &Theme, active: bool) -> container::Style {
-    let palette = theme.extended_palette();
-    let (background, text) = if active {
-        (palette.background.base.color, palette.background.base.text)
-    } else {
-        (
-            palette.background.strong.color,
-            palette.background.strong.text,
-        )
-    };
-    container::Style::default()
-        .background(background)
-        .color(text)
-        .border(border::rounded(6))
+    theme::style::muted(theme)
 }

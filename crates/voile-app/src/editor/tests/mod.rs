@@ -4,7 +4,7 @@ mod keys;
 mod undo;
 
 use iced::widget::text_editor::{Action, Edit, Motion, Position};
-use iced::{Point, Size, Theme};
+use iced::{Point, Size};
 use voile_core::document::{Block, BlockKind, Document, SourceRange};
 
 use super::{Message, State};
@@ -20,7 +20,7 @@ pub(super) struct Fixture {
 impl Fixture {
     pub(super) fn new(source: &str) -> Self {
         let document = Document::new(source);
-        let page = Page::new(&document, &Theme::Light);
+        let page = Page::new(&document, &crate::theme::theme(false));
         let state = State::new(&document);
         Self {
             document,

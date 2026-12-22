@@ -212,7 +212,10 @@ fn wrap_snapshots() {
         anchor: super::spot(0, 4, 30),
         focus: super::spot(1, 0, 60),
     });
-    for (name, theme) in [("light", iced::Theme::Light), ("dark", iced::Theme::Dark)] {
+    for (name, theme) in [
+        ("light", crate::theme::theme(false)),
+        ("dark", crate::theme::theme(true)),
+    ] {
         for (width, selected) in [(1000.0, None), (1000.0, selection), (640.0, selection)] {
             let mut page = Page::new(&voile_core::document::Document::new(&source), &theme);
             page.set_selection(selected);

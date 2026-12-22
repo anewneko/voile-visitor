@@ -193,7 +193,7 @@ fn tabs_with_the_same_file_name_show_their_folders() {
             "README.md · 工作"
         ]
     );
-    assert_eq!(harness.browser.title(), "README.md · 工作 — ヴワルビジター");
+    assert_eq!(harness.browser.title(), "README.md · 工作 — Voile Visitor");
     harness.send(Message::CloseTab(harness.browser.tabs[1].id));
-    assert_eq!(harness.browser.title(), "README.md — ヴワルビジター");
+    assert_eq!(harness.browser.title(), "README.md — Voile Visitor");
 }

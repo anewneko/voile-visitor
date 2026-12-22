@@ -6,6 +6,7 @@ use super::{LibraryMessage, Status};
 use crate::browser::search::SearchMessage;
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
+use crate::theme;
 
 const INTRO: &str = "登錄資料夾後，會掃描其中所有的 Markdown 文件（.md、.markdown）並建立索引，\
                      供檢索、標籤等功能使用。不會搬動或改寫原檔；資料夾內的變動會自動反映。";
@@ -44,7 +45,8 @@ impl Browser {
         }
         let add = button(text("新增書庫…"))
             .on_press_maybe(libraries.can_add().then_some(library(LibraryMessage::Add)))
-            .padding([6, 14]);
+            .padding([6, 14])
+            .style(theme::style::primary_button);
         body = body.push(add).push(text(RULES).size(12).style(faded_text));
         scrollable(container(body).padding(24).center_x(Fill))
             .height(Fill)
@@ -55,11 +57,16 @@ impl Browser {
         let input = text_input("搜尋書庫…", self.searches.library_input())
             .on_input(|text| Message::Search(SearchMessage::LibraryInput(text)))
             .on_submit(Message::Search(SearchMessage::LibrarySubmit))
-            .padding(6);
+            .padding(6)
+            .style(theme::style::input);
         let go = button(text("搜尋"))
             .on_press(Message::Search(SearchMessage::LibrarySubmit))
-            .padding([6, 14]);
-        row![input, go].spacing(8).align_y(Center).into()
+            .padding([6, 14])
+            .style(theme::style::primary_button);
+        row![theme::focus_ring(input), go]
+            .spacing(8)
+            .align_y(Center)
+            .into()
     }
 
     fn library_row<'a>(&'a self, entry: &'a LibraryEntry) -> Element<'a, Message> {
@@ -83,11 +90,11 @@ impl Browser {
         let rescan = button(text("重新掃描").size(14))
             .on_press(library(LibraryMessage::Rescan(id.clone())))
             .padding([5, 10])
-            .style(button::secondary);
+            .style(theme::style::secondary_button);
         let remove = button(text("移除").size(14))
             .on_press(library(LibraryMessage::Remove(id.clone())))
             .padding([5, 10])
-            .style(button::secondary);
+            .style(theme::style::secondary_button);
         let actions = row![
             self.broken_button(entry),
             tooltip(rescan, hint(RESCAN_HINT), tooltip::Position::Bottom),
@@ -101,7 +108,7 @@ impl Browser {
         container(card)
             .padding([12, 16])
             .width(Fill)
-            .style(container::bordered_box)
+            .style(theme::style::card)
             .into()
     }
 
@@ -130,7 +137,7 @@ impl Browser {
         }
         let manage = button(text("管理書庫…"))
             .on_press(library(LibraryMessage::Open))
-            .style(button::secondary);
+            .style(theme::style::secondary_button);
         body.push(manage).into()
     }
 
