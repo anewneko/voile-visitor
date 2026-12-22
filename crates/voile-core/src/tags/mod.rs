@@ -9,8 +9,10 @@
 
 mod archive;
 mod edit;
+mod empty;
 mod entry;
 mod file;
+mod input;
 mod list;
 mod scalar;
 
@@ -24,6 +26,7 @@ use crate::library::{Metadata, clean_tag, same_tag};
 
 pub use archive::{set_archived, set_archived_in_file};
 pub use file::{add_to_file, remove_from_file};
+pub use input::split_tags;
 pub use list::{Tag, TagList, list_tags};
 
 /// 一次增減標籤的結果。
@@ -108,6 +111,9 @@ pub fn add(source: &str, tags: &[String]) -> Result<Retagged, TagError> {
 }
 
 /// 從 Markdown 原文的 frontmatter 移除標籤（沒有的略過），回傳改寫結果；不寫檔。
+///
+/// 移除後 frontmatter 只剩空的 `tags`（`tags: []`、`tags:`）與空白行時整段刪除，
+/// 文件回到沒有 frontmatter 的樣子。
 pub fn remove(source: &str, tags: &[String]) -> Result<Retagged, TagError> {
     retag(source, tags, Change::Remove)
 }
@@ -146,7 +152,10 @@ pub(crate) fn retag(source: &str, tags: &[String], change: Change) -> Result<Ret
             unchanged,
         });
     }
-    let text = edit::apply(source, &located, &changed, &after, change)?;
+    let mut text = edit::apply(source, &located, &changed, &after, change)?;
+    if change == Change::Remove {
+        text = empty::drop_empty(text);
+    }
     if Metadata::parse(&text).tags != after || entry::locate(&text).is_err() {
         return Err(TagError::Unsupported {
             reason: "改寫後的結果和預期不符",

@@ -146,3 +146,18 @@ fn explains_why_an_archive_mark_cannot_be_written() {
     assert!(error.contains("書.md"), "{error}");
     assert_eq!(fs::read_to_string(&path).unwrap(), text);
 }
+
+#[test]
+fn a_book_without_frontmatter_returns_to_its_original_text() {
+    let fixture = Fixture::new("archive-round-trip");
+    let original = "# 書\r\n內文\r\n";
+    let path = fixture.write("書.md", original);
+    set_archived(fixture.config(), &book("書.md"), true).unwrap();
+    set_archived(fixture.config(), &book("書.md"), false).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    set_archived(fixture.config(), &book("書.md"), true).unwrap();
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "---\r\narchived: true\r\n---\r\n# 書\r\n內文\r\n"
+    );
+}

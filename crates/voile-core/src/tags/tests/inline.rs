@@ -18,8 +18,8 @@ fn removes_from_an_inline_list() {
         "---\ntags: [\"#b\", e]\n---\n"
     );
     assert_eq!(
-        removed(source, &["a", "b", "c, d", "e"]),
-        "---\ntags: []\n---\n"
+        removed("---\ntitle: 甲\ntags: [a, b]\n---\n", &["a", "b"]),
+        "---\ntitle: 甲\ntags: []\n---\n"
     );
 }
 

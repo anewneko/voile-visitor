@@ -130,8 +130,17 @@ fn broken_row<'a>(
         BrokenReason::Missing => "找不到檔案",
         BrokenReason::Anchor => "找不到標題",
     };
+    let document: Element<'a, Message> = match &link.title {
+        Some(title) => column![
+            text(title).size(14),
+            text(&link.relative).size(12).style(faded_text),
+        ]
+        .spacing(2)
+        .into(),
+        None => text(&link.relative).size(14).into(),
+    };
     let content = row![
-        text(&link.relative).size(14),
+        document,
         text(format!("→ {}", link.dest)).size(13),
         text(reason).size(12).style(text::danger),
     ]

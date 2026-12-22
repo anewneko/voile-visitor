@@ -3,6 +3,7 @@ use std::path::Path;
 use yaml_rust2::{Yaml, YamlLoader};
 
 use super::TagError;
+use super::empty::whole_block;
 use super::entry::{Line, key_end_for, split_lines, text};
 use super::file::read;
 use crate::document::{BlockKind, Document, LineEnding};
@@ -16,8 +17,9 @@ const KEYS: [&str; 3] = ["archived", "\"archived\"", "'archived'"];
 /// 設定 Markdown 原文的歸檔標記，回傳改寫後的全文；已經是要的狀態時回傳 `None`。不寫檔。
 ///
 /// 歸檔：在 frontmatter 加上 `archived: true`（沒有 frontmatter 時在開頭新增一段；原本是
-/// `archived: false` 時只換掉值）。取消歸檔：刪掉 `archived:` 那一行。其餘文字逐位元組保留，
-/// 規則與錯誤同標籤的增減（見 [`super::add`]）。
+/// `archived: false` 時只換掉值）。取消歸檔：刪掉 `archived:` 那一行；刪掉後 frontmatter 只剩
+/// 空白行或空的 `tags`（`tags: []`、`tags:`）時整段刪除，文件回到沒有 frontmatter 的樣子。
+/// 其餘文字逐位元組保留，規則與錯誤同標籤的增減（見 [`super::add`]）。
 pub fn set_archived(source: &str, archived: bool) -> Result<Option<String>, TagError> {
     if Metadata::parse(source).archived == archived {
         return Ok(None);
@@ -95,6 +97,8 @@ fn rewrite(source: &str, archived: bool) -> Result<String, TagError> {
             let line = body[*index];
             if archived {
                 Ok(splice(source, *value_start, line.end, " true"))
+            } else if let Some((start, end)) = whole_block(source, &lines, Some(*index)) {
+                Ok(splice(source, start, end, ""))
             } else {
                 Ok(splice(source, line.start, line.next, ""))
             }

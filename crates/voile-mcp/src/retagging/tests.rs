@@ -133,3 +133,15 @@ fn an_open_tab_is_told_to_reload_or_ask() {
     assert_eq!(text, "---\ntags: [a]\n---\n# 書\n");
     assert_eq!(watch::react(&path, base, true).unwrap(), Reaction::Conflict);
 }
+
+#[test]
+fn untagging_a_book_without_frontmatter_restores_its_text() {
+    let fixture = Fixture::new("tag-round-trip");
+    let original = "# 書\n";
+    let path = fixture.write("書.md", original);
+    retag(fixture.config(), &params("書.md", &["a"]), Change::Add).unwrap();
+    let result = retag(fixture.config(), &params("書.md", &["a"]), Change::Remove).unwrap();
+    assert!(result.written);
+    assert_eq!(result.book.tags, Vec::<String>::new());
+    assert_eq!(fs::read_to_string(&path).unwrap(), original);
+}

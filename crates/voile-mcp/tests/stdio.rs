@@ -258,7 +258,7 @@ fn organizes_books_over_stdio() {
     assert_eq!(restored["structuredContent"]["written"], true);
     assert_eq!(
         fs::read_to_string(books.join("書架/新.md")).unwrap(),
-        "---\n---\n# 魔法書\n"
+        "# 魔法書\n"
     );
 
     let refused = client.call(
