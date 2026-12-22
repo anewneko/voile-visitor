@@ -20,7 +20,7 @@ pub(super) fn confirm<'a>(
             |relative| relative.to_string_lossy().replace('\\', "/"),
         )
     };
-    let mut lines: Vec<Element<'a, Message>> = Vec::new();
+    let mut rows: Vec<Element<'a, Message>> = Vec::new();
     for change in &plan.changes {
         let what = match change.role {
             Role::Created => "建立".to_owned(),
@@ -31,21 +31,24 @@ pub(super) fn confirm<'a>(
             Role::Redirect => "內容換成轉址".to_owned(),
             Role::Deleted => "刪除".to_owned(),
         };
-        let links = if change.links > 0 {
+        let rewritten = if change.links > 0 {
             format!("，改 {} 個連結", change.links)
         } else {
             String::new()
         };
-        lines.push(label(format!("・{}：{what}{links}", shown(&change.path))));
+        rows.push(label(format!(
+            "・{}：{what}{rewritten}",
+            shown(&change.path)
+        )));
     }
     for edit in &plan.others {
-        lines.push(label(format!(
+        rows.push(label(format!(
             "・{}：改 {} 個連結",
             shown(&edit.path),
             edit.rewrite.count
         )));
     }
-    let (links, documents) = plan.link_totals();
+    let (link_total, document_total) = plan.link_totals();
     let mut notes: Vec<Element<'a, Message>> = plan
         .warnings
         .iter()
@@ -63,8 +66,10 @@ pub(super) fn confirm<'a>(
     };
     let mut body = column![
         heading("會改動這些檔案"),
-        Column::with_children(lines).spacing(4),
-        label(format!("總計更新 {documents} 份文件中的 {links} 個連結。")),
+        Column::with_children(rows).spacing(4),
+        label(format!(
+            "總計更新 {document_total} 份文件中的 {link_total} 個連結。"
+        )),
     ]
     .spacing(10);
     if !notes.is_empty() {

@@ -65,7 +65,7 @@ impl Browser {
     pub(super) fn dialog_view(&self) -> Option<Element<'_, Message>> {
         match self.dialog.as_ref()? {
             Dialog::Settings(settings) => Some(self.settings_view(settings)),
-            Dialog::Organize(organize) => Some(self.organize_view(organize)),
+            Dialog::Organize(organize) => Some(Self::organize_view(organize)),
         }
     }
 }

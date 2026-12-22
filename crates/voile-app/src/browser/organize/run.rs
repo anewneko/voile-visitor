@@ -31,9 +31,9 @@ impl Browser {
         let Some(registry) = self.libraries.registry().cloned() else {
             return Task::none();
         };
-        let plan = match self.organize_form().map(|organize| organize.step.clone()) {
-            Some(Step::Confirm(plan)) => plan,
-            _ => return Task::none(),
+        let Some(Step::Confirm(plan)) = self.organize_form().map(|organize| organize.step.clone())
+        else {
+            return Task::none();
         };
         if let Some(problem) = self.held(&involved(&plan)) {
             self.set_step(Step::Failed(problem));

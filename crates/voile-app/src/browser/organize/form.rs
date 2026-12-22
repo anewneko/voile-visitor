@@ -116,7 +116,7 @@ impl MoveForm {
         let new_path = unique_path(dir, &file_name_for(title), &[]);
         let new_path = new_path
             .strip_prefix(root)
-            .map_or_else(|_| new_path.display().to_string(), |path| slashed(path));
+            .map_or_else(|_| new_path.display().to_string(), slashed);
         Self {
             whole_section: whole_section && section.is_some(),
             selected,
@@ -196,14 +196,12 @@ impl SplitForm {
         self.folder = paths
             .first()
             .and_then(|path| path.parent())
-            .map(Path::to_path_buf)
-            .unwrap_or_default();
+            .map_or_default(Path::to_path_buf);
         self.names = paths
             .iter()
             .map(|path| {
                 path.file_stem()
-                    .map(|stem| stem.to_string_lossy().into_owned())
-                    .unwrap_or_default()
+                    .map_or_default(|stem| stem.to_string_lossy().into_owned())
             })
             .collect();
     }

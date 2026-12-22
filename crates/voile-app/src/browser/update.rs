@@ -133,6 +133,10 @@ impl Browser {
                 }
                 Task::none()
             }
+            Message::Escape if self.organizer.context_open() => {
+                self.organizer.close_context();
+                Task::none()
+            }
             Message::Escape if self.menu => {
                 self.menu = false;
                 Task::none()

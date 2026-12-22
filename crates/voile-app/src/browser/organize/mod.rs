@@ -8,7 +8,10 @@ mod view;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_context;
 
+use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -20,6 +23,7 @@ use voile_core::organize::{Insertion, OrganizeReport, Reorganization};
 use super::dialog::Dialog;
 use super::{Browser, Message};
 use crate::render::PageLayout;
+use context::chosen_blocks;
 use form::{Kind, Listed, MergeForm, MoveForm, SplitForm, Step};
 
 pub(crate) use area::context_area;
@@ -81,6 +85,16 @@ pub(crate) enum OrganizeMessage {
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Organizer {
     context: Option<(Point, Option<usize>)>,
+}
+
+impl Organizer {
+    pub(crate) fn context_open(&self) -> bool {
+        self.context.is_some()
+    }
+
+    pub(crate) fn close_context(&mut self) {
+        self.context = None;
+    }
 }
 
 pub(crate) fn organizing(message: OrganizeMessage) -> Message {
@@ -166,13 +180,13 @@ impl Browser {
                     &document, selected, section, documents, &source, &root,
                 ))
             }
-            Start::Split => match SplitForm::new(&document, &source) {
-                Some(form) => Kind::Split(form),
-                None => {
+            Start::Split => {
+                let Some(form) = SplitForm::new(&document, &source) else {
                     self.status = Some(NO_HEADINGS.to_owned());
                     return Task::none();
-                }
-            },
+                };
+                Kind::Split(form)
+            }
             Start::Merge => Kind::Merge(MergeForm::new(&source, self.library_documents())),
         };
         self.show_dialog(Dialog::Organize(Box::new(Organize {
@@ -184,17 +198,16 @@ impl Browser {
         })))
     }
 
-    fn selected_blocks(&self, block: Option<usize>) -> Option<std::ops::Range<usize>> {
+    fn selected_blocks(&self, block: Option<usize>) -> Option<Range<usize>> {
+        chosen_blocks(self.selection_range(), block)
+    }
+
+    fn selection_range(&self) -> Option<Range<usize>> {
         let loaded = self.active_tab()?.content.loaded()?;
-        let selection = loaded.page.selection().map(|selection| {
+        loaded.page.selection().map(|selection| {
             let (start, end) = selection.ordered();
             start.key.block..end.key.block + 1
-        });
-        match (selection, block) {
-            (Some(range), Some(block)) if range.contains(&block) => Some(range),
-            (_, Some(block)) => Some(block..block + 1),
-            (selection, None) => selection,
-        }
+        })
     }
 
     fn library_documents(&self) -> Vec<Listed> {
@@ -210,14 +223,13 @@ impl Browser {
         };
         Library::open(entry, &registry.index_file(entry))
             .and_then(|library| library.documents())
-            .map(|documents| documents.into_iter().map(Listed::from_indexed).collect())
-            .unwrap_or_default()
+            .map_or_default(|documents| documents.into_iter().map(Listed::from_indexed).collect())
     }
 
     fn organize_form(&mut self) -> Option<&mut Organize> {
         match self.dialog.as_mut()? {
             Dialog::Organize(organize) => Some(organize),
-            _ => None,
+            Dialog::Settings(_) => None,
         }
     }
 

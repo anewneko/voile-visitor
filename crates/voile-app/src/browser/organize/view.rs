@@ -93,10 +93,7 @@ fn filter_input(filter: &str) -> Element<'_, Message> {
 }
 
 impl Browser {
-    pub(in crate::browser) fn organize_view<'a>(
-        &'a self,
-        organize: &'a Organize,
-    ) -> Element<'a, Message> {
+    pub(in crate::browser) fn organize_view<'a>(organize: &'a Organize) -> Element<'a, Message> {
         let title = match organize.kind {
             Kind::Move(_) => "搬移段落",
             Kind::Split(_) => "拆分文件",

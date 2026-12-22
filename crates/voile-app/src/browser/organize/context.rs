@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use iced::{Element, Point, Task};
 use voile_core::organize::enclosing_heading;
 
@@ -8,6 +10,30 @@ use crate::render::PageLayout;
 
 fn start(start: Start) -> Message {
     organizing(OrganizeMessage::Start(start))
+}
+
+pub(super) fn block_at(layout: &PageLayout, y: f32) -> Option<usize> {
+    let wanted = layout.scroll_y + y;
+    let last = layout.blocks.len().checked_sub(1)?;
+    match layout.blocks.iter().rposition(|block| block.top <= wanted) {
+        None => Some(0),
+        Some(index) if index == last => {
+            let block = layout.blocks[last];
+            (wanted <= block.top + block.height).then_some(last)
+        }
+        found => found,
+    }
+}
+
+pub(super) fn chosen_blocks(
+    selection: Option<Range<usize>>,
+    block: Option<usize>,
+) -> Option<Range<usize>> {
+    match (selection, block) {
+        (Some(range), Some(block)) if range.contains(&block) => Some(range),
+        (_, Some(block)) => Some(block..block + 1),
+        (selection, None) => selection,
+    }
 }
 
 impl Browser {
@@ -26,14 +52,7 @@ impl Browser {
     }
 
     pub(super) fn context_measured(&mut self, at: Point, y: f32, layout: Option<&PageLayout>) {
-        let block = layout.and_then(|layout| {
-            let wanted = layout.scroll_y + y;
-            layout
-                .blocks
-                .iter()
-                .rposition(|block| block.top <= wanted)
-                .or_else(|| (!layout.blocks.is_empty()).then_some(0))
-        });
+        let block = layout.and_then(|layout| block_at(layout, y));
         self.organizer.context = Some((at, block));
     }
 
@@ -58,7 +77,10 @@ impl Browser {
     fn context_entries(&self, block: Option<usize>) -> Vec<Entry<Message>> {
         let able = self.can_organize();
         let loaded = self.active_tab().and_then(|tab| tab.content.loaded());
-        let selected = loaded.is_some_and(|loaded| loaded.page.has_selection());
+        let selection = self.selection_range();
+        let selected = selection
+            .as_ref()
+            .is_some_and(|range| block.is_none_or(|block| range.contains(&block)));
         let in_section = loaded
             .zip(block)
             .is_some_and(|(loaded, block)| enclosing_heading(&loaded.document, block).is_some());
@@ -67,7 +89,7 @@ impl Browser {
         } else {
             "搬移這個段落…"
         };
-        let movable = able && (selected || block.is_some());
+        let movable = able && chosen_blocks(selection, block).is_some();
         vec![
             Entry::item(
                 label,
