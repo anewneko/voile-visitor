@@ -2,13 +2,16 @@ use std::fs;
 use std::path::PathBuf;
 
 use iced::Settings;
+use iced::keyboard::{Key, Modifiers};
 use iced_test::simulator::Simulator;
 use voile_core::library::{LibraryId, Registry};
 
 use super::harness::{Files, Harness};
 use crate::browser::dialog::Dialog;
+use crate::browser::input::shortcut;
 use crate::browser::library::{Libraries, LibraryMessage, Status};
 use crate::browser::menu::MenuMessage;
+use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::{Browser, Message};
 use crate::render::DEFAULT_FONT;
@@ -87,11 +90,31 @@ fn the_entry_opens_the_library_dialog_over_the_current_tab() {
     assert_eq!(labels(&harness), ["a.md"]);
     assert_eq!(harness.browser.title(), "a.md — Voile Visitor");
     assert!(shows(&harness.browser, "新增書庫…"));
-    harness.send(open);
-    assert_eq!(harness.browser.tabs.len(), 1);
     harness.send(Message::Escape);
     assert_eq!(harness.browser.dialog, None);
+    harness.send(Message::Settings(SettingsMessage::Open(
+        Section::Appearance,
+    )));
+    harness.send(Message::Shortcut(Box::new(open.clone())));
+    assert_eq!(harness.browser.dialog, Some(Dialog::Library));
+    harness.send(Message::Shortcut(Box::new(open)));
+    assert_eq!(harness.browser.dialog, None);
+    assert_eq!(harness.browser.tabs.len(), 1);
     assert_eq!(labels(&harness), ["a.md"]);
+}
+
+#[test]
+fn ctrl_shift_l_opens_the_library_while_ctrl_l_focuses_the_address_bar() {
+    let press = |c: char, modifiers: Modifiers| {
+        shortcut(&Key::Character(c.to_string().into()), Some(c), modifiers)
+    };
+    for key in ['l', 'L'] {
+        assert_eq!(
+            press(key, Modifiers::CTRL | Modifiers::SHIFT),
+            Some(library(LibraryMessage::Open))
+        );
+    }
+    assert_eq!(press('l', Modifiers::CTRL), Some(Message::FocusAddress));
 }
 
 #[test]

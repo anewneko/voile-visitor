@@ -47,7 +47,7 @@ cargo xtask style
 
 | 指令 | 內容 |
 |------|------|
-| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定；`showcase-150` 是 150% 字級）；標籤列與搜尋分頁的截圖（`tag_snapshots`）固定輸出到 `%TEMP%\voile-wpc-snapshots\`；衝突比對畫面的截圖（`compare_snapshots`）固定輸出到 `%TEMP%\voile-wph-snapshots\`；檔案樹側欄、頁內搜尋列、鎖定開關、「⋯」選單與設定彈窗各節的深淺主題截圖（`brand_snapshots`）固定輸出到 `%TEMP%\voile-wpk-snapshots\`；圖片與各種佔位的截圖（`image_snapshots`）輸出到 `%TEMP%\voile-snapshots\images\` |
+| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定；`showcase-150` 是 150% 字級）；標籤列與搜尋彈窗的截圖（`tag_snapshots`）固定輸出到 `%TEMP%\voile-wpc-snapshots\`；衝突比對畫面的截圖（`compare_snapshots`）固定輸出到 `%TEMP%\voile-wph-snapshots\`；檔案樹側欄、頁內搜尋列、鎖定開關、「⋯」選單與設定彈窗各節的深淺主題截圖（`brand_snapshots`）固定輸出到 `%TEMP%\voile-wpk-snapshots\`；圖片與各種佔位的截圖（`image_snapshots`）輸出到 `%TEMP%\voile-snapshots\images\` |
 | `cargo test --release -p voile-app perf -- --ignored --nocapture` | 開頁、重建畫面、拖曳選取、字級縮放、載入內建字型的效能 |
 | `cargo test --release -p voile-core library_perf -- --ignored --nocapture` | 書庫掃描的效能 |
 | `cargo test --release -p voile-core search_perf -- --ignored --nocapture` | 全文搜尋的效能 |
@@ -73,7 +73,7 @@ assets/          README 用的圖片
 - **寫檔一律先寫暫存檔再改名**，寫入前比對內容雜湊，檔案被別人改過就不直接覆蓋，交給使用者決定。
 - **MCP 不提供改寫內容的工具。**AI 直接編輯 md 檔，app 透過檔案監看反映變動。
 - **圖片在背景載入。**渲染層（`render/`）只負責排版與繪製：圖片在模型裡是一段固定的佔位字元（`render/picture.rs` 的 `PLACEHOLDER`），用透明等寬字撐出圖片的寬高，排版後在那個位置畫圖（`render/select/figure.rs`），所以行內、表格、連結、選取、換行都沿用文字的處理。讀檔、下載、解碼在 `images/`（4 條背景執行緒、磁碟快取 `image-cache\`），由 `browser/imaging/` 依分頁內容同步、送出請求並在載入後保持閱讀位置；網路圖片預設只讀快取，使用者允許（點圖、載入全部、設定裡的一律載入或信任網域）後才連網（`images::Fetch`）；信任網域的比對規則在 core 的 `preferences/`。wgpu 的圖集放不下超過 2048 像素的貼圖，解碼時會縮小。
-- **選單與彈窗都疊在主視窗上。**「⋯」選單用自製的彈出元件（`browser/menu/popup.rs`，`Widget::overlay`）：選單畫在所有內容之上，開著時接走所有滑鼠事件，點選單外只會關閉選單，不會傳到頁面（不和選取、單擊延後衝突）；可以貼著某個元件或在任意位置開啟，項目可以變灰。設定等彈窗用共用的 `browser/dialog/`（變暗的背景、×、點背景關閉，中、大兩種尺寸），同時只開一個（`Browser::dialog`）。鍵盤與滑鼠側鍵產生的訊息一律包成 `Message::Shortcut`，彈窗開著時只放行 Esc 與開關彈窗的鍵；彈窗裡的按鈕直接送一般訊息，所以不受影響。偏好設定（網路圖片政策、信任網域）存在設定目錄的 `preferences.json`；主題與字級倍率屬於瀏覽狀態，仍在 `session.json`。
+- **選單與彈窗都疊在主視窗上。**「⋯」選單用自製的彈出元件（`browser/menu/popup.rs`，`Widget::overlay`）：選單畫在所有內容之上，開著時接走所有滑鼠事件，點選單外只會關閉選單，不會傳到頁面（不和選取、單擊延後衝突）；可以貼著某個元件或在任意位置開啟，項目可以變灰。設定、書庫、搜尋結果、書籤／閱讀紀錄、跨文件大綱都是彈窗，用共用的 `browser/dialog/`（變暗的背景、×、點背景關閉，中、大兩種尺寸），同時只開一個（`Browser::dialog`）；分頁（`tab.rs` 的 `Content`）只放文件與新分頁。`Dialog` 變體只標示開著哪一個，關掉後要保留的狀態放在外面：搜尋條件、結果、捲動位置與批次多選在 `Searches.page`，書籤／閱讀紀錄顯示哪個清單在 `Bookmarks.pane`，大綱在 `Browser.outline`；搜尋條件與大綱設定另外寫進 `session.json`（core 的 `SearchDialogState`、`OutlineDialogState`），重開時不會自動打開彈窗。搜尋結果、大綱、斷鏈清單只在對應的彈窗開著時才重新查詢。鍵盤與滑鼠側鍵產生的訊息一律包成 `Message::Shortcut`，彈窗開著時只放行 Esc 與開關彈窗的鍵；彈窗裡的按鈕直接送一般訊息，所以不受影響。偏好設定（網路圖片政策、信任網域）存在設定目錄的 `preferences.json`；主題與字級倍率屬於瀏覽狀態，仍在 `session.json`。
 - **書庫索引只是快取。**每個書庫一個 SQLite 檔（WAL 模式），放在設定目錄，不放進書庫資料夾；隨時可以從原檔重建。GUI 和 MCP 可以同時讀寫。文件之間的連結與標題（錨點、層級、文字）也存在同一個索引裡，反向連結、斷鏈、改名時改寫連結、跨文件大綱都從這裡查。索引結構改變時升 `SCHEMA_VERSION`（`library/index.rs`），舊索引開啟時會自動重建。
 
 ## 主要依賴

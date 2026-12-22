@@ -6,6 +6,9 @@ use crate::browser::{Browser, Message};
 
 impl Browser {
     pub(in crate::browser) fn open_library_dialog(&mut self) -> Task<Message> {
+        if self.is_showing(&Dialog::Library) {
+            return self.close_dialog();
+        }
         self.show_dialog(Dialog::Library)
     }
 

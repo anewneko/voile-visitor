@@ -352,3 +352,18 @@ fn hits_stay_marked_until_escape_or_editing() {
     harness.type_at_start(2, "新");
     assert!(!harness.loaded().page.has_marks());
 }
+
+#[test]
+fn the_menu_entry_brings_back_the_last_results_and_scroll_position() {
+    let files = Files::new();
+    files.write("books/a.md", "# 甲\n\n共同的詞\n");
+    let mut harness = with_libraries(&files, &[], &["books"]);
+    type_address(&mut harness, "共同");
+    search(&mut harness, SearchMessage::Scrolled(120.0));
+    harness.send(Message::Escape);
+    assert!(!on_search_tab(&harness));
+    search(&mut harness, SearchMessage::Show);
+    assert!(on_search_tab(&harness));
+    assert_eq!(found(&harness), ["a.md"]);
+    assert!((harness.browser.search_page().scroll - 120.0).abs() < f32::EPSILON);
+}

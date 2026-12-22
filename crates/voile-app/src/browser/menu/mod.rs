@@ -98,7 +98,7 @@ impl Browser {
             Entry::Separator,
             Entry::item(
                 "書庫",
-                None,
+                Some("Ctrl+Shift+L"),
                 Some(pick(Message::Library(LibraryMessage::Open))),
             ),
             Entry::item(
@@ -108,7 +108,7 @@ impl Browser {
             ),
             Entry::item(
                 "書籤",
-                None,
+                Some("Ctrl+Shift+O"),
                 Some(pick(Message::Bookmarks(BookmarkMessage::Open(
                     Pane::Bookmarks,
                 )))),

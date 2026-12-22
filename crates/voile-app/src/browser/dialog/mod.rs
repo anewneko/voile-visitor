@@ -3,7 +3,8 @@ use iced::advanced::widget::operation::focusable;
 use iced::widget::{button, center, column, container, mouse_area, opaque, row, text};
 use iced::{Center, Element, Fill, Length, Shrink, Task};
 
-use super::bookmarks::{BookmarkMessage, Pane};
+use super::bookmarks::BookmarkMessage;
+use super::library::LibraryMessage;
 use super::settings::{Settings, SettingsMessage};
 use super::{Browser, Message};
 use crate::theme;
@@ -45,7 +46,8 @@ impl Browser {
             message,
             Message::Escape
                 | Message::Settings(SettingsMessage::Toggle(_))
-                | Message::Bookmarks(BookmarkMessage::Open(Pane::Visits))
+                | Message::Bookmarks(BookmarkMessage::Open(_))
+                | Message::Library(LibraryMessage::Open)
         );
         if self.dialog.is_some() && !toggles_dialog {
             return Task::none();

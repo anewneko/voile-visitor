@@ -53,19 +53,24 @@ fn shows(browser: &Browser, label: &str) -> bool {
 }
 
 #[test]
-fn ctrl_d_toggles_and_ctrl_h_opens_the_reading_history() {
-    let ctrl = |c: char| {
-        shortcut(
-            &Key::Character(c.to_string().into()),
-            Some(c),
-            Modifiers::CTRL,
-        )
+fn ctrl_d_toggles_ctrl_h_and_ctrl_shift_o_open_the_lists() {
+    let press = |c: char, modifiers: Modifiers| {
+        shortcut(&Key::Character(c.to_string().into()), Some(c), modifiers)
     };
+    let ctrl = |c: char| press(c, Modifiers::CTRL);
+    let shifted = |c: char| press(c, Modifiers::CTRL | Modifiers::SHIFT);
     assert_eq!(ctrl('d'), Some(Message::Bookmarks(BookmarkMessage::Toggle)));
     assert_eq!(
         ctrl('h'),
         Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Visits)))
     );
+    for key in ['o', 'O'] {
+        assert_eq!(
+            shifted(key),
+            Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Bookmarks)))
+        );
+    }
+    assert_eq!(ctrl('o'), Some(Message::OpenDialog));
 }
 
 #[test]
@@ -287,6 +292,16 @@ fn ctrl_click_keeps_the_dialog_open_and_ctrl_h_toggles_the_history() {
     harness.send(visits());
     assert_eq!(harness.browser.dialog, Some(Dialog::Bookmarks));
     assert_eq!(harness.browser.bookmarks.pane, Pane::Visits);
+    let bookmarks = || {
+        Message::Shortcut(Box::new(Message::Bookmarks(BookmarkMessage::Open(
+            Pane::Bookmarks,
+        ))))
+    };
+    harness.send(bookmarks());
+    assert_eq!(harness.browser.dialog, Some(Dialog::Bookmarks));
+    assert_eq!(harness.browser.bookmarks.pane, Pane::Bookmarks);
+    harness.send(bookmarks());
+    assert_eq!(harness.browser.dialog, None);
 }
 
 #[test]
@@ -299,4 +314,23 @@ fn times_are_shown_relative_to_now() {
     assert_eq!(ago(now - 26 * 3600, now), "1 天前");
     assert_eq!(ago(now - 45 * 86_400, now), "1 個月前");
     assert_eq!(ago(now - 800 * 86_400, now), "2 年前");
+}
+
+#[test]
+fn picking_from_a_new_tab_fills_that_tab() {
+    let files = Files::new();
+    let a = files.write("a.md", "# 甲\n\n[乙](b.md)\n");
+    let b = files.write("b.md", "# 乙\n");
+    let mut harness = Harness::new(std::slice::from_ref(&a));
+    harness.send(Message::Page(crate::render::Message::LinkClicked(
+        "b.md".to_owned(),
+    )));
+    harness.send(Message::Back);
+    harness.send(Message::NewTab);
+    assert_eq!(harness.browser.tabs.len(), 2);
+    send(&mut harness, BookmarkMessage::Open(Pane::Visits));
+    pick(&mut harness, Pane::Visits, &b);
+    assert_eq!(harness.browser.dialog, None);
+    assert_eq!(harness.tab_paths(), [a, b.clone()]);
+    assert_eq!(harness.active_path(), b);
 }
