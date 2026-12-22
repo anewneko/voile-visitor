@@ -10,6 +10,7 @@ mod editing;
 mod find;
 mod follow;
 mod harness;
+mod images;
 mod input;
 mod instance;
 mod library;

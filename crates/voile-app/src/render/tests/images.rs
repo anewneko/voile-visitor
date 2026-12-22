@@ -6,7 +6,7 @@ use voile_core::document::Document;
 use super::{page, paragraph_runs, text_of};
 use crate::render::model::{Mark, Node};
 use crate::render::picture::{PLACEHOLDER, Picture};
-use crate::render::{DEFAULT_FONT, Message, Page, PieceKey, Selection, Spot};
+use crate::render::{DEFAULT_FONT, Message, Page, PieceKey, Selection, Spot, Zoom};
 
 const WINDOW: (f32, f32) = (1000.0, 1400.0);
 
@@ -150,6 +150,30 @@ fn clicking_a_linked_image_follows_the_link() {
 }
 
 #[test]
+fn clicking_a_blocked_web_image_asks_to_load_it_even_inside_a_link() {
+    let src = "https://example.com/a.png";
+    let mut page = page(&format!("[![圖]({src})](./b.md)"));
+    page.set_picture(src, Picture::Blocked);
+    assert_eq!(page.blocked_count(), 1);
+    let mut ui = Simulator::with_size(settings(), WINDOW, page.view());
+    let id = page.container_id(0).cloned().expect("區塊有容器 Id");
+    let bounds = ui.find(id).expect("找得到區塊容器").bounds();
+    ui.point_at(Point::new(bounds.x + 10.0, bounds.y + bounds.height / 2.0));
+    let _ = ui.simulate(simulator::click());
+    let messages: Vec<Message> = ui.into_messages().collect();
+    assert_eq!(messages, [Message::LoadImage(src.to_owned())]);
+}
+
+#[test]
+fn images_scale_with_the_zoom_level() {
+    let mut page = page("![小](small.png)\n\n文字");
+    page.set_picture("small.png", solid(120, 80, [200, 30, 30, 255]));
+    let mut ui = Simulator::with_size(settings(), WINDOW, page.view_at(Zoom::from_percent(200)));
+    let id = page.container_id(0).cloned().expect("區塊有容器 Id");
+    let bounds = ui.find(id).expect("找得到區塊容器").bounds();
+    assert!((bounds.height - 160.0).abs() < 2.0, "放大兩倍：{bounds:?}");
+}
+#[test]
 #[ignore = "產生截圖供人工檢視：cargo test -p voile-app image_snapshots -- --ignored --nocapture"]
 fn report_image_snapshots() {
     let source = "\
@@ -165,7 +189,7 @@ fn report_image_snapshots() {
 
 ![寬圖](wide.png)
 
-佔位：![找不到的圖](missing.png) 與 ![載入中](loading.png) 與 <img src=\"sized.png\" width=\"160\" height=\"60\">
+佔位：![找不到的圖](missing.png) 與 ![載入中](loading.png) 與 <img src=\"sized.png\" width=\"160\" height=\"60\"> 與 ![網路圖](https://example.com/web.png)
 
 | 圖 | 說明 |
 |---|---|
@@ -185,6 +209,7 @@ fn report_image_snapshots() {
         page.set_picture("missing.png", Picture::Failed("找不到檔案".to_owned()));
         page.set_picture("loading.png", Picture::Loading);
         page.set_picture("sized.png", Picture::Loading);
+        page.set_picture("https://example.com/web.png", Picture::Blocked);
         let mut ui = Simulator::with_size(settings(), (900.0, 1300.0), page.view());
         let snapshot = ui.snapshot(&theme).expect("可截圖");
         let path = dir.join(format!("images-{name}.png"));
