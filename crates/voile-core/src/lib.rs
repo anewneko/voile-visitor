@@ -3,6 +3,7 @@
 
 #![warn(missing_docs)]
 
+pub mod bookmarks;
 pub mod document;
 pub mod draft;
 pub mod graph;

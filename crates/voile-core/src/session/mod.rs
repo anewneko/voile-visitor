@@ -44,6 +44,22 @@ pub struct Session {
     /// 文件頁面最後的「反向連結」區塊是否收合（所有分頁共用）；舊檔沒有這個欄位時為展開，展開時不寫出。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub backlinks_collapsed: bool,
+    /// 書籤與閱讀紀錄分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bookmarks: Option<BookmarkTabState>,
+}
+
+/// 書籤與閱讀紀錄分頁的位置與顯示的清單。和書庫分頁一樣不放在 [`Session::tabs`] 裡。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BookmarkTabState {
+    /// 在分頁列中的位置，把所有特殊分頁都算進去（0 是最左邊）；超過分頁數時放在最後。
+    pub position: usize,
+    /// 是否為目前分頁；是的話 [`Session::active`] 為 `None`。不是時不寫出。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub active: bool,
+    /// 顯示閱讀紀錄（否則顯示書籤）；顯示書籤時不寫出。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub visits: bool,
 }
 
 /// 書庫分頁的位置。書庫分頁不是文件，所以不放在 [`Session::tabs`] 裡。
