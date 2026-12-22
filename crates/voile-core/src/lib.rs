@@ -3,6 +3,7 @@
 
 #![warn(missing_docs)]
 
+pub mod diff;
 pub mod document;
 pub mod draft;
 pub mod graph;
