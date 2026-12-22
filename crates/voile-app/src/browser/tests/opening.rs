@@ -22,6 +22,7 @@ fn failure(harness: &Harness) -> String {
         Content::Search(_) => panic!("應顯示無法開啟，卻是搜尋分頁"),
         Content::Blank => panic!("應顯示無法開啟，卻是新分頁"),
         Content::Bookmarks(_) => panic!("應顯示無法開啟，卻是書籤分頁"),
+        Content::Outline(_) => panic!("應顯示無法開啟，卻是大綱分頁"),
     }
 }
 

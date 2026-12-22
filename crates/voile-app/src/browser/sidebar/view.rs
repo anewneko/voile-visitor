@@ -91,7 +91,8 @@ impl Browser {
     ) -> Column<'a, Message> {
         let open = self.sidebar.is_shelf_open(entry.root());
         let toggle = SidebarMessage::Shelf(entry.root().to_path_buf());
-        let rows = rows.push(folder_row(entry.name(), toggle, open, 0, true));
+        let root = folder_row(entry.name(), toggle, open, 0, true);
+        let rows = rows.push(self.outline_entry(root, entry.root()));
         if !open {
             return rows;
         }
@@ -124,7 +125,8 @@ impl Browser {
         for child in &folder.folders {
             let open = self.sidebar.is_folder_open(&child.path);
             let toggle = SidebarMessage::Expand(child.path.clone());
-            rows = rows.push(folder_row(child.name.clone(), toggle, open, depth, false));
+            let item = folder_row(child.name.clone(), toggle, open, depth, false);
+            rows = rows.push(self.outline_entry(item, &child.path));
             if open {
                 rows = self.folder_children(rows, child, depth + 1);
             }

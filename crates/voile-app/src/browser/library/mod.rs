@@ -154,6 +154,7 @@ impl Browser {
                         self.refresh_search(),
                         self.refresh_tags(),
                         self.refresh_tree(),
+                        self.refresh_outline(),
                         followed,
                     ])
                 } else {
@@ -200,7 +201,12 @@ impl Browser {
                     DISCARD_DELAY,
                     Message::Library(LibraryMessage::Discard(entry)),
                 );
-                Task::batch([discard, self.refresh_tags(), self.refresh_tree()])
+                Task::batch([
+                    discard,
+                    self.refresh_tags(),
+                    self.refresh_tree(),
+                    self.refresh_outline(),
+                ])
             }
             Ok(None) => Task::none(),
             Err(error) => {

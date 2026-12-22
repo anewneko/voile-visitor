@@ -169,6 +169,7 @@ impl Browser {
             Content::Search(page) => self.search_view(page),
             Content::Blank => self.welcome(),
             Content::Bookmarks(pane) => self.bookmark_page(*pane),
+            Content::Outline(page) => Self::outline_view(page),
         }
     }
 }

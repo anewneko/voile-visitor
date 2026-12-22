@@ -23,6 +23,7 @@ pub(crate) enum SidebarMessage {
     Open(PathBuf),
     OpenInBackground(PathBuf),
     Listed(u64, Arc<Shelves>),
+    Hover(PathBuf, bool),
 }
 
 pub(crate) type Shelves = HashMap<LibraryId, Result<Folder, String>>;
@@ -35,6 +36,7 @@ pub(crate) struct Sidebar {
     collapsed: HashSet<PathBuf>,
     serial: u64,
     revealed: Option<PathBuf>,
+    hovered: Option<PathBuf>,
 }
 
 impl Sidebar {
@@ -73,6 +75,18 @@ impl Sidebar {
 
     pub(crate) fn is_folder_open(&self, folder: &Path) -> bool {
         self.expanded.contains(folder)
+    }
+
+    pub(crate) fn is_hovered(&self, folder: &Path) -> bool {
+        self.hovered.as_deref() == Some(folder)
+    }
+
+    fn hover(&mut self, folder: PathBuf, entered: bool) {
+        if entered {
+            self.hovered = Some(folder);
+        } else if self.hovered.as_ref() == Some(&folder) {
+            self.hovered = None;
+        }
     }
 
     fn toggle_shelf(&mut self, root: PathBuf) {
@@ -130,6 +144,10 @@ impl Browser {
             }
             SidebarMessage::Open(path) => self.open_from_tree(path, false),
             SidebarMessage::OpenInBackground(path) => self.open_from_tree(path, true),
+            SidebarMessage::Hover(folder, entered) => {
+                self.sidebar.hover(folder, entered);
+                Task::none()
+            }
             SidebarMessage::Listed(serial, shelves) => {
                 if serial == self.sidebar.serial {
                     self.sidebar.shelves = shelves;
