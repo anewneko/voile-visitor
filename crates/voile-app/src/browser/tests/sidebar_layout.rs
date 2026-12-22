@@ -57,7 +57,8 @@ fn tables_fit_the_narrower_reading_area_beside_the_sidebar() {
 #[test]
 fn dragging_past_the_bottom_edge_scrolls_beside_the_sidebar() {
     let files = Files::new();
-    let source: String = (0..80).map(|n| format!("第{n}段\n\n")).collect();
+    let paragraphs: Vec<String> = (0..80).map(|n| format!("第{n}段\n")).collect();
+    let source = paragraphs.join("\n");
     let path = files.write("long.md", &source);
     let harness = Harness::new(&[path]);
     assert!(harness.browser.sidebar.is_shown());
