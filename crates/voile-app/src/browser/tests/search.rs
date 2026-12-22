@@ -163,7 +163,7 @@ fn the_search_box_on_the_page_runs_a_new_query() {
     search(&mut harness, SearchMessage::Submit);
     assert_eq!(found(&harness), ["b.md"]);
     assert!(shows(&harness.browser, "搜尋：RUST iced"));
-    assert!(harness.browser.address.is_empty());
+    assert_eq!(harness.browser.address, "");
 }
 
 #[test]

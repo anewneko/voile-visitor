@@ -255,7 +255,7 @@ fn the_selection_survives_closing_the_search_dialog() {
     filter(&mut harness, "貓");
     send(&mut harness, BatchMessage::SelectAll);
     let chosen = selected(&harness);
-    assert!(!chosen.is_empty());
+    assert_ne!(chosen, Vec::<String>::new());
     harness.send(Message::CloseDialog);
     assert_eq!(harness.browser.dialog, None);
     filter(&mut harness, "貓");

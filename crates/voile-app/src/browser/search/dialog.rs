@@ -19,7 +19,7 @@ impl Browser {
         page.text = text;
         page.tags = tags;
         page.scroll = 0.0;
-        self.address = self.active_tab().map(Tab::address).unwrap_or_default();
+        self.address = self.active_tab().map_or_else(String::new, Tab::address);
         let shown = self.show_dialog(Dialog::Search);
         Task::batch([shown, scroll_results(0.0)])
     }

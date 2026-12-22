@@ -122,7 +122,7 @@ fn bookmarks_open_at_their_section_in_the_current_tab_and_close_the_dialog() {
     assert_eq!(harness.browser.dialog, None);
     assert_eq!(harness.active_path(), path);
     assert_eq!(harness.top_block().0, harness.heading_block("安裝"));
-    assert_eq!(harness.tab_paths(), [path.clone()]);
+    assert_eq!(harness.tab_paths(), std::slice::from_ref(&path));
     assert!(harness.active().history.can_go_back());
 }
 
