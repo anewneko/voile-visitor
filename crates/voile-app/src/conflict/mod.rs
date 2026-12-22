@@ -136,22 +136,17 @@ fn card_view<'a>(card: Card) -> Element<'a, Choice> {
 }
 
 fn faded_text(theme: &Theme) -> text::Style {
-    let base = theme.extended_palette().background.base.text;
     text::Style {
-        color: Some(Color { a: 0.7, ..base }),
+        color: Some(theme::scheme(theme).muted),
     }
 }
 
 fn card_style(theme: &Theme) -> container::Style {
-    let palette = theme.extended_palette();
+    let scheme = theme::scheme(theme);
     container::Style::default()
-        .background(palette.background.base.color)
-        .color(palette.background.base.text)
-        .border(
-            border::rounded(10)
-                .color(palette.background.strong.color)
-                .width(1),
-        )
+        .background(scheme.reading)
+        .color(scheme.text)
+        .border(border::rounded(10).color(scheme.border).width(1))
         .shadow(iced::Shadow {
             color: Color::from_rgba(0.0, 0.0, 0.0, 0.3),
             offset: iced::Vector::new(0.0, 4.0),
