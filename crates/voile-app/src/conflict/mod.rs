@@ -1,8 +1,12 @@
+mod compare;
 mod moving;
 
 use iced::widget::{Column, button, column, container, opaque, row, text};
 use iced::{Color, Element, Fill, Theme, border};
+use voile_core::diff::Side;
 use voile_core::graph::MovePlan;
+
+pub(crate) use compare::Compare;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Prompt {
@@ -11,6 +15,7 @@ pub(crate) enum Prompt {
     SaveMissing { closing: bool },
     DraftConflict { draft: String },
     Move(Box<MovePlan>),
+    Compare(Box<Compare>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +28,10 @@ pub(crate) enum Choice {
     Recreate,
     UseDraft,
     Move,
+    Compare,
+    Pick(usize, Side),
+    PickAll(Side),
+    Apply,
     Cancel,
 }
 
@@ -38,8 +47,8 @@ impl Prompt {
         !matches!(self, Self::DraftConflict { .. })
     }
 
-    fn card(&self, name: &str) -> Card {
-        match self {
+    fn card(&self, name: &str) -> Option<Card> {
+        Some(match self {
             Self::Close => Card {
                 title: format!("「{name}」有未存的變更"),
                 detail: "關閉前要怎麼處理？".to_owned(),
@@ -58,6 +67,7 @@ impl Prompt {
                 choices: vec![
                     ("保留我的（覆蓋檔案）", Choice::KeepMine),
                     ("採用檔案的（捨棄我的編輯）", Choice::TakeFile),
+                    ("比對…", Choice::Compare),
                     ("取消", Choice::Cancel),
                 ],
             },
@@ -77,15 +87,25 @@ impl Prompt {
                 choices: vec![
                     ("使用我的草稿", Choice::UseDraft),
                     ("採用檔案的（刪除草稿）", Choice::TakeFile),
+                    ("比對…", Choice::Compare),
                 ],
             },
             Self::Move(plan) => moving::card(plan),
-        }
+            Self::Compare(_) => return None,
+        })
     }
 }
 
-pub(crate) fn view<'a>(prompt: &Prompt, name: &str) -> Element<'a, Choice> {
-    let card = prompt.card(name);
+pub(crate) fn view<'a>(prompt: &'a Prompt, name: &str) -> Element<'a, Choice> {
+    if let Prompt::Compare(compare) = prompt {
+        return compare::view(compare, name);
+    }
+    prompt
+        .card(name)
+        .map_or_else(|| column![].into(), card_view)
+}
+
+fn card_view<'a>(card: Card) -> Element<'a, Choice> {
     let buttons = card
         .choices
         .into_iter()

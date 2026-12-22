@@ -47,7 +47,7 @@ cargo xtask style
 
 | 指令 | 內容 |
 |------|------|
-| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定）；標籤列與搜尋分頁的截圖（`tag_snapshots`）固定輸出到 `%TEMP%\voile-wpc-snapshots\` |
+| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定）；標籤列與搜尋分頁的截圖（`tag_snapshots`）固定輸出到 `%TEMP%\voile-wpc-snapshots\`；衝突比對畫面的截圖（`compare_snapshots`）固定輸出到 `%TEMP%\voile-wph-snapshots\` |
 | `cargo test --release -p voile-app perf -- --ignored --nocapture` | 開頁、重建畫面、拖曳選取的效能 |
 | `cargo test --release -p voile-core library_perf -- --ignored --nocapture` | 書庫掃描的效能 |
 | `cargo test --release -p voile-core search_perf -- --ignored --nocapture` | 全文搜尋的效能 |
@@ -58,7 +58,7 @@ cargo xtask style
 
 ```
 crates/
-├─ voile-core/   所有規則：文件模型、連結、草稿、瀏覽狀態、檔案監看、書庫、檢索、標籤、連結關係、書籤與閱讀紀錄
+├─ voile-core/   所有規則：文件模型、連結、草稿、瀏覽狀態、檔案監看、書庫、檢索、標籤、連結關係、書籤與閱讀紀錄、差異比對
 ├─ voile-app/    GUI（iced），執行檔 vwv
 └─ voile-mcp/    MCP server，執行檔 vwv-mcp
 packaging/       Windows 安裝程式（Inno Setup 腳本、繁體中文翻譯檔）
@@ -85,5 +85,6 @@ assets/          README 用的圖片
 | 檔案監看 | `notify` |
 | MCP | `rmcp`（官方 Rust SDK）、`tokio`、`schemars` |
 | 開檔對話框 | `rfd` |
+| 衝突比對（兩個版本的差異） | `similar` |
 
 依賴一律加在根目錄的 `[workspace.dependencies]`，只開需要的 features。
