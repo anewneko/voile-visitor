@@ -6,6 +6,7 @@
 //!
 //! 改寫連結只替換連結目標那一小段原文，其他內容逐位元組保持不變。
 
+mod compose;
 mod dest;
 mod extract;
 mod locate;
@@ -25,6 +26,7 @@ use crate::document::{BlockKind, Document};
 use crate::library::{HeadingRecord, LibraryError, LinkRecord, join, relative_to};
 use crate::link::{anchors, slug};
 
+pub use compose::markdown_link;
 pub(crate) use dest::{Written, resolve, same_path};
 pub use extract::{Link, LinkKind, links};
 pub use query::{Backlink, BrokenLink, BrokenReason, backlinks, broken_links, check};
