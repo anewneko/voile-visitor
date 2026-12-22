@@ -10,18 +10,21 @@ use iced::{
 };
 
 use super::PieceKey;
+use super::figure::{Figure, FigureState, FigureStyle};
 use super::geometry::{self, Extent};
 
 type OnLink<'a, M> = Box<dyn Fn(usize) -> M + 'a>;
 
 pub(crate) struct Piece<'a, M> {
-    spans: Vec<Span<'a, usize>>,
+    pub(super) spans: Vec<Span<'a, usize>>,
     key: PieceKey,
-    size: f32,
-    line_height: f32,
+    pub(super) size: f32,
+    pub(super) line_height: f32,
     width: Length,
-    selected: Option<(usize, usize)>,
-    selection_color: Color,
+    pub(super) selected: Option<(usize, usize)>,
+    pub(super) selection_color: Color,
+    pub(super) figures: Vec<Figure>,
+    pub(super) figure_style: FigureStyle,
     hovered_link: Option<usize>,
     on_link_click: Option<OnLink<'a, M>>,
 }
@@ -32,6 +35,7 @@ pub(super) struct PieceState {
     spans: Vec<Span<'static, usize>>,
     span_pressed: Option<usize>,
     extent: Option<Extent>,
+    pub(super) figures: Vec<FigureState>,
 }
 
 impl PieceState {
@@ -49,6 +53,14 @@ pub(crate) fn piece<M>(spans: Vec<Span<'_, usize>>, key: PieceKey) -> Piece<'_, 
         width: Length::Shrink,
         selected: None,
         selection_color: Color::TRANSPARENT,
+        figures: Vec::new(),
+        figure_style: FigureStyle {
+            scale: 1.0,
+            action: Color::BLACK,
+            text: Color::BLACK,
+            frame: Color::BLACK,
+            background: Color::TRANSPARENT,
+        },
         hovered_link: None,
         on_link_click: None,
     }
@@ -73,6 +85,12 @@ impl<'a, M> Piece<'a, M> {
     pub(crate) fn selected(mut self, range: Option<(usize, usize)>, color: Color) -> Self {
         self.selected = range;
         self.selection_color = color;
+        self
+    }
+
+    pub(crate) fn figures(mut self, figures: Vec<Figure>, style: FigureStyle) -> Self {
+        self.figures = figures;
+        self.figure_style = style;
         self
     }
 
@@ -202,6 +220,7 @@ impl<M> Widget<M, Theme, Renderer> for Piece<'_, M> {
             spans: Vec::new(),
             span_pressed: None,
             extent: None,
+            figures: Vec::new(),
         })
     }
 
@@ -217,8 +236,14 @@ impl<M> Widget<M, Theme, Renderer> for Piece<'_, M> {
     ) -> layout::Node {
         let state = tree.state.downcast_mut::<PieceState>();
         state.key = self.key;
+        let font = renderer.default_font();
+        self.arrange(state, limits.max().width, font);
         layout::sized(limits, self.width, Length::Shrink, |limits| {
-            self.prepare(state, limits.max(), renderer.default_font());
+            self.prepare(state, limits.max(), font);
+            if self.recalibrate(state) {
+                self.arrange(state, limits.max().width, font);
+                self.prepare(state, limits.max(), font);
+            }
             state.paragraph.min_bounds()
         })
     }
@@ -271,6 +296,7 @@ impl<M> Widget<M, Theme, Renderer> for Piece<'_, M> {
             text_widget::Style::default(),
             viewport,
         );
+        self.draw_figures(state, renderer, layout);
     }
 
     fn update(

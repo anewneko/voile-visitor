@@ -1,4 +1,6 @@
-use crate::render::model::{Code, Node, Run, Table};
+use std::ops::Range;
+
+use crate::render::model::{Code, Mark, Node, Run, Table};
 
 pub(crate) fn count(nodes: &[Node]) -> usize {
     nodes.iter().map(count_node).sum()
@@ -18,6 +20,7 @@ fn count_node(node: &Node) -> usize {
 pub(crate) struct Chunk {
     pub text: String,
     pub same_row: bool,
+    pub images: Vec<(Range<usize>, usize)>,
 }
 
 pub(crate) fn plain_text(nodes: &[Node]) -> Vec<Chunk> {
@@ -30,7 +33,7 @@ fn collect(nodes: &[Node], out: &mut Vec<Chunk>) {
     for node in nodes {
         match node {
             Node::Heading { text, .. } | Node::Paragraph(text) => {
-                out.push(chunk(runs(text), false));
+                out.push(runs(text, false));
             }
             Node::Code(code) | Node::Raw(code) => out.push(chunk(code_text(code), false)),
             Node::Rule => {}
@@ -49,10 +52,8 @@ fn cells(table: &Table, out: &mut Vec<Chunk>) {
     let columns = table.header.len();
     let mut row = |cells: &[Vec<Run>]| {
         for column in 0..columns {
-            let text = cells
-                .get(column)
-                .map_or_else(String::new, |cell| runs(cell));
-            out.push(chunk(text, column > 0));
+            let cell = cells.get(column).map_or(&[][..], Vec::as_slice);
+            out.push(runs(cell, column > 0));
         }
     };
     row(&table.header);
@@ -62,11 +63,28 @@ fn cells(table: &Table, out: &mut Vec<Chunk>) {
 }
 
 fn chunk(text: String, same_row: bool) -> Chunk {
-    Chunk { text, same_row }
+    Chunk {
+        text,
+        same_row,
+        images: Vec::new(),
+    }
 }
 
-fn runs(runs: &[Run]) -> String {
-    runs.iter().map(|run| run.text.as_str()).collect()
+fn runs(runs: &[Run], same_row: bool) -> Chunk {
+    let mut text = String::new();
+    let mut images = Vec::new();
+    for run in runs {
+        let start = text.len();
+        text.push_str(&run.text);
+        if let Mark::Image(index) = run.mark {
+            images.push((start..text.len(), index));
+        }
+    }
+    Chunk {
+        text,
+        same_row,
+        images,
+    }
 }
 
 fn code_text(code: &Code) -> String {

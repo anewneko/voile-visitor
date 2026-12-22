@@ -4,6 +4,7 @@ use iced::widget::{Id, operation};
 use iced::{Rectangle, Task};
 
 use super::find;
+use super::imaging::ImageMessage;
 use super::links::LinkMessage;
 use super::outline::{self, OutlineMessage};
 use super::sidebar::SidebarMessage;
@@ -15,12 +16,19 @@ use crate::render;
 impl Browser {
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
         let before = self.status.clone();
+        self.before_images(&message);
         let task = self.route(message);
         let checked = self.sync_links();
         self.track_reading();
         self.reveal_in_sidebar();
         self.sync_find();
-        Task::batch([task, checked, self.track_status(before.as_deref())])
+        let pictured = self.sync_images();
+        Task::batch([
+            task,
+            checked,
+            pictured,
+            self.track_status(before.as_deref()),
+        ])
     }
 
     fn route(&mut self, message: Message) -> Task<Message> {
@@ -36,6 +44,11 @@ impl Browser {
                 | Message::Links(LinkMessage::Checked(..) | LinkMessage::Listed(..))
                 | Message::Tagging(TagMessage::Listed(..))
                 | Message::Sidebar(SidebarMessage::Listed(..))
+                | Message::Images(
+                    ImageMessage::Loaded(..)
+                        | ImageMessage::Measured(..)
+                        | ImageMessage::Changed(_)
+                )
                 | Message::Outline(OutlineMessage::Listed(..))
         ) {
             self.session.unpin();
@@ -47,6 +60,7 @@ impl Browser {
     fn dispatch(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Page(render::Message::LinkClicked(raw)) => self.follow_link(&raw),
+            Message::Page(render::Message::LoadImage(src)) => self.load_image(&src),
             Message::Page(render::Message::Select(selection)) => self.select(selection),
             Message::Page(render::Message::ToggleTask { block, at }) => self.toggle_task(block, at),
             Message::CopyKey => self.copy_key(),
@@ -143,6 +157,7 @@ impl Browser {
                 Task::none()
             }
             Message::Find(message) => self.find(message),
+            Message::Images(message) => self.imaging(message),
             Message::Outline(message) => self.outlining(message),
             Message::Zoom(message) => self.zoom(message),
         }

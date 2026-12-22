@@ -126,10 +126,3 @@ fn footnote_references_show_numbers_or_literal_text() {
     assert_eq!(find(runs, "[1]").mark, Mark::FootnoteReference);
     assert!(text_of(runs).contains("[^missing]"));
 }
-
-#[test]
-fn images_render_as_faded_placeholder() {
-    let runs = paragraph_runs("![插圖說明](./a.png)");
-    assert_eq!(text_of(&runs), "[圖片：插圖說明]");
-    assert!(runs.iter().all(|run| run.mark == Mark::Faded));
-}

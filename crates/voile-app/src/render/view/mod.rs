@@ -11,6 +11,8 @@ use voile_core::document::{BlockId, BlockKind};
 
 use super::Message;
 use super::page::Page;
+use super::parse::Parsed;
+use super::picture::{Media, Pictures};
 use super::select::{self, PieceKey, Selection};
 use super::zoom::Zoom;
 use style::{BLOCK_SPACING, Colors, MAX_WIDTH, TEXT_SIZE};
@@ -21,7 +23,7 @@ const PAGE_PADDING: [f32; 2] = [32.0, 40.0];
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Look<'a> {
     pub colors: Colors,
-    pub links: &'a [String],
+    pub parsed: &'a Parsed,
     pub broken: &'a HashSet<String>,
     pub size: f32,
     pub zoom: Zoom,
@@ -29,9 +31,21 @@ pub(crate) struct Look<'a> {
     pub block: usize,
     pub piece: usize,
     pub selection: Option<&'a Selection>,
+    pub pictures: &'a Pictures,
 }
 
-impl Look<'_> {
+impl<'a> Look<'a> {
+    pub(crate) fn links(&self) -> &'a [String] {
+        &self.parsed.links
+    }
+
+    pub(crate) fn media(&self) -> Media<'a> {
+        Media {
+            specs: &self.parsed.images,
+            pictures: self.pictures,
+        }
+    }
+
     pub(crate) fn key(&self) -> PieceKey {
         PieceKey {
             block: self.block,
@@ -44,7 +58,7 @@ impl Look<'_> {
     }
 
     pub(crate) fn is_broken(&self, link: usize) -> bool {
-        self.links
+        self.links()
             .get(link)
             .is_some_and(|dest| self.broken.contains(dest))
     }
@@ -86,7 +100,7 @@ impl Page {
             |(index, (block, container_id))| {
                 let look = Look {
                     colors,
-                    links: &block.parsed.links,
+                    parsed: &block.parsed,
                     broken: &self.broken,
                     size: zoom.scale(TEXT_SIZE),
                     zoom,
@@ -94,6 +108,7 @@ impl Page {
                     block: index,
                     piece: 0,
                     selection: self.selection.as_ref(),
+                    pictures: &self.pictures,
                 };
                 let rendered = block::nodes(block.shown(), look).map(on_message.clone());
                 let gap = if index > 0 && matches!(block.kind, BlockKind::Heading { .. }) {

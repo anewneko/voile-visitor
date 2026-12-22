@@ -7,7 +7,8 @@ use super::Look;
 use super::style::CODE_LINE_HEIGHT;
 use crate::render::Message;
 use crate::render::model::{Code, Highlight, Mark, Run};
-use crate::render::select::{Piece, piece};
+use crate::render::picture::{ImageSpec, Shown};
+use crate::render::select::{Figure, FigureStyle, Piece, initial_span, piece};
 
 const CODE_RADIUS: f32 = 4.0;
 const CODE_PADDING: f32 = 3.0;
@@ -19,14 +20,25 @@ pub(super) fn rich<'a>(
     size: f32,
     line_height: f32,
 ) -> Piece<'a, Message> {
-    let links = look.links;
-    piece(spans(runs, look), look.key())
+    let links = look.links();
+    let specs = look.media().specs;
+    piece(spans(runs, look, size * line_height), look.key())
         .size(size)
         .line_height(line_height)
         .selected(look.selected(), look.colors.selection)
-        .on_link_click(move |index: usize| {
-            Message::LinkClicked(links.get(index).cloned().unwrap_or_default())
-        })
+        .figures(figures(runs, look), figure_style(look))
+        .on_link_click(move |index: usize| link_message(links, specs, index))
+}
+
+fn link_message(links: &[String], specs: &[ImageSpec], index: usize) -> Message {
+    match index.checked_sub(links.len()) {
+        None => Message::LinkClicked(links.get(index).cloned().unwrap_or_default()),
+        Some(image) => Message::LoadImage(
+            specs
+                .get(image)
+                .map_or_else(String::new, |spec| spec.src.clone()),
+        ),
+    }
 }
 
 pub(super) fn code<'a>(
@@ -57,9 +69,22 @@ pub(super) fn code<'a>(
         .selected(look.selected(), look.colors.selection)
 }
 
-fn spans<'a>(runs: &'a [Run], look: Look<'a>) -> Vec<Span<'a, usize>> {
+fn spans<'a>(runs: &'a [Run], look: Look<'a>, line: f32) -> Vec<Span<'a, usize>> {
     runs.iter()
         .map(|run| {
+            if let Mark::Image(index) = run.mark {
+                let shown = look.media().shown(index);
+                let figure =
+                    initial_span(span(run.text.as_str()), &shown, line, look.zoom.factor());
+                let target = match shown {
+                    Shown::Blocked(_) => Some(look.links().len() + index),
+                    _ => run.link,
+                };
+                return match target {
+                    Some(target) => figure.link(target),
+                    None => figure,
+                };
+            }
             let mut piece = span(run.text.as_str())
                 .font(run.face.font())
                 .strikethrough(run.strikethrough);
@@ -67,7 +92,7 @@ fn spans<'a>(runs: &'a [Run], look: Look<'a>) -> Vec<Span<'a, usize>> {
                 piece = piece.color(look.colors.emphasis);
             }
             match run.mark {
-                Mark::Plain => {}
+                Mark::Plain | Mark::Image(_) => {}
                 Mark::Faded => piece = piece.color(look.colors.faded),
                 Mark::FootnoteReference => {
                     piece = piece.color(look.colors.link).size(look.px(FOOTNOTE_SIZE));
@@ -94,6 +119,30 @@ fn spans<'a>(runs: &'a [Run], look: Look<'a>) -> Vec<Span<'a, usize>> {
             highlighted(piece, run.highlight, look)
         })
         .collect()
+}
+
+fn figures(runs: &[Run], look: Look<'_>) -> Vec<Figure> {
+    runs.iter()
+        .enumerate()
+        .filter_map(|(span, run)| match run.mark {
+            Mark::Image(index) => Some(Figure {
+                span,
+                shown: look.media().shown(index),
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
+fn figure_style(look: Look<'_>) -> FigureStyle {
+    let colors = look.colors;
+    FigureStyle {
+        scale: look.zoom.factor(),
+        action: colors.link,
+        text: colors.faded,
+        frame: colors.rule,
+        background: colors.code_background,
+    }
 }
 
 fn highlighted<'a>(
@@ -132,6 +181,7 @@ mod tests {
     use super::spans;
     use crate::render::Page;
     use crate::render::model::Node;
+    use crate::render::picture::Pictures;
     use crate::render::view::Look;
     use crate::render::view::style::{Colors, TEXT_SIZE};
 
@@ -151,7 +201,7 @@ mod tests {
         let broken: HashSet<String> = broken.iter().map(|dest| (*dest).to_owned()).collect();
         let look = Look {
             colors: Colors::from_theme(theme),
-            links: page.links(0),
+            parsed: &page.blocks[0].parsed,
             broken: &broken,
             size: TEXT_SIZE,
             zoom: crate::render::Zoom::DEFAULT,
@@ -159,8 +209,9 @@ mod tests {
             block: 0,
             piece: 0,
             selection: None,
+            pictures: &Pictures::new(),
         };
-        spans(runs, look)
+        spans(runs, look, 25.6)
             .into_iter()
             .map(|span| (span.text.into_owned(), span.color))
             .collect()
@@ -176,8 +227,7 @@ mod tests {
 
     #[test]
     fn cjk_emphasis_takes_theme_accent_and_links_take_precedence() {
-        let source =
-            "一般 *強調* ***粗斜*** **粗體** *italic* [*連結強調*](./a.md) ![*圖說*](./a.png)";
+        let source = "一般 *強調* ***粗斜*** **粗體** *italic* [*連結強調*](./a.md)";
         for theme in [crate::theme::theme(false), crate::theme::theme(true)] {
             let colors = Colors::from_theme(&theme);
             let spans = colors_by_text(source, &theme);
@@ -187,7 +237,6 @@ mod tests {
             assert_eq!(color_of(&spans, "粗體"), None);
             assert_eq!(color_of(&spans, "italic"), None);
             assert_eq!(color_of(&spans, "連結強調"), Some(colors.link));
-            assert_eq!(color_of(&spans, "圖說"), Some(colors.faded));
         }
     }
 

@@ -27,6 +27,9 @@ impl Browser {
         if let Some(tags) = self.tag_bar() {
             reading = reading.push(tags);
         }
+        if let Some(images) = self.image_bar() {
+            reading = reading.push(images);
+        }
         reading = reading.push(self.content());
         let reading = container(reading.width(Fill).height(Fill))
             .width(Fill)
