@@ -1,5 +1,5 @@
+mod dialog;
 mod entry;
-mod tab;
 mod view;
 
 use std::collections::HashSet;
@@ -11,8 +11,8 @@ use iced::widget::Id;
 use voile_core::library::{OutlineDocument, outline};
 use voile_core::session::OutlineNode;
 
+use super::dialog::Dialog;
 use super::search::in_background;
-use super::tab::Tab;
 use super::{Browser, Message};
 
 const NOT_IN_LIBRARY: &str = "這個資料夾不在任何書庫中（書庫可能已被移除）";
@@ -68,10 +68,6 @@ impl OutlinePage {
         format!("大綱：{}", folder_name(&self.folder))
     }
 
-    pub(crate) fn hint(&self) -> String {
-        format!("大綱：{}", self.folder.display())
-    }
-
     pub(crate) fn is_collapsed(&self, node: &OutlineNode) -> bool {
         self.filter.trim().is_empty() && self.collapsed.contains(node)
     }
@@ -111,7 +107,7 @@ fn outlined(message: OutlineMessage) -> Message {
 impl Browser {
     pub(super) fn outlining(&mut self, message: OutlineMessage) -> Task<Message> {
         match message {
-            OutlineMessage::Open(folder) => self.open_outline_tab(folder),
+            OutlineMessage::Open(folder) => self.open_outline_dialog(folder),
             OutlineMessage::Listed(serial, listed) => {
                 if let Some(page) = self.outline_page_mut().filter(|page| page.serial == serial) {
                     page.listing = match listed {
@@ -136,6 +132,9 @@ impl Browser {
     }
 
     pub(in crate::browser) fn refresh_outline(&mut self) -> Task<Message> {
+        if !self.is_showing(&Dialog::Outline) {
+            return Task::none();
+        }
         let registry = self.libraries.registry().cloned();
         let Some(page) = self.outline_page_mut() else {
             return Task::none();
@@ -179,12 +178,8 @@ impl Browser {
         self.open_at_anchor(path, anchor, background || self.modifiers.command())
     }
 
-    fn outline_tab(&self) -> Option<&Tab> {
-        self.tabs.iter().find(|tab| tab.outline_page().is_some())
-    }
-
     fn outline_page_mut(&mut self) -> Option<&mut OutlinePage> {
-        self.tabs.iter_mut().find_map(Tab::outline_page_mut)
+        self.outline.as_mut()
     }
 }
 

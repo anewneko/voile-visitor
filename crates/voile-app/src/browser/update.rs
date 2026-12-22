@@ -7,6 +7,7 @@ use super::find;
 use super::imaging::ImageMessage;
 use super::links::LinkMessage;
 use super::outline::{self, OutlineMessage};
+use super::search::SearchMessage;
 use super::settings::SettingsMessage;
 use super::sidebar::SidebarMessage;
 use super::tagging::{self, TagMessage};
@@ -51,6 +52,7 @@ impl Browser {
                         | ImageMessage::Changed(_)
                 )
                 | Message::Outline(OutlineMessage::Listed(..))
+                | Message::Search(SearchMessage::Scrolled(_))
                 | Message::Settings(
                     SettingsMessage::CacheMeasured(_) | SettingsMessage::CacheCleared(_)
                 )

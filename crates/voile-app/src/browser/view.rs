@@ -132,11 +132,7 @@ impl Browser {
                 tab,
             ),
             Content::Failed(reason) => problem("無法開啟這份文件", reason, tab),
-            Content::Library => self.library_page(),
-            Content::Search(page) => self.search_view(page),
             Content::Blank => self.welcome(),
-            Content::Bookmarks(pane) => self.bookmark_page(*pane),
-            Content::Outline(page) => Self::outline_view(page),
         }
     }
 }

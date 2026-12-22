@@ -13,7 +13,7 @@ fn search(harness: &mut Harness, message: SearchMessage) {
 }
 
 fn found(harness: &Harness) -> Vec<String> {
-    let page = harness.browser.search_page().expect("有搜尋分頁");
+    let page = harness.browser.search_page();
     page.results.as_ref().map_or_else(Vec::new, |results| {
         results
             .hits
@@ -76,7 +76,7 @@ fn the_filter_row_adds_removes_tags_and_includes_archived_documents() {
     search(&mut harness, SearchMessage::AddTag("RUST/iced".to_owned()));
     assert_eq!(found(&harness), ["b.md"]);
     search(&mut harness, SearchMessage::AddTag("rust/ICED".to_owned()));
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     assert_eq!(page.tags, ["rust", "RUST/iced"]);
     let remove = Message::Search(SearchMessage::RemoveTag("rust".to_owned()));
     assert!(clicked(&harness.browser, "rust ×").contains(&remove));
@@ -85,7 +85,7 @@ fn the_filter_row_adds_removes_tags_and_includes_archived_documents() {
         &mut harness,
         SearchMessage::RemoveTag("RUST/iced".to_owned()),
     );
-    assert!(harness.browser.search_page().unwrap().results.is_none());
+    assert!(harness.browser.search_page().results.is_none());
     search(&mut harness, SearchMessage::Input("甲".to_owned()));
     search(&mut harness, SearchMessage::Submit);
     search(&mut harness, SearchMessage::AddTag("筆記".to_owned()));
@@ -105,10 +105,7 @@ fn typing_in_the_address_bar_starts_without_the_tag_filter() {
     harness.send(Message::AddressChanged("甲".to_owned()));
     harness.send(Message::AddressSubmitted);
     assert_eq!(title(&harness), "搜尋：甲");
-    assert_eq!(
-        harness.browser.search_page().unwrap().tags,
-        Vec::<String>::new()
-    );
+    assert_eq!(harness.browser.search_page().tags, Vec::<String>::new());
     assert_eq!(found(&harness), ["a.md"]);
 }
 
@@ -151,7 +148,7 @@ fn the_tag_filter_comes_back_after_a_restart() {
     drop(first);
 
     let second = Harness::with_stores(&[], &drafts, Some(&session));
-    let page = second.browser.search_page().expect("搜尋分頁還在");
+    let page = second.browser.search_page();
     assert_eq!(page.tags, ["rust"]);
     assert!(page.include_archived);
     assert_eq!(title(&second), "標籤：rust");

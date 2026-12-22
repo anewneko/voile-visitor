@@ -8,6 +8,7 @@ use iced::{Center, Color, Element, Fill, Font, mouse};
 use voile_core::search::{SearchHit, SearchResults, Snippet};
 use voile_core::watch::same_path;
 
+use super::dialog::results_id;
 use super::{SearchMessage, SearchPage};
 use crate::browser::batch::BatchMessage;
 use crate::browser::tagging::badge;
@@ -61,6 +62,8 @@ impl Browser {
             body = body.push(self.result_list(page, results));
         }
         scrollable(container(body).padding(24).center_x(Fill))
+            .id(results_id())
+            .on_scroll(|viewport| search(SearchMessage::Scrolled(viewport.absolute_offset().y)))
             .height(Fill)
             .into()
     }

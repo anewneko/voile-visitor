@@ -18,7 +18,7 @@ use crate::conflict::Prompt;
 const NO_DOCUMENT: &str = "沒有開啟的文件可以改名或移動";
 const NOT_LOADED: &str = "這一頁沒有載入文件，無法改名或移動";
 const PROMPT_OPEN: &str = "請先處理分頁上的詢問卡片，再改名或移動";
-const NOT_IN_LIBRARY: &str = "只有書庫內的文件可以改名或移動（按工具列「書庫」登錄資料夾）";
+const NOT_IN_LIBRARY: &str = "只有書庫內的文件可以改名或移動（在「⋯」選單的「書庫」登錄資料夾）";
 const NO_WORKER: &str = "無法啟動背景工作";
 const MARKDOWN: [&str; 2] = ["md", "markdown"];
 

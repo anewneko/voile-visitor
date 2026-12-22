@@ -1,5 +1,5 @@
 use iced::widget::{Column, button, column, container, row, scrollable, text, text_input, tooltip};
-use iced::{Center, Element, Fill};
+use iced::{Center, Element, Fill, Shrink};
 use voile_core::library::LibraryEntry;
 
 use super::{LibraryMessage, Status};
@@ -23,12 +23,9 @@ fn library(message: LibraryMessage) -> Message {
 impl Browser {
     pub(in crate::browser) fn library_page(&self) -> Element<'_, Message> {
         let libraries = &self.libraries;
-        let mut body = column![
-            text("書庫").size(26),
-            text(INTRO).size(14).style(faded_text),
-        ]
-        .spacing(16)
-        .max_width(760);
+        let mut body = column![text(INTRO).size(14).style(faded_text)]
+            .spacing(16)
+            .max_width(760);
         if let Some(problem) = libraries.problem() {
             body = body.push(text(problem).size(14).style(text::danger));
         }
@@ -49,7 +46,7 @@ impl Browser {
             .style(theme::style::primary_button);
         body = body.push(add).push(text(RULES).size(12).style(faded_text));
         scrollable(container(body).padding(24).center_x(Fill))
-            .height(Fill)
+            .height(Shrink)
             .into()
     }
 

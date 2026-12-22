@@ -25,7 +25,7 @@ fn filter(harness: &mut Harness, tag: &str) {
 }
 
 fn check(harness: &mut Harness, relative: &str) {
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     let index = page
         .results
         .as_ref()
@@ -38,7 +38,7 @@ fn check(harness: &mut Harness, relative: &str) {
 }
 
 fn selected(harness: &Harness) -> Vec<String> {
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     page.batch
         .selection
         .documents()
@@ -48,7 +48,7 @@ fn selected(harness: &Harness) -> Vec<String> {
 }
 
 fn question(harness: &Harness) -> String {
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     page.batch.pending.as_ref().unwrap().question()
 }
 
@@ -109,7 +109,7 @@ fn adds_tags_to_selected_documents_after_confirmation() {
         "---\ntags: [貓, 狗, 讀書]\n---\n# 乙\n\n貓與狗\n"
     );
     assert_eq!(harness.status(), "加標籤：成功 2 份");
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     assert!(page.batch.outcome.is_some());
     assert_eq!(page.batch.panel, Panel::Closed);
 }
@@ -160,7 +160,7 @@ fn archive_skips_documents_with_unsaved_changes() {
         "---\ntags: [貓, 狗]\narchived: true\n---\n# 乙\n\n貓與狗\n"
     );
     assert_eq!(harness.status(), "歸檔：成功 1 份、跳過 1 份");
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     let report = &page.batch.outcome.as_ref().unwrap().report;
     assert_eq!(report.skipped[0].path, a);
     assert_eq!(report.skipped[0].reason, SkipReason::Unsaved);
@@ -189,7 +189,7 @@ fn replace_previews_lets_documents_be_excluded_and_reloads_open_tabs() {
         "在 2 份文件中把「貓」取代為「虎」（共 2 處）？"
     );
     send(&mut harness, BatchMessage::Back);
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     let Panel::Replace(state) = &page.batch.panel else {
         panic!("還在取代面板");
     };
@@ -242,21 +242,24 @@ fn replace_skips_documents_changed_after_preview() {
         on_disk(&files, "books/b.md"),
         "---\ntags: [貓, 狗]\n---\n# 乙\n\n與狗\n"
     );
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     let report = &page.batch.outcome.as_ref().unwrap().report;
     assert_eq!(report.skipped[0].reason, SkipReason::Changed);
 }
 
 #[test]
-fn closing_the_search_tab_drops_the_selection() {
+fn the_selection_survives_closing_the_search_dialog() {
     let files = Files::new();
     books(&files);
     let mut harness = with_libraries(&files, &[], &["books"]);
     filter(&mut harness, "貓");
     send(&mut harness, BatchMessage::SelectAll);
-    harness.send(Message::CloseActiveTab);
+    let chosen = selected(&harness);
+    assert!(!chosen.is_empty());
+    harness.send(Message::CloseDialog);
+    assert_eq!(harness.browser.dialog, None);
     filter(&mut harness, "貓");
-    assert_eq!(selected(&harness), Vec::<String>::new());
+    assert_eq!(selected(&harness), chosen);
 }
 
 #[test]
@@ -269,25 +272,17 @@ fn changing_the_selection_discards_previews_and_confirmations() {
     send(&mut harness, BatchMessage::Open(Action::Unarchive));
     assert_eq!(question(&harness), "將 1 份文件取消歸檔？");
     check(&mut harness, "b.md");
-    assert!(
-        harness
-            .browser
-            .search_page()
-            .unwrap()
-            .batch
-            .pending
-            .is_none()
-    );
+    assert!(harness.browser.search_page().batch.pending.is_none());
     send(&mut harness, BatchMessage::Open(Action::Replace));
     send(&mut harness, BatchMessage::Find("貓".to_owned()));
     send(&mut harness, BatchMessage::Submit);
     send(&mut harness, BatchMessage::Check(0, false));
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     let Panel::Replace(state) = &page.batch.panel else {
         panic!("還在取代面板");
     };
     assert!(state.result.is_none());
     send(&mut harness, BatchMessage::Clear);
-    let page = harness.browser.search_page().unwrap();
+    let page = harness.browser.search_page();
     assert_eq!(page.batch.panel, Panel::Closed);
 }

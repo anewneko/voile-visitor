@@ -45,7 +45,7 @@ fn the_path_bar_shows_the_full_path_only_on_document_tabs() {
     let mut harness = Harness::new(std::slice::from_ref(&path));
     harness.browser.address.clear();
     assert!(shows(&harness.browser, &full));
-    harness.send(Message::Library(LibraryMessage::Open));
+    harness.send(Message::NewTab);
     assert!(!shows(&harness.browser, &full));
 }
 

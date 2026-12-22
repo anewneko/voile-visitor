@@ -10,6 +10,7 @@ use iced::{Element, Task};
 use super::bookmarks::{BookmarkMessage, Pane};
 use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
+use super::search::SearchMessage;
 use super::settings::{Section, SettingsMessage};
 use super::view::{BAR_TEXT_SIZE, hint};
 use super::{Browser, Message};
@@ -99,6 +100,11 @@ impl Browser {
                 "書庫",
                 None,
                 Some(pick(Message::Library(LibraryMessage::Open))),
+            ),
+            Entry::item(
+                "搜尋結果",
+                None,
+                Some(pick(Message::Search(SearchMessage::Show))),
             ),
             Entry::item(
                 "書籤",

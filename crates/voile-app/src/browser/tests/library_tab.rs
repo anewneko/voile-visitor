@@ -6,6 +6,7 @@ use iced_test::simulator::Simulator;
 use voile_core::library::{LibraryId, Registry};
 
 use super::harness::{Files, Harness};
+use crate::browser::dialog::Dialog;
 use crate::browser::library::{Libraries, LibraryMessage, Status};
 use crate::browser::menu::MenuMessage;
 use crate::browser::sidebar::SidebarMessage;
@@ -68,7 +69,7 @@ fn labels(harness: &Harness) -> Vec<String> {
 }
 
 #[test]
-fn the_entry_opens_a_single_library_tab_and_switches_back_to_it() {
+fn the_entry_opens_the_library_dialog_over_the_current_tab() {
     let files = Files::new();
     let a = files.write("a.md", "# 甲\n");
     let mut harness = Harness::new(&[a]);
@@ -82,14 +83,14 @@ fn the_entry_opens_a_single_library_tab_and_switches_back_to_it() {
     harness.send(Message::Menu(MenuMessage::Close));
     harness.send(Message::Sidebar(SidebarMessage::Toggle));
     harness.send(open.clone());
-    assert!(harness.active().is_library());
-    assert_eq!(labels(&harness), ["a.md", "書庫"]);
-    assert_eq!(harness.browser.title(), "書庫 — Voile Visitor");
-    harness.send(Message::TabPressed(harness.browser.tabs[0].id));
+    assert_eq!(harness.browser.dialog, Some(Dialog::Library));
+    assert_eq!(labels(&harness), ["a.md"]);
+    assert_eq!(harness.browser.title(), "a.md — Voile Visitor");
+    assert!(shows(&harness.browser, "新增書庫…"));
     harness.send(open);
-    assert_eq!(harness.browser.tabs.len(), 2);
-    assert!(harness.active().is_library());
-    harness.send(Message::CloseActiveTab);
+    assert_eq!(harness.browser.tabs.len(), 1);
+    harness.send(Message::Escape);
+    assert_eq!(harness.browser.dialog, None);
     assert_eq!(labels(&harness), ["a.md"]);
 }
 
@@ -170,55 +171,31 @@ fn overlapping_folders_are_explained_on_the_page() {
 }
 
 #[test]
-fn document_actions_are_disabled_on_the_library_tab() {
+fn document_actions_wait_while_the_library_dialog_is_open() {
     let files = Files::new();
     let a = files.write("a.md", "# 甲\n\n[乙](b.md)\n");
-    files.write("b.md", "# 乙\n");
+    let b = files.write("b.md", "# 乙\n");
     let mut harness = Harness::new(&[a]);
     harness.send(Message::Page(crate::render::Message::LinkClicked(
         "b.md".to_owned(),
     )));
     harness.send(library(LibraryMessage::Open));
-    assert_eq!(clicked(&harness.browser, "←"), []);
-    assert!(!shows(&harness.browser, "鎖定編輯"));
-    harness.send(Message::Menu(MenuMessage::Open));
-    for label in ["重新載入", "存檔", "改名／移動…"] {
-        assert_eq!(clicked(&harness.browser, label), [], "{label}");
-    }
-    harness.send(Message::Menu(MenuMessage::Close));
+    assert!(!clicked(&harness.browser, "←").contains(&Message::Back));
     for message in [
         Message::Back,
         Message::Reload,
         Message::Save,
         Message::ToggleLock,
     ] {
-        harness.send(message);
-        assert!(harness.active().is_library());
+        harness.send(Message::Shortcut(Box::new(message)));
+        assert_eq!(harness.active_path(), b);
         assert!(!harness.active().locked);
     }
-    assert_eq!(labels(&harness), ["b.md", "書庫"]);
+    assert_eq!(harness.browser.dialog, Some(Dialog::Library));
 }
 
 #[test]
-fn a_path_typed_on_the_library_tab_opens_in_a_new_tab() {
-    let files = Files::new();
-    let a = files.write("a.md", "# 甲\n");
-    let mut harness = Harness::new(&[]);
-    harness.send(library(LibraryMessage::Open));
-    assert_eq!(harness.browser.address, "");
-    harness.send(Message::AddressChanged(a.display().to_string()));
-    harness.send(Message::AddressSubmitted);
-    assert_eq!(labels(&harness), ["書庫", "a.md"]);
-    assert_eq!(harness.active_path(), a);
-    harness.send(library(LibraryMessage::Open));
-    harness.send(Message::AddressChanged("#甲".to_owned()));
-    harness.send(Message::AddressSubmitted);
-    assert_eq!(labels(&harness), ["書庫", "a.md"]);
-    assert!(harness.active().is_library());
-}
-
-#[test]
-fn the_library_tab_comes_back_after_a_restart() {
+fn the_library_dialog_is_not_restored_and_old_special_tabs_are_skipped() {
     let files = Files::new();
     let session = files.path("config/session.json");
     let drafts = files.path("config/drafts");
@@ -229,23 +206,40 @@ fn the_library_tab_comes_back_after_a_restart() {
     first.send(Message::CloseRequested);
     drop(first);
     let text = fs::read_to_string(&session).unwrap();
-    assert!(text.contains("\"library\""), "{text}");
+    assert!(!text.contains("library"), "{text}");
 
-    let mut second = Harness::with_stores(&[], &drafts, Some(&session));
-    assert_eq!(labels(&second), ["a.md", "書庫", "b.md"]);
-    assert!(second.active().is_library());
-    second.send(Message::TabPressed(second.browser.tabs[2].id));
-    second.send(Message::CloseRequested);
+    let second = Harness::with_stores(&[], &drafts, Some(&session));
+    assert_eq!(labels(&second), ["a.md", "b.md"]);
+    assert_eq!(second.browser.dialog, None);
+    assert_eq!(second.active_path(), paths[0]);
     drop(second);
 
-    let mut third = Harness::with_stores(&[], &drafts, Some(&session));
-    assert_eq!(labels(&third), ["a.md", "書庫", "b.md"]);
-    assert_eq!(third.active_path(), paths[1]);
-    third.send(Message::TabPressed(third.browser.tabs[1].id));
-    third.send(Message::CloseActiveTab);
-    third.send(Message::CloseRequested);
-    let text = fs::read_to_string(&session).unwrap();
-    assert!(!text.contains("library"), "{text}");
+    let folder = files.path("notes");
+    let legacy = format!(
+        r#"{{"library": {{"position": 0, "active": true}},
+        "search": {{"position": 1, "active": false, "text": "甲", "archived": true}},
+        "bookmarks": {{"position": 3, "visits": true}},
+        "outline": {{"position": 2, "folder": {folder:?}, "filter": "安裝"}},"#
+    );
+    let text = text
+        .replacen('{', &legacy, 1)
+        .replace("\"active\": 0", "\"active\": null");
+    fs::write(&session, text).unwrap();
+    let third = Harness::with_stores(&[], &drafts, Some(&session));
+    assert_eq!(labels(&third), ["a.md", "b.md"]);
+    assert_eq!(third.browser.dialog, None);
+    assert_eq!(third.active_path(), paths[0]);
+    let page = third.browser.search_page();
+    assert_eq!((page.text.as_str(), page.include_archived), ("甲", true));
+    let outline = third
+        .browser
+        .outline
+        .as_ref()
+        .expect("大綱設定轉成彈窗狀態");
+    assert_eq!(
+        (&outline.folder, outline.filter.as_str()),
+        (&folder, "安裝")
+    );
 }
 
 #[test]

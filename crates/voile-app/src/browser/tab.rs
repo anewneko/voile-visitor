@@ -6,16 +6,11 @@ use voile_core::document::{Document, DocumentError};
 use voile_core::draft::ContentHash;
 use voile_core::link::{History, HistoryEntry, find_anchor};
 
-use crate::browser::bookmarks::Pane;
 use crate::browser::find::FindBar;
-use crate::browser::outline::OutlinePage;
-use crate::browser::search::SearchPage;
 use crate::conflict::Prompt;
 use crate::editor;
 use crate::render::Page;
 
-const LIBRARY_TITLE: &str = "書庫";
-const LIBRARY_HINT: &str = "書庫：登錄的資料夾與索引狀態";
 pub(crate) const BLANK_TITLE: &str = "新分頁";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -34,11 +29,7 @@ pub(crate) enum Content {
     Page(Box<Loaded>),
     Missing { draft: bool },
     Failed(String),
-    Library,
-    Search(Box<SearchPage>),
     Blank,
-    Bookmarks(Pane),
-    Outline(Box<OutlinePage>),
 }
 
 pub(crate) struct Loaded {
@@ -103,26 +94,14 @@ impl Content {
     pub(crate) fn loaded(&self) -> Option<&Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing { .. }
-            | Self::Failed(_)
-            | Self::Library
-            | Self::Search(_)
-            | Self::Blank
-            | Self::Bookmarks(_)
-            | Self::Outline(_) => None,
+            Self::Missing { .. } | Self::Failed(_) | Self::Blank => None,
         }
     }
 
     pub(crate) fn loaded_mut(&mut self) -> Option<&mut Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing { .. }
-            | Self::Failed(_)
-            | Self::Library
-            | Self::Search(_)
-            | Self::Blank
-            | Self::Bookmarks(_)
-            | Self::Outline(_) => None,
+            Self::Missing { .. } | Self::Failed(_) | Self::Blank => None,
         }
     }
 }
@@ -152,120 +131,38 @@ impl Tab {
         }
     }
 
-    pub(crate) fn library(id: TabId, serial: u64) -> Self {
+    pub(crate) fn blank(id: TabId, serial: u64) -> Self {
         Self {
             id,
-            history: History::new(HistoryEntry::new(PathBuf::new(), None)),
-            content: Content::Library,
+            history: History::new(HistoryEntry::blank()),
+            content: Content::Blank,
             serial,
             locked: false,
             find: FindBar::default(),
         }
     }
 
-    pub(crate) fn blank(id: TabId, serial: u64) -> Self {
-        Self {
-            content: Content::Blank,
-            history: History::new(HistoryEntry::blank()),
-            ..Self::library(id, serial)
-        }
-    }
-
-    pub(crate) fn search(id: TabId, serial: u64, page: SearchPage) -> Self {
-        Self {
-            content: Content::Search(Box::new(page)),
-            ..Self::library(id, serial)
-        }
-    }
-
-    pub(crate) fn bookmarks(id: TabId, serial: u64, pane: Pane) -> Self {
-        Self {
-            content: Content::Bookmarks(pane),
-            ..Self::library(id, serial)
-        }
-    }
-
-    pub(crate) fn outline(id: TabId, serial: u64, page: OutlinePage) -> Self {
-        Self {
-            content: Content::Outline(Box::new(page)),
-            ..Self::library(id, serial)
-        }
-    }
-
-    pub(crate) fn outline_page(&self) -> Option<&OutlinePage> {
-        match &self.content {
-            Content::Outline(page) => Some(page),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn outline_page_mut(&mut self) -> Option<&mut OutlinePage> {
-        match &mut self.content {
-            Content::Outline(page) => Some(page),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn is_library(&self) -> bool {
-        matches!(self.content, Content::Library)
-    }
-
-    pub(crate) fn is_bookmarks(&self) -> bool {
-        matches!(self.content, Content::Bookmarks(_))
-    }
-
-    pub(crate) fn search_page(&self) -> Option<&SearchPage> {
-        match &self.content {
-            Content::Search(page) => Some(page),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn search_page_mut(&mut self) -> Option<&mut SearchPage> {
-        match &mut self.content {
-            Content::Search(page) => Some(page),
-            _ => None,
-        }
-    }
-
     pub(crate) fn is_document(&self) -> bool {
-        !matches!(
-            self.content,
-            Content::Library
-                | Content::Search(_)
-                | Content::Blank
-                | Content::Bookmarks(_)
-                | Content::Outline(_)
-        )
+        !self.is_blank()
     }
 
     pub(crate) fn is_blank(&self) -> bool {
         matches!(self.content, Content::Blank)
     }
 
-    pub(crate) fn keeps_history(&self) -> bool {
-        !matches!(
-            self.content,
-            Content::Library | Content::Search(_) | Content::Bookmarks(_) | Content::Outline(_)
-        )
-    }
-
     pub(crate) fn location(&self) -> String {
-        match &self.content {
-            Content::Library => LIBRARY_HINT.to_owned(),
-            Content::Blank => BLANK_TITLE.to_owned(),
-            Content::Search(page) => page.hint(),
-            Content::Bookmarks(pane) => pane.hint().to_owned(),
-            Content::Outline(page) => page.hint(),
-            _ => self.path().display().to_string(),
+        if self.is_blank() {
+            BLANK_TITLE.to_owned()
+        } else {
+            self.path().display().to_string()
         }
     }
 
     pub(crate) fn address(&self) -> String {
-        match &self.content {
-            Content::Search(page) => page.text.clone(),
-            Content::Blank | Content::Bookmarks(_) | Content::Outline(_) => String::new(),
-            _ => self.path().display().to_string(),
+        if self.is_blank() {
+            String::new()
+        } else {
+            self.path().display().to_string()
         }
     }
 
@@ -280,13 +177,8 @@ impl Tab {
     }
 
     pub(crate) fn title(&self) -> String {
-        match &self.content {
-            Content::Library => return LIBRARY_TITLE.to_owned(),
-            Content::Search(page) => return page.title(),
-            Content::Blank => return BLANK_TITLE.to_owned(),
-            Content::Bookmarks(pane) => return pane.title().to_owned(),
-            Content::Outline(page) => return page.title(),
-            _ => {}
+        if self.is_blank() {
+            return BLANK_TITLE.to_owned();
         }
         self.path().file_name().map_or_else(
             || self.path().display().to_string(),
@@ -301,9 +193,6 @@ impl Tab {
     }
 
     pub(crate) fn reload(&mut self, theme: &Theme, serial: u64) {
-        if !self.keeps_history() {
-            return;
-        }
         self.content = Content::load(self.history.current(), theme);
         self.serial = serial;
     }

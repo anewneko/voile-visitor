@@ -93,14 +93,10 @@ impl Previewed {
 
 impl Browser {
     pub(super) fn preview_replace(&mut self) -> Task<Message> {
-        let paths = self
-            .search_page()
-            .map_or_else(Vec::new, |page| page.batch.selection.paths());
+        let paths = self.search_page().batch.selection.paths();
         let (held, free): (Vec<PathBuf>, Vec<PathBuf>) =
             paths.into_iter().partition(|path| self.holds_changes(path));
-        let Some(page) = self.search_page_mut() else {
-            return Task::none();
-        };
+        let page = self.search_page_mut();
         let serial = page.batch.next_serial();
         let Panel::Replace(state) = &mut page.batch.panel else {
             return Task::none();
@@ -125,8 +121,8 @@ impl Browser {
 
     pub(super) fn previewed(&mut self, serial: u64, result: &Result<Previewed, String>) {
         let mut problem = None;
-        if let Some(page) = self.search_page_mut()
-            && page.batch.is_current(serial)
+        let page = self.search_page_mut();
+        if page.batch.is_current(serial)
             && let Panel::Replace(state) = &mut page.batch.panel
         {
             state.loading = false;
@@ -141,13 +137,13 @@ impl Browser {
     }
 
     pub(super) fn ask_replace(&mut self) {
-        let pending = self.search_page().and_then(|page| match &page.batch.panel {
+        let pending = match &self.search_page().batch.panel {
             Panel::Replace(ReplaceState {
                 result: Some(previewed),
                 ..
             }) => previewed.pending(),
             _ => None,
-        });
+        };
         if let Some(pending) = pending {
             self.ask_batch(pending);
         }

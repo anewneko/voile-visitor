@@ -148,12 +148,8 @@ impl Browser {
         }
         let shown = active.or((!self.tabs.is_empty()).then_some(0));
         self.active = shown.map(|index| self.tabs[index].id);
-        self.restore_special_tabs(
-            previous.library,
-            previous.search,
-            previous.bookmarks,
-            previous.outline,
-        );
+        self.restore_search(previous.search);
+        self.restore_outline(previous.outline);
         focus
     }
 
@@ -319,20 +315,15 @@ impl Browser {
     }
 
     pub(super) fn snapshot(&self) -> Session {
-        let documents: Vec<&Tab> = self.tabs.iter().filter(|tab| tab.keeps_history()).collect();
         Session {
             window: self.session.window.state(),
-            tabs: documents.iter().map(|tab| tab_state(tab)).collect(),
-            active: self
-                .active
-                .and_then(|id| documents.iter().position(|tab| tab.id == id)),
+            tabs: self.tabs.iter().map(tab_state).collect(),
+            active: self.active.and_then(|id| self.tab_index(id)),
             dark: self.dark,
-            library: self.library_tab_state(),
-            search: self.search_tab_state(),
+            search: self.search_state(),
             backlinks_collapsed: self.links.collapsed,
-            bookmarks: self.bookmark_tab_state(),
             sidebar: self.sidebar.state(),
-            outline: self.outline_tab_state(),
+            outline: self.outline_state(),
             zoom: self.zooming.stored(),
         }
     }

@@ -67,7 +67,7 @@ impl Browser {
     }
 
     pub(super) fn step(&mut self, go: Go) -> Task<Message> {
-        let Some(tab) = self.active_tab().filter(|tab| tab.keeps_history()) else {
+        let Some(tab) = self.active_tab() else {
             return Task::none();
         };
         let possible = match go {
