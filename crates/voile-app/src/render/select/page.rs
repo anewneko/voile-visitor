@@ -10,6 +10,10 @@ impl Page {
         self.selection = selection.filter(|selection| selection.anchor != selection.focus);
     }
 
+    pub(crate) fn selection(&self) -> Option<Selection> {
+        self.selection
+    }
+
     pub(crate) fn has_selection(&self) -> bool {
         self.selection.is_some()
     }

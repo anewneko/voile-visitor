@@ -165,6 +165,7 @@ impl Browser {
             Message::Images(message) => self.imaging(message),
             Message::Outline(message) => self.outlining(message),
             Message::Zoom(message) => self.zoom(message),
+            Message::Organize(message) => self.organize(message),
         }
     }
 

@@ -148,12 +148,14 @@ impl Browser {
     pub(super) fn settings_state(&self) -> Option<&Settings> {
         match self.dialog.as_ref()? {
             Dialog::Settings(settings) => Some(settings),
+            Dialog::Organize(_) => None,
         }
     }
 
     fn settings_state_mut(&mut self) -> Option<&mut Settings> {
         match self.dialog.as_mut()? {
             Dialog::Settings(settings) => Some(settings),
+            Dialog::Organize(_) => None,
         }
     }
 
