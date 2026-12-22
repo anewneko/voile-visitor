@@ -26,6 +26,8 @@ pub(crate) use font::{Face, Spacing, Weighting, code_face, prose_accent, prose_f
 pub(crate) use layout::BlockBounds;
 pub(crate) use layout::PageLayout;
 pub(crate) use marks::MarkTarget;
+#[cfg(test)]
+pub(crate) use model::Node;
 pub(crate) use model::{Highlight, Mark, Run};
 pub(crate) use page::Page;
 pub(crate) use picture::Picture;

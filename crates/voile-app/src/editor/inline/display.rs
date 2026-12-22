@@ -76,10 +76,14 @@ impl Display {
             };
             let range = start..end;
             let shown = &source[range.clone()];
+            let marker = Style {
+                private: markup.is_private(&range),
+                ..Style::default()
+            };
             match span {
                 None => self.push(shown, range, Style::default(), Part::Text),
                 Some(span) if revealed.contains(&span) => {
-                    self.push(shown, range, Style::default(), Part::Marker);
+                    self.push(shown, range, marker, Part::Marker);
                 }
                 Some(_) => self.push("", range, Style::default(), Part::Hidden),
             }

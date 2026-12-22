@@ -1,7 +1,7 @@
 use crate::editor::inline::display::{Bias, Part};
 use crate::editor::inline::state::{Action, Inline};
 
-const MIXED: &str = "前**粗體**與*斜 italic*、`code`、[連結](a.md) 和 a\\*b 結尾";
+const MIXED: &str = "前**粗體**與*斜 italic*、`code`、[連結](a.md) 和 a\\*b 結尾 >!密 *碼*!<";
 
 fn shown(source: &str, cursor: usize) -> String {
     Inline::at(source, cursor).display().text

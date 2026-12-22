@@ -12,7 +12,7 @@ use crate::render::{BlockBounds, DEFAULT_FONT, PageLayout, Zoom};
 
 const WINDOW: Size = Size::new(900.0, 2000.0);
 const SOURCE: &str = "# 第一章 Title\n\n\
-    段落有 **粗體**、*斜體*、`code`、[連結](https://example.com) 與 ~~刪除~~，\
+    段落有 **粗體**、*斜體*、`code`、[連結](https://example.com)、>!防窺 **pw**!< 與 ~~刪除~~，\
     中文和 English 混排，長度足以折成兩行以上，好確認折行位置也和渲染畫面相同。\n\n\
     ## 第二節\n\n### 小節 `x`\n\n最後一段。\n";
 

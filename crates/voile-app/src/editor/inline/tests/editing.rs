@@ -119,3 +119,17 @@ fn copy_takes_the_source_markdown_of_the_selection() {
     let inline = Inline::selecting(BOLD, 0, BOLD.len());
     assert_eq!(inline.selected_source(), Some(BOLD));
 }
+
+#[test]
+fn editing_inside_privacy_keeps_its_markers_until_it_is_empty() {
+    let source = "前 >!pw!< 後";
+    let open = source.find(">!").unwrap();
+    assert_eq!(typed(source, open + 3, "X"), "前 >!pXw!< 後");
+    assert_eq!(typed(source, open + 4, "X"), "前 >!pwX!< 後");
+    let mut inline = Inline::selecting(source, open + 2, open + 4);
+    inline.perform(Action::Backspace);
+    assert_eq!(inline.source(), "前  後");
+    let mut inline = Inline::selecting(source, open + 3, source.len());
+    inline.perform(Action::Backspace);
+    assert_eq!(inline.source(), "前 >!p!<");
+}
