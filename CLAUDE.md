@@ -122,7 +122,7 @@ cargo xtask style
 | 批次操作的結果 | `BatchReport`、`Skipped`、`SkipReason` | core 模組 `batch/` |
 | 批次增減標籤與歸檔 | `TagChange`、`apply_tags` | core 模組 `batch/`；單份規則沿用 `tags/` |
 | 批次取代文字 | `find_matches`、`replace_text`、`preview_replace`、`apply_replace`、`Preview`、`ReplacePreview`、`Excerpt`、`ReplaceError` | core 模組 `batch/`；比對原文、frontmatter 不取代 |
-| 搜尋彈窗的多選與批次列 | `Batch`、`BatchMessage`、`BatchSelection`、`SelectedDocument`、`SearchMessage::Batch` | app 模組 `browser/batch/`；多選在 `search_page().batch.selection`，關掉彈窗也保留，可重用 |
+| 搜尋彈窗的多選與批次列 | `Batch`、`BatchMessage`（`Merge` 開合併彈窗）、`BatchSelection`（`ordered` 依目前結果順序排）、`SelectedDocument`、`SearchMessage::Batch` | app 模組 `browser/batch/`；多選在 `search_page().batch.selection`，關掉彈窗也保留，可重用 |
 | 渲染畫面的選取與位置 | `Selection`、`Spot`、`PieceKey` | app 模組 `render/select/`；`Spot` 是「區塊序號＋片段序號＋片段內位元組偏移」 |
 | 可選取的渲染文字、頁面選取面 | `Piece`、`Surface` | `Piece` 取代 `rich_text`，渲染層的文字一律用它（`inline::rich`／`inline::code`） |
 | 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |
@@ -156,7 +156,7 @@ cargo xtask style
 | 錨點對照表 | `AnchorMap`、`DocumentMap`、`Destination`、`Lookup`（`Unchanged`／`Moved`／`Unknown`） | core `organize/map.rs`；舊 (路徑, 錨點) → 新 (路徑, 錨點) |
 | 標題、節的範圍、拆分檔名 | `section`、`enclosing_heading`、`heading_levels`、`default_split_level`、`split_sections`、`default_split_paths`、`file_name_for`、`unique_path` | core `organize/heading.rs`、`split.rs`、`names.rs` |
 | 依錨點對照改寫歷史與書籤 | `History::remap`、`History::remap_staying`、`BookmarkList::remap` | `remap_staying` 給發動整理操作的分頁：目前這一頁的錨點被搬到別份文件時只清掉錨點、停在原文件 |
-| 整理彈窗（app） | `Organize`（`Dialog::Organize`）、`OrganizeMessage`、`Message::Organize`、`Start`、`Edit`、`MoveForm`、`SplitForm`、`MergeForm`、`Browser::organize_entries` | app 模組 `browser/organize/`；`organize_entries` 是「⋯」選單的三個項目 |
+| 整理彈窗（app） | `Organize`（`Dialog::Organize`）、`OrganizeMessage`、`Message::Organize`、`Start`（`MergeFrom` 是搜尋多選的合併入口）、`Edit`、`MoveForm`、`SplitForm`、`MergeForm`、`Browser::organize_entries` | app 模組 `browser/organize/`；`organize_entries` 是「⋯」選單的三個項目 |
 | 渲染畫面的右鍵選單 | `ContextArea`、`context_area`、`Browser::with_context_menu`、`Browser::context_entries`、`Organizer`（`context_open`、`close_context`）、`block_at`、`chosen_blocks` | app `browser/organize/area.rs`、`context.rs`；`block_at` 把右鍵的 y 換成滑鼠下的區塊，`chosen_blocks` 決定搬選取還是滑鼠下的區塊 |
 | 頁面目前的選取 | `Page::selection` | app `render/select/page.rs` |
 
