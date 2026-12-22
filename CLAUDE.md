@@ -103,6 +103,7 @@ cargo xtask style
 | 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |
 | 全選整頁 | `Message::SelectAllKey`、`Page::whole_selection` | Ctrl+A；app 模組 `browser/selection.rs` |
 | 選取面的手勢狀態 | `Gesture`、`Drag`、`Pending` | app 模組 `render/select/gesture.rs`；`Pending` 是等雙擊間隔的單擊 |
+| 表格元件與欄寬量測 | `Grid`、`Extent`、`Piece::extent` | app `render/view/grid/`、`render/select/geometry.rs` |
 | 核取框 | `Document::toggled_task_mark`、`render::Message::ToggleTask`、`editor::Message::ToggleTask`、`ListItem::marker` | 切換規則在 core `document/task.rs`；`ListItem::marker` 是核取框在區塊原文中的位元組偏移，由 app 的渲染解析提供 |
 | 標籤增減的結果、錯誤 | `Retagged`、`TagError` | core 模組 `tags/` |
 | 標籤比對 | `tag_key`、`tag_matches` | core `library/metadata.rs`；`tag_key` 不分大小寫，`tag_matches` 含下層（`a` 符合 `a/b`） |
