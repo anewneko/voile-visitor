@@ -1,9 +1,15 @@
 use iced::Task;
-use voile_core::session::{LibraryTabState, SearchTabState};
+use voile_core::session::{BookmarkTabState, LibraryTabState, SearchTabState};
 
 use super::SearchPage;
 use crate::browser::tab::Tab;
 use crate::browser::{Browser, Go, Message};
+
+enum Special {
+    Library(LibraryTabState),
+    Search(SearchTabState),
+    Bookmarks(BookmarkTabState),
+}
 
 impl Browser {
     pub(super) fn open_search_tab(&mut self, text: String, tags: Vec<String>) -> Task<Message> {
@@ -55,17 +61,19 @@ impl Browser {
         &mut self,
         library: Option<LibraryTabState>,
         search: Option<SearchTabState>,
+        bookmarks: Option<BookmarkTabState>,
     ) {
-        let search_first = matches!(
-            (&library, &search),
-            (Some(library), Some(search)) if search.position < library.position
-        );
-        if search_first {
-            self.restore_search_tab(search);
-            self.restore_library_tab(library);
-        } else {
-            self.restore_library_tab(library);
-            self.restore_search_tab(search);
+        let mut specials: Vec<(usize, Special)> = Vec::new();
+        specials.extend(library.map(|state| (state.position, Special::Library(state))));
+        specials.extend(search.map(|state| (state.position, Special::Search(state))));
+        specials.extend(bookmarks.map(|state| (state.position, Special::Bookmarks(state))));
+        specials.sort_by_key(|(position, _)| *position);
+        for (_, special) in specials {
+            match special {
+                Special::Library(state) => self.restore_library_tab(Some(state)),
+                Special::Search(state) => self.restore_search_tab(Some(state)),
+                Special::Bookmarks(state) => self.restore_bookmark_tab(state),
+            }
         }
     }
 

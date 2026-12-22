@@ -52,6 +52,9 @@
   | 其他文字 | 搜尋書庫 |
   | `?` 開頭的文字 | 一律當成搜尋，例如 `? a/b` 可以搜含斜線的字 |
 
+- **書籤。**在文件頁面按工具列的「☆」（Ctrl+D）把這份文件加入書籤，按鈕變成「★」，再按一次就移除；一份文件一個書籤。加入時會記下畫面頂端所在的章節，從書籤開啟時跳到那一段（在文件開頭加入時指向整份文件）。
+- **閱讀紀錄。**看過的文件會依時間記下來，每份文件一筆（再看一次就移到最前面），最多 500 份。只有顯示在畫面上的文件才算，在背景分頁開啟的不算。
+- **書籤與閱讀紀錄分頁。**按工具列的「書籤」或「閱讀紀錄」（Ctrl+H）開啟，兩者在同一個分頁裡切換，和書庫分頁一樣只有一個、重開時還原。可以篩選（名稱、章節或路徑，多個詞以空白分開）、點一下開啟（Ctrl＋點或中鍵點在背景分頁開啟）、按 × 刪除單項；閱讀紀錄可以全部清除。文件在書庫內被改名或移動（用本程式或 MCP，包括程式關著時）時，書籤和閱讀紀錄會跟到新位置；在書庫外、或用其他程式移動或刪除的，會標示「失效」，可以刪除。
 - **延續上次瀏覽。**重開時會還原視窗大小與位置、深色／淺色主題、所有分頁（包括新分頁）與各自的歷史、捲動位置，以及正在編輯的區塊和游標位置。檔案在關閉期間被改過，也會盡量回到原本在讀的段落。
 
 ## 編輯
@@ -154,6 +157,8 @@ claude mcp add --scope user voile-visitor -- "%LOCALAPPDATA%\Programs\voile-visi
 | 存檔 | Ctrl+S |
 | 復原／重做 | Ctrl+Z／Ctrl+Y 或 Ctrl+Shift+Z |
 | 鎖定／解除鎖定編輯 | Ctrl+E |
+| 加入／移除書籤 | Ctrl+D、工具列「☆」／「★」 |
+| 閱讀紀錄 | Ctrl+H、工具列「閱讀紀錄」（書籤列表按工具列「書籤」） |
 | 改名／移動文件（只限書庫內的文件） | F2、工具列「改名／移動…」 |
 | 離開編輯、關閉詢問卡片 | Esc |
 
@@ -174,6 +179,7 @@ claude mcp add --scope user voile-visitor -- "%LOCALAPPDATA%\Programs\voile-visi
 | `%LOCALAPPDATA%\Programs\voile-visitor\` | 程式本身（`vwv.exe`、`vwv-mcp.exe`） |
 | `%APPDATA%\voile-visitor\session.json` | 上次的分頁、歷史、捲動位置、視窗狀態 |
 | `%APPDATA%\voile-visitor\drafts\` | 未存的草稿 |
+| `%APPDATA%\voile-visitor\bookmarks.json`、`visits.json` | 書籤、閱讀紀錄（檔案損毀時改名成 `.bad` 保留，重新開始） |
 | `%APPDATA%\voile-visitor\libraries.json` | 書庫清單（GUI 與 MCP 共用） |
 | `%APPDATA%\voile-visitor\libraries\` | 書庫索引（只是快取，可以隨時刪掉重建） |
 

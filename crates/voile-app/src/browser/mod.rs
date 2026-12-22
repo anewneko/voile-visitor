@@ -1,3 +1,4 @@
+mod bookmarks;
 mod icon;
 mod input;
 mod instance;
@@ -58,6 +59,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
                 Browser::boot(&paths, DraftStore::in_config_dir(), resume.clone());
             browser.requests.clone_from(&requests);
             browser.libraries = library::Libraries::load();
+            browser.load_bookmarks();
             let searched = browser.refresh_search();
             let tagged = browser.refresh_tags();
             (browser, Task::batch([task, searched, tagged]))
@@ -98,6 +100,7 @@ pub(crate) struct Browser {
     searches: search::Searches,
     links: links::Links,
     tagging: tagging::Tagging,
+    bookmarks: bookmarks::Bookmarks,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -143,6 +146,7 @@ pub(crate) enum Message {
     ToggleLock,
     Links(links::LinkMessage),
     Tagging(tagging::TagMessage),
+    Bookmarks(bookmarks::BookmarkMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -183,6 +187,7 @@ impl Browser {
             searches: search::Searches::default(),
             links: links::Links::default(),
             tagging: tagging::Tagging::default(),
+            bookmarks: bookmarks::Bookmarks::default(),
         };
         let task = browser.start(paths, resume);
         browser.refresh_waiting_drafts();

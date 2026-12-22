@@ -3,6 +3,7 @@ use iced::keyboard::{self, Key, Modifiers};
 use iced::{Event, event, mouse, touch, window};
 
 use super::Message;
+use super::bookmarks::{BookmarkMessage, Pane};
 use super::links::{LinkMessage, RelocateMessage};
 use super::session::SessionMessage;
 
@@ -85,6 +86,8 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         'r' | 'R' => Some(Message::Reload),
         's' | 'S' => Some(Message::Save),
         'e' | 'E' => Some(Message::ToggleLock),
+        'd' | 'D' => Some(Message::Bookmarks(BookmarkMessage::Toggle)),
+        'h' | 'H' => Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Visits))),
         'c' | 'C' if !modifiers.shift() => Some(Message::CopyKey),
         'a' | 'A' if !modifiers.shift() => Some(Message::SelectAllKey),
         'z' | 'Z' => Some(Message::UndoKey {

@@ -6,6 +6,7 @@ use iced::widget::{
 use iced::{Center, Color, Element, Fill, Shrink, Theme, border};
 use voile_core::link::History;
 
+use super::bookmarks::{BookmarkMessage, Pane};
 use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
 use super::middle_click::middle_click;
@@ -118,11 +119,22 @@ impl Browser {
             ),
             self.lock_button(),
             address,
+            self.bookmark_button(),
             nav_button("開啟檔案…", "開啟檔案（Ctrl+O）", Some(Message::OpenDialog)),
             nav_button(
                 "書庫",
                 "管理書庫",
                 Some(Message::Library(LibraryMessage::Open))
+            ),
+            nav_button(
+                "書籤",
+                "書籤列表",
+                Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Bookmarks)))
+            ),
+            nav_button(
+                "閱讀紀錄",
+                "閱讀紀錄（Ctrl+H）",
+                Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Visits)))
             ),
             nav_button(
                 if self.dark {
@@ -187,6 +199,7 @@ impl Browser {
             Content::Library => self.library_page(),
             Content::Search(page) => self.search_view(page),
             Content::Blank => self.welcome(),
+            Content::Bookmarks(pane) => self.bookmark_page(*pane),
         }
     }
 }

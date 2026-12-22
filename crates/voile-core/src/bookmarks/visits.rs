@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -58,7 +59,7 @@ pub struct VisitLog {
 impl VisitLog {
     /// 由各筆紀錄組成（依時間由新到舊重新排列）；同一份文件只留最新的一筆，超過上限的捨棄。
     pub fn new(mut entries: Vec<Visit>) -> Self {
-        entries.sort_by(|a, b| b.at.cmp(&a.at));
+        entries.sort_by_key(|visit| Reverse(visit.at));
         let mut log = Self { entries };
         log.dedup();
         log

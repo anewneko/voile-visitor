@@ -14,6 +14,7 @@ impl Browser {
         let before = self.status.clone();
         let task = self.route(message);
         let checked = self.sync_links();
+        self.track_reading();
         Task::batch([task, checked, self.track_status(before.as_deref())])
     }
 
@@ -124,6 +125,7 @@ impl Browser {
             Message::ToggleLock => self.toggle_lock(),
             Message::Links(message) => self.links(message),
             Message::Tagging(message) => self.tagging(message),
+            Message::Bookmarks(message) => self.bookmarking(message),
         }
     }
 

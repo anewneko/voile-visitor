@@ -103,7 +103,7 @@ impl BookmarkStore {
     pub fn load_bookmarks(&self) -> Result<BookmarkList, BookmarkError> {
         let data: Option<BookmarksData> = read(&self.bookmarks_file())?;
         Ok(BookmarkList::new(
-            data.map(|data| data.bookmarks).unwrap_or_default(),
+            data.map_or_else(Vec::new, |data| data.bookmarks),
         ))
     }
 
@@ -120,7 +120,7 @@ impl BookmarkStore {
     pub fn load_visits(&self) -> Result<VisitLog, BookmarkError> {
         let data: Option<VisitsData> = read(&self.visits_file())?;
         Ok(VisitLog::new(
-            data.map(|data| data.visits).unwrap_or_default(),
+            data.map_or_else(Vec::new, |data| data.visits),
         ))
     }
 

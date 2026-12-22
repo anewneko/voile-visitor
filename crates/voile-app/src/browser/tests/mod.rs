@@ -1,3 +1,5 @@
+mod bookmarks;
+mod bookmarks_follow;
 mod drafts;
 mod editing;
 mod follow;

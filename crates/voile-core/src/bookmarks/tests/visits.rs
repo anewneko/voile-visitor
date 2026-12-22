@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::bookmarks::{VISIT_LIMIT, Visit, VisitLog};
 use crate::document::Document;
@@ -54,7 +54,7 @@ fn the_log_keeps_only_the_most_recent_documents() {
     assert!(
         !log.entries()
             .iter()
-            .any(|visit| visit.path == PathBuf::from("/4.md"))
+            .any(|visit| visit.path == Path::new("/4.md"))
     );
 }
 
