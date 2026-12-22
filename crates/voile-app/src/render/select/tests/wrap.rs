@@ -202,9 +202,11 @@ fn wrap_snapshots() {
     let dir = std::env::temp_dir().join("voile-wpn-snapshots");
     let _ = std::fs::remove_dir_all(&dir);
     let source = format!(
-        "{}\n{}\n段落裡的長網址 {LONG_WORD} 與 `{LONG_WORD}`\n",
+        "{}\n{}\n段落裡的長網址 {LONG_WORD} 與 `{LONG_WORD}`，{}[{}](./gone.md)\n",
         table_source(),
-        code_source()
+        code_source(),
+        "斷鏈前面的文字".repeat(6),
+        "這是一個已經斷掉而且很長的連結".repeat(3)
     );
     let selection = Some(crate::render::select::Selection {
         anchor: super::spot(0, 4, 30),
@@ -214,6 +216,8 @@ fn wrap_snapshots() {
         for (width, selected) in [(1000.0, None), (1000.0, selection), (640.0, selection)] {
             let mut page = Page::new(&voile_core::document::Document::new(&source), &theme);
             page.set_selection(selected);
+            page.set_marks(&["換行".to_owned()], None);
+            page.set_broken(std::iter::once("./gone.md".to_owned()).collect());
             let mut ui = Simulator::with_size(settings(), (width, 900.0), page.view());
             let snapshot = ui.snapshot(&theme).expect("可截圖");
             let tag = if selected.is_some() {
@@ -226,4 +230,29 @@ fn wrap_snapshots() {
         }
     }
     eprintln!("截圖：{}", dir.display());
+}
+
+#[test]
+fn links_on_a_wrapped_line_of_a_table_cell_are_clickable() {
+    let words = "很長的連結文字".repeat(12);
+    let source = format!(
+        "| 編號 | 說明 |\n|---|---|\n| 1 | {} [{words}](./target.md) |\n",
+        "前面的文字".repeat(10)
+    );
+    let page = page(&source);
+    let cell = piece(&pieces(&page, super::WINDOW.0), 3);
+    assert!(cell.lines > 2, "{cell:?}");
+    let mut ui = Simulator::with_size(settings(), super::WINDOW, page.view());
+    ui.point_at(Point::new(
+        cell.bounds.x + 5.0,
+        cell.bounds.y + cell.bounds.height - 8.0,
+    ));
+    let _ = ui.simulate(iced_test::simulator::click());
+    let messages: Vec<_> = ui.into_messages().collect();
+    assert_eq!(
+        messages,
+        [crate::render::Message::LinkClicked(
+            "./target.md".to_owned()
+        )]
+    );
 }
