@@ -37,15 +37,17 @@ fn the_status_bar_names_format_encoding_and_line_ending() {
 }
 
 #[test]
-fn the_path_bar_shows_the_full_path_only_on_document_tabs() {
+fn the_full_path_is_only_in_the_address_bar() {
     let files = Files::new();
     let path = files.write("資料夾/a.md", "# 甲\n");
     let full = path.display().to_string();
     let mut harness = Harness::new(std::slice::from_ref(&path));
-    harness.browser.address.clear();
+    assert_eq!(harness.browser.address, full);
     assert!(shows(&harness.browser, &full));
-    harness.send(Message::NewTab);
+    harness.browser.address.clear();
     assert!(!shows(&harness.browser, &full));
+    harness.send(Message::NewTab);
+    assert_eq!(harness.browser.address, "");
 }
 
 #[test]

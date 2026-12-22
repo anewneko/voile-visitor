@@ -1,6 +1,6 @@
 use iced::widget::text::Wrapping;
 use iced::widget::{button, column, container, mouse_area, row, scrollable, text, tooltip};
-use iced::{Center, Element, Fill, Shrink, padding};
+use iced::{Center, Element, Fill, Shrink};
 use voile_core::document::{Document, LineEnding};
 
 use super::tab::Tab;
@@ -10,7 +10,6 @@ use crate::render;
 use crate::theme;
 
 const TAB_WIDTH: f32 = 200.0;
-const PATH_SIZE: f32 = 12.0;
 const STATUS_SIZE: f32 = 13.0;
 const BOM: char = '\u{feff}';
 
@@ -76,25 +75,6 @@ impl Browser {
             .on_middle_press(Message::CloseTab(tab.id))
             .on_enter(Message::TabHovered(tab.id));
         tooltip(area, hint(tab.location()), tooltip::Position::Bottom).into()
-    }
-
-    pub(super) fn path_bar(&self) -> Option<Element<'_, Message>> {
-        let tab = self.active_document()?;
-        let path = text(tab.path().display().to_string())
-            .size(PATH_SIZE)
-            .font(render::mono_font())
-            .wrapping(Wrapping::WordOrGlyph)
-            .style(faded_text);
-        let line = container(column![])
-            .width(Fill)
-            .height(1)
-            .style(theme::style::divider);
-        Some(
-            container(column![path, line].spacing(8))
-                .padding(padding::top(10).left(24).right(24))
-                .width(Fill)
-                .into(),
-        )
     }
 
     pub(super) fn status_bar(&self) -> Element<'_, Message> {

@@ -24,6 +24,7 @@ mod opening;
 mod organize;
 mod outline;
 mod perf;
+mod reading_top;
 mod relocate;
 mod saving;
 mod search;
