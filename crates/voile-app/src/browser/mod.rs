@@ -1,3 +1,4 @@
+mod comparing;
 mod icon;
 mod input;
 mod instance;

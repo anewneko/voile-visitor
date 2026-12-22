@@ -1,3 +1,4 @@
+mod comparing;
 mod drafts;
 mod editing;
 mod follow;

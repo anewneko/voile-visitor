@@ -200,6 +200,11 @@ impl Browser {
             return Task::none();
         };
         match (prompt, choice) {
+            (Prompt::Compare(compare), choice) => self.comparing(id, *compare, choice),
+            (
+                prompt @ (Prompt::SaveConflict { .. } | Prompt::DraftConflict { .. }),
+                Choice::Compare,
+            ) => self.compare(id, prompt),
             (prompt, Choice::Cancel) if prompt.cancellable() => Task::none(),
             (Prompt::Close, Choice::Save) => self.save(id, true),
             (Prompt::Close, Choice::KeepDraft) => {
