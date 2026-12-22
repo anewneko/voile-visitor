@@ -9,7 +9,7 @@ use super::LibraryError;
 use super::links::{self, LinkRecord};
 use super::paths::{path_key, relative_key};
 
-pub(crate) const SCHEMA_VERSION: &str = "4";
+pub(crate) const SCHEMA_VERSION: &str = "5";
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 const SIDE_FILES: [&str; 2] = ["-wal", "-shm"];
 
@@ -42,6 +42,7 @@ END;
 ";
 
 const DROP: &str = "
+DROP TABLE IF EXISTS moves;
 DROP TABLE IF EXISTS links;
 DROP TABLE IF EXISTS anchors;
 DROP TABLE IF EXISTS fulltext;
@@ -163,6 +164,7 @@ impl Index {
         transaction.execute_batch(DROP)?;
         transaction.execute_batch(SCHEMA)?;
         transaction.execute_batch(links::SCHEMA)?;
+        transaction.execute_batch(super::moves::SCHEMA)?;
         transaction.execute(
             "INSERT INTO meta (key, value) VALUES ('version', ?1), ('root', ?2)",
             [SCHEMA_VERSION, root_key],

@@ -3,8 +3,9 @@ use std::path::{Path, PathBuf};
 use super::index::{Index, Opened};
 use super::query::{self, IndexedDocument};
 use super::registry::LibraryEntry;
-use super::scan;
 use super::{LibraryError, Progress, ScanReport};
+use super::{moves, scan};
+use crate::draft::ContentHash;
 
 /// 開啟中的書庫：登錄資料與它的索引。
 ///
@@ -87,6 +88,23 @@ impl Library {
             }
             _ => Ok(None),
         }
+    }
+
+    pub(crate) fn record_move(
+        &self,
+        from: &Path,
+        to: &Path,
+        base: ContentHash,
+    ) -> Result<Option<i64>, LibraryError> {
+        let relative = |path| self.entry.relative(path).filter(|path| !path.is_empty());
+        match (relative(from), relative(to)) {
+            (Some(from), Some(to)) => moves::record(&self.index, &from, &to, base).map(Some),
+            _ => Ok(None),
+        }
+    }
+
+    pub(crate) fn forget_move(&self, id: i64) -> Result<(), LibraryError> {
+        moves::forget(&self.index, id)
     }
 
     /// 清空索引（不重新掃描）。

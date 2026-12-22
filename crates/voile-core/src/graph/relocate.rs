@@ -103,8 +103,10 @@ pub fn plan_move(registry: &Registry, from: &Path, to: &Path) -> Result<MovePlan
 
 /// 執行 [`plan_move`] 的計畫：移動檔案、寫入改寫後的內容、更新索引。
 ///
-/// 先移動檔案，失敗時什麼都不改。之後每份文件各自寫入（寫暫存檔再改名）；計畫之後內容被改過的
-/// 文件不寫入，記在 [`MoveReport::skipped`]。
+/// 搬檔前先在書庫索引記一筆移動紀錄（[`crate::library::MoveRecord`]），讓已經開著這份文件的
+/// 程式找得到新位置；記不進去時照樣移動，原因放在 [`MoveReport::index_problem`]。
+/// 先移動檔案，失敗時什麼都不改（也撤回移動紀錄）。之後每份文件各自寫入（寫暫存檔再改名）；
+/// 計畫之後內容被改過的文件不寫入，記在 [`MoveReport::skipped`]。
 pub fn execute(registry: &Registry, plan: &MovePlan) -> Result<MoveReport, GraphError> {
     check_destination(&plan.library, &plan.from, &plan.to)?;
     let moving = |source| GraphError::Move {
@@ -112,10 +114,26 @@ pub fn execute(registry: &Registry, plan: &MovePlan) -> Result<MoveReport, Graph
         to: plan.to.clone(),
         source,
     };
-    if let Some(parent) = plan.to.parent() {
-        fs::create_dir_all(parent).map_err(moving)?;
+    let library = Library::open(&plan.library, &registry.index_file(&plan.library));
+    let record = match &library {
+        Ok(library) => library.record_move(&plan.from, &plan.to, plan.moved.base),
+        Err(_) => Ok(None),
+    };
+    let forget = || {
+        if let (Ok(library), Ok(Some(id))) = (&library, &record) {
+            let _ = library.forget_move(*id);
+        }
+    };
+    if let Some(parent) = plan.to.parent()
+        && let Err(error) = fs::create_dir_all(parent)
+    {
+        forget();
+        return Err(moving(error));
     }
-    fs::rename(&plan.from, &plan.to).map_err(moving)?;
+    if let Err(error) = fs::rename(&plan.from, &plan.to) {
+        forget();
+        return Err(moving(error));
+    }
     let mut report = MoveReport::default();
     let moved = PlannedEdit {
         path: plan.to.clone(),
@@ -132,9 +150,11 @@ pub fn execute(registry: &Registry, plan: &MovePlan) -> Result<MoveReport, Graph
     }
     let mut changed = vec![plan.from.clone(), plan.to.clone()];
     changed.extend(plan.others.iter().map(|edit| edit.path.clone()));
-    let indexed = Library::open(&plan.library, &registry.index_file(&plan.library))
-        .and_then(|mut library| library.apply(&changed));
-    report.index_problem = indexed.err().map(|error| error.to_string());
+    let indexed = library.and_then(|mut library| library.apply(&changed));
+    report.index_problem = record
+        .err()
+        .or(indexed.err())
+        .map(|error| error.to_string());
     Ok(report)
 }
 

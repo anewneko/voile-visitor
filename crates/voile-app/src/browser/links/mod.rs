@@ -1,5 +1,6 @@
 mod broken;
 mod check;
+mod follow;
 mod open;
 mod relocate;
 mod view;
@@ -49,6 +50,7 @@ pub(crate) struct Links {
     shown: HashMap<TabId, Arc<Checked>>,
     lists: HashMap<LibraryId, broken::BrokenList>,
     expanded: HashSet<LibraryId>,
+    moves_seen: HashMap<LibraryId, i64>,
 }
 
 impl Links {

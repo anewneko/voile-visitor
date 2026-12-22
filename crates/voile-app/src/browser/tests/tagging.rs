@@ -194,3 +194,39 @@ fn frontmatter_that_cannot_be_edited_is_left_alone_with_a_reason() {
             .starts_with("無法修改：frontmatter 不是有效的 YAML")
     );
 }
+
+#[test]
+fn quoted_tags_keep_their_spaces() {
+    let files = Files::new();
+    let path = files.write("books/a.md", "# 文件\n");
+    let mut harness = with_libraries(&files, std::slice::from_ref(&path), &["books"]);
+    add(&mut harness, "讀書 \"to read\" 「科幻 小說");
+    assert_eq!(
+        on_disk(&path),
+        "---\ntags: [讀書, to read, 科幻 小說]\n---\n# 文件\n"
+    );
+    assert_eq!(
+        harness.status(),
+        "已加上標籤「讀書」「to read」「科幻 小說」並寫入檔案"
+    );
+}
+
+#[test]
+fn removing_what_the_bar_added_restores_the_original_text() {
+    let files = Files::new();
+    let original = "# 文件\n\n本文\n";
+    let path = files.write("books/a.md", original);
+    let mut harness = with_libraries(&files, std::slice::from_ref(&path), &["books"]);
+    tag(&mut harness, TagMessage::ToggleArchived);
+    add(&mut harness, "甲");
+    assert_eq!(
+        on_disk(&path),
+        "---\narchived: true\ntags: [甲]\n---\n# 文件\n\n本文\n"
+    );
+    tag(&mut harness, TagMessage::ToggleArchived);
+    tag(&mut harness, TagMessage::Remove("甲".to_owned()));
+    assert_eq!(on_disk(&path), original);
+    assert_eq!(source(&harness), original);
+    tag(&mut harness, TagMessage::ToggleArchived);
+    assert_eq!(on_disk(&path), "---\narchived: true\n---\n# 文件\n\n本文\n");
+}

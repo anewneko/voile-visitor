@@ -214,13 +214,14 @@ impl Browser {
         for id in ids {
             self.follow_move(id, &plan.to);
         }
+        self.relocate_histories(&plan.from, &plan.to, false);
         if let Some(tab) = self.active_tab() {
             self.address = tab.address();
         }
         self.status = Some(summary(plan, report));
     }
 
-    fn follow_move(&mut self, id: TabId, to: &Path) {
+    pub(super) fn follow_move(&mut self, id: TabId, to: &Path) {
         let theme = self.theme();
         let serial = self.new_serial();
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
