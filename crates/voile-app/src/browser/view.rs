@@ -40,7 +40,7 @@ impl Browser {
         let window = container(layout.width(Fill).height(Fill)).style(theme::style::window);
         let mut layers = stack![window].width(Fill).height(Fill);
         if self.about {
-            layers = layers.push(self.about_view());
+            layers = layers.push(Self::about_view());
         }
         layers.into()
     }

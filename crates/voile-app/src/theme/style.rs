@@ -23,7 +23,7 @@ fn button_style(background: Option<Color>, text: Color, border: Border) -> butto
     }
 }
 
-fn disabled(style: button::Style) -> button::Style {
+fn disabled(style: &button::Style) -> button::Style {
     let fade = |color: Color| Color {
         a: color.a * DISABLED_ALPHA,
         ..color
@@ -37,7 +37,7 @@ fn disabled(style: button::Style) -> button::Style {
             color: fade(style.border.color),
             ..style.border
         },
-        ..style
+        ..*style
     }
 }
 
@@ -60,7 +60,7 @@ pub(crate) fn primary_button(theme: &Theme, status: button::Status) -> button::S
             )),
             ..base
         },
-        button::Status::Disabled => disabled(base),
+        button::Status::Disabled => disabled(&base),
     }
 }
 
@@ -73,7 +73,7 @@ pub(crate) fn secondary_button(theme: &Theme, status: button::Status) -> button:
             background: Some(Background::Color(hover(scheme))),
             ..base
         },
-        button::Status::Disabled => disabled(base),
+        button::Status::Disabled => disabled(&base),
     }
 }
 
@@ -86,7 +86,7 @@ pub(crate) fn text_button(theme: &Theme, status: button::Status) -> button::Styl
             background: Some(Background::Color(hover(scheme))),
             ..base
         },
-        button::Status::Disabled => disabled(base),
+        button::Status::Disabled => disabled(&base),
     }
 }
 
@@ -94,7 +94,7 @@ pub(crate) fn danger_button(theme: &Theme, status: button::Status) -> button::St
     let scheme = scheme(theme);
     let base = button_style(Some(scheme.danger), scheme.window, outline(scheme.border));
     match status {
-        button::Status::Disabled => disabled(base),
+        button::Status::Disabled => disabled(&base),
         _ => base,
     }
 }
@@ -107,7 +107,7 @@ pub(crate) fn selected_button(theme: &Theme, status: button::Status) -> button::
         outline(scheme.focus),
     );
     match status {
-        button::Status::Disabled => disabled(base),
+        button::Status::Disabled => disabled(&base),
         _ => base,
     }
 }

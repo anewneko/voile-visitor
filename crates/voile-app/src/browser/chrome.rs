@@ -102,8 +102,7 @@ impl Browser {
         let format = self
             .active_document()
             .and_then(|tab| tab.content.loaded())
-            .map(|loaded| format_label(&loaded.document))
-            .unwrap_or_default();
+            .map_or_else(String::new, |loaded| format_label(&loaded.document));
         let bar = row![
             container(
                 text(message)

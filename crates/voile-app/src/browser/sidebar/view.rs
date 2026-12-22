@@ -8,6 +8,7 @@ use voile_core::watch::same_path;
 
 use super::{SIDEBAR_WIDTH, SidebarMessage};
 use crate::browser::library::{LibraryMessage, Status};
+use crate::browser::tab::Tab;
 use crate::browser::view::{BAR_TEXT_SIZE, faded_text, hint};
 use crate::browser::{Browser, Message};
 use crate::render;
@@ -134,7 +135,7 @@ impl Browser {
                 rows = self.folder_children(rows, child, depth + 1);
             }
         }
-        let current = self.active_document().map(|tab| tab.path());
+        let current = self.active_document().map(Tab::path);
         for document in &folder.documents {
             let selected = current.is_some_and(|path| same_path(path, &document.path));
             rows = rows.push(document_row(

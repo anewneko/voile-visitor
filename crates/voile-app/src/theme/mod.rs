@@ -52,7 +52,7 @@ pub(crate) const LIGHT: Scheme = Scheme {
     window: color!(0xee_e6_db),
     reading: color!(0xfb_f7_ee),
     text: color!(0x24_1b_2b),
-    muted: color!(0x63_50_64),
+    muted: color!(0x63, 0x50, 0x64),
     link: color!(0x84_2e_45),
     button: color!(0x90_2e_47),
     button_text: color!(0xfb_f7_ee),

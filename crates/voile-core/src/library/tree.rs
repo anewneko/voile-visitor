@@ -57,17 +57,15 @@ impl Folder {
                 prefix.push('/');
             }
             prefix.push_str(part);
-            let index = match folder.folders.iter().position(|child| child.name == part) {
-                Some(index) => index,
-                None => {
-                    folder.folders.push(Self {
-                        name: part.to_owned(),
-                        path: join(root, &prefix),
-                        ..Self::default()
-                    });
-                    folder.folders.len() - 1
-                }
-            };
+            let existing = folder.folders.iter().position(|child| child.name == part);
+            let index = existing.unwrap_or_else(|| {
+                folder.folders.push(Self {
+                    name: part.to_owned(),
+                    path: join(root, &prefix),
+                    ..Self::default()
+                });
+                folder.folders.len() - 1
+            });
             folder = &mut folder.folders[index];
         }
         folder.documents.push(TreeDocument {

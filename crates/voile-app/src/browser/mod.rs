@@ -88,6 +88,10 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
     result
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "各旗標彼此獨立（主題、中鍵、阻擋關閉、About），不是狀態機"
+)]
 pub(crate) struct Browser {
     tabs: Vec<Tab>,
     active: Option<TabId>,

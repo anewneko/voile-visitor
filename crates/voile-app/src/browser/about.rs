@@ -34,14 +34,14 @@ pub(crate) fn decode(png: &[u8]) -> Option<Handle> {
 }
 
 impl Browser {
-    pub(super) fn about_view(&self) -> Element<'_, Message> {
+    pub(super) fn about_view() -> Element<'static, Message> {
         let close = button(text("×").size(18))
             .on_press(Message::About(false))
             .padding([0, 8])
             .style(theme::style::text_button);
         let header =
             row![text(format!("關於 {APP_NAME}")).size(15).width(Fill), close].align_y(Center);
-        let icon: Element<'_, Message> = match ICON_HANDLE.as_ref() {
+        let icon: Element<'static, Message> = match ICON_HANDLE.as_ref() {
             Some(handle) => image(handle.clone())
                 .width(ICON_SIZE)
                 .height(ICON_SIZE)
