@@ -14,7 +14,7 @@ mod zoom;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use context::Context;
+pub(crate) use context::{Context, options as markdown_options};
 #[cfg(test)]
 pub(crate) use font::bundled as bundled_fonts;
 pub(crate) use font::{

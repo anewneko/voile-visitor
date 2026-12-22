@@ -5,8 +5,8 @@ use iced::advanced::widget::text::{self as text_widget, LineHeight, Shaping, Wra
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Layout, Shell, Widget, layout, renderer};
 use iced::{
-    Color, Element, Event, Length, Pixels, Point, Rectangle, Renderer, Size, Theme, Vector,
-    alignment, mouse,
+    Color, Element, Event, Length, Pixels, Point, Rectangle, Renderer, Size, Theme, alignment,
+    mouse,
 };
 
 use super::PieceKey;

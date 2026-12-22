@@ -57,13 +57,13 @@ fn send_all(harness: &mut Harness, messages: Vec<Message>) {
 
 fn editing(harness: &Harness) -> Option<String> {
     let loaded = harness.loaded();
-    let (range, _) = loaded.editor.editing()?;
+    let (range, _, _) = loaded.editor.editing()?;
     Some(loaded.document.source()[range.to_range()].to_owned())
 }
 
 fn cursor_line(harness: &Harness) -> usize {
-    let (_, content) = harness.loaded().editor.editing().expect("正在編輯");
-    content.cursor().position.line
+    let (_, _, cursor) = harness.loaded().editor.editing().expect("正在編輯");
+    cursor.position.line
 }
 
 fn open_block(harness: &mut Harness, index: usize) {
@@ -185,10 +185,14 @@ fn ime_input_only_changes_the_edited_block() {
             Event::InputMethod(input_method::Event::Commit("中文".to_owned())),
         ];
         let messages = with_focused_editor(&harness, ime, "ab");
+        let committed = Message::Editor(editor::Message::Action(Action::Edit(Edit::Paste(
+            "中文".to_owned().into(),
+        ))));
         assert!(
-            messages.contains(&Message::Editor(editor::Message::Action(Action::Edit(
-                Edit::Paste("中文".to_owned().into())
-            ))))
+            messages.contains(&committed)
+                || messages
+                    .iter()
+                    .any(|message| matches!(message, Message::Editor(editor::Message::Inline(_))))
         );
         send_all(&mut harness, messages);
         let source = harness.loaded().document.source();

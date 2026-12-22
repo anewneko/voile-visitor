@@ -1,5 +1,6 @@
 mod editing;
 mod indent;
+mod inline;
 mod keys;
 mod undo;
 
@@ -89,11 +90,11 @@ impl Fixture {
     }
 
     pub(super) fn cursor(&self) -> Position {
-        self.state.editing().expect("正在編輯").1.cursor().position
+        self.state.editing().expect("正在編輯").2.position
     }
 
     pub(super) fn editor_text(&self) -> String {
-        self.state.editing().expect("正在編輯").1.text()
+        self.state.editing().expect("正在編輯").1
     }
 
     pub(super) fn kinds(&self) -> Vec<BlockKind> {

@@ -23,6 +23,37 @@ pub(crate) fn lines(content: &Content) -> Vec<LineSpan> {
         .collect()
 }
 
+pub(crate) fn lines_of(text: &str) -> Vec<LineSpan> {
+    let bytes = text.as_bytes();
+    let mut spans = Vec::new();
+    let mut start = 0;
+    let mut index = 0;
+    while index < bytes.len() {
+        let ending = match (bytes[index], bytes.get(index + 1)) {
+            (b'\r', Some(b'\n')) => 2,
+            (b'\r' | b'\n', _) => 1,
+            _ => 0,
+        };
+        if ending == 0 {
+            index += 1;
+            continue;
+        }
+        spans.push(LineSpan {
+            start,
+            text: index - start,
+            ending,
+        });
+        index += ending;
+        start = index;
+    }
+    spans.push(LineSpan {
+        start,
+        text: text.len() - start,
+        ending: 0,
+    });
+    spans
+}
+
 pub(crate) fn offset_of(lines: &[LineSpan], position: Position) -> usize {
     match lines.get(position.line) {
         Some(line) => line.start + position.column.min(line.text),
@@ -120,6 +151,7 @@ mod tests {
             assert_eq!(Content::<iced::Renderer>::with_text(text).text(), text);
             let total: usize = spans(text).iter().map(|line| line.text + line.ending).sum();
             assert_eq!(total, text.len(), "{text:?}");
+            assert_eq!(lines_of(text), spans(text), "{text:?}");
         }
     }
 

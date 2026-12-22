@@ -1,8 +1,8 @@
 use iced::keyboard::{self, Modifiers, key::Named};
 
-use super::state::Action;
+use super::state::{Action, Format};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Key {
     Action(Action),
     Vertical { down: bool, select: bool },
@@ -48,8 +48,12 @@ fn named_key(named: Named, select: bool, word: bool) -> Option<Key> {
         Named::ArrowDown => Key::Vertical { down: true, select },
         Named::Home => Key::Home { select },
         Named::End => Key::End { select },
+        Named::Backspace if word => Key::Action(Action::DeleteWord { backward: true }),
+        Named::Delete if word => Key::Action(Action::DeleteWord { backward: false }),
         Named::Backspace => Key::Action(Action::Backspace),
         Named::Delete => Key::Action(Action::Delete),
+        Named::Escape => Key::Action(Action::Escape),
+        Named::Tab if !word => Key::Action(Action::Indent { outdent: select }),
         Named::Enter => Key::Action(Action::Insert("\n".to_owned())),
         Named::Space => Key::Action(Action::Insert(" ".to_owned())),
         _ => return None,
@@ -65,8 +69,8 @@ fn shortcut(key: &keyboard::Key, modifiers: Modifiers) -> Option<Key> {
         ("c", _) => Key::Copy { cut: false },
         ("x", _) => Key::Copy { cut: true },
         ("v", _) => Key::Paste,
-        ("z", false) => Key::Action(Action::Undo),
-        ("z", true) | ("y", _) => Key::Action(Action::Redo),
+        ("b", false) => Key::Action(Action::Format(Format::Bold)),
+        ("i", false) => Key::Action(Action::Format(Format::Italic)),
         _ => return None,
     })
 }

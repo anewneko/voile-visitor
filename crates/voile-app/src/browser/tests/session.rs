@@ -235,7 +235,7 @@ fn the_block_being_edited_and_the_cursor_come_back() {
     assert_eq!(loaded.document.source(), "# 甲\n\n第一段\n\n改第二段\n");
     assert!(second.active().is_modified());
     assert_eq!(loaded.editor.cursor(), Some(cursor));
-    let (range, _) = loaded.editor.editing().unwrap();
+    let (range, _, _) = loaded.editor.editing().unwrap();
     assert_eq!(
         &loaded.document.source()[range.start..range.end],
         "改第二段"

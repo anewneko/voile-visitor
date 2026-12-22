@@ -6,8 +6,10 @@ use iced::widget::{column, container, mouse_area, scrollable, space, text};
 use iced::{Border, Color, Element, Fill, Theme};
 use voile_core::document::{Document, SourceRange};
 
+use super::body::{Body, Session};
 use super::click::click;
-use super::{EDITOR_ID, Message, PADDING_X, PADDING_Y, Session, State};
+use super::inline::{self, inline_editor};
+use super::{EDITOR_ID, Message, PADDING_X, PADDING_Y, State};
 use crate::render::{self, DEFAULT_FONT, LINE_HEIGHT, MAX_WIDTH, Page, TEXT_SIZE, Zoom};
 use crate::theme;
 
@@ -147,7 +149,16 @@ fn empty_hint<'a>(locked: bool, zoom: Zoom) -> Element<'a, Message> {
 }
 
 fn editor(session: &Session, zoom: Zoom) -> Element<'_, Message> {
-    let editor = iced::widget::text_editor(&session.content)
+    let content = match &session.body {
+        Body::Source(content) => content,
+        Body::Inline(inline) => {
+            return theme::focus_ring(
+                inline_editor(inline, inline_message).size(zoom.scale(TEXT_SIZE)),
+            )
+            .into();
+        }
+    };
+    let editor = iced::widget::text_editor(content)
         .id(EDITOR_ID)
         .on_action(Message::Action)
         .font(DEFAULT_FONT)
@@ -158,6 +169,14 @@ fn editor(session: &Session, zoom: Zoom) -> Element<'_, Message> {
         .key_binding(bindings)
         .style(style);
     theme::focus_ring(editor).into()
+}
+
+fn inline_message(action: inline::Action) -> Message {
+    match action {
+        inline::Action::Escape => Message::Close,
+        inline::Action::Indent { outdent } => Message::Indent { outdent },
+        other => Message::Inline(other),
+    }
 }
 
 pub(super) fn bindings(key: KeyPress) -> Option<Binding<Message>> {

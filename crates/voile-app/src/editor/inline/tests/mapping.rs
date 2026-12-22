@@ -29,7 +29,7 @@ fn links_show_only_their_text_while_hidden() {
 
 #[test]
 fn every_reachable_source_position_round_trips_through_the_display() {
-    let atomic: Vec<_> = Inline::new(MIXED)
+    let atomic: Vec<_> = Inline::at(MIXED, 0)
         .display()
         .chunks
         .into_iter()

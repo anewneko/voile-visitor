@@ -155,13 +155,13 @@ fn shift_ctrl_arrows_select_a_run_of_chinese() {
     fixture.open("今天");
     fixture.go(Motion::End);
     fixture.act(Action::Select(Motion::WordLeft));
-    let cursor = fixture.state.editing().unwrap().1.cursor();
+    let cursor = fixture.state.editing().unwrap().2;
     assert_eq!(cursor.position, at(0, 0));
     assert_eq!(cursor.selection, Some(at(0, "今天很開心".len())));
 
     fixture.go(Motion::Home);
     fixture.act(Action::Select(Motion::End));
     fixture.act(Action::Select(Motion::WordLeft));
-    let cursor = fixture.state.editing().unwrap().1.cursor();
+    let cursor = fixture.state.editing().unwrap().2;
     assert_eq!((cursor.position, cursor.selection), (at(0, 0), None));
 }

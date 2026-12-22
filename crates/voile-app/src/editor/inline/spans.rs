@@ -3,6 +3,7 @@ use iced::font::{self, Font};
 use iced::{Color, Theme};
 
 use super::display::{Display, Part};
+use super::markup::Kind;
 use crate::render::{DEFAULT_FONT, mono_font};
 use crate::theme;
 
@@ -41,7 +42,7 @@ pub(crate) fn spans(display: &Display, colors: &Colors) -> Vec<Span<'static>> {
         .map(|chunk| {
             let text = display.text[chunk.display.clone()].to_owned();
             let style = chunk.style;
-            let mut chosen = if style.code {
+            let mut chosen = if style.kind == Kind::Code {
                 mono_font()
             } else {
                 DEFAULT_FONT
@@ -56,8 +57,8 @@ pub(crate) fn spans(display: &Display, colors: &Colors) -> Vec<Span<'static>> {
             match chunk.part {
                 Part::Marker => span.color(colors.muted),
                 Part::Preedit => span.underline(true),
-                _ if style.link => span.color(colors.link).underline(true),
-                _ if style.code => span.background(colors.code),
+                _ if style.link.is_some() => span.color(colors.link).underline(true),
+                _ if (style.kind == Kind::Code) => span.background(colors.code),
                 _ => span,
             }
         })

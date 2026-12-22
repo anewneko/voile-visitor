@@ -2,8 +2,9 @@ use iced::advanced::graphics::text::Paragraph;
 use iced::advanced::input_method::{InputMethod, Purpose};
 use iced::advanced::renderer::Renderer as _;
 use iced::advanced::text::{Paragraph as _, Span};
+use iced::advanced::widget::operation::Focusable;
 use iced::advanced::widget::text::{self as text_widget, LineHeight, Shaping, Wrapping};
-use iced::advanced::widget::{Tree, tree};
+use iced::advanced::widget::{Id, Operation, Tree, tree};
 use iced::advanced::{Clipboard, Layout, Shell, Widget, input_method, layout, renderer};
 use iced::{
     Element, Event, Length, Pixels, Point, Rectangle, Renderer, Size, Theme, Vector, alignment,
@@ -15,6 +16,7 @@ use super::geometry;
 use super::keys::{self, Key};
 use super::spans::{self, Colors};
 use super::state::{Action, Inline};
+use crate::editor::EDITOR_ID;
 use crate::render::DEFAULT_FONT;
 
 type OnAction<'a, M> = Box<dyn Fn(Action) -> M + 'a>;
@@ -35,6 +37,21 @@ struct State {
     dragging: bool,
 }
 
+impl Focusable for State {
+    fn is_focused(&self) -> bool {
+        self.focused
+    }
+
+    fn focus(&mut self) {
+        self.focused = true;
+    }
+
+    fn unfocus(&mut self) {
+        self.focused = false;
+        self.dragging = false;
+    }
+}
+
 pub(crate) fn inline_editor<'a, M>(
     inline: &'a Inline,
     on_action: impl Fn(Action) -> M + 'a,
@@ -49,6 +66,11 @@ pub(crate) fn inline_editor<'a, M>(
 }
 
 impl<M> InlineEditor<'_, M> {
+    pub(crate) fn size(mut self, size: f32) -> Self {
+        self.size = size;
+        self
+    }
+
     pub(crate) fn colors(mut self, colors: Colors) -> Self {
         self.colors = colors;
         self
@@ -95,13 +117,12 @@ impl<M> InlineEditor<'_, M> {
                     caret.y - caret.height * 0.5
                 };
                 let size = state.paragraph.min_bounds();
-                if y < 0.0 {
-                    place(0, Bias::Before, select)
-                } else if y > size.height {
-                    place(self.inline.display().text.len(), Bias::After, select)
-                } else {
-                    let (offset, bias) = geometry::hit(buffer, size, Point::new(caret.x, y));
-                    place(offset, bias, select)
+                let target = (y >= 0.0 && y <= size.height)
+                    .then(|| geometry::hit(buffer, size, Point::new(caret.x, y)));
+                Action::Vertical {
+                    down,
+                    select,
+                    target,
                 }
             }
             Key::Home { select } => place(geometry::line_edges(buffer, at).0, Bias::Before, select),
@@ -126,6 +147,17 @@ impl<M> Widget<M, Theme, Renderer> for InlineEditor<'_, M> {
 
     fn state(&self) -> tree::State {
         tree::State::new(State::default())
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        _renderer: &Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        let state = tree.state.downcast_mut::<State>();
+        operation.focusable(Some(&Id::new(EDITOR_ID)), layout.bounds(), state);
     }
 
     fn size(&self) -> Size<Length> {

@@ -18,6 +18,9 @@ pub(crate) fn deletions(
         match chunk.part {
             Part::Text | Part::Marker => removed.push(overlap),
             Part::Atomic => removed.push(chunk.source.clone()),
+            Part::Hidden if structural(markup, &chunk.source, &range) => {
+                removed.push(chunk.source.clone());
+            }
             Part::Hidden | Part::Preedit => {}
         }
     }
@@ -35,6 +38,17 @@ pub(crate) fn deletions(
         }
     }
     merge(removed, source.len())
+}
+
+fn structural(markup: &Markup, chunk: &Range<usize>, range: &Range<usize>) -> bool {
+    let inside = chunk.start > 0 && range.start <= chunk.start && chunk.end <= range.end;
+    inside
+        && markup.outer_span(chunk.start).is_some_and(|span| {
+            markup
+                .runs
+                .iter()
+                .all(|run| run.source.end <= span.start || run.source.start >= span.end)
+        })
 }
 
 fn covered(ranges: &[Range<usize>], target: &Range<usize>) -> bool {
@@ -115,16 +129,14 @@ pub(crate) fn replacement(
 }
 
 pub(crate) fn word_right(text: &str, at: usize) -> usize {
-    let rest = &text[at..];
-    let skipped = rest.len() - rest.trim_start_matches([' ', '\t']).len();
-    let start = at + skipped;
+    let start = text[at..]
+        .char_indices()
+        .find(|&(_, c)| class(c) != Class::Other)
+        .map_or(text.len(), |(index, _)| at + index);
     let Some(first) = text[start..].chars().next() else {
         return text.len();
     };
     let kind = class(first);
-    if kind == Class::Other {
-        return start + first.len_utf8();
-    }
     text[start..]
         .char_indices()
         .find(|&(_, c)| class(c) != kind)
@@ -132,14 +144,11 @@ pub(crate) fn word_right(text: &str, at: usize) -> usize {
 }
 
 pub(crate) fn word_left(text: &str, at: usize) -> usize {
-    let head = text[..at].trim_end_matches([' ', '\t']);
+    let head = text[..at].trim_end_matches(|c| class(c) == Class::Other);
     let Some(last) = head.chars().next_back() else {
         return 0;
     };
     let kind = class(last);
-    if kind == Class::Other {
-        return head.len() - last.len_utf8();
-    }
     head.char_indices()
         .rev()
         .take_while(|&(_, c)| class(c) == kind)
