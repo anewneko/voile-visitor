@@ -50,7 +50,7 @@ fn search_snapshots() {
     eprintln!("截圖：{}", dir.display());
 }
 
-fn snap(harness: &mut Harness, dir: &Path, name: &str) {
+pub(super) fn snap(harness: &mut Harness, dir: &Path, name: &str) {
     for dark in [false, true] {
         if harness.browser.dark != dark {
             harness.send(Message::ToggleTheme);

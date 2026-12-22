@@ -215,6 +215,7 @@ impl Operation<bool> for Typing {
                 || *id == tagging::input_id()
                 || *id == find::input_id()
                 || *id == outline::input_id()
+                || super::batch::is_input(id)
         });
         self.found |= input && state.is_focused();
     }

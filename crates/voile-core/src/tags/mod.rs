@@ -169,7 +169,7 @@ pub(crate) fn retag(source: &str, tags: &[String], change: Change) -> Result<Ret
     })
 }
 
-fn clean_all(tags: &[String]) -> Result<Vec<String>, TagError> {
+pub(crate) fn clean_all(tags: &[String]) -> Result<Vec<String>, TagError> {
     if tags.is_empty() {
         return Err(TagError::NoTags);
     }

@@ -1,4 +1,5 @@
 mod about;
+mod batch;
 mod bookmarks;
 mod chrome;
 mod comparing;
