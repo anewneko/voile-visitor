@@ -151,6 +151,7 @@ fn dragging_in_the_browser_selects_instead_of_editing_and_a_click_still_edits() 
         .expect("有區塊");
     let settings = Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     };
     let bounds = Simulator::with_size(settings.clone(), WINDOW, harness.browser.view())

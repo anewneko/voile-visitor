@@ -158,6 +158,7 @@ impl<'a> Builder<'a> {
                 self.flush_paragraph();
                 self.heading = Some(level as u8);
                 self.inlines.strong += 1;
+                self.inlines.heading = true;
             }
             Tag::BlockQuote(_) => self.open(Frame::Quote),
             Tag::List(start) => self.open(Frame::List {
@@ -222,6 +223,7 @@ impl<'a> Builder<'a> {
             TagEnd::Paragraph => self.flush_paragraph(),
             TagEnd::Heading(_) => {
                 self.inlines.strong = self.inlines.strong.saturating_sub(1);
+                self.inlines.heading = false;
                 let text = self.inlines.take();
                 let level = self.heading.take().unwrap_or(1);
                 self.push_node(Node::Heading { level, text });

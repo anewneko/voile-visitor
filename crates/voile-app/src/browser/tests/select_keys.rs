@@ -14,6 +14,7 @@ const WINDOW: (f32, f32) = (1000.0, 700.0);
 fn settings() -> Settings {
     Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     }
 }

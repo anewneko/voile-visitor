@@ -6,6 +6,7 @@ use super::{LibraryMessage, Status};
 use crate::browser::search::SearchMessage;
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
+use crate::theme;
 
 const INTRO: &str = "登錄資料夾後，會掃描其中所有的 Markdown 文件（.md、.markdown）並建立索引，\
                      供檢索、標籤等功能使用。不會搬動或改寫原檔；資料夾內的變動會自動反映。";
@@ -83,11 +84,11 @@ impl Browser {
         let rescan = button(text("重新掃描").size(14))
             .on_press(library(LibraryMessage::Rescan(id.clone())))
             .padding([5, 10])
-            .style(button::secondary);
+            .style(theme::style::secondary_button);
         let remove = button(text("移除").size(14))
             .on_press(library(LibraryMessage::Remove(id.clone())))
             .padding([5, 10])
-            .style(button::secondary);
+            .style(theme::style::secondary_button);
         let actions = row![
             self.broken_button(entry),
             tooltip(rescan, hint(RESCAN_HINT), tooltip::Position::Bottom),
@@ -101,7 +102,7 @@ impl Browser {
         container(card)
             .padding([12, 16])
             .width(Fill)
-            .style(container::bordered_box)
+            .style(theme::style::card)
             .into()
     }
 
@@ -130,7 +131,7 @@ impl Browser {
         }
         let manage = button(text("管理書庫…"))
             .on_press(library(LibraryMessage::Open))
-            .style(button::secondary);
+            .style(theme::style::secondary_button);
         body.push(manage).into()
     }
 

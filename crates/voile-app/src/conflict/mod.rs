@@ -6,6 +6,7 @@ use iced::{Color, Element, Fill, Theme, border};
 use voile_core::diff::Side;
 use voile_core::graph::MovePlan;
 
+use crate::theme;
 pub(crate) use compare::Compare;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,9 +113,9 @@ fn card_view<'a>(card: Card) -> Element<'a, Choice> {
         .enumerate()
         .map(|(index, (label, choice))| {
             let style = match (index, choice) {
-                (_, Choice::Cancel) => button::secondary,
-                (0, _) => button::primary,
-                _ => button::secondary,
+                (_, Choice::Cancel) => theme::style::secondary_button,
+                (0, _) => theme::style::primary_button,
+                _ => theme::style::secondary_button,
             };
             button(text(label).size(14))
                 .on_press(choice)

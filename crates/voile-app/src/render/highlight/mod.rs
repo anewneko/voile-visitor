@@ -1,11 +1,14 @@
+mod syntax;
+
 use std::ops::Range;
 
 use iced::Color;
-use iced::font::{Style, Weight};
-use iced::highlighter::{Settings, Stream, Theme};
 
 use super::font::{self, Face, Spacing, Weighting};
 use super::model::{Code, CodeRun, Highlight};
+#[cfg(test)]
+pub(crate) use syntax::RULES;
+use syntax::Stream;
 
 pub(crate) fn code(language: Option<String>, text: String, dark: bool) -> Code {
     let runs = runs(&text, language.as_deref(), dark);
@@ -40,34 +43,24 @@ pub(crate) fn normalize_code_text(text: &str) -> String {
 }
 
 fn runs(text: &str, language: Option<&str>, dark: bool) -> Vec<CodeRun> {
-    let mut stream = language.and_then(token).map(|token| {
-        Stream::new(&Settings {
-            theme: if dark {
-                Theme::Base16Ocean
-            } else {
-                Theme::InspiredGitHub
-            },
-            token: token.to_owned(),
-        })
-    });
+    let mut stream = language
+        .and_then(token)
+        .and_then(|token| Stream::new(token, dark));
     let mut runs = Vec::new();
     let mut offset = 0;
     for line in text.split_inclusive('\n') {
         let body = line.strip_suffix('\n').unwrap_or(line);
         match stream.as_mut() {
             Some(stream) => {
-                for (range, highlight) in stream.highlight_line(body) {
-                    let weighting =
-                        highlight
-                            .font()
-                            .map_or_else(Weighting::default, |font| Weighting {
-                                strong: font.weight == Weight::Bold,
-                                emphasis: font.style == Style::Italic,
-                            });
+                for (range, found) in stream.line(body) {
+                    let weighting = Weighting {
+                        emphasis: found.is_some_and(|token| token.italic),
+                        ..Weighting::default()
+                    };
                     let range = offset + range.start..offset + range.end;
-                    push_segments(&mut runs, text, range, weighting, highlight.color());
+                    let color = found.map(|token| token.color);
+                    push_segments(&mut runs, text, range, weighting, color);
                 }
-                stream.commit();
             }
             None => push_segments(
                 &mut runs,

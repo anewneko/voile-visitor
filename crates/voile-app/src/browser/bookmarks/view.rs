@@ -10,6 +10,7 @@ use voile_core::bookmarks::{Bookmark, Visit, now};
 use super::{BookmarkMessage, Pane, bookmark};
 use crate::browser::view::{BAR_TEXT_SIZE, faded_text, hint};
 use crate::browser::{Browser, Message};
+use crate::theme;
 
 const NO_BOOKMARKS: &str = "還沒有書籤。在文件頁面按工具列的「☆」（Ctrl+D）加入；\
                             加入時會記下畫面頂端所在的章節，開啟時跳到那裡。";
@@ -28,9 +29,9 @@ impl Browser {
             .on_press_maybe(marked.map(|_| bookmark(BookmarkMessage::Toggle)))
             .padding([5, 10])
             .style(if marked == Some(true) {
-                button::primary
+                theme::style::primary_button
             } else {
-                button::secondary
+                theme::style::secondary_button
             });
         tooltip(toggle, hint(tip), tooltip::Position::Bottom).into()
     }
@@ -106,7 +107,7 @@ impl Browser {
                 button(text(format!("刪除失效的書籤（{missing} 個）")).size(13))
                     .on_press(bookmark(BookmarkMessage::RemoveMissing(Pane::Bookmarks)))
                     .padding([5, 12])
-                    .style(button::secondary),
+                    .style(theme::style::secondary_button),
             );
         }
         list.into()
@@ -140,11 +141,11 @@ impl Browser {
                 button(text("清除").size(13))
                     .on_press(bookmark(BookmarkMessage::ConfirmClear(true)))
                     .padding([5, 12])
-                    .style(button::danger),
+                    .style(theme::style::danger_button),
                 button(text("取消").size(13))
                     .on_press(bookmark(BookmarkMessage::ConfirmClear(false)))
                     .padding([5, 12])
-                    .style(button::secondary),
+                    .style(theme::style::secondary_button),
             ]
             .spacing(8)
             .align_y(Center)
@@ -153,7 +154,7 @@ impl Browser {
             button(text("清除閱讀紀錄…").size(13))
                 .on_press(bookmark(BookmarkMessage::Clear))
                 .padding([5, 12])
-                .style(button::secondary)
+                .style(theme::style::secondary_button)
                 .into()
         };
         column![
@@ -185,9 +186,9 @@ fn pane_button<'a>(pane: Pane, current: Pane) -> Element<'a, Message> {
         .on_press(bookmark(BookmarkMessage::Show(pane)))
         .padding([4, 12])
         .style(if pane == current {
-            button::primary
+            theme::style::primary_button
         } else {
-            button::secondary
+            theme::style::secondary_button
         })
         .into()
 }
@@ -210,7 +211,7 @@ fn entry<'a>(
     let card = container(card)
         .padding([8, 12])
         .width(Fill)
-        .style(container::bordered_box);
+        .style(theme::style::card);
     let pick = |background| {
         bookmark(BookmarkMessage::Pick {
             pane,
@@ -228,7 +229,7 @@ fn entry<'a>(
             path: path.to_path_buf(),
         }))
         .padding([4, 10])
-        .style(button::text);
+        .style(theme::style::text_button);
     let remove = tooltip(remove, hint("刪除這一項"), tooltip::Position::Left);
     row![card, remove].spacing(4).align_y(Center).into()
 }

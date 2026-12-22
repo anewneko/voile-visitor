@@ -4,6 +4,7 @@ mod browser;
 mod conflict;
 mod editor;
 mod render;
+mod theme;
 
 fn main() -> iced::Result {
     browser::run(std::env::args_os().skip(1).map(Into::into).collect())

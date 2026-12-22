@@ -12,7 +12,12 @@ mod view;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use font::BODY as DEFAULT_FONT;
+#[cfg(test)]
+pub(crate) use font::bundled as bundled_fonts;
+pub(crate) use font::{
+    BODY as DEFAULT_FONT, heading as heading_font, load as load_fonts, mono as mono_font,
+    ui as ui_font, ui_bold as ui_bold_font,
+};
 pub(crate) use layout::PageLayout;
 pub(crate) use marks::MarkTarget;
 pub(crate) use page::Page;

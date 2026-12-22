@@ -5,6 +5,7 @@ use crate::render::model::{Highlight, Mark, Run};
 pub(super) struct Inlines {
     runs: Vec<Run>,
     pub strong: usize,
+    pub heading: bool,
     pub emphasis: usize,
     pub strikethrough: usize,
     pub links: Vec<usize>,
@@ -75,6 +76,7 @@ impl Inlines {
         Weighting {
             strong: self.strong > 0,
             emphasis: self.emphasis > 0,
+            heading: self.heading,
         }
     }
 

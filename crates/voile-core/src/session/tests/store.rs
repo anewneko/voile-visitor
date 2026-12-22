@@ -6,15 +6,15 @@ use crate::document::Document;
 use crate::link::{History, HistoryEntry, ScrollPosition};
 use crate::session::{
     BookmarkTabState, CursorPlace, LibraryTabState, SearchTabState, Session, SessionError,
-    SessionStore, TabState, ViewPlace, WindowState,
+    SessionStore, SidebarState, TabState, ViewPlace, WindowState,
 };
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
 
-struct TempDir(PathBuf);
+pub(super) struct TempDir(PathBuf);
 
 impl TempDir {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let serial = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
         let path =
             std::env::temp_dir().join(format!("voile-session-{}-{serial}", std::process::id()));
@@ -22,7 +22,7 @@ impl TempDir {
         Self(path)
     }
 
-    fn store(&self) -> SessionStore {
+    pub(super) fn store(&self) -> SessionStore {
         SessionStore::new(self.0.join("nested").join("session.json"))
     }
 }
@@ -89,6 +89,11 @@ fn sample() -> Session {
             active: false,
             visits: true,
         }),
+        sidebar: SidebarState {
+            hidden: true,
+            expanded: vec![PathBuf::from("/筆記/notes")],
+            collapsed: vec![PathBuf::from("/書庫")],
+        },
     }
 }
 

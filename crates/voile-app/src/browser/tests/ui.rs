@@ -10,6 +10,7 @@ const WINDOW: (f32, f32) = (1000.0, 700.0);
 fn settings() -> Settings {
     Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     }
 }
@@ -130,7 +131,7 @@ fn browser_snapshots() {
     harness.send(Message::ToggleTheme);
     harness.send(Message::TabPressed(harness.browser.tabs[0].id));
     let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
-    let snapshot = ui.snapshot(&iced::Theme::Dark).expect("可截圖");
+    let snapshot = ui.snapshot(&crate::theme::theme(true)).expect("可截圖");
     assert!(
         snapshot
             .matches_image(dir.join("page-dark.png"))
@@ -138,7 +139,7 @@ fn browser_snapshots() {
     );
     let empty = Harness::new(&[]);
     let mut ui = Simulator::with_size(settings(), WINDOW, empty.browser.view());
-    let snapshot = ui.snapshot(&iced::Theme::Light).expect("可截圖");
+    let snapshot = ui.snapshot(&crate::theme::theme(false)).expect("可截圖");
     assert!(
         snapshot
             .matches_image(dir.join("welcome.png"))

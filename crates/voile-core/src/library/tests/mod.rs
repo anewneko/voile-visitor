@@ -4,6 +4,7 @@ mod paths;
 mod perf;
 mod registry;
 mod scan;
+mod tree;
 
 use std::fs;
 use std::path::{Path, PathBuf};

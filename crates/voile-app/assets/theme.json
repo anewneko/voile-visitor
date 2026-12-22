@@ -1,0 +1,34 @@
+{
+  "brand": {
+    "libraryInk": "#241B2B",
+    "visitorCrimson": "#BF465A",
+    "crescentGold": "#F3CF72",
+    "ivoryPaper": "#FBF7EE"
+  },
+  "dark": {
+    "windowBg": "#241B2B",
+    "readingBg": "#2E2435",
+    "text": "#FBF7EE",
+    "mutedText": "#CBBECD",
+    "link": "#F3CF72",
+    "buttonBg": "#9F344B",
+    "buttonText": "#FBF7EE",
+    "border": "#89798F",
+    "selectionBg": "#534057",
+    "selectionText": "#FBF7EE",
+    "focus": "#F3CF72"
+  },
+  "light": {
+    "windowBg": "#EEE6DB",
+    "readingBg": "#FBF7EE",
+    "text": "#241B2B",
+    "mutedText": "#635064",
+    "link": "#842E45",
+    "buttonBg": "#902E47",
+    "buttonText": "#FBF7EE",
+    "border": "#8C7C87",
+    "selectionBg": "#E9D1D7",
+    "selectionText": "#422036",
+    "focus": "#74233D"
+  }
+}

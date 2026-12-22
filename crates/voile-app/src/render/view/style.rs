@@ -1,5 +1,7 @@
 use iced::{Color, Theme, color};
 
+use crate::theme;
+
 pub(crate) const TEXT_SIZE: f32 = 16.0;
 pub(crate) const SMALL_SIZE: f32 = 14.0;
 pub(crate) const CODE_SIZE: f32 = 14.0;
@@ -27,37 +29,41 @@ pub(crate) struct Colors {
 
 impl Colors {
     pub(crate) fn from_theme(theme: &Theme) -> Self {
-        let palette = theme.extended_palette();
-        let text = palette.background.base.text;
-        if palette.is_dark {
+        let scheme = theme::scheme(theme);
+        let text = scheme.text;
+        let base = Self {
+            text,
+            faded: scheme.muted,
+            link: scheme.link,
+            broken: scheme.danger,
+            emphasis: text,
+            code_background: scheme.window,
+            inline_code_background: Color { a: 0.1, ..text },
+            quote_bar: scheme.border,
+            rule: Color {
+                a: 0.6,
+                ..scheme.border
+            },
+            mark: text,
+            mark_current: text,
+            selection: scheme.selection,
+        };
+        if scheme.dark {
             Self {
-                text,
-                faded: Color { a: 0.6, ..text },
-                link: color!(0x6c_b6_ff),
-                broken: color!(0xf8_51_49),
-                emphasis: color!(0xff_95_75),
-                code_background: color!(0x2b_30_3b),
-                inline_code_background: Color { a: 0.12, ..text },
-                quote_bar: Color { a: 0.3, ..text },
-                rule: Color { a: 0.2, ..text },
-                mark: color!(0x6b_5a_14),
-                mark_current: color!(0xb3_7d_00),
-                selection: color!(0x3d_7e_d6, 0.55),
+                emphasis: color!(0xc9_b3_f5),
+                mark: color!(0x4a_3b_1c),
+                mark_current: color!(0x6b_4c_10),
+                ..base
             }
         } else {
             Self {
-                text,
-                faded: Color { a: 0.6, ..text },
-                link: color!(0x09_69_da),
-                broken: color!(0xcf_22_2e),
-                emphasis: color!(0xb5_40_1f),
-                code_background: color!(0xf6_f8_fa),
-                inline_code_background: Color { a: 0.08, ..text },
-                quote_bar: Color { a: 0.2, ..text },
-                rule: Color { a: 0.15, ..text },
-                mark: color!(0xff_ef_9e),
-                mark_current: color!(0xff_b9_38),
-                selection: color!(0x33_8f_ff, 0.4),
+                emphasis: color!(0x6b_3e_91),
+                broken: color!(0xa3_4a_00),
+                code_background: color!(0xf2_eb_df),
+                inline_code_background: Color { a: 0.07, ..text },
+                mark: color!(0xf6_e2_a6),
+                mark_current: color!(0xf3_cf_72),
+                ..base
             }
         }
     }

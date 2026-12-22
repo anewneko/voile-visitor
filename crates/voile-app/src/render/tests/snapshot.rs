@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use iced::{Settings, Theme};
+use iced::Settings;
 use iced_test::simulator::Simulator;
 use voile_core::document::Document;
 
@@ -45,9 +45,13 @@ fn write_snapshots(name: &str, source: &str, size: (f32, f32)) {
     let dir = snapshot_dir(name);
     let settings = Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     };
-    for (theme_name, theme) in [("light", Theme::Light), ("dark", Theme::Dark)] {
+    for (theme_name, theme) in [
+        ("light", crate::theme::theme(false)),
+        ("dark", crate::theme::theme(true)),
+    ] {
         let page = Page::new(&Document::new(source), &theme);
         let mut ui = Simulator::with_size(settings.clone(), size, page.view());
         let snapshot = ui.snapshot(&theme).expect("可截圖");

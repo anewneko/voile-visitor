@@ -1,0 +1,204 @@
+mod view;
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use iced::Task;
+use voile_core::library::{Folder, LibraryId, document_tree};
+use voile_core::link::HistoryEntry;
+use voile_core::session::SidebarState;
+use voile_core::watch::same_path;
+
+use super::search::in_background;
+use super::{Browser, Go, Message};
+
+pub(crate) const SIDEBAR_WIDTH: f32 = 240.0;
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum SidebarMessage {
+    Toggle,
+    Expand(PathBuf),
+    Open(PathBuf),
+    OpenInBackground(PathBuf),
+    Listed(u64, Arc<Shelves>),
+}
+
+pub(crate) type Shelves = HashMap<LibraryId, Result<Folder, String>>;
+
+#[derive(Debug, Default)]
+pub(crate) struct Sidebar {
+    hidden: bool,
+    shelves: Arc<Shelves>,
+    expanded: HashSet<PathBuf>,
+    collapsed: HashSet<PathBuf>,
+    serial: u64,
+    revealed: Option<PathBuf>,
+}
+
+impl Sidebar {
+    pub(crate) fn restore(state: SidebarState) -> Self {
+        Self {
+            hidden: state.hidden,
+            expanded: state.expanded.into_iter().collect(),
+            collapsed: state.collapsed.into_iter().collect(),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn state(&self) -> SidebarState {
+        let mut expanded: Vec<PathBuf> = self.expanded.iter().cloned().collect();
+        let mut collapsed: Vec<PathBuf> = self.collapsed.iter().cloned().collect();
+        expanded.sort();
+        collapsed.sort();
+        SidebarState {
+            hidden: self.hidden,
+            expanded,
+            collapsed,
+        }
+    }
+
+    pub(crate) fn is_shown(&self) -> bool {
+        !self.hidden
+    }
+
+    pub(crate) fn tree(&self, id: &LibraryId) -> Option<&Result<Folder, String>> {
+        self.shelves.get(id)
+    }
+
+    pub(crate) fn is_open(&self, folder: &Folder, root: bool) -> bool {
+        if root {
+            !self.collapsed.contains(&folder.path)
+        } else {
+            self.expanded.contains(&folder.path)
+        }
+    }
+
+    fn toggle(&mut self, path: PathBuf) {
+        let is_root = self
+            .shelves
+            .values()
+            .filter_map(|tree| tree.as_ref().ok())
+            .any(|tree| tree.path == path);
+        let set = if is_root {
+            &mut self.collapsed
+        } else {
+            &mut self.expanded
+        };
+        if !set.remove(&path) {
+            set.insert(path);
+        }
+    }
+
+    fn reveal(&mut self, document: &Path) {
+        for tree in self.shelves.values().filter_map(|tree| tree.as_ref().ok()) {
+            if let Some(chain) = folders_to(tree, document) {
+                self.collapsed.remove(&tree.path);
+                self.expanded.extend(chain);
+                return;
+            }
+        }
+    }
+}
+
+fn folders_to(folder: &Folder, document: &Path) -> Option<Vec<PathBuf>> {
+    if folder
+        .documents
+        .iter()
+        .any(|item| same_path(&item.path, document))
+    {
+        return Some(Vec::new());
+    }
+    folder.folders.iter().find_map(|child| {
+        let mut chain = folders_to(child, document)?;
+        chain.push(child.path.clone());
+        Some(chain)
+    })
+}
+
+impl Browser {
+    pub(super) fn sidebar(&mut self, message: SidebarMessage) -> Task<Message> {
+        match message {
+            SidebarMessage::Toggle => {
+                self.sidebar.hidden = !self.sidebar.hidden;
+                Task::none()
+            }
+            SidebarMessage::Expand(path) => {
+                self.sidebar.toggle(path);
+                Task::none()
+            }
+            SidebarMessage::Open(path) => self.open_from_tree(path, false),
+            SidebarMessage::OpenInBackground(path) => self.open_from_tree(path, true),
+            SidebarMessage::Listed(serial, shelves) => {
+                if serial == self.sidebar.serial {
+                    self.sidebar.shelves = shelves;
+                    self.sidebar.revealed = None;
+                    self.reveal_in_sidebar();
+                }
+                Task::none()
+            }
+        }
+    }
+
+    pub(in crate::browser) fn refresh_tree(&mut self) -> Task<Message> {
+        let Some(registry) = self.libraries.registry().cloned() else {
+            return Task::none();
+        };
+        self.sidebar.serial += 1;
+        let serial = self.sidebar.serial;
+        Task::perform(
+            in_background(move || {
+                registry
+                    .entries()
+                    .iter()
+                    .map(|entry| {
+                        let tree = document_tree(&registry, entry).map_err(|e| e.to_string());
+                        (entry.id().clone(), tree)
+                    })
+                    .collect::<Shelves>()
+            }),
+            move |shelves| {
+                let shelves = Arc::new(shelves.unwrap_or_default());
+                Message::Sidebar(SidebarMessage::Listed(serial, shelves))
+            },
+        )
+    }
+
+    pub(super) fn reveal_in_sidebar(&mut self) {
+        let current = self.active_document().map(|tab| tab.path().to_path_buf());
+        if current == self.sidebar.revealed {
+            return;
+        }
+        if let Some(path) = &current {
+            self.sidebar.reveal(path);
+        }
+        self.sidebar.revealed = current;
+    }
+
+    fn open_from_tree(&mut self, path: PathBuf, background: bool) -> Task<Message> {
+        let background = background || self.modifiers.command();
+        let existing = self
+            .tabs
+            .iter()
+            .find(|tab| tab.is_document() && same_path(tab.path(), &path))
+            .map(|tab| tab.id);
+        if background {
+            if existing.is_none() {
+                let _ = self.insert_tab(HistoryEntry::new(path.clone(), None));
+            }
+            self.status = Some(format!("已在背景分頁開啟：{}", path.display()));
+            return Task::none();
+        }
+        if let Some(id) = existing {
+            return self.activate(id);
+        }
+        if self
+            .active_tab()
+            .is_some_and(super::tab::Tab::keeps_history)
+        {
+            return self.leave_then(Go::Push(HistoryEntry::new(path, None)));
+        }
+        let id = self.insert_tab(HistoryEntry::new(path, None));
+        self.activate(id)
+    }
+}

@@ -17,6 +17,7 @@ const THEIRS: &str = "# 標題\n\n第一段。\n\n中間不變。\n\n第三段�
 fn clicks(harness: &Harness, label: &str) -> Vec<Message> {
     let settings = Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     };
     let mut ui = Simulator::with_size(settings, (1000.0, 700.0), harness.browser.view());
@@ -154,6 +155,7 @@ fn unchanged_lines_far_from_a_hunk_are_folded() {
     harness.choose(Choice::Compare);
     let settings = Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     };
     let mut ui = Simulator::with_size(settings, (1000.0, 700.0), harness.browser.view());
@@ -255,6 +257,7 @@ fn compare_snapshots() {
     let shoot = |harness: &Harness, name: &str| {
         let settings = Settings {
             default_font: DEFAULT_FONT,
+            fonts: crate::render::bundled_fonts(),
             ..Settings::default()
         };
         let theme = harness.browser.theme();

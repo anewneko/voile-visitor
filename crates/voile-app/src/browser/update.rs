@@ -4,6 +4,7 @@ use iced::widget::{Id, operation};
 use iced::{Rectangle, Task};
 
 use super::links::LinkMessage;
+use super::sidebar::SidebarMessage;
 use super::tagging::{self, TagMessage};
 use super::{Browser, Go, Message};
 use crate::editor;
@@ -15,6 +16,7 @@ impl Browser {
         let task = self.route(message);
         let checked = self.sync_links();
         self.track_reading();
+        self.reveal_in_sidebar();
         Task::batch([task, checked, self.track_status(before.as_deref())])
     }
 
@@ -30,6 +32,7 @@ impl Browser {
                 | Message::StatusExpired(_)
                 | Message::Links(LinkMessage::Checked(..) | LinkMessage::Listed(..))
                 | Message::Tagging(TagMessage::Listed(..))
+                | Message::Sidebar(SidebarMessage::Listed(..))
         ) {
             self.session.unpin();
         }
@@ -108,6 +111,10 @@ impl Browser {
                 }
                 Task::none()
             }
+            Message::Escape if self.about => {
+                self.about = false;
+                Task::none()
+            }
             message @ (Message::Save
             | Message::Prompt(..)
             | Message::Escape
@@ -126,6 +133,11 @@ impl Browser {
             Message::Links(message) => self.links(message),
             Message::Tagging(message) => self.tagging(message),
             Message::Bookmarks(message) => self.bookmarking(message),
+            Message::Sidebar(message) => self.sidebar(message),
+            Message::About(shown) => {
+                self.about = shown;
+                Task::none()
+            }
         }
     }
 

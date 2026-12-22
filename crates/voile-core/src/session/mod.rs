@@ -47,6 +47,30 @@ pub struct Session {
     /// 書籤與閱讀紀錄分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bookmarks: Option<BookmarkTabState>,
+    /// 書庫檔案樹側欄；舊檔沒有這個欄位時為顯示、書庫展開、資料夾收合，和預設相同時不寫出。
+    #[serde(default, skip_serializing_if = "SidebarState::is_default")]
+    pub sidebar: SidebarState,
+}
+
+/// 書庫檔案樹側欄的狀態。書庫根節點預設展開，資料夾預設收合，所以只記和預設不同的節點。
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SidebarState {
+    /// 是否隱藏側欄；顯示時不寫出。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+    /// 展開的資料夾（絕對路徑）；沒有時不寫出。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub expanded: Vec<PathBuf>,
+    /// 收合的書庫根目錄；沒有時不寫出。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub collapsed: Vec<PathBuf>,
+}
+
+impl SidebarState {
+    /// 是否和預設相同（顯示側欄、書庫展開、資料夾收合）。
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// 書籤與閱讀紀錄分頁的位置與顯示的清單。和書庫分頁一樣不放在 [`Session::tabs`] 裡。

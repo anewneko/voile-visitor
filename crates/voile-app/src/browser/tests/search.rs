@@ -8,6 +8,7 @@ use voile_core::library::{Library, LibraryId, Registry};
 use super::harness::{Files, Harness, long_document};
 use crate::browser::library::{Libraries, LibraryMessage, Status};
 use crate::browser::search::SearchMessage;
+use crate::browser::sidebar::SidebarMessage;
 use crate::browser::{Browser, Message};
 use crate::render::DEFAULT_FONT;
 
@@ -16,6 +17,7 @@ const WINDOW: (f32, f32) = (1000.0, 700.0);
 pub(super) fn settings() -> Settings {
     Settings {
         default_font: DEFAULT_FONT,
+        fonts: crate::render::bundled_fonts(),
         ..Settings::default()
     }
 }
@@ -108,7 +110,7 @@ fn words_typed_in_the_address_bar_open_a_single_search_tab() {
     assert!(on_search_tab(&harness));
     assert_eq!(found(&harness), ["a.md"]);
     assert_eq!(harness.browser.address, "索引");
-    assert_eq!(harness.browser.title(), "搜尋：索引 — ヴワルビジター");
+    assert_eq!(harness.browser.title(), "搜尋：索引 — Voile Visitor");
     assert!(shows(&harness.browser, "找到 1 份文件"));
     assert!(shows(&harness.browser, "a.md　在「甲 › 整理」　命中 1 處"));
 
@@ -159,6 +161,7 @@ fn scope_buttons_limit_the_search_to_one_library() {
     files.write("notes/a.md", "共同的詞\n");
     files.write("work/b.md", "共同的詞\n");
     let mut harness = with_libraries(&files, &[], &["notes"]);
+    harness.send(Message::Sidebar(SidebarMessage::Toggle));
     type_address(&mut harness, "共同");
     assert!(!shows(&harness.browser, "範圍"));
     harness.send(Message::Library(LibraryMessage::Chosen(Some(

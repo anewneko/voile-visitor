@@ -177,7 +177,7 @@ mod tests {
     fn cjk_emphasis_takes_theme_accent_and_links_take_precedence() {
         let source =
             "一般 *強調* ***粗斜*** **粗體** *italic* [*連結強調*](./a.md) ![*圖說*](./a.png)";
-        for theme in [Theme::Light, Theme::Dark] {
+        for theme in [crate::theme::theme(false), crate::theme::theme(true)] {
             let colors = Colors::from_theme(&theme);
             let spans = colors_by_text(source, &theme);
             assert_eq!(color_of(&spans, "一般 "), None);
@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn broken_links_take_the_error_color() {
         let source = "[好的](./a.md) [斷的](./gone.md) [*斷的強調*](./gone.md)";
-        for theme in [Theme::Light, Theme::Dark] {
+        for theme in [crate::theme::theme(false), crate::theme::theme(true)] {
             let colors = Colors::from_theme(&theme);
             let spans = colors_with_broken(source, &theme, &["./gone.md"]);
             assert_eq!(color_of(&spans, "好的"), Some(colors.link));
@@ -204,8 +204,8 @@ mod tests {
 
     #[test]
     fn emphasis_accent_differs_between_themes_and_from_text_and_links() {
-        let light = Colors::from_theme(&Theme::Light);
-        let dark = Colors::from_theme(&Theme::Dark);
+        let light = Colors::from_theme(&crate::theme::theme(false));
+        let dark = Colors::from_theme(&crate::theme::theme(true));
         assert_ne!(light.emphasis, dark.emphasis);
         assert_ne!(light.broken, dark.broken);
         for colors in [light, dark] {

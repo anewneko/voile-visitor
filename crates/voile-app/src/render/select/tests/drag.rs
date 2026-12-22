@@ -166,7 +166,10 @@ fn selection_snapshots() {
         ("mixed", MIXED, spot(1, 0, 3), spot(5, 0, 16)),
         ("wrapped", wrapped.as_str(), spot(0, 0, 9), spot(1, 0, 20)),
     ];
-    for (name, theme) in [("light", iced::Theme::Light), ("dark", iced::Theme::Dark)] {
+    for (name, theme) in [
+        ("light", crate::theme::theme(false)),
+        ("dark", crate::theme::theme(true)),
+    ] {
         for (sample, source, anchor, focus) in samples {
             let mut page = Page::new(&voile_core::document::Document::new(source), &theme);
             select(&mut page, anchor, focus);

@@ -13,6 +13,7 @@ use crate::browser::tagging::badge;
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
 use crate::render::DEFAULT_FONT;
+use crate::theme;
 
 const HELP: &str = "輸入詞後按 Enter。多個詞以空白分開，文件要包含全部的詞；含空白的詞用引號包住。\
                     在網址列輸入不是路徑的文字，或以「?」開頭，也會在這裡搜尋。";
@@ -89,7 +90,7 @@ impl Browser {
                 button(text(format!("{tag} ×")).size(13))
                     .on_press(search(SearchMessage::RemoveTag(tag.clone())))
                     .padding([4, 10])
-                    .style(button::primary),
+                    .style(theme::style::primary_button),
             );
         }
         let add = combo_box(self.tagging.options(), "加標籤…", None, |option| {
@@ -146,9 +147,9 @@ fn scope_button<'a>(
         .on_press(search(SearchMessage::Scope(library)))
         .padding([4, 10])
         .style(if selected {
-            button::primary
+            theme::style::primary_button
         } else {
-            button::secondary
+            theme::style::secondary_button
         })
         .into()
 }
@@ -198,7 +199,7 @@ fn result_card(index: usize, hit: &SearchHit, accent: Color) -> Element<'_, Mess
     let card = container(card)
         .padding([10, 14])
         .width(Fill)
-        .style(container::bordered_box);
+        .style(theme::style::card);
     mouse_area(card)
         .on_press(search(SearchMessage::Pick {
             index,

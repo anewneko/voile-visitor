@@ -7,6 +7,7 @@ use super::{LinkMessage, links};
 use crate::browser::tab::Tab;
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
+use crate::theme;
 
 const NO_BACKLINKS: &str = "沒有其他文件連到這裡。";
 const CHECKING: &str = "查詢中…";
@@ -32,7 +33,7 @@ impl Browser {
         let header = button(text(format!("{marker} 反向連結{count}")).size(15))
             .on_press(links(LinkMessage::ToggleBacklinks))
             .padding([4, 0])
-            .style(button::text);
+            .style(theme::style::text_button);
         let mut section = column![rule::horizontal(1), header].spacing(6);
         if !self.links.collapsed {
             section = section.push(match found {
@@ -58,9 +59,9 @@ impl Browser {
         };
         let expanded = self.links.expanded.contains(id);
         let style = if expanded {
-            button::primary
+            theme::style::primary_button
         } else {
-            button::secondary
+            theme::style::secondary_button
         };
         button(text(label).size(14))
             .on_press_maybe(
@@ -115,7 +116,7 @@ fn backlink_list(list: &[Backlink]) -> Element<'_, Message> {
             .on_press(links(LinkMessage::Backlink(index)))
             .width(Fill)
             .padding([6, 8])
-            .style(button::text)
+            .style(theme::style::text_button)
             .into()
     });
     Column::with_children(rows).spacing(2).into()

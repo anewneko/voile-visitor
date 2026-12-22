@@ -4,6 +4,7 @@ use iced::{Center, Element, Fill};
 use super::{TagMessage, input_id};
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
+use crate::theme;
 
 const SIZE: f32 = 13.0;
 const FILTER_HINT: &str = "用這個標籤搜尋書庫";
@@ -52,7 +53,7 @@ impl Browser {
         let archive = button(text(label).size(SIZE))
             .on_press_maybe(when(TagMessage::ToggleArchived))
             .padding([3, 10])
-            .style(button::secondary);
+            .style(theme::style::secondary_button);
         let bar = row![
             container(items.wrap().vertical_spacing(4)).width(Fill),
             tooltip(archive, hint(tip), tooltip::Position::Bottom),
@@ -74,7 +75,7 @@ impl Browser {
                 button(text(label).size(SIZE))
                     .on_press(tagging(TagMessage::Filter(tag.name.clone())))
                     .padding([3, 8])
-                    .style(button::secondary),
+                    .style(theme::style::secondary_button),
             );
         }
         Some(
@@ -92,11 +93,11 @@ fn chip<'a>(tag: String, filter: Option<Message>, remove: Option<Message>) -> El
     let name = button(text(tag).size(SIZE))
         .on_press_maybe(filter)
         .padding([2, 6])
-        .style(button::text);
+        .style(theme::style::text_button);
     let close = button(text("×").size(SIZE))
         .on_press_maybe(remove)
         .padding([2, 4])
-        .style(button::text);
+        .style(theme::style::text_button);
     let body = row![
         tooltip(name, hint(FILTER_HINT), tooltip::Position::Bottom),
         close
@@ -104,7 +105,7 @@ fn chip<'a>(tag: String, filter: Option<Message>, remove: Option<Message>) -> El
     .align_y(Center);
     container(body)
         .padding([0, 4])
-        .style(container::rounded_box)
+        .style(theme::style::tooltip)
         .into()
 }
 

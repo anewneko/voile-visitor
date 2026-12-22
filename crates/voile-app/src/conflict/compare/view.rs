@@ -7,6 +7,7 @@ use voile_core::diff::{Hunk, Merge, Same, Segment, Side, Version};
 
 use super::super::{Choice, backdrop, card_style};
 use super::{Compare, style};
+use crate::theme;
 
 const CONTEXT: usize = 3;
 const GAP: f32 = 12.0;
@@ -83,9 +84,9 @@ fn action(label: &str, choice: Option<Choice>, primary: bool) -> Element<'_, Cho
         .on_press_maybe(choice)
         .padding([6, 14])
         .style(if primary {
-            button::primary
+            theme::style::primary_button
         } else {
-            button::secondary
+            theme::style::secondary_button
         })
         .into()
 }
@@ -212,9 +213,9 @@ fn side(index: usize, version: &Version, side: Side, choice: Option<Side>) -> El
         .on_press(Choice::Pick(index, side))
         .padding([4, 10])
         .style(if chosen {
-            button::primary
+            theme::style::primary_button
         } else {
-            button::secondary
+            theme::style::secondary_button
         });
     container(column![content, pick].spacing(8))
         .padding(10)
