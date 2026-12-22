@@ -103,20 +103,25 @@ impl Browser {
             .active_document()
             .and_then(|tab| tab.content.loaded())
             .map_or_else(String::new, |loaded| format_label(&loaded.document));
-        let bar = row![
+        let mut bar = row![
             container(
                 text(message)
                     .size(STATUS_SIZE)
                     .wrapping(Wrapping::WordOrGlyph)
             )
             .width(Fill),
+        ]
+        .spacing(16);
+        if let Some(zoom) = self.zoom_indicator() {
+            bar = bar.push(zoom);
+        }
+        let bar = bar.push(
             text(format)
                 .size(STATUS_SIZE)
                 .font(render::mono_font())
                 .style(faded_text)
                 .width(Shrink),
-        ]
-        .spacing(16);
+        );
         let line = container(column![])
             .width(Fill)
             .height(1)

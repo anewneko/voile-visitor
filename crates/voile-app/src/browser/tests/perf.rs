@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use super::harness::{Files, Harness};
 use crate::browser::Message;
 use crate::browser::session::SessionMessage;
+use crate::browser::zoom::ZoomMessage;
 
 const SHOWCASE: &str = include_str!("../../../tests/fixtures/showcase.md");
 
@@ -53,5 +54,32 @@ fn perf_starting_with_many_tabs() {
             SHOWCASE.lines().count() * times,
             start.elapsed()
         );
+    }
+}
+
+#[test]
+#[ignore = "量測效能：cargo test --release -p voile-app perf -- --ignored --nocapture"]
+fn perf_zooming_a_long_document() {
+    for times in [10, 100] {
+        let files = Files::new();
+        let path = files.write("long.md", &repeated(times));
+        let mut harness = Harness::new(std::slice::from_ref(&path));
+        harness.rebuild();
+        let lines = harness.loaded().document.source().lines().count();
+        let mut larger = true;
+        let step = average(10, || {
+            let message = if larger {
+                ZoomMessage::Larger
+            } else {
+                ZoomMessage::Smaller
+            };
+            larger = !larger;
+            harness.send(Message::Zoom(message));
+            harness.rebuild();
+        });
+        harness.send(Message::Zoom(ZoomMessage::Larger));
+        harness.send(Message::Zoom(ZoomMessage::Larger));
+        let rebuild = average(10, || harness.rebuild());
+        println!("{lines} 行：縮放一步（量測＋捲回原處＋重建）{step:?}，120% 重建畫面 {rebuild:?}");
     }
 }

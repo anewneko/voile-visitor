@@ -22,7 +22,7 @@ pub(super) fn nodes<'a>(nodes: &'a [Node], look: Look<'a>) -> Element<'a, Messag
         piece += select::count(std::slice::from_ref(item));
         node(item, inner)
     }))
-    .spacing(INNER_SPACING)
+    .spacing(look.px(INNER_SPACING))
     .into()
 }
 
@@ -38,17 +38,21 @@ fn node<'a>(node: &'a Node, look: Look<'a>) -> Element<'a, Message> {
         Node::Rule => separator(look),
         Node::Table(table) => grid(table, look),
         Node::Footnote { number, body } => footnote(*number, body, look),
-        Node::Raw(code) => inline::code(code, look, RAW_SIZE, true).into(),
+        Node::Raw(code) => inline::code(code, look, look.px(RAW_SIZE), true).into(),
     }
 }
 
 fn heading<'a>(level: u8, runs: &'a [Run], look: Look<'a>) -> Element<'a, Message> {
-    let title: Element<'a, Message> =
-        inline::rich(runs, look, heading_size(level), HEADING_LINE_HEIGHT)
-            .width(Fill)
-            .into();
+    let title: Element<'a, Message> = inline::rich(
+        runs,
+        look,
+        look.px(heading_size(level)),
+        HEADING_LINE_HEIGHT,
+    )
+    .width(Fill)
+    .into();
     if level <= 2 {
-        column![title, separator(look)].spacing(6).into()
+        column![title, separator(look)].spacing(look.px(6.0)).into()
     } else {
         title
     }
@@ -68,12 +72,13 @@ fn separator(look: Look<'_>) -> Element<'static, Message> {
 
 fn code_block<'a>(code: &'a Code, look: Look<'a>) -> Element<'a, Message> {
     let background = look.colors.code_background;
-    container(inline::code(code, look, CODE_SIZE, false))
-        .padding([12, 16])
+    let radius = look.px(6.0);
+    container(inline::code(code, look, look.px(CODE_SIZE), false))
+        .padding([look.px(12.0), look.px(16.0)])
         .width(Fill)
         .style(move |_| container::Style {
             background: Some(background.into()),
-            border: border::rounded(6),
+            border: border::rounded(radius),
             ..container::Style::default()
         })
         .into()
@@ -109,10 +114,10 @@ fn list<'a>(start: Option<u64>, items: &'a [ListItem], look: Look<'a>) -> Elemen
                 .into(),
         };
         row![marker, container(nodes(&item.body, inner)).width(Fill)]
-            .spacing(8)
+            .spacing(look.px(8.0))
             .into()
     }))
-    .spacing(4)
+    .spacing(look.px(4.0))
     .into()
 }
 
@@ -139,7 +144,7 @@ fn quote<'a>(body: &'a [Node], look: Look<'a>) -> Element<'a, Message> {
     let bar = look.colors.quote_bar;
     row![
         container(space())
-            .width(4)
+            .width(look.px(4.0))
             .height(Fill)
             .style(move |_| container::Style {
                 background: Some(bar.into()),
@@ -147,7 +152,7 @@ fn quote<'a>(body: &'a [Node], look: Look<'a>) -> Element<'a, Message> {
             }),
         container(nodes(body, look)).width(Fill),
     ]
-    .spacing(12)
+    .spacing(look.px(12.0))
     .height(Shrink)
     .into()
 }
@@ -175,21 +180,21 @@ fn grid<'a>(data: &'a Table, look: Look<'a>) -> Element<'a, Message> {
             })
         })
         .collect();
-    grid::grid(aligns, cells).into()
+    grid::grid(aligns, cells, look.zoom).into()
 }
 
 fn footnote<'a>(number: usize, body: &'a [Node], look: Look<'a>) -> Element<'a, Message> {
     let small = Look {
-        size: SMALL_SIZE,
+        size: look.px(SMALL_SIZE),
         ..look
     };
     row![
         text(format!("{number}."))
-            .size(SMALL_SIZE)
+            .size(look.px(SMALL_SIZE))
             .line_height(LINE_HEIGHT)
             .color(look.colors.faded),
         container(nodes(body, small)).width(Fill),
     ]
-    .spacing(8)
+    .spacing(look.px(8.0))
     .into()
 }

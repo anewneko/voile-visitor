@@ -8,7 +8,7 @@ use voile_core::document::{Document, SourceRange};
 
 use super::click::click;
 use super::{EDITOR_ID, Message, PADDING_X, PADDING_Y, Session, State};
-use crate::render::{self, DEFAULT_FONT, LINE_HEIGHT, MAX_WIDTH, Page, TEXT_SIZE};
+use crate::render::{self, DEFAULT_FONT, LINE_HEIGHT, MAX_WIDTH, Page, TEXT_SIZE, Zoom};
 use crate::theme;
 
 const EMPTY_HINT: &str = "空白文件，點這裡開始輸入";
@@ -47,6 +47,10 @@ impl Placement {
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "分頁的各項狀態各自獨立，包成結構只是換個地方列出"
+)]
 pub(crate) fn view<'a, M: Clone + 'a>(
     state: &'a State,
     document: &'a Document,
@@ -55,6 +59,7 @@ pub(crate) fn view<'a, M: Clone + 'a>(
     on_page: impl Fn(render::Message) -> M + Clone + 'a,
     on_editor: impl Fn(Message) -> M + Clone + 'a,
     footer: Option<Element<'a, M>>,
+    zoom: Zoom,
 ) -> Element<'a, M> {
     let open = on_editor.clone();
     let clickable = move |id, rendered| {
@@ -70,19 +75,24 @@ pub(crate) fn view<'a, M: Clone + 'a>(
     };
     let Some(session) = &state.session else {
         let body = if page.len() == 0 {
-            frame(empty_hint(locked).map(on_editor), footer)
+            frame(empty_hint(locked, zoom).map(on_editor), footer, zoom)
         } else {
             page.view_with_footer(
                 on_page,
                 move |_, id, rendered| clickable(id, rendered),
                 footer,
+                zoom,
             )
         };
         return mouse_area(body).into();
     };
-    let mut editor = Some(editor(session).map(on_editor.clone()));
+    let mut editor = Some(editor(session, zoom).map(on_editor.clone()));
     let body = match Placement::of(document, session.range) {
-        Placement::Empty => frame(editor.take().unwrap_or_else(|| space().into()), footer),
+        Placement::Empty => frame(
+            editor.take().unwrap_or_else(|| space().into()),
+            footer,
+            zoom,
+        ),
         placement => page.view_with_footer(
             on_page,
             move |index, id, rendered| {
@@ -94,25 +104,32 @@ pub(crate) fn view<'a, M: Clone + 'a>(
                     }
                     Placement::Before(at) if index == at => {
                         column![take(), clickable(id, rendered)]
-                            .spacing(render::BLOCK_SPACING)
+                            .spacing(zoom.scale(render::BLOCK_SPACING))
                             .into()
                     }
                     Placement::After(at) if index == at => column![clickable(id, rendered), take()]
-                        .spacing(render::BLOCK_SPACING)
+                        .spacing(zoom.scale(render::BLOCK_SPACING))
                         .into(),
                     _ => clickable(id, rendered),
                 }
             },
             footer,
+            zoom,
         ),
     };
     mouse_area(body).on_press(on_editor(Message::Close)).into()
 }
 
-fn frame<'a, M: 'a>(content: Element<'a, M>, footer: Option<Element<'a, M>>) -> Element<'a, M> {
-    let body = container(content).padding([32, 40]).max_width(MAX_WIDTH);
+fn frame<'a, M: 'a>(
+    content: Element<'a, M>,
+    footer: Option<Element<'a, M>>,
+    zoom: Zoom,
+) -> Element<'a, M> {
+    let body = container(content)
+        .padding(render::page_padding(zoom))
+        .max_width(zoom.scale(MAX_WIDTH));
     let body = match footer {
-        Some(footer) => render::with_footer(body, footer),
+        Some(footer) => render::with_footer(body, footer, zoom),
         None => body.into(),
     };
     scrollable(container(body).center_x(Fill))
@@ -121,20 +138,20 @@ fn frame<'a, M: 'a>(content: Element<'a, M>, footer: Option<Element<'a, M>>) -> 
         .into()
 }
 
-fn empty_hint<'a>(locked: bool) -> Element<'a, Message> {
+fn empty_hint<'a>(locked: bool, zoom: Zoom) -> Element<'a, Message> {
     let label = if locked { LOCKED_HINT } else { EMPTY_HINT };
-    let hint = container(text(label).size(TEXT_SIZE).style(faded))
+    let hint = container(text(label).size(zoom.scale(TEXT_SIZE)).style(faded))
         .padding([PADDING_Y, PADDING_X])
         .width(Fill);
     click(hint, |_, _| Message::OpenEmpty).into()
 }
 
-fn editor(session: &Session) -> Element<'_, Message> {
+fn editor(session: &Session, zoom: Zoom) -> Element<'_, Message> {
     let editor = iced::widget::text_editor(&session.content)
         .id(EDITOR_ID)
         .on_action(Message::Action)
         .font(DEFAULT_FONT)
-        .size(TEXT_SIZE)
+        .size(zoom.scale(TEXT_SIZE))
         .line_height(LINE_HEIGHT)
         .wrapping(Wrapping::WordOrGlyph)
         .padding([PADDING_Y, PADDING_X])

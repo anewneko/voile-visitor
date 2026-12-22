@@ -38,3 +38,4 @@ mod tag_snapshots;
 mod tagging;
 mod ui;
 mod watching;
+mod zoom;

@@ -55,6 +55,10 @@ pub struct Session {
     /// 跨文件大綱分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outline: Option<OutlineTabState>,
+    /// 閱讀區的字級縮放倍率（百分比，所有分頁共用）；100% 時為 `None`，也不寫出。
+    /// 舊檔沒有這個欄位時為 100%。範圍與步進由 app 決定，讀到超出範圍的值時由 app 修正。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<u16>,
 }
 
 /// 書庫檔案樹側欄的狀態。書庫根節點預設展開，資料夾預設收合，所以只記和預設不同的節點。

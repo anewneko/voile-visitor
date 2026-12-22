@@ -127,6 +127,7 @@ impl Browser {
 
     fn restore_session(&mut self, previous: Session) -> Task<Message> {
         self.dark = previous.dark;
+        self.zooming = super::zoom::Zooming::restore(previous.zoom);
         self.links.collapsed = previous.backlinks_collapsed;
         self.sidebar = super::sidebar::Sidebar::restore(previous.sidebar.clone());
         let active = previous.active_index();
@@ -332,6 +333,7 @@ impl Browser {
             bookmarks: self.bookmark_tab_state(),
             sidebar: self.sidebar.state(),
             outline: self.outline_tab_state(),
+            zoom: self.zooming.stored(),
         }
     }
 }

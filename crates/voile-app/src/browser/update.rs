@@ -144,6 +144,7 @@ impl Browser {
             }
             Message::Find(message) => self.find(message),
             Message::Outline(message) => self.outlining(message),
+            Message::Zoom(message) => self.zoom(message),
         }
     }
 

@@ -28,6 +28,7 @@ mod timer;
 mod update;
 mod view;
 mod watching;
+mod zoom;
 
 #[cfg(test)]
 mod tests;
@@ -125,6 +126,7 @@ pub(crate) struct Browser {
     bookmarks: bookmarks::Bookmarks,
     sidebar: sidebar::Sidebar,
     about: bool,
+    zooming: zoom::Zooming,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -175,6 +177,7 @@ pub(crate) enum Message {
     About(bool),
     Find(find::FindMessage),
     Outline(outline::OutlineMessage),
+    Zoom(zoom::ZoomMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -218,6 +221,7 @@ impl Browser {
             bookmarks: bookmarks::Bookmarks::default(),
             sidebar: sidebar::Sidebar::default(),
             about: false,
+            zooming: zoom::Zooming::default(),
         };
         let task = browser.start(paths, resume);
         browser.refresh_waiting_drafts();

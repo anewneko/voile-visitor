@@ -95,6 +95,7 @@ fn sample() -> Session {
             collapsed: vec![PathBuf::from("/書庫")],
         },
         outline: None,
+        zoom: Some(130),
     }
 }
 

@@ -12,7 +12,7 @@ use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
 use super::middle_click::middle_click;
 use super::tab::{Content, Tab};
-use super::{APP_NAME, Browser, JAPANESE_NAME, Message};
+use super::{APP_NAME, Browser, JAPANESE_NAME, Message, zoom};
 use crate::theme;
 use crate::{conflict, editor, render};
 
@@ -32,6 +32,7 @@ impl Browser {
             .width(Fill)
             .height(Fill)
             .style(theme::style::reading);
+        let reading = zoom::wheel(reading, self.modifiers.command());
         let mut workspace = row![];
         if self.sidebar.is_shown() {
             workspace = workspace.push(self.sidebar_view());
@@ -131,6 +132,7 @@ impl Browser {
                     Message::Page,
                     Message::Editor,
                     self.backlinks_footer(tab),
+                    self.zoom_level(),
                 );
                 let page = keyed_column([(tab.serial, body)]).height(Fill);
                 let page = middle_click(
@@ -145,7 +147,7 @@ impl Browser {
                 if let Some(prompt) = &loaded.prompt {
                     let id = tab.id;
                     layers = layers.push(
-                        conflict::view(prompt, &tab.title())
+                        conflict::view(prompt, &tab.title(), self.zoom_level())
                             .map(move |choice| Message::Prompt(id, choice)),
                     );
                 }

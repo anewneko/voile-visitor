@@ -7,6 +7,7 @@ use voile_core::diff::{Hunk, Merge, Same, Segment, Side, Version};
 
 use super::super::{Choice, backdrop, card_style};
 use super::{Compare, style};
+use crate::render::Zoom;
 use crate::theme;
 
 const CONTEXT: usize = 3;
@@ -16,7 +17,11 @@ const HELP: &str = "左邊是我的版本（分頁裡未存的內容），右邊
                     每段差異選一邊，全部選好後按「套用合併結果」：結果會放回分頁，可以再編輯，\
                     確認後按 Ctrl+S 存檔。";
 
-pub(in crate::conflict) fn view<'a>(compare: &'a Compare, name: &str) -> Element<'a, Choice> {
+pub(in crate::conflict) fn view<'a>(
+    compare: &'a Compare,
+    name: &str,
+    zoom: Zoom,
+) -> Element<'a, Choice> {
     let merge = &compare.merge;
     let header = column![
         text(format!("比對「{name}」")).size(20),
@@ -27,7 +32,7 @@ pub(in crate::conflict) fn view<'a>(compare: &'a Compare, name: &str) -> Element
         header,
         toolbar(merge),
         headings(),
-        scrollable(segments(merge).padding([0, 14]))
+        scrollable(segments(merge, zoom).padding([0, 14]))
             .height(Fill)
             .width(Fill),
     ]
@@ -110,15 +115,15 @@ fn headings<'a>() -> Element<'a, Choice> {
     .into()
 }
 
-fn segments(merge: &Merge) -> Column<'_, Choice> {
+fn segments(merge: &Merge, zoom: Zoom) -> Column<'_, Choice> {
     let all = merge.diff().segments();
     let mut hunk_index = 0;
     let mut items = column![].spacing(8);
     for (index, segment) in all.iter().enumerate() {
         items = items.push(match segment {
-            Segment::Same(lines) => same(lines, index == 0, index + 1 == all.len()),
+            Segment::Same(lines) => same(lines, index == 0, index + 1 == all.len(), zoom),
             Segment::Changed(changed) => {
-                let item = hunk(hunk_index, changed, merge.choice(hunk_index));
+                let item = hunk(hunk_index, changed, merge.choice(hunk_index), zoom);
                 hunk_index += 1;
                 item
             }
@@ -127,16 +132,16 @@ fn segments(merge: &Merge) -> Column<'_, Choice> {
     items
 }
 
-fn same(same: &Same, first: bool, last: bool) -> Element<'_, Choice> {
+fn same(same: &Same, first: bool, last: bool, zoom: Zoom) -> Element<'_, Choice> {
     let lines: Vec<&str> = same.text.split('\n').collect();
     let head = if first { 0 } else { CONTEXT };
     let tail = if last { 0 } else { CONTEXT };
     let mut parts = column![].spacing(4);
     if head + tail >= lines.len() {
-        return both(lines.join("\n"));
+        return both(lines.join("\n"), zoom);
     }
     if head > 0 {
-        parts = parts.push(both(lines[..head].join("\n")));
+        parts = parts.push(both(lines[..head].join("\n"), zoom));
     }
     let hidden = lines.len() - head - tail;
     parts = parts.push(
@@ -150,16 +155,16 @@ fn same(same: &Same, first: bool, last: bool) -> Element<'_, Choice> {
         .style(style::gap),
     );
     if tail > 0 {
-        parts = parts.push(both(lines[lines.len() - tail..].join("\n")));
+        parts = parts.push(both(lines[lines.len() - tail..].join("\n"), zoom));
     }
     parts.into()
 }
 
-fn both<'a>(lines: String) -> Element<'a, Choice> {
+fn both<'a>(lines: String, zoom: Zoom) -> Element<'a, Choice> {
     let side = |lines: String| {
         container(
             text(lines)
-                .size(TEXT_SIZE)
+                .size(zoom.scale(TEXT_SIZE))
                 .wrapping(Wrapping::WordOrGlyph)
                 .style(style::faded(0.6)),
         )
@@ -169,14 +174,14 @@ fn both<'a>(lines: String) -> Element<'a, Choice> {
     row![side(lines.clone()), side(lines)].spacing(GAP).into()
 }
 
-fn hunk(index: usize, hunk: &Hunk, choice: Option<Side>) -> Element<'_, Choice> {
+fn hunk(index: usize, hunk: &Hunk, choice: Option<Side>, zoom: Zoom) -> Element<'_, Choice> {
     column![
         text(format!("第 {} 段", index + 1))
             .size(12)
             .style(style::faded(0.6)),
         row![
-            side(index, &hunk.mine, Side::Mine, choice),
-            side(index, &hunk.theirs, Side::Theirs, choice),
+            side(index, &hunk.mine, Side::Mine, choice, zoom),
+            side(index, &hunk.theirs, Side::Theirs, choice, zoom),
         ]
         .spacing(GAP),
     ]
@@ -184,7 +189,13 @@ fn hunk(index: usize, hunk: &Hunk, choice: Option<Side>) -> Element<'_, Choice> 
     .into()
 }
 
-fn side(index: usize, version: &Version, side: Side, choice: Option<Side>) -> Element<'_, Choice> {
+fn side(
+    index: usize,
+    version: &Version,
+    side: Side,
+    choice: Option<Side>,
+    zoom: Zoom,
+) -> Element<'_, Choice> {
     let chosen = choice == Some(side);
     let alpha = if choice.is_some() && !chosen {
         0.5
@@ -193,12 +204,12 @@ fn side(index: usize, version: &Version, side: Side, choice: Option<Side>) -> El
     };
     let content: Element<'_, Choice> = if version.lines == 0 {
         text("（這一邊沒有這段）")
-            .size(13)
+            .size(zoom.scale(13.0))
             .style(style::faded(0.6))
             .into()
     } else {
         rich_text(spans(version, side))
-            .size(TEXT_SIZE)
+            .size(zoom.scale(TEXT_SIZE))
             .wrapping(Wrapping::WordOrGlyph)
             .style(style::faded(alpha))
             .into()
