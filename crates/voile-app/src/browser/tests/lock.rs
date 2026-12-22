@@ -131,7 +131,7 @@ fn locks_come_back_after_a_restart() {
 }
 
 #[test]
-fn the_toolbar_button_and_the_empty_document_hint_follow_the_lock() {
+fn the_floating_switch_and_the_empty_document_hint_follow_the_lock() {
     let files = Files::new();
     let empty = files.write("空白.md", "");
     let mut harness = Harness::new(&[empty]);
@@ -143,7 +143,8 @@ fn the_toolbar_button_and_the_empty_document_hint_follow_the_lock() {
 
     harness.send(Message::ToggleLock);
     let mut ui = Simulator::with_size(settings(), (1000.0, 700.0), harness.browser.view());
-    assert!(ui.find("解除鎖定").is_ok());
+    assert!(ui.find("鎖定編輯").is_ok());
+    assert!(harness.browser.active_locked());
     assert!(ui.find("空白文件。此分頁已鎖定編輯（Ctrl+E 解除）").is_ok());
     drop(ui);
     harness.send(Message::Editor(editor::Message::OpenEmpty));

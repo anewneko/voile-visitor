@@ -6,6 +6,7 @@ use iced_test::simulator::Simulator;
 use super::harness::{Files, Harness};
 use crate::browser::Message;
 use crate::browser::input::shortcut;
+use crate::browser::menu::MenuMessage;
 use crate::conflict::{Choice, Prompt};
 use crate::render::DEFAULT_FONT;
 
@@ -17,6 +18,17 @@ fn ctrl_s(harness: &mut Harness) {
     )
     .expect("Ctrl+S 有對應的訊息");
     harness.send(message);
+}
+
+fn save_clicks(harness: &mut Harness) -> Vec<Message> {
+    harness.send(Message::Menu(MenuMessage::Open));
+    let messages = clicks(harness, "存檔");
+    harness.send(Message::Menu(MenuMessage::Close));
+    messages
+}
+
+fn picked_save() -> Message {
+    Message::Menu(MenuMessage::Pick(Box::new(Message::Save)))
 }
 
 fn clicks(harness: &Harness, label: &str) -> Vec<Message> {
@@ -58,12 +70,12 @@ fn save_button_is_enabled_only_with_unsaved_changes() {
     let files = Files::new();
     let path = files.write("a.md", "段落\n");
     let mut harness = Harness::new(std::slice::from_ref(&path));
-    assert_eq!(clicks(&harness, "存檔"), []);
+    assert_eq!(save_clicks(&mut harness), []);
     harness.type_at_start(0, "改");
-    assert_eq!(clicks(&harness, "存檔"), [Message::Save]);
+    assert_eq!(save_clicks(&mut harness), [picked_save()]);
     harness.send(Message::Save);
     assert_eq!(fs::read_to_string(&path).unwrap(), "改段落\n");
-    assert_eq!(clicks(&harness, "存檔"), []);
+    assert_eq!(save_clicks(&mut harness), []);
 }
 
 #[test]
@@ -150,7 +162,7 @@ fn prompts_block_editing_and_saving_until_answered() {
     assert_eq!(harness.loaded().document.source(), "我原文\n");
     ctrl_s(&mut harness);
     assert_eq!(fs::read_to_string(&path).unwrap(), "AI\n");
-    assert_eq!(clicks(&harness, "存檔"), []);
+    assert_eq!(save_clicks(&mut harness), []);
 }
 
 #[test]

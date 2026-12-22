@@ -1,0 +1,163 @@
+use iced::advanced::widget::operate;
+use iced::advanced::widget::operation::focusable;
+use iced::widget::{button, center, column, container, mouse_area, opaque, row, text};
+use iced::{Center, Element, Fill, Length, Shrink, Task};
+
+use super::settings::{Settings, SettingsMessage};
+use super::{Browser, Message};
+use crate::theme;
+
+const MEDIUM_WIDTH: f32 = 720.0;
+const LARGE_WIDTH: f32 = 960.0;
+const LARGE_HEIGHT: f32 = 720.0;
+const TITLE_SIZE: f32 = 15.0;
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Dialog {
+    Settings(Settings),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DialogSize {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "中型彈窗給 WP Y 的書庫、書籤等彈窗用，目前只有測試使用"
+        )
+    )]
+    Medium,
+    Large,
+}
+
+impl Browser {
+    pub(super) fn show_dialog(&mut self, dialog: Dialog) -> Task<Message> {
+        self.menu = false;
+        let was_open = self.dialog.is_some();
+        self.dialog = Some(dialog);
+        if was_open {
+            Task::none()
+        } else {
+            operate(focusable::unfocus())
+        }
+    }
+
+    pub(super) fn shortcut(&mut self, message: Message) -> Task<Message> {
+        let toggles_dialog = matches!(
+            message,
+            Message::Escape | Message::Settings(SettingsMessage::Toggle(_))
+        );
+        if self.dialog.is_some() && !toggles_dialog {
+            return Task::none();
+        }
+        if !matches!(message, Message::Escape) {
+            self.menu = false;
+        }
+        self.dispatch(message)
+    }
+
+    pub(super) fn close_dialog(&mut self) -> Task<Message> {
+        self.dialog = None;
+        Task::none()
+    }
+
+    pub(super) fn dialog_view(&self) -> Option<Element<'_, Message>> {
+        match self.dialog.as_ref()? {
+            Dialog::Settings(settings) => Some(self.settings_view(settings)),
+        }
+    }
+}
+
+pub(crate) fn frame<'a>(
+    title: impl text::IntoFragment<'a>,
+    body: impl Into<Element<'a, Message>>,
+    size: DialogSize,
+) -> Element<'a, Message> {
+    let close = button(text("×").size(18))
+        .on_press(Message::CloseDialog)
+        .padding([0, 8])
+        .style(theme::style::text_button);
+    let header = row![text(title).size(TITLE_SIZE).width(Fill), close].align_y(Center);
+    let divider = container(column![])
+        .width(Fill)
+        .height(1)
+        .style(theme::style::divider);
+    let (width, height, max_height): (f32, Length, f32) = match size {
+        DialogSize::Medium => (MEDIUM_WIDTH, Shrink, f32::INFINITY),
+        DialogSize::Large => (LARGE_WIDTH, Fill, LARGE_HEIGHT),
+    };
+    let card = container(
+        column![
+            container(header).padding([12, 24]),
+            divider,
+            container(body).height(height)
+        ]
+        .width(Fill)
+        .height(height),
+    )
+    .max_width(width)
+    .max_height(max_height)
+    .height(height)
+    .style(theme::style::dialog);
+    let backdrop = mouse_area(
+        center(opaque(card))
+            .padding(32)
+            .style(theme::style::backdrop),
+    )
+    .on_press(Message::CloseDialog);
+    opaque(backdrop)
+}
+
+#[cfg(test)]
+mod tests {
+    use iced::widget::{scrollable, text, text_input};
+    use iced::{Event, Point, Settings, mouse};
+    use iced_test::simulator::Simulator;
+
+    use super::{DialogSize, frame};
+    use crate::browser::Message;
+    use crate::render::{DEFAULT_FONT, bundled_fonts};
+
+    fn settings() -> Settings {
+        Settings {
+            default_font: DEFAULT_FONT,
+            fonts: bundled_fonts(),
+            ..Settings::default()
+        }
+    }
+
+    #[test]
+    fn both_sizes_hold_inputs_and_long_scrolling_content() {
+        for size in [DialogSize::Medium, DialogSize::Large] {
+            let lines = (0..80).map(|index| text(format!("第 {index} 行")).into());
+            let body = iced::widget::column![
+                text_input("輸入", "").on_input(|_| Message::CloseDialog),
+                scrollable(iced::widget::Column::with_children(lines)).height(300),
+            ];
+            let mut ui =
+                Simulator::with_size(settings(), (1000.0, 700.0), frame("標題", body, size));
+            assert!(ui.find("標題").is_ok());
+            assert!(ui.find("第 0 行").is_ok());
+            let _ = ui.click("×").expect("找得到關閉鈕");
+            let messages: Vec<Message> = ui.into_messages().collect();
+            assert_eq!(messages, [Message::CloseDialog]);
+        }
+    }
+
+    #[test]
+    fn clicks_inside_the_card_do_not_close_it() {
+        let mut ui = Simulator::with_size(
+            settings(),
+            (1000.0, 700.0),
+            frame("標題", text("內容"), DialogSize::Medium),
+        );
+        let inside = ui.find("內容").expect("找得到內容").bounds().center();
+        let at = Point::new(inside.x, inside.y);
+        ui.point_at(at);
+        let _ = ui.simulate([
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+        ]);
+        assert_eq!(ui.into_messages().count(), 0);
+    }
+}

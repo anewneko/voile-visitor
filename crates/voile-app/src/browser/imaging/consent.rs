@@ -1,4 +1,7 @@
+use std::collections::BTreeSet;
+
 use iced::Task;
+use voile_core::preferences::host_of;
 
 use super::super::{Browser, Message};
 use crate::images::{self, ImageKey};
@@ -35,9 +38,42 @@ impl Browser {
     }
 
     fn allow_images(&mut self, keys: Vec<ImageKey>) -> Task<Message> {
+        self.images.allowed.extend(keys.iter().cloned());
+        self.unblock(keys)
+    }
+
+    pub(in crate::browser) fn reconsider_images(&mut self) -> Task<Message> {
+        let keys: Vec<ImageKey> = self
+            .images
+            .users
+            .keys()
+            .filter(|key| super::allows(&self.images, &self.preferences, key))
+            .cloned()
+            .collect();
+        self.unblock(keys)
+    }
+
+    pub(in crate::browser) fn blocked_hosts(&self) -> BTreeSet<String> {
+        let Some(active) = self.active else {
+            return BTreeSet::new();
+        };
+        self.images
+            .users
+            .iter()
+            .filter(|(key, users)| {
+                self.images.store.get(key) == Some(&Picture::Blocked)
+                    && users.iter().any(|(tab, _)| *tab == active)
+            })
+            .filter_map(|(key, _)| match key {
+                ImageKey::Remote(url) => host_of(url),
+                ImageKey::Local(_) => None,
+            })
+            .collect()
+    }
+
+    fn unblock(&mut self, keys: Vec<ImageKey>) -> Task<Message> {
         let mut requests = Vec::new();
         for key in keys {
-            self.images.allowed.insert(key.clone());
             if self.images.store.get(&key) != Some(&Picture::Blocked) {
                 continue;
             }

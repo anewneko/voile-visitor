@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use iced::futures::channel::mpsc;
 use iced::futures::{Stream, StreamExt};
 use iced::{Subscription, Task};
+use voile_core::preferences::Preferences;
 use voile_core::watch::{Depth, Watcher, same_path};
 
 use super::tab::{Tab, TabId};
@@ -123,7 +124,7 @@ impl Browser {
                 if allow_all && matches!(key, ImageKey::Remote(_)) {
                     images.allowed.insert(key.clone());
                 }
-                if images.allowed.contains(&key)
+                if allows(images, &self.preferences, &key)
                     && images.store.get(&key) == Some(&Picture::Blocked)
                 {
                     images.store.remove(&key);
@@ -151,7 +152,7 @@ impl Browser {
 
     fn request(&mut self, key: ImageKey) -> Task<Message> {
         let refresh = self.images.refresh.remove(&key);
-        let fetch = match (&key, self.images.allowed.contains(&key), refresh) {
+        let fetch = match (&key, allows(&self.images, &self.preferences, &key), refresh) {
             (ImageKey::Remote(_), false, _) => Fetch::CacheOnly,
             (_, _, true) => Fetch::Refresh,
             _ => Fetch::Network,
@@ -175,7 +176,7 @@ impl Browser {
         match message {
             ImageMessage::Loaded(key, picture) => {
                 self.images.pending.remove(&key);
-                if picture == Picture::Blocked && self.images.allowed.contains(&key) {
+                if picture == Picture::Blocked && allows(&self.images, &self.preferences, &key) {
                     self.images.pending.insert(key.clone());
                     return self.request(key);
                 }
@@ -279,6 +280,11 @@ impl Browser {
         )
         .map(Message::Images)
     }
+}
+
+fn allows(images: &Images, preferences: &Preferences, key: &ImageKey) -> bool {
+    images.allowed.contains(key)
+        || matches!(key, ImageKey::Remote(url) if preferences.allows_image(url))
 }
 
 #[expect(

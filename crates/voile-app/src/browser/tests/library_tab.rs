@@ -7,6 +7,8 @@ use voile_core::library::{LibraryId, Registry};
 
 use super::harness::{Files, Harness};
 use crate::browser::library::{Libraries, LibraryMessage, Status};
+use crate::browser::menu::MenuMessage;
+use crate::browser::sidebar::SidebarMessage;
 use crate::browser::{Browser, Message};
 use crate::render::DEFAULT_FONT;
 
@@ -71,7 +73,14 @@ fn the_entry_opens_a_single_library_tab_and_switches_back_to_it() {
     let a = files.write("a.md", "# 甲\n");
     let mut harness = Harness::new(&[a]);
     let open = library(LibraryMessage::Open);
-    assert!(clicked(&harness.browser, "書庫").contains(&open));
+    harness.send(Message::Sidebar(SidebarMessage::Toggle));
+    harness.send(Message::Menu(MenuMessage::Open));
+    assert!(
+        clicked(&harness.browser, "書庫")
+            .contains(&Message::Menu(MenuMessage::Pick(Box::new(open.clone()))))
+    );
+    harness.send(Message::Menu(MenuMessage::Close));
+    harness.send(Message::Sidebar(SidebarMessage::Toggle));
     harness.send(open.clone());
     assert!(harness.active().is_library());
     assert_eq!(labels(&harness), ["a.md", "書庫"]);
@@ -170,9 +179,13 @@ fn document_actions_are_disabled_on_the_library_tab() {
         "b.md".to_owned(),
     )));
     harness.send(library(LibraryMessage::Open));
-    for label in ["←", "重新載入", "存檔", "鎖定編輯"] {
+    assert_eq!(clicked(&harness.browser, "←"), []);
+    assert!(!shows(&harness.browser, "鎖定編輯"));
+    harness.send(Message::Menu(MenuMessage::Open));
+    for label in ["重新載入", "存檔", "改名／移動…"] {
         assert_eq!(clicked(&harness.browser, label), [], "{label}");
     }
+    harness.send(Message::Menu(MenuMessage::Close));
     for message in [
         Message::Back,
         Message::Reload,

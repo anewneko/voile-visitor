@@ -1,4 +1,4 @@
-use iced::keyboard::key::Named;
+use iced::keyboard::key::{Code, Named, Physical};
 use iced::keyboard::{self, Key, Modifiers};
 use iced::{Event, event, mouse, touch, window};
 
@@ -7,6 +7,7 @@ use super::bookmarks::{BookmarkMessage, Pane};
 use super::find::FindMessage;
 use super::links::{LinkMessage, RelocateMessage};
 use super::session::SessionMessage;
+use super::settings::{Section, SettingsMessage};
 use super::sidebar::SidebarMessage;
 use super::zoom;
 
@@ -25,9 +26,14 @@ pub(crate) fn to_message(
             modifiers,
             ..
         }) => zoom::key(&key, physical_key, modifiers)
-            .or_else(|| shortcut(&key, key.to_latin(physical_key), modifiers)),
-        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Back)) => Some(Message::Back),
-        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Forward)) => Some(Message::Forward),
+            .or_else(|| shortcut(&key, latin(&key, physical_key), modifiers))
+            .map(pressed),
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Back)) => {
+            Some(pressed(Message::Back))
+        }
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Forward)) => {
+            Some(pressed(Message::Forward))
+        }
         Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => Some(Message::DragEnded),
         Event::Window(window::Event::FileDropped(path)) => Some(Message::FileDropped(path)),
         Event::Window(window::Event::Moved(at)) => {
@@ -38,6 +44,15 @@ pub(crate) fn to_message(
         }
         _ => None,
     }
+}
+
+fn pressed(message: Message) -> Message {
+    Message::Shortcut(Box::new(message))
+}
+
+fn latin(key: &Key, physical_key: Physical) -> Option<char> {
+    key.to_latin(physical_key)
+        .or_else(|| (physical_key == Physical::Code(Code::Comma)).then_some(','))
 }
 
 #[expect(
@@ -66,7 +81,9 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         Key::Named(Named::BrowserBack) => return Some(Message::Back),
         Key::Named(Named::BrowserForward) => return Some(Message::Forward),
         Key::Named(Named::F5) => return Some(Message::Reload),
-        Key::Named(Named::F1) => return Some(Message::About(true)),
+        Key::Named(Named::F1) => {
+            return Some(Message::Settings(SettingsMessage::Toggle(Section::About)));
+        }
         Key::Named(Named::F3) if !modifiers.command() && !modifiers.alt() => {
             return Some(Message::Find(FindMessage::Step {
                 forward: !modifiers.shift(),
@@ -106,6 +123,9 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
             redo: modifiers.shift(),
         }),
         'y' | 'Y' => Some(Message::UndoKey { redo: true }),
+        ',' => Some(Message::Settings(SettingsMessage::Toggle(
+            Section::Appearance,
+        ))),
         _ => None,
     }
 }

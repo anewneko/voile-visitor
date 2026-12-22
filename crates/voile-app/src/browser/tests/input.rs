@@ -5,6 +5,7 @@ use iced::{Event, event, mouse, window};
 use crate::browser::Message;
 use crate::browser::input::{shortcut, to_activity, to_message};
 use crate::browser::session::SessionMessage;
+use crate::browser::settings::{Section, SettingsMessage};
 
 fn named(key: Named, modifiers: Modifiers) -> Option<Message> {
     shortcut(&Key::Named(key), None, modifiers)
@@ -79,7 +80,7 @@ fn shortcuts_use_the_physical_key_on_non_latin_layouts() {
     });
     assert_eq!(
         to_message(event, event::Status::Ignored, window::Id::unique()),
-        Some(Message::CloseActiveTab)
+        Some(Message::Shortcut(Box::new(Message::CloseActiveTab)))
     );
 }
 
@@ -90,11 +91,11 @@ fn mouse_side_buttons_and_dropped_files_become_messages() {
     let press = |button| Event::Mouse(mouse::Event::ButtonPressed(button));
     assert_eq!(
         to_message(press(mouse::Button::Back), status, id),
-        Some(Message::Back)
+        Some(Message::Shortcut(Box::new(Message::Back)))
     );
     assert_eq!(
         to_message(press(mouse::Button::Forward), status, id),
-        Some(Message::Forward)
+        Some(Message::Shortcut(Box::new(Message::Forward)))
     );
     assert_eq!(to_message(press(mouse::Button::Left), status, id), None);
     let path = std::path::PathBuf::from("拖進來.md");
@@ -143,5 +144,25 @@ fn ctrl_s_saves_and_escape_is_forwarded() {
     assert_eq!(
         named(Named::Escape, Modifiers::empty()),
         Some(Message::Escape)
+    );
+}
+
+#[test]
+fn ctrl_comma_toggles_the_settings_even_when_an_ime_changes_the_character() {
+    let open = Message::Settings(SettingsMessage::Toggle(Section::Appearance));
+    assert_eq!(latin(',', Modifiers::CTRL), Some(open.clone()));
+    assert_eq!(latin(',', Modifiers::empty()), None);
+    let event = Event::Keyboard(iced::keyboard::Event::KeyPressed {
+        key: Key::Character("，".into()),
+        modified_key: Key::Character("，".into()),
+        physical_key: Physical::Code(Code::Comma),
+        location: iced::keyboard::Location::Standard,
+        modifiers: Modifiers::CTRL,
+        text: None,
+        repeat: false,
+    });
+    assert_eq!(
+        to_message(event, event::Status::Ignored, window::Id::unique()),
+        Some(Message::Shortcut(Box::new(open)))
     );
 }

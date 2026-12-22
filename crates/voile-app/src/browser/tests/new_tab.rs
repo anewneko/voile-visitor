@@ -12,6 +12,7 @@ use super::harness::{Files, Harness, long_document};
 use super::search::{settings, type_address, with_libraries};
 use crate::browser::input::shortcut;
 use crate::browser::library::LibraryMessage;
+use crate::browser::menu::MenuMessage;
 use crate::browser::tab::TabId;
 use crate::browser::{Browser, Message};
 
@@ -68,9 +69,14 @@ fn plus_and_ctrl_t_ask_for_a_new_tab_while_ctrl_o_still_opens_files() {
     assert_eq!(ctrl('T'), Some(Message::NewTab));
     assert_eq!(ctrl('o'), Some(Message::OpenDialog));
     let files = Files::new();
-    let (harness, _) = two_documents(&files);
+    let (mut harness, _) = two_documents(&files);
     assert!(clicked(&harness.browser, "+").contains(&Message::NewTab));
-    assert!(clicked(&harness.browser, "開啟檔案…").contains(&Message::OpenDialog));
+    harness.send(Message::Menu(MenuMessage::Open));
+    assert!(
+        clicked(&harness.browser, "開啟檔案…").contains(&Message::Menu(MenuMessage::Pick(
+            Box::new(Message::OpenDialog)
+        )))
+    );
 }
 
 #[test]
@@ -187,7 +193,7 @@ fn a_locked_document_left_for_the_welcome_page_is_locked_again_on_return() {
     harness.send(Message::Back);
     assert!(harness.active().is_blank());
     assert_eq!(harness.browser.marked_label(harness.active()), "新分頁");
-    assert!(shows(&harness.browser, "鎖定編輯"));
+    assert!(!shows(&harness.browser, "鎖定編輯"));
     harness.send(Message::ToggleLock);
     harness.send(Message::Forward);
     assert_eq!(harness.active_path(), a);

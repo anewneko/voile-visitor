@@ -6,6 +6,8 @@ use super::harness::{Files, Harness};
 use super::search::{settings, with_libraries};
 use crate::browser::Message;
 use crate::browser::find::FindMessage;
+use crate::browser::menu::MenuMessage;
+use crate::browser::settings::{Section, SettingsMessage};
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
 
@@ -48,9 +50,18 @@ fn brand_snapshots() {
         harness.send(Message::Find(FindMessage::Changed("Markdown".to_owned())));
         shoot(&harness, &dir, &format!("find-{suffix}"));
         harness.send(Message::Find(FindMessage::Close));
-        harness.send(Message::About(true));
-        shoot(&harness, &dir, &format!("about-{suffix}"));
-        harness.send(Message::About(false));
+        harness.send(Message::Menu(MenuMessage::Open));
+        shoot(&harness, &dir, &format!("menu-{suffix}"));
+        harness.send(Message::Menu(MenuMessage::Close));
+        for section in Section::ALL {
+            harness.send(Message::Settings(SettingsMessage::Open(section)));
+            shoot(
+                &harness,
+                &dir,
+                &format!("settings-{}-{suffix}", section.title()),
+            );
+        }
+        harness.send(Message::CloseDialog);
     }
     let empty = Harness::new(&[]);
     shoot(&empty, &dir, "empty-sidebar-light");

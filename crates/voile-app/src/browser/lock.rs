@@ -1,13 +1,17 @@
-use iced::widget::{button, text, tooltip};
-use iced::{Element, Task};
+use iced::widget::{Space, button, container, row, text, tooltip};
+use iced::{Center, Element, Left, Right, Task};
 
-use super::view::{BAR_TEXT_SIZE, hint};
+use super::tab::Tab;
+use super::view::hint;
 use super::{Browser, Message};
 use crate::editor;
 use crate::theme;
 
 pub(super) const LOCKED: &str = "此分頁已鎖定編輯（Ctrl+E 解除）";
 const UNLOCKED: &str = "已解除鎖定，點區塊即可編輯";
+const LABEL: &str = "鎖定編輯";
+const KNOB: f32 = 12.0;
+const TRACK_WIDTH: f32 = 30.0;
 
 impl Browser {
     pub(super) fn toggle_lock(&mut self) -> Task<Message> {
@@ -50,22 +54,26 @@ impl Browser {
         true
     }
 
-    pub(super) fn lock_button(&self) -> Element<'_, Message> {
-        let locked = self.active_locked();
-        let (label, tip) = if locked {
-            ("解除鎖定", "解除鎖定，點區塊即可編輯（Ctrl+E）")
+    pub(super) fn lock_switch(tab: &Tab) -> Element<'_, Message> {
+        let locked = tab.locked;
+        let tip = if locked {
+            "已鎖定：點區塊不會進入編輯。按一下或 Ctrl+E 解除鎖定"
         } else {
-            ("鎖定編輯", "鎖定這個分頁，點區塊不會進入編輯（Ctrl+E）")
+            "鎖定這個分頁，點區塊不會進入編輯（Ctrl+E）"
         };
-        let toggle = button(text(label).size(BAR_TEXT_SIZE))
-            .on_press_maybe(self.active_document().map(|_| Message::ToggleLock))
-            .padding([5, 10])
-            .style(if locked {
-                theme::style::primary_button
-            } else {
-                theme::style::secondary_button
-            });
-        tooltip(toggle, hint(tip), tooltip::Position::Bottom).into()
+        let knob = container(Space::new().width(KNOB).height(KNOB))
+            .style(move |theme| theme::style::switch_knob(theme, locked));
+        let track = container(knob)
+            .padding(2)
+            .width(TRACK_WIDTH)
+            .align_x(if locked { Right } else { Left })
+            .style(move |theme| theme::style::switch_track(theme, locked));
+        let content = row![track, text(LABEL).size(13)].spacing(8).align_y(Center);
+        let switch = button(content)
+            .on_press(Message::ToggleLock)
+            .padding([4, 10])
+            .style(move |theme, status| theme::style::lock_switch(theme, status, locked));
+        tooltip(switch, hint(tip), tooltip::Position::Left).into()
     }
 
     pub(super) fn active_locked(&self) -> bool {

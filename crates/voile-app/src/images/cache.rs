@@ -7,7 +7,8 @@ use std::time::{Duration, SystemTime};
 use sha2::{Digest, Sha256};
 
 pub(crate) const CACHE_LIMIT: u64 = 200 * 1024 * 1024;
-pub(crate) const FRESH_FOR: Duration = Duration::from_hours(7 * 24);
+pub(crate) const CACHE_DAYS: u64 = 7;
+pub(crate) const FRESH_FOR: Duration = Duration::from_hours(CACHE_DAYS * 24);
 const KEEP_AFTER_EVICTION: u64 = CACHE_LIMIT / 4 * 3;
 const SUFFIX: &str = ".img";
 
@@ -63,20 +64,33 @@ impl DiskCache {
         }
         evict(&self.dir, CACHE_LIMIT, KEEP_AFTER_EVICTION);
     }
+
+    pub(crate) fn size(&self) -> u64 {
+        cached_files(&self.dir).map(|(_, len, _)| len).sum()
+    }
+
+    pub(crate) fn clear(&self) -> u64 {
+        for (_, _, path) in cached_files(&self.dir) {
+            let _ = fs::remove_file(path);
+        }
+        self.size()
+    }
 }
 
-pub(crate) fn evict(dir: &Path, limit: u64, keep: u64) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    let mut files: Vec<(SystemTime, u64, PathBuf)> = entries
+fn cached_files(dir: &Path) -> impl Iterator<Item = (SystemTime, u64, PathBuf)> {
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
         .filter_map(Result::ok)
         .filter(|entry| entry.file_name().to_string_lossy().ends_with(SUFFIX))
         .filter_map(|entry| {
             let meta = entry.metadata().ok()?;
             Some((meta.modified().ok()?, meta.len(), entry.path()))
         })
-        .collect();
+}
+
+pub(crate) fn evict(dir: &Path, limit: u64, keep: u64) {
+    let mut files: Vec<(SystemTime, u64, PathBuf)> = cached_files(dir).collect();
     let mut total: u64 = files.iter().map(|(_, len, _)| len).sum();
     if total <= limit {
         return;
@@ -120,6 +134,21 @@ mod tests {
     }
 
     #[test]
+    fn clearing_removes_cached_images_and_reports_what_is_left() {
+        let dir = temp_dir("clear");
+        let cache = DiskCache::new(dir.clone());
+        assert_eq!(cache.size(), 0);
+        cache.write("https://a/x.png", &[0; 7]);
+        cache.write("https://a/y.png", &[0; 5]);
+        fs::write(dir.join("unrelated.txt"), b"keep").unwrap();
+        assert_eq!(cache.size(), 12);
+        assert_eq!(cache.clear(), 0);
+        assert!(cache.read("https://a/x.png").is_none());
+        assert!(dir.join("unrelated.txt").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn eviction_removes_oldest_files_first() {
         let dir = temp_dir("evict");
         let cache = DiskCache::new(dir.clone());
@@ -131,6 +160,7 @@ mod tests {
             file.set_modified(SystemTime::now() - age).unwrap();
         }
         evict(&dir, 25, 20);
+        assert_eq!(cache.size(), 20);
         assert!(cache.read("old").is_none());
         assert!(cache.read("mid").is_some());
         assert!(cache.read("new").is_some());

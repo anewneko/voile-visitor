@@ -1,6 +1,7 @@
 use iced::widget::{button, container, row, text, tooltip};
 use iced::{Center, Element, Fill};
 
+use super::super::settings::SettingsMessage;
 use super::super::view::{BAR_TEXT_SIZE, faded_text, hint};
 use super::super::{Browser, Message};
 use super::ImageMessage;
@@ -24,12 +25,17 @@ impl Browser {
             .on_press(Message::Images(ImageMessage::LoadAll))
             .padding([3, 10])
             .style(theme::style::secondary_button);
-        let bar = row![
-            container(note).width(Fill),
-            tooltip(load, hint(LOAD_HINT), tooltip::Position::Bottom),
-        ]
-        .spacing(8)
-        .align_y(Center);
+        let mut bar = row![container(note).width(Fill)].spacing(8).align_y(Center);
+        let hosts = self.blocked_hosts();
+        if let (1, Some(host)) = (hosts.len(), hosts.first()) {
+            let trust = button(text("一律信任這個網域").size(BAR_TEXT_SIZE))
+                .on_press(Message::Settings(SettingsMessage::TrustHost(host.clone())))
+                .padding([3, 10])
+                .style(theme::style::text_button);
+            let tip = format!("之後 {host} 的網路圖片不必點就會載入；可在設定的「網路圖片」移除");
+            bar = bar.push(tooltip(trust, hint(tip), tooltip::Position::Bottom));
+        }
+        let bar = bar.push(tooltip(load, hint(LOAD_HINT), tooltip::Position::Bottom));
         Some(container(bar).padding([4, 24]).width(Fill).into())
     }
 }

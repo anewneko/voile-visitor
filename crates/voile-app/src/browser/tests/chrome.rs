@@ -8,6 +8,7 @@ use super::search::settings;
 use crate::browser::chrome::format_label;
 use crate::browser::input::shortcut;
 use crate::browser::library::LibraryMessage;
+use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::{Browser, Message};
 
@@ -49,26 +50,30 @@ fn the_path_bar_shows_the_full_path_only_on_document_tabs() {
 }
 
 #[test]
-fn f1_opens_about_and_escape_or_the_close_button_closes_it() {
+fn f1_opens_about_in_the_settings_and_escape_or_the_close_button_closes_it() {
+    let about = Message::Settings(SettingsMessage::Toggle(Section::About));
     assert_eq!(
         shortcut(&Key::Named(Named::F1), None, Modifiers::empty()),
-        Some(Message::About(true))
+        Some(about.clone())
     );
     let files = Files::new();
     let path = files.write("a.md", "# 甲\n");
     let mut harness = Harness::new(&[path]);
     assert!(!shows(&harness.browser, "關於 Voile Visitor"));
-    harness.send(Message::About(true));
-    assert!(shows(&harness.browser, "關於 Voile Visitor"));
+    harness.send(about.clone());
+    assert!(shows(&harness.browser, "設定"));
     assert!(shows(&harness.browser, "開發中"));
     assert!(shows(&harness.browser, "像逛書庫一樣，瀏覽 Markdown。"));
     harness.send(Message::Escape);
-    assert!(!harness.browser.about);
-    harness.send(Message::About(true));
+    assert!(harness.browser.dialog.is_none());
+    harness.send(about.clone());
+    harness.send(about.clone());
+    assert!(harness.browser.dialog.is_none());
+    harness.send(about);
     let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
     let _ = ui.click("×").expect("找得到關閉鈕");
     let messages: Vec<Message> = ui.into_messages().collect();
-    assert!(messages.contains(&Message::About(false)), "{messages:?}");
+    assert!(messages.contains(&Message::CloseDialog), "{messages:?}");
 }
 
 #[test]
