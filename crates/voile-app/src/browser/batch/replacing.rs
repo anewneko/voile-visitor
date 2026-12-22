@@ -92,10 +92,10 @@ fn preview_list<'a>(
     if result.unmatched > 0 {
         notes.push(format!("另有 {} 份沒有命中。", result.unmatched));
     }
-    if !result.held.is_empty() {
+    for path in &result.held {
         notes.push(format!(
-            "{} 份有未存的變更或草稿，不會取代（請先存檔或捨棄）。",
-            result.held.len()
+            "{}：有未存的變更或草稿，不會取代（請先存檔或捨棄）",
+            name(state, path)
         ));
     }
     for skipped in &result.skipped {
@@ -163,11 +163,17 @@ fn container_line<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, M
 fn excerpt_spans<'a>(excerpt: &'a Excerpt, with: &'a str, accent: Color) -> Vec<Span<'a, ()>> {
     let mut spans = vec![
         span(excerpt.before.as_str()),
+        span("［"),
         span(excerpt.found.as_str()).strikethrough(true),
+        span(" → "),
     ];
-    if !with.is_empty() {
-        spans.push(span(with).font(NEW_FONT).color(accent));
-    }
+    let with = if with.is_empty() {
+        "（刪除）"
+    } else {
+        with
+    };
+    spans.push(span(with).font(NEW_FONT).color(accent));
+    spans.push(span("］"));
     spans.push(span(excerpt.after.as_str()));
     spans
 }
