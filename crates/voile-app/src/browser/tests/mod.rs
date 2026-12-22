@@ -21,6 +21,7 @@ mod lock;
 mod navigation;
 mod new_tab;
 mod opening;
+mod organize;
 mod outline;
 mod perf;
 mod relocate;

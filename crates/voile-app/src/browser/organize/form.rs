@@ -17,7 +17,7 @@ pub(super) const LIST_LIMIT: usize = 200;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Organize {
-    pub(super) tab: TabId,
+    pub(super) tab: Option<TabId>,
     pub(super) source: PathBuf,
     pub(super) root: PathBuf,
     pub(super) kind: Kind,

@@ -21,7 +21,7 @@ fn the_key_list_covers_the_new_entry_points() {
     assert!(keys("設定").contains("Ctrl+,"));
     assert!(keys("關於").contains("F1"));
     assert!(keys("鎖定／解除鎖定目前分頁的編輯").contains("Ctrl+E"));
-    assert!(keys("Esc").starts_with("依序：關閉彈窗"));
+    assert!(keys("Esc").starts_with("依序：關閉彈窗、「⋯」選單或右鍵選單 →"));
     assert!(
         KEYS.iter()
             .all(|(_, keys)| !keys.contains("工具列「") || keys.contains("工具列「檔案樹」"))

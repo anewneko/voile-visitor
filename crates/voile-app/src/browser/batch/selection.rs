@@ -80,6 +80,26 @@ impl BatchSelection {
         self.documents.clear();
     }
 
+    pub(crate) fn remove(&mut self, paths: &[PathBuf]) {
+        self.documents
+            .retain(|document| !paths.iter().any(|path| same_path(path, &document.path)));
+    }
+
+    pub(crate) fn ordered<'a>(
+        &self,
+        shown: impl IntoIterator<Item = &'a IndexedDocument>,
+    ) -> Vec<PathBuf> {
+        let mut paths: Vec<PathBuf> = Vec::new();
+        let shown = shown.into_iter().map(|document| &document.path);
+        let selected = self.documents.iter().map(|document| &document.path);
+        for path in shown.filter(|path| self.contains(path)).chain(selected) {
+            if !paths.iter().any(|known| same_path(known, path)) {
+                paths.push(path.clone());
+            }
+        }
+        paths
+    }
+
     pub(crate) fn outside<'a>(
         &self,
         shown: impl IntoIterator<Item = &'a IndexedDocument>,

@@ -55,6 +55,7 @@ impl Browser {
         }
         if !matches!(message, Message::Escape) {
             self.menu = false;
+            self.organizer.close_context();
         }
         self.dispatch(message)
     }

@@ -12,13 +12,14 @@ mod tests;
 mod tests_context;
 
 use std::ops::Range;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use iced::{Point, Task};
 use voile_core::document::Document;
 use voile_core::library::Library;
 use voile_core::organize::{Insertion, OrganizeReport, Reorganization};
+use voile_core::watch::same_path;
 
 use super::dialog::Dialog;
 use super::{Browser, Message};
@@ -36,12 +37,15 @@ const PROMPT_OPEN: &str = "請先處理分頁上的詢問卡片";
 const EDITING: &str = "請先離開編輯（按 Esc），再搬移、拆分或合併";
 const NO_SELECTION: &str = "請先選取要搬移的段落";
 const NO_HEADINGS: &str = "這份文件沒有標題，無法拆分";
+const TOO_FEW: &str = "請至少選 2 份文件再合併";
+const OTHER_LIBRARY: &str = "只能合併同一個書庫內的文件";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Start {
     Move { block: Option<usize>, section: bool },
     Split,
     Merge,
+    MergeFrom(Vec<PathBuf>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -154,48 +158,100 @@ impl Browser {
     }
 
     fn start_organize(&mut self, start: Start) -> Task<Message> {
-        let (tab, source, root) = match self.organizable() {
-            Ok(found) => found,
+        let opened = match start {
+            Start::MergeFrom(paths) => self.merge_from(&paths),
+            start => self.organize_here(&start),
+        };
+        match opened {
+            Ok(organize) => self.show_dialog(Dialog::Organize(Box::new(organize))),
             Err(reason) => {
-                self.status = Some(reason.to_owned());
-                return Task::none();
+                self.status = Some(reason);
+                Task::none()
             }
-        };
-        if let Some(problem) = self.held(std::slice::from_ref(&source)) {
-            self.status = Some(problem);
-            return Task::none();
         }
-        let Some(loaded) = self.active_tab().and_then(|tab| tab.content.loaded()) else {
-            return Task::none();
-        };
+    }
+
+    fn organize_here(&self, start: &Start) -> Result<Organize, String> {
+        let (tab, source, root) = self.organizable()?;
+        if let Some(problem) = self.held(std::slice::from_ref(&source)) {
+            return Err(problem);
+        }
+        let loaded = self
+            .active_tab()
+            .and_then(|tab| tab.content.loaded())
+            .ok_or(NO_DOCUMENT)?;
         let document = Document::new(loaded.document.source());
-        let kind = match start {
+        let kind = match *start {
             Start::Move { block, section } => {
-                let Some(selected) = self.selected_blocks(block) else {
-                    self.status = Some(NO_SELECTION.to_owned());
-                    return Task::none();
-                };
-                let documents = self.library_documents();
+                let selected = self.selected_blocks(block).ok_or(NO_SELECTION)?;
+                let documents = self.library_documents(&source);
                 Kind::Move(MoveForm::new(
                     &document, selected, section, documents, &source, &root,
                 ))
             }
-            Start::Split => {
-                let Some(form) = SplitForm::new(&document, &source) else {
-                    self.status = Some(NO_HEADINGS.to_owned());
-                    return Task::none();
-                };
-                Kind::Split(form)
+            Start::Split => Kind::Split(SplitForm::new(&document, &source).ok_or(NO_HEADINGS)?),
+            Start::Merge | Start::MergeFrom(_) => {
+                Kind::Merge(MergeForm::new(&source, self.library_documents(&source)))
             }
-            Start::Merge => Kind::Merge(MergeForm::new(&source, self.library_documents())),
         };
-        self.show_dialog(Dialog::Organize(Box::new(Organize {
-            tab,
+        Ok(Organize {
+            tab: Some(tab),
             source,
             root,
             kind,
             step: Step::Choose,
-        })))
+        })
+    }
+
+    fn merge_from(&self, paths: &[PathBuf]) -> Result<Organize, String> {
+        let [source, rest @ ..] = paths else {
+            return Err(TOO_FEW.to_owned());
+        };
+        if rest.is_empty() {
+            return Err(TOO_FEW.to_owned());
+        }
+        let registry = self.libraries.registry().ok_or(NOT_IN_LIBRARY)?;
+        let entry = registry.library_of(source).ok_or(NOT_IN_LIBRARY)?;
+        if rest
+            .iter()
+            .any(|path| registry.library_of(path) != Some(entry))
+        {
+            return Err(OTHER_LIBRARY.to_owned());
+        }
+        if let Some(reason) = self.busy(paths) {
+            return Err(reason.to_owned());
+        }
+        if let Some(problem) = self.held(paths) {
+            return Err(problem);
+        }
+        let mut form = MergeForm::new(source, self.library_documents(source));
+        for path in rest {
+            form.add(path);
+        }
+        Ok(Organize {
+            tab: None,
+            source: source.clone(),
+            root: entry.root().to_path_buf(),
+            kind: Kind::Merge(form),
+            step: Step::Choose,
+        })
+    }
+
+    fn busy(&self, paths: &[PathBuf]) -> Option<&'static str> {
+        let open = self
+            .tabs
+            .iter()
+            .filter(|tab| tab.is_document() && paths.iter().any(|path| same_path(path, tab.path())))
+            .filter_map(|tab| tab.content.loaded());
+        for loaded in open {
+            if loaded.prompt.is_some() {
+                return Some(PROMPT_OPEN);
+            }
+            if loaded.editor.is_editing() {
+                return Some(EDITING);
+            }
+        }
+        None
     }
 
     fn selected_blocks(&self, block: Option<usize>) -> Option<Range<usize>> {
@@ -210,15 +266,11 @@ impl Browser {
         })
     }
 
-    fn library_documents(&self) -> Vec<Listed> {
-        let Some((registry, source)) = self
-            .libraries
-            .registry()
-            .zip(self.active_document().map(|tab| tab.path().to_path_buf()))
-        else {
+    fn library_documents(&self, source: &Path) -> Vec<Listed> {
+        let Some(registry) = self.libraries.registry() else {
             return Vec::new();
         };
-        let Some(entry) = registry.library_of(&source) else {
+        let Some(entry) = registry.library_of(source) else {
             return Vec::new();
         };
         Library::open(entry, &registry.index_file(entry))
