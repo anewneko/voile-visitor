@@ -101,6 +101,10 @@ cargo xtask style
 | 文字標示（檢索命中與頁內搜尋共用） | `Highlight`、`Marks`、`MarkTarget`、`Page::set_marks`、`Page::mark_targets`、`Page::set_current_mark`、`Page::marked_terms` | app 模組 `render/marks.rs` |
 | 頁內搜尋列 | `FindBar`、`FindMessage`、`Message::Find`、`Tab::find` | app 模組 `browser/find/`；`update` 處理完每個訊息後呼叫 `sync_find` |
 | 頁面內容版本 | `Page::revision` | 每次 `sync` 換一個全域唯一的號碼，用來偵測內容變動 |
+| 圖片規格、載入狀態、顯示方式 | `ImageSpec`、`Picture`（`Loading`／`Ready`／`Failed`／`Blocked`）、`Pictures`、`Media`、`Shown`、`render::Message::LoadImage` | app `render/picture.rs`；`Page::set_picture`、`Page::blocked_count`；`Look` 用 `look.media()` 取 |
+| 圖片的排版與繪製 | `Figure`、`FigureStyle` | app `render/select/figure.rs` |
+| 圖片來源、載入方式、磁碟快取 | `ImageKey`（`Local`／`Remote`）、`Fetch`（`CacheOnly`／`Network`／`Refresh`）、`DiskCache` | app 模組 `images/` |
+| 圖片的 app 狀態與訊息 | `Images`、`ImageMessage`（`LoadAll` 是載入這份文件的網路圖片） | app 模組 `browser/imaging/` |
 | 字級縮放倍率 | `Zoom`、`Zooming`、`ZoomMessage`、`Message::Zoom`、`Session.zoom` | app `render/zoom.rs`、`browser/zoom/`；渲染尺寸經 `Look::px` |
 | 品牌色表與主題 | `Scheme`（`DARK`、`LIGHT`）、`theme::scheme`、`theme::style::*` | app 模組 `theme/`；色值和 `assets/theme.json` 一致，新元件從這裡取色 |
 | 焦點外框 | `FocusRing`、`focus_ring` | app `theme/focus.rs`；輸入框、編輯區外面包一層 |
