@@ -7,7 +7,6 @@ use super::harness::{Files, Harness};
 use super::search::settings;
 use crate::browser::chrome::format_label;
 use crate::browser::input::shortcut;
-use crate::browser::library::LibraryMessage;
 use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::{Browser, Message};

@@ -92,7 +92,8 @@ fn shows(browser: &Browser, label: &str) -> bool {
 }
 
 fn clicked(browser: &Browser, label: &str) -> Vec<Message> {
-    let mut ui = Simulator::with_size(settings(), WINDOW, browser.view());
+    let view = browser.dialog_view().unwrap_or_else(|| browser.view());
+    let mut ui = Simulator::with_size(settings(), WINDOW, view);
     let _ = ui
         .click(label)
         .unwrap_or_else(|_| panic!("找得到「{label}」"));
@@ -181,7 +182,6 @@ fn scope_buttons_limit_the_search_to_one_library() {
     type_address(&mut harness, "共同");
     assert_eq!(found(&harness).len(), 2);
     assert!(shows(&harness.browser, "範圍"));
-    harness.send(Message::Sidebar(SidebarMessage::Toggle));
     let work = SearchMessage::Scope(Some(files.path("work")));
     assert!(clicked(&harness.browser, "work").contains(&Message::Search(work.clone())));
     search(&mut harness, work);
