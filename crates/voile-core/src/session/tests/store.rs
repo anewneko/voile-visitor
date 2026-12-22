@@ -94,6 +94,7 @@ fn sample() -> Session {
             expanded: vec![PathBuf::from("/筆記/notes")],
             collapsed: vec![PathBuf::from("/書庫")],
         },
+        zoom: Some(130),
     }
 }
 

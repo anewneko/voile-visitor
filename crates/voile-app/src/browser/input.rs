@@ -8,6 +8,7 @@ use super::find::FindMessage;
 use super::links::{LinkMessage, RelocateMessage};
 use super::session::SessionMessage;
 use super::sidebar::SidebarMessage;
+use super::zoom;
 
 pub(crate) fn to_message(
     event: Event,
@@ -23,7 +24,8 @@ pub(crate) fn to_message(
             physical_key,
             modifiers,
             ..
-        }) => shortcut(&key, key.to_latin(physical_key), modifiers),
+        }) => zoom::key(&key, physical_key, modifiers)
+            .or_else(|| shortcut(&key, key.to_latin(physical_key), modifiers)),
         Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Back)) => Some(Message::Back),
         Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Forward)) => Some(Message::Forward),
         Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => Some(Message::DragEnded),

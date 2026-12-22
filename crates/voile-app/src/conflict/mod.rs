@@ -6,6 +6,7 @@ use iced::{Color, Element, Fill, Theme, border};
 use voile_core::diff::Side;
 use voile_core::graph::MovePlan;
 
+use crate::render::Zoom;
 use crate::theme;
 pub(crate) use compare::Compare;
 
@@ -97,9 +98,9 @@ impl Prompt {
     }
 }
 
-pub(crate) fn view<'a>(prompt: &'a Prompt, name: &str) -> Element<'a, Choice> {
+pub(crate) fn view<'a>(prompt: &'a Prompt, name: &str, zoom: Zoom) -> Element<'a, Choice> {
     if let Prompt::Compare(compare) = prompt {
-        return compare::view(compare, name);
+        return compare::view(compare, name, zoom);
     }
     prompt
         .card(name)

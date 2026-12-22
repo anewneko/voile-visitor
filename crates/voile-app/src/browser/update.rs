@@ -141,6 +141,7 @@ impl Browser {
                 Task::none()
             }
             Message::Find(message) => self.find(message),
+            Message::Zoom(message) => self.zoom(message),
         }
     }
 

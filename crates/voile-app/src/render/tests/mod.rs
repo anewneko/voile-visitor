@@ -7,6 +7,7 @@ mod page;
 mod position;
 mod snapshot;
 mod ui;
+mod zoom;
 
 pub(crate) const SAMPLE: &str = include_str!("../../../tests/fixtures/showcase.md");
 

@@ -5,7 +5,7 @@ use iced_test::simulator::Simulator;
 use voile_core::document::Document;
 
 use crate::render::tests::SAMPLE;
-use crate::render::{DEFAULT_FONT, Page};
+use crate::render::{DEFAULT_FONT, Page, Zoom};
 
 const EMPHASIS_SAMPLE: &str = "\
 # 中文強調對照
@@ -41,7 +41,7 @@ fn snapshot_dir(name: &str) -> PathBuf {
     dir
 }
 
-fn write_snapshots(name: &str, source: &str, size: (f32, f32)) {
+fn write_snapshots(name: &str, source: &str, size: (f32, f32), zoom: Zoom) {
     let dir = snapshot_dir(name);
     let settings = Settings {
         default_font: DEFAULT_FONT,
@@ -53,7 +53,7 @@ fn write_snapshots(name: &str, source: &str, size: (f32, f32)) {
         ("dark", crate::theme::theme(true)),
     ] {
         let page = Page::new(&Document::new(source), &theme);
-        let mut ui = Simulator::with_size(settings.clone(), size, page.view());
+        let mut ui = Simulator::with_size(settings.clone(), size, page.view_at(zoom));
         let snapshot = ui.snapshot(&theme).expect("可截圖");
         let path = dir.join(format!("{name}-{theme_name}.png"));
         assert!(snapshot.matches_image(&path).expect("可寫入截圖"));
@@ -64,11 +64,22 @@ fn write_snapshots(name: &str, source: &str, size: (f32, f32)) {
 #[test]
 #[ignore = "產生截圖供人工檢視：cargo test -p voile-app snapshot -- --ignored --nocapture"]
 fn report_showcase_snapshots() {
-    write_snapshots("showcase", SAMPLE, (1000.0, 4000.0));
+    write_snapshots("showcase", SAMPLE, (1000.0, 4000.0), Zoom::DEFAULT);
 }
 
 #[test]
 #[ignore = "產生截圖供人工檢視：cargo test -p voile-app snapshot -- --ignored --nocapture"]
 fn report_emphasis_snapshots() {
-    write_snapshots("emphasis", EMPHASIS_SAMPLE, (800.0, 760.0));
+    write_snapshots("emphasis", EMPHASIS_SAMPLE, (800.0, 760.0), Zoom::DEFAULT);
+}
+
+#[test]
+#[ignore = "產生截圖供人工檢視：cargo test -p voile-app snapshot -- --ignored --nocapture"]
+fn report_zoomed_showcase_snapshots() {
+    write_snapshots(
+        "showcase-150",
+        SAMPLE,
+        (1400.0, 6000.0),
+        Zoom::from_percent(150),
+    );
 }

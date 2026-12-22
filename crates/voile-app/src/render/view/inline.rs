@@ -70,15 +70,15 @@ fn spans<'a>(runs: &'a [Run], look: Look<'a>) -> Vec<Span<'a, usize>> {
                 Mark::Plain => {}
                 Mark::Faded => piece = piece.color(look.colors.faded),
                 Mark::FootnoteReference => {
-                    piece = piece.color(look.colors.link).size(FOOTNOTE_SIZE);
+                    piece = piece.color(look.colors.link).size(look.px(FOOTNOTE_SIZE));
                 }
                 Mark::Code { first, last } => {
                     piece = piece
                         .background(look.colors.inline_code_background)
-                        .border(code_border(first, last))
+                        .border(code_border(first, last, look.px(CODE_RADIUS)))
                         .padding(Padding {
-                            left: if first { CODE_PADDING } else { 0.0 },
-                            right: if last { CODE_PADDING } else { 0.0 },
+                            left: if first { look.px(CODE_PADDING) } else { 0.0 },
+                            right: if last { look.px(CODE_PADDING) } else { 0.0 },
                             ..Padding::ZERO
                         });
                 }
@@ -108,9 +108,9 @@ fn highlighted<'a>(
     }
 }
 
-fn code_border(first: bool, last: bool) -> Border {
-    let left = if first { CODE_RADIUS } else { 0.0 };
-    let right = if last { CODE_RADIUS } else { 0.0 };
+fn code_border(first: bool, last: bool, radius: f32) -> Border {
+    let left = if first { radius } else { 0.0 };
+    let right = if last { radius } else { 0.0 };
     Border {
         radius: Radius {
             top_left: left,
@@ -154,6 +154,7 @@ mod tests {
             links: page.links(0),
             broken: &broken,
             size: TEXT_SIZE,
+            zoom: crate::render::Zoom::DEFAULT,
             depth: 0,
             block: 0,
             piece: 0,
