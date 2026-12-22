@@ -7,6 +7,7 @@ use super::bookmarks::{BookmarkMessage, Pane};
 use super::find::FindMessage;
 use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
+use super::organize::{OrganizeMessage, Start};
 use super::session::SessionMessage;
 use super::settings::{Section, SettingsMessage};
 use super::sidebar::SidebarMessage;
@@ -128,6 +129,12 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
             redo: modifiers.shift(),
         }),
         'y' | 'Y' => Some(Message::UndoKey { redo: true }),
+        'm' | 'M' if modifiers.shift() => {
+            Some(Message::Organize(OrganizeMessage::Start(Start::Move {
+                block: None,
+                section: false,
+            })))
+        }
         ',' => Some(Message::Settings(SettingsMessage::Toggle(
             Section::Appearance,
         ))),

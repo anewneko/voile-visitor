@@ -21,6 +21,7 @@ pub(crate) enum Dialog {
     Search,
     Bookmarks,
     Outline,
+    Organize(Box<super::organize::Organize>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,6 +85,7 @@ impl Browser {
                 let page = self.outline.as_ref()?;
                 frame(page.title(), Self::outline_view(page), DialogSize::Large)
             }
+            Dialog::Organize(organize) => Self::organize_view(organize),
         })
     }
 }

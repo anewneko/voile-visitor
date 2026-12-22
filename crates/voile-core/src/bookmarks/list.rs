@@ -132,6 +132,31 @@ impl BookmarkList {
         changed
     }
 
+    /// 文件內容被搬移、拆分或合併後，依 `remap` 把書籤的 (路徑, 錨點) 換到新位置（`remap` 對沒有
+    /// 變動的書籤回傳 `None`）。換成沒有錨點時一併清掉章節文字。新位置原本就有書籤時保留排在前面的
+    /// 那一個。回傳是否有改變。
+    pub fn remap(
+        &mut self,
+        remap: impl Fn(&Path, Option<&str>) -> Option<(PathBuf, Option<String>)>,
+    ) -> bool {
+        let mut changed = false;
+        for bookmark in &mut self.entries {
+            let Some((path, anchor)) = remap(&bookmark.path, bookmark.anchor.as_deref()) else {
+                continue;
+            };
+            if anchor.is_none() {
+                bookmark.section = None;
+            }
+            bookmark.path = path;
+            bookmark.anchor = anchor;
+            changed = true;
+        }
+        if changed {
+            self.dedup();
+        }
+        changed
+    }
+
     /// 沒有任何書籤。
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
