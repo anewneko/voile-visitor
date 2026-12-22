@@ -16,6 +16,10 @@ pub(crate) enum Kind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "行內樣式彼此獨立、可以任意疊加，不是狀態"
+)]
 pub(crate) struct Style {
     pub strong: bool,
     pub emphasis: bool,
