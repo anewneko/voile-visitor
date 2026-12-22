@@ -158,3 +158,36 @@ fn blocks_without_matches_share_the_parsed_nodes() {
     page.set_marks(&[], None);
     assert!(!page.has_marks());
 }
+
+#[test]
+fn mark_targets_count_hits_per_block_and_the_current_one_moves() {
+    let document = Document::new("詞與詞\n\n沒有\n\n```\n詞\n```\n");
+    let mut page = Page::new(&document, &Theme::Light);
+    page.set_marks(&terms(&["詞"]), None);
+    assert_eq!(
+        page.mark_targets(),
+        [
+            MarkTarget { block: 0, nth: 0 },
+            MarkTarget { block: 0, nth: 1 },
+            MarkTarget { block: 2, nth: 0 },
+        ]
+    );
+    page.set_current_mark(Some(MarkTarget { block: 0, nth: 1 }));
+    assert_eq!(
+        marked(&runs(&page, 0)),
+        [
+            ("詞".to_owned(), Highlight::Match),
+            ("詞".to_owned(), Highlight::Current),
+        ]
+    );
+    page.set_current_mark(Some(MarkTarget { block: 2, nth: 0 }));
+    assert!(
+        marked(&runs(&page, 0))
+            .iter()
+            .all(|(_, highlight)| *highlight == Highlight::Match)
+    );
+    let before = page.revision();
+    page.sync(&Document::new("詞\n"));
+    assert_ne!(page.revision(), before);
+    assert_eq!(page.mark_targets().len(), 1);
+}
