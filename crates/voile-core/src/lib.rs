@@ -13,6 +13,7 @@ pub mod instance;
 pub mod library;
 pub mod link;
 pub mod organize;
+pub mod preferences;
 pub mod search;
 pub mod session;
 pub mod tags;

@@ -87,7 +87,7 @@ cargo xtask style
 | 檔案監看、外部修改的判斷結果 | `Watcher`、`Reaction` | 模組 `watch/` |
 | 單一執行個體的鎖 | `InstanceLock` | 模組 `instance/`；之後啟動的執行個體用 `hand_over` 把檔案交給它 |
 | 經由連結到達的頁 | `HistoryEntry::linked`、`is_openable` | 只有連結到達的頁才檢查副檔名 |
-| 分頁鎖定編輯 | `locked`（`Tab`、`TabState` 的欄位）、`Message::ToggleLock` | app 模組 `browser/lock.rs` |
+| 分頁鎖定編輯 | `locked`（`Tab`、`TabState` 的欄位）、`Message::ToggleLock`、`Browser::lock_switch` | app 模組 `browser/lock.rs`；`lock_switch` 是文件頁面右上角的浮動開關 |
 | 狀態列訊息的自動清除 | `StatusTimer` | app 模組 `browser/status.rs` |
 | 整行縮排 | `editor::Message::Indent` | app 模組 `editor/indent.rs` |
 | 行內所見即所得（原型） | `InlineEditor`（元件）、`Inline`（狀態）、`Markup`（行內標記解析）、`Display`、`Chunk`、`Bias`（顯示字串與原文位置對照） | app 模組 `editor/inline/`；只在測試與 feature `inline-spike` 編譯（WP I0），WP I-a 接續 |
@@ -108,6 +108,12 @@ cargo xtask style
 | 字級縮放倍率 | `Zoom`、`Zooming`、`ZoomMessage`、`Message::Zoom`、`Session.zoom` | app `render/zoom.rs`、`browser/zoom/`；渲染尺寸經 `Look::px` |
 | 品牌色表與主題 | `Scheme`（`DARK`、`LIGHT`）、`theme::scheme`、`theme::style::*` | app 模組 `theme/`；色值和 `assets/theme.json` 一致，新元件從這裡取色 |
 | 焦點外框 | `FocusRing`、`focus_ring` | app `theme/focus.rs`；輸入框、編輯區外面包一層 |
+| 彈出選單（「⋯」選單、右鍵選單） | `Popup`、`popup`、`Placement`（`BelowEnd`、`At`）、`Entry`（`item`、`Separator`）、`panel`、`MenuMessage` | app 模組 `browser/menu/`；`Popup` 是自製 overlay，開著時接走所有滑鼠事件 |
+| 共用彈窗 | `Dialog`、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個 |
+| 鍵盤來源的訊息 | `Message::Shortcut`、`Browser::shortcut` | `input::to_message` 把鍵盤與滑鼠側鍵訊息包成 `Message::Shortcut`；`Browser::shortcut`（`browser/dialog/mod.rs`）在彈窗開著時只放行 Esc 與開關設定的鍵 |
+| 設定彈窗 | `Settings`、`Section`、`SettingsMessage`、`CacheSize` | app 模組 `browser/settings/`；關於在 `settings/about.rs`，快捷鍵一覽 `KEYS` 在 `settings/keys.rs` |
+| 偏好設定 | `Preferences`、`RemoteImages`、`PreferenceStore`、`PreferenceError` | core 模組 `preferences/`；`PreferenceStore` 讀寫 `preferences.json`（網路圖片的載入方式與信任網域）。主題、字級倍率在 `session.json` |
+| 信任網域的主機名稱 | `host_of`、`normalize_host`、`HostError` | core `preferences/host.rs`；信任一個網域也含子網域 |
 | 書庫檔案樹 | `Folder`、`TreeDocument`、`document_tree` | core `library/tree.rs`；讀索引，不掃磁碟 |
 | 檔案樹側欄 | `Sidebar`、`SidebarMessage`（`Shelf` 收合書庫根目錄、`Expand` 展開資料夾）、`SidebarState`；`Sidebar::follow`（目前文件換成另一份時展開）、`Sidebar::list`（收到檔案樹，補展開待展開的文件）、`pending`（待展開）、`Sidebar::reveal`（展開到某份文件） | app 模組 `browser/sidebar/`；`SidebarState` 在 core `session/` |
 | 跨文件大綱（core） | `OutlineDocument`、`OutlineHeading`、`OutlineMatch`、`outline`、`filter_outline` | core `library/outline.rs`；讀索引 `anchors` 表（含層級、文字），不讀磁碟 |

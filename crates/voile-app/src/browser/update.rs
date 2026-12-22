@@ -7,6 +7,7 @@ use super::find;
 use super::imaging::ImageMessage;
 use super::links::LinkMessage;
 use super::outline::{self, OutlineMessage};
+use super::settings::SettingsMessage;
 use super::sidebar::SidebarMessage;
 use super::tagging::{self, TagMessage};
 use super::{Browser, Go, Message};
@@ -50,6 +51,9 @@ impl Browser {
                         | ImageMessage::Changed(_)
                 )
                 | Message::Outline(OutlineMessage::Listed(..))
+                | Message::Settings(
+                    SettingsMessage::CacheMeasured(_) | SettingsMessage::CacheCleared(_)
+                )
         ) {
             self.session.unpin();
         }
@@ -57,7 +61,7 @@ impl Browser {
         Task::batch([task, self.schedule_session()])
     }
 
-    fn dispatch(&mut self, message: Message) -> Task<Message> {
+    pub(super) fn dispatch(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Page(render::Message::LinkClicked(raw)) => self.follow_link(&raw),
             Message::Page(render::Message::LoadImage(src)) => self.load_image(&src),
@@ -129,10 +133,11 @@ impl Browser {
                 }
                 Task::none()
             }
-            Message::Escape if self.about => {
-                self.about = false;
+            Message::Escape if self.menu => {
+                self.menu = false;
                 Task::none()
             }
+            Message::Escape if self.dialog.is_some() => self.close_dialog(),
             message @ (Message::Save
             | Message::Prompt(..)
             | Message::Escape
@@ -152,10 +157,10 @@ impl Browser {
             Message::Tagging(message) => self.tagging(message),
             Message::Bookmarks(message) => self.bookmarking(message),
             Message::Sidebar(message) => self.sidebar(message),
-            Message::About(shown) => {
-                self.about = shown;
-                Task::none()
-            }
+            Message::Shortcut(message) => self.shortcut(*message),
+            Message::Menu(message) => self.menu(message),
+            Message::Settings(message) => self.settings(message),
+            Message::CloseDialog => self.close_dialog(),
             Message::Find(message) => self.find(message),
             Message::Images(message) => self.imaging(message),
             Message::Outline(message) => self.outlining(message),

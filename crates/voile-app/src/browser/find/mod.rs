@@ -8,7 +8,7 @@ use iced::widget::Id;
 
 use crate::render::MarkTarget;
 
-pub(in crate::browser) use view::bar;
+pub(in crate::browser) use view::panel;
 
 const PREFILL_LIMIT: usize = 100;
 
