@@ -1,5 +1,5 @@
 use iced::widget::{button, container, text, text_input};
-use iced::{Background, Border, Color, Theme, border};
+use iced::{Background, Border, Color, Shadow, Theme, Vector, border};
 
 use super::{Scheme, scheme};
 
@@ -194,4 +194,80 @@ pub(crate) fn accent(theme: &Theme, active: bool) -> container::Style {
     } else {
         container::Style::default()
     }
+}
+
+const FLOATING_ALPHA: f32 = 0.88;
+const PILL_RADIUS: f32 = 14.0;
+
+pub(crate) fn menu(theme: &Theme) -> container::Style {
+    let scheme = scheme(theme);
+    container::Style::default()
+        .background(scheme.reading)
+        .color(scheme.text)
+        .border(border::rounded(6).color(scheme.border).width(1))
+        .shadow(Shadow {
+            color: Color::from_rgba(0.0, 0.0, 0.0, 0.25),
+            offset: Vector::new(0.0, 3.0),
+            blur_radius: 10.0,
+        })
+}
+
+pub(crate) fn dialog(theme: &Theme) -> container::Style {
+    let scheme = scheme(theme);
+    container::Style::default()
+        .background(scheme.reading)
+        .color(scheme.text)
+        .border(border::rounded(12).color(scheme.border).width(1))
+}
+
+pub(crate) fn backdrop(_theme: &Theme) -> container::Style {
+    container::Style::default().background(Color::from_rgba(0.0, 0.0, 0.0, 0.45))
+}
+
+pub(crate) fn lock_switch(theme: &Theme, status: button::Status, on: bool) -> button::Style {
+    let scheme = scheme(theme);
+    let pill = outline(scheme.border).rounded(PILL_RADIUS);
+    let base = if on {
+        button_style(Some(scheme.button), scheme.button_text, pill)
+    } else {
+        let background = Color {
+            a: FLOATING_ALPHA,
+            ..scheme.reading
+        };
+        button_style(Some(background), scheme.text, pill)
+    };
+    match (status, on) {
+        (button::Status::Hovered | button::Status::Pressed, true) => button::Style {
+            background: Some(Background::Color(
+                theme.extended_palette().primary.strong.color,
+            )),
+            ..base
+        },
+        (button::Status::Hovered | button::Status::Pressed, false) => button::Style {
+            background: Some(Background::Color(hover(scheme))),
+            ..base
+        },
+        (button::Status::Disabled, _) => disabled(&base),
+        _ => base,
+    }
+}
+
+pub(crate) fn switch_track(theme: &Theme, on: bool) -> container::Style {
+    let scheme = scheme(theme);
+    let track = if on {
+        scheme.button_text
+    } else {
+        scheme.border
+    };
+    container::Style::default()
+        .background(track)
+        .border(border::rounded(PILL_RADIUS))
+}
+
+pub(crate) fn switch_knob(theme: &Theme, on: bool) -> container::Style {
+    let scheme = scheme(theme);
+    let knob = if on { scheme.button } else { scheme.reading };
+    container::Style::default()
+        .background(knob)
+        .border(border::rounded(PILL_RADIUS))
 }

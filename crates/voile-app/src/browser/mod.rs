@@ -1,8 +1,8 @@
-mod about;
 mod batch;
 mod bookmarks;
 mod chrome;
 mod comparing;
+mod dialog;
 mod find;
 mod icon;
 mod imaging;
@@ -12,6 +12,7 @@ mod label;
 mod library;
 mod links;
 mod lock;
+mod menu;
 mod middle_click;
 mod navigation;
 mod outline;
@@ -20,6 +21,7 @@ mod screen;
 mod search;
 mod selection;
 mod session;
+mod settings;
 mod sidebar;
 mod status;
 mod tab;
@@ -41,6 +43,7 @@ use iced::widget::Id;
 use iced::{Subscription, Task, Theme, keyboard, window};
 use voile_core::draft::DraftStore;
 use voile_core::link::HistoryEntry;
+use voile_core::preferences::{PreferenceStore, Preferences};
 use voile_core::session::SessionStore;
 
 use crate::render::{self, PageLayout};
@@ -72,6 +75,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
             browser.requests.clone_from(&requests);
             browser.libraries = library::Libraries::load();
             browser.load_bookmarks();
+            browser.load_preferences();
             if !fonts_loaded {
                 browser.status = Some(FONT_FALLBACK.to_owned());
             }
@@ -99,7 +103,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
 
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "各旗標彼此獨立（主題、中鍵、阻擋關閉、About），不是狀態機"
+    reason = "各旗標彼此獨立（主題、中鍵、阻擋關閉、⋯ 選單），不是狀態機"
 )]
 pub(crate) struct Browser {
     tabs: Vec<Tab>,
@@ -126,7 +130,10 @@ pub(crate) struct Browser {
     tagging: tagging::Tagging,
     bookmarks: bookmarks::Bookmarks,
     sidebar: sidebar::Sidebar,
-    about: bool,
+    menu: bool,
+    dialog: Option<dialog::Dialog>,
+    preferences: Preferences,
+    preference_store: Option<PreferenceStore>,
     images: imaging::Images,
     zooming: zoom::Zooming,
 }
@@ -176,7 +183,10 @@ pub(crate) enum Message {
     Tagging(tagging::TagMessage),
     Bookmarks(bookmarks::BookmarkMessage),
     Sidebar(sidebar::SidebarMessage),
-    About(bool),
+    Shortcut(Box<Message>),
+    Menu(menu::MenuMessage),
+    Settings(settings::SettingsMessage),
+    CloseDialog,
     Find(find::FindMessage),
     Images(imaging::ImageMessage),
     Outline(outline::OutlineMessage),
@@ -223,7 +233,10 @@ impl Browser {
             tagging: tagging::Tagging::default(),
             bookmarks: bookmarks::Bookmarks::default(),
             sidebar: sidebar::Sidebar::default(),
-            about: false,
+            menu: false,
+            dialog: None,
+            preferences: Preferences::default(),
+            preference_store: None,
             images: imaging::Images::default(),
             zooming: zoom::Zooming::default(),
         };

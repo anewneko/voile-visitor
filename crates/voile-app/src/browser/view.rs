@@ -2,15 +2,12 @@ use iced::widget::{
     Column, button, column, container, keyed_column, row, scrollable, stack, text, text_input,
     tooltip,
 };
-use iced::{Center, Element, Fill, Shrink, Theme};
+use iced::{Center, Element, Fill, Right, Shrink, Theme};
 use voile_core::link::History;
 
-use super::about::TAGLINE;
-use super::bookmarks::{BookmarkMessage, Pane};
 use super::find;
-use super::library::LibraryMessage;
-use super::links::{LinkMessage, RelocateMessage};
 use super::middle_click::middle_click;
+use super::settings::{Section, SettingsMessage, TAGLINE};
 use super::tab::{Content, Tab};
 use super::{APP_NAME, Browser, JAPANESE_NAME, Message, zoom};
 use crate::theme;
@@ -44,8 +41,8 @@ impl Browser {
         let layout = column![self.tab_bar(), self.toolbar(), workspace, self.status_bar()];
         let window = container(layout.width(Fill).height(Fill)).style(theme::style::window);
         let mut layers = stack![window].width(Fill).height(Fill);
-        if self.about {
-            layers = layers.push(Self::about_view());
+        if let Some(dialog) = self.dialog_view() {
+            layers = layers.push(dialog);
         }
         layers.into()
     }
@@ -54,10 +51,6 @@ impl Browser {
         let history = self.active_tab().map(|tab| &tab.history);
         let can_back = history.is_some_and(History::can_go_back);
         let can_forward = history.is_some_and(History::can_go_forward);
-        let can_save = self
-            .active_tab()
-            .and_then(|tab| tab.content.loaded())
-            .is_some_and(|loaded| loaded.editor.is_modified() && loaded.prompt.is_none());
         let address = text_input("輸入檔案路徑或搜尋書庫，按 Enter", &self.address)
             .id(Self::address_id())
             .on_input(Message::AddressChanged)
@@ -73,48 +66,9 @@ impl Browser {
                 "下一頁（Alt+→）",
                 can_forward.then_some(Message::Forward)
             ),
-            nav_button(
-                "重新載入",
-                "重新載入（F5）",
-                self.active_document().map(|_| Message::Reload)
-            ),
-            nav_button("存檔", "存檔（Ctrl+S）", can_save.then_some(Message::Save)),
-            nav_button(
-                "改名／移動…",
-                "改名或移動這份文件，並更新連到它的連結（F2；只限書庫內的文件）",
-                self.can_move()
-                    .then_some(Message::Links(LinkMessage::Relocate(
-                        RelocateMessage::Start
-                    )))
-            ),
-            self.lock_button(),
             theme::focus_ring(address),
             self.bookmark_button(),
-            nav_button("開啟檔案…", "開啟檔案（Ctrl+O）", Some(Message::OpenDialog)),
-            nav_button(
-                "書庫",
-                "管理書庫",
-                Some(Message::Library(LibraryMessage::Open))
-            ),
-            nav_button(
-                "書籤",
-                "書籤列表",
-                Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Bookmarks)))
-            ),
-            nav_button(
-                "閱讀紀錄",
-                "閱讀紀錄（Ctrl+H）",
-                Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Visits)))
-            ),
-            nav_button(
-                if self.dark {
-                    "淺色主題"
-                } else {
-                    "深色主題"
-                },
-                "切換主題",
-                Some(Message::ToggleTheme)
-            ),
+            self.more_button(),
         ]
         .spacing(6)
         .align_y(Center);
@@ -143,16 +97,24 @@ impl Browser {
                     Message::MiddleClick(true),
                     Message::MiddleClick(false),
                 );
-                let mut layers = stack![page].width(Fill).height(Fill);
+                let mut corner = column![].spacing(6).align_x(Right);
                 if tab.find.open {
-                    layers = layers.push(find::bar(&tab.find));
+                    corner = corner.push(find::panel(&tab.find));
                 }
+                let corner = corner.push(Self::lock_switch(tab));
+                let corner = container(corner)
+                    .width(Fill)
+                    .align_x(Right)
+                    .padding([8, 24]);
+                let layers = stack![page, corner].width(Fill).height(Fill);
                 if let Some(prompt) = &loaded.prompt {
                     let id = tab.id;
-                    layers = layers.push(
-                        conflict::view(prompt, &tab.title(), self.zoom_level())
-                            .map(move |choice| Message::Prompt(id, choice)),
-                    );
+                    return layers
+                        .push(
+                            conflict::view(prompt, &tab.title(), self.zoom_level())
+                                .map(move |choice| Message::Prompt(id, choice)),
+                        )
+                        .into();
                 }
                 layers.into()
             }
@@ -217,7 +179,7 @@ impl Browser {
         }
         body = body.push(self.library_summary());
         let about = button(text(format!("關於 {APP_NAME}（F1）")).size(13))
-            .on_press(Message::About(true))
+            .on_press(Message::Settings(SettingsMessage::Open(Section::About)))
             .padding([4, 10])
             .style(theme::style::text_button);
         body = body.push(about);

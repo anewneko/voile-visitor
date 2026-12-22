@@ -10,7 +10,7 @@ use iced::futures::channel::oneshot;
 use voile_core::link::LinkTarget;
 
 use crate::render::Picture;
-pub(crate) use cache::DiskCache;
+pub(crate) use cache::{CACHE_DAYS, CACHE_LIMIT, DiskCache};
 
 const MAX_FILE: u64 = 50 * 1024 * 1024;
 
@@ -81,6 +81,22 @@ pub(crate) async fn load_in_background(
     receiver
         .await
         .unwrap_or_else(|_| Picture::Failed("載入中斷".to_owned()))
+}
+
+pub(crate) async fn cache_size(cache: DiskCache) -> u64 {
+    in_background(move || cache.size()).await
+}
+
+pub(crate) async fn clear_cache(cache: DiskCache) -> u64 {
+    in_background(move || cache.clear()).await
+}
+
+async fn in_background(work: impl FnOnce() -> u64 + Send + 'static) -> u64 {
+    let (sender, receiver) = oneshot::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    receiver.await.unwrap_or_default()
 }
 
 fn read_local(path: &Path) -> Result<Vec<u8>, String> {
