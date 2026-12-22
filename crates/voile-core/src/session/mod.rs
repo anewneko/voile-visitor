@@ -3,6 +3,7 @@
 //! 閱讀位置以內容定位（所在標題的錨點、區塊序號、區塊內容的雜湊），檔案在關閉期間被修改時
 //! 仍能大致回到原處。像素與 `BlockId` 都不存。
 
+mod outline;
 mod place;
 mod store;
 mod window;
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::link::History;
 
+pub use outline::{OutlineNode, OutlineTabState};
 pub use place::{CursorPlace, Located, Place, ViewPlace};
 pub use store::{SessionError, SessionStore};
 pub use window::{WindowState, WindowTracker};
@@ -50,6 +52,9 @@ pub struct Session {
     /// 書庫檔案樹側欄；舊檔沒有這個欄位時為顯示、書庫展開、資料夾收合，和預設相同時不寫出。
     #[serde(default, skip_serializing_if = "SidebarState::is_default")]
     pub sidebar: SidebarState,
+    /// 跨文件大綱分頁；沒有開時為 `None`，也不寫出。舊檔沒有這個欄位時為沒有開。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline: Option<OutlineTabState>,
 }
 
 /// 書庫檔案樹側欄的狀態。書庫根節點預設展開，資料夾預設收合，所以只記和預設不同的節點。

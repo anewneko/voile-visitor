@@ -21,8 +21,8 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
-use crate::document::Document;
-use crate::library::{LibraryError, LinkRecord, join, relative_to};
+use crate::document::{BlockKind, Document};
+use crate::library::{HeadingRecord, LibraryError, LinkRecord, join, relative_to};
 use crate::link::{anchors, slug};
 
 pub use extract::{Link, LinkKind, links};
@@ -96,12 +96,22 @@ pub(crate) fn index_entries(
     root: &Path,
     relative: &str,
     text: &str,
-) -> (Vec<LinkRecord>, Vec<String>) {
+) -> (Vec<LinkRecord>, Vec<HeadingRecord>) {
     let document = Document::new(text);
     let path = join(root, relative);
     let names = anchors(&document)
         .into_iter()
-        .map(|anchor| anchor.name)
+        .filter_map(|anchor| {
+            let block = document.blocks().get(anchor.block)?;
+            let BlockKind::Heading { level } = block.kind() else {
+                return None;
+            };
+            Some(HeadingRecord {
+                level,
+                text: block.heading_text().unwrap_or_default().to_owned(),
+                name: anchor.name,
+            })
+        })
         .collect();
     let records = links(&document)
         .into_iter()
