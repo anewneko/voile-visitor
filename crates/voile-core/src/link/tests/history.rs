@@ -188,3 +188,64 @@ fn relocating_ignores_case_and_slashes_on_windows() {
     assert!(history.relocate(Path::new("c:/書/a.md"), Path::new(r"C:\書\b.md"), false));
     assert_eq!(history.current().path, PathBuf::from(r"C:\書\b.md"));
 }
+
+#[test]
+fn a_new_tab_page_is_blank_and_leads_to_documents() {
+    let blank = HistoryEntry::blank();
+    assert!(blank.blank);
+    assert_eq!(blank.path, PathBuf::new());
+    assert!(!entry("a.md").blank);
+    let mut history = History::new(blank.clone());
+    history.push(entry("a.md"));
+    assert_eq!(history.back(), Some(&blank));
+    assert!(!history.can_go_back());
+    assert_eq!(
+        history.forward().map(|e| e.path.clone()),
+        Some(PathBuf::from("a.md"))
+    );
+}
+
+#[test]
+fn relocating_never_touches_the_new_tab_page() {
+    let mut history = History::new(HistoryEntry::blank());
+    history.push(entry("a.md"));
+    assert!(history.relocate(Path::new("a.md"), Path::new("b.md"), false));
+    assert!(!history.relocate(Path::new(""), Path::new("c.md"), false));
+    history.back();
+    assert!(!history.relocate(Path::new(""), Path::new("c.md"), true));
+    assert_eq!(history.entries()[0], HistoryEntry::blank());
+    assert_eq!(paths(&history), ["", "b.md"]);
+}
+
+#[test]
+fn new_tab_pages_round_trip_and_documents_do_not_mention_them() {
+    let mut history = History::new(HistoryEntry::blank());
+    history.push(entry("a.md"));
+    let json = serde_json::to_string(&history).expect("可序列化");
+    assert_eq!(json.matches("blank").count(), 1, "{json}");
+    let restored: History = serde_json::from_str(&json).expect("可還原");
+    assert_eq!(restored, history);
+    let old = r#"{"entries":[{"path":"a.md","anchor":null,"position":null}],"current":0}"#;
+    let history: History = serde_json::from_str(old).expect("舊格式可讀");
+    assert!(!history.current().blank);
+}
+
+#[test]
+fn versions_without_new_tabs_read_them_as_an_empty_path() {
+    #[derive(serde::Deserialize)]
+    struct OldEntry {
+        path: PathBuf,
+    }
+    #[derive(serde::Deserialize)]
+    struct OldHistory {
+        entries: Vec<OldEntry>,
+        current: usize,
+    }
+    let mut history = History::new(HistoryEntry::blank());
+    history.push(entry("a.md"));
+    let json = serde_json::to_string(&history).expect("可序列化");
+    let old: OldHistory = serde_json::from_str(&json).expect("舊版可讀");
+    let paths: Vec<PathBuf> = old.entries.into_iter().map(|entry| entry.path).collect();
+    assert_eq!(paths, [PathBuf::new(), PathBuf::from("a.md")]);
+    assert_eq!(old.current, 1);
+}

@@ -34,7 +34,7 @@ impl Browser {
         if let Some(text) = search::search_text(&input, &target) {
             return self.start_search(text);
         }
-        let new_tab = self.active_document().is_none();
+        let new_tab = self.active_document().is_none() && !self.active_is_blank();
         self.go_to(target, new_tab, false)
     }
 
@@ -67,13 +67,14 @@ impl Browser {
     }
 
     pub(super) fn step(&mut self, go: Go) -> Task<Message> {
-        let Some(tab) = self.active_document() else {
+        let Some(tab) = self.active_tab().filter(|tab| tab.keeps_history()) else {
             return Task::none();
         };
         let possible = match go {
             Go::Back => tab.history.can_go_back(),
             Go::Forward => tab.history.can_go_forward(),
-            Go::Reload | Go::Push(_) | Go::Activate(_) => true,
+            Go::Reload => tab.is_document(),
+            Go::Push(_) | Go::Activate(_) => true,
         };
         if possible {
             self.leave_then(go)
@@ -148,6 +149,9 @@ impl Browser {
 
     pub(super) fn show_active(&mut self, fresh_view: bool) -> Task<Message> {
         let serial = self.new_serial();
+        if self.active_is_blank() {
+            self.refresh_waiting_drafts();
+        }
         let Some(tab) = self.active_tab_mut() else {
             self.address.clear();
             return Task::none();

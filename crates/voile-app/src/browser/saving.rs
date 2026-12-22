@@ -3,6 +3,7 @@ use std::time::Instant;
 
 use iced::Task;
 use voile_core::draft::{self, ContentHash, Draft, DraftError, Recovery, SaveError};
+use voile_core::watch::same_path;
 
 use super::tab::{Content, Loaded, TabId};
 use super::timer::after;
@@ -122,6 +123,7 @@ impl Browser {
             .unwrap_or_default()
             .into_iter()
             .map(|draft| draft.path)
+            .filter(|path| !self.tabs.iter().any(|tab| same_path(tab.path(), path)))
             .collect();
     }
 

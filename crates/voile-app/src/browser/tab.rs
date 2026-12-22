@@ -13,6 +13,7 @@ use crate::render::Page;
 
 const LIBRARY_TITLE: &str = "書庫";
 const LIBRARY_HINT: &str = "書庫：登錄的資料夾與索引狀態";
+pub(crate) const BLANK_TITLE: &str = "新分頁";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct TabId(pub(crate) u64);
@@ -31,6 +32,7 @@ pub(crate) enum Content {
     Failed(String),
     Library,
     Search(Box<SearchPage>),
+    Blank,
 }
 
 pub(crate) struct Loaded {
@@ -50,6 +52,9 @@ pub(crate) enum Restore<M> {
 
 impl Content {
     pub(crate) fn load(entry: &HistoryEntry, theme: &Theme) -> Self {
+        if entry.blank {
+            return Self::Blank;
+        }
         let path = entry.path.as_path();
         if path.is_dir() {
             return Self::Failed("這是資料夾，不是 Markdown 檔案".to_owned());
@@ -92,14 +97,22 @@ impl Content {
     pub(crate) fn loaded(&self) -> Option<&Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing { .. } | Self::Failed(_) | Self::Library | Self::Search(_) => None,
+            Self::Missing { .. }
+            | Self::Failed(_)
+            | Self::Library
+            | Self::Search(_)
+            | Self::Blank => None,
         }
     }
 
     pub(crate) fn loaded_mut(&mut self) -> Option<&mut Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing { .. } | Self::Failed(_) | Self::Library | Self::Search(_) => None,
+            Self::Missing { .. }
+            | Self::Failed(_)
+            | Self::Library
+            | Self::Search(_)
+            | Self::Blank => None,
         }
     }
 }
@@ -138,6 +151,14 @@ impl Tab {
         }
     }
 
+    pub(crate) fn blank(id: TabId, serial: u64) -> Self {
+        Self {
+            content: Content::Blank,
+            history: History::new(HistoryEntry::blank()),
+            ..Self::library(id, serial)
+        }
+    }
+
     pub(crate) fn search(id: TabId, serial: u64, page: SearchPage) -> Self {
         Self {
             content: Content::Search(Box::new(page)),
@@ -164,12 +185,24 @@ impl Tab {
     }
 
     pub(crate) fn is_document(&self) -> bool {
+        !matches!(
+            self.content,
+            Content::Library | Content::Search(_) | Content::Blank
+        )
+    }
+
+    pub(crate) fn is_blank(&self) -> bool {
+        matches!(self.content, Content::Blank)
+    }
+
+    pub(crate) fn keeps_history(&self) -> bool {
         !matches!(self.content, Content::Library | Content::Search(_))
     }
 
     pub(crate) fn location(&self) -> String {
         match &self.content {
             Content::Library => LIBRARY_HINT.to_owned(),
+            Content::Blank => BLANK_TITLE.to_owned(),
             Content::Search(page) => page.hint(),
             _ => self.path().display().to_string(),
         }
@@ -178,6 +211,7 @@ impl Tab {
     pub(crate) fn address(&self) -> String {
         match &self.content {
             Content::Search(page) => page.text.clone(),
+            Content::Blank => String::new(),
             _ => self.path().display().to_string(),
         }
     }
@@ -196,6 +230,7 @@ impl Tab {
         match &self.content {
             Content::Library => return LIBRARY_TITLE.to_owned(),
             Content::Search(page) => return page.title(),
+            Content::Blank => return BLANK_TITLE.to_owned(),
             _ => {}
         }
         self.path().file_name().map_or_else(
@@ -211,7 +246,7 @@ impl Tab {
     }
 
     pub(crate) fn reload(&mut self, theme: &Theme, serial: u64) {
-        if !self.is_document() {
+        if !self.keeps_history() {
             return;
         }
         self.content = Content::load(self.history.current(), theme);

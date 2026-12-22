@@ -71,6 +71,7 @@ impl Browser {
             Message::FocusAddress => operation::focus(Self::address_id())
                 .chain(operation::select_all(Self::address_id())),
             Message::OpenDialog => self.open_dialog(),
+            Message::NewTab => self.new_tab(),
             Message::FilesChosen(paths) => self.open_paths(&paths),
             Message::FileDropped(path) => self.open_paths(&[path]),
             Message::TabPressed(id) => {

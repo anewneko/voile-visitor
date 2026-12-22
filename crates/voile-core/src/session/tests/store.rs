@@ -304,3 +304,31 @@ fn backlinks_open_unless_collapsed_and_are_written_only_when_collapsed() {
         .unwrap();
     assert!(store.load().unwrap().unwrap().backlinks_collapsed);
 }
+
+#[test]
+fn new_tabs_keep_their_place_and_history_through_the_file() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    let mut opened = History::new(HistoryEntry::blank());
+    opened.push(HistoryEntry::new(PathBuf::from("/書庫/甲.md"), None));
+    opened.back();
+    let session = Session {
+        tabs: vec![
+            TabState::new(History::new(HistoryEntry::new(
+                PathBuf::from("/a.md"),
+                None,
+            ))),
+            TabState::new(History::new(HistoryEntry::blank())),
+            TabState::new(opened),
+        ],
+        active: Some(1),
+        ..Session::default()
+    };
+    store.save(&session).unwrap();
+    let restored = store.load().unwrap().unwrap();
+    assert_eq!(restored, session);
+    assert!(restored.tabs[1].history.current().blank);
+    assert!(restored.tabs[2].history.can_go_forward());
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert_eq!(text.matches("\"blank\": true").count(), 2, "{text}");
+}

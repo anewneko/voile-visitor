@@ -79,6 +79,7 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
     }
     match latin? {
         'o' | 'O' => Some(Message::OpenDialog),
+        't' | 'T' => Some(Message::NewTab),
         'w' | 'W' => Some(Message::CloseActiveTab),
         'l' | 'L' => Some(Message::FocusAddress),
         'r' | 'R' => Some(Message::Reload),
