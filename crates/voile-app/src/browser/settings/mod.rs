@@ -58,6 +58,7 @@ pub(crate) enum SettingsMessage {
     Open(Section),
     Toggle(Section),
     Show(Section),
+    Dark(bool),
     RemoteImages(RemoteImages),
     HostChanged(String),
     AddHost,
@@ -91,10 +92,12 @@ impl Browser {
                 }
                 Task::none()
             }
-            SettingsMessage::RemoteImages(policy) => {
+            SettingsMessage::Dark(dark) if dark != self.dark => self.dispatch(Message::ToggleTheme),
+            SettingsMessage::RemoteImages(policy) if policy != self.preferences.remote_images => {
                 self.preferences.remote_images = policy;
                 self.preferences_changed()
             }
+            SettingsMessage::Dark(_) | SettingsMessage::RemoteImages(_) => Task::none(),
             SettingsMessage::AddHost => self.add_host(),
             SettingsMessage::RemoveHost(host) => {
                 if self.preferences.distrust(&host) {

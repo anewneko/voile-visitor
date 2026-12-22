@@ -23,7 +23,7 @@ impl Browser {
         let choice = |label: &'static str, value: RemoteImages| {
             let chosen = policy == value;
             button(text(label).size(TEXT_SIZE))
-                .on_press_maybe((!chosen).then_some(settings(SettingsMessage::RemoteImages(value))))
+                .on_press(settings(SettingsMessage::RemoteImages(value)))
                 .padding([5, 14])
                 .style(if chosen {
                     theme::style::selected_button
@@ -138,7 +138,11 @@ pub(super) fn size_label(bytes: u64) -> String {
         b if b < MB => format!("{} KB", b.div_ceil(KB)),
         b => {
             let tenths = (b * 10 + MB / 2) / MB;
-            format!("{}.{} MB", tenths / 10, tenths % 10)
+            if tenths.is_multiple_of(10) {
+                format!("{} MB", tenths / 10)
+            } else {
+                format!("{}.{} MB", tenths / 10, tenths % 10)
+            }
         }
     }
 }

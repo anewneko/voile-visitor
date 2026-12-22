@@ -6,8 +6,8 @@ fn cache_sizes_read_in_kilobytes_or_megabytes() {
     assert_eq!(size_label(0), "0 MB");
     assert_eq!(size_label(1), "1 KB");
     assert_eq!(size_label(1536), "2 KB");
-    assert_eq!(size_label(1024 * 1024), "1.0 MB");
-    assert_eq!(size_label(200 * 1024 * 1024), "200.0 MB");
+    assert_eq!(size_label(1024 * 1024), "1 MB");
+    assert_eq!(size_label(200 * 1024 * 1024), "200 MB");
     assert_eq!(size_label(12 * 1024 * 1024 + 300 * 1024), "12.3 MB");
 }
 

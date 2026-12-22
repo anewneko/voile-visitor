@@ -50,6 +50,9 @@ fn brand_snapshots() {
         harness.send(Message::Find(FindMessage::Changed("Markdown".to_owned())));
         shoot(&harness, &dir, &format!("find-{suffix}"));
         harness.send(Message::Find(FindMessage::Close));
+        harness.send(Message::ToggleLock);
+        shoot(&harness, &dir, &format!("locked-{suffix}"));
+        harness.send(Message::ToggleLock);
         harness.send(Message::Menu(MenuMessage::Open));
         shoot(&harness, &dir, &format!("menu-{suffix}"));
         harness.send(Message::Menu(MenuMessage::Close));

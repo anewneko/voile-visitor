@@ -65,7 +65,7 @@ impl Browser {
         let choice = |label: &'static str, dark: bool| {
             let chosen = self.dark == dark;
             button(text(label).size(TEXT_SIZE))
-                .on_press_maybe((!chosen).then_some(Message::ToggleTheme))
+                .on_press(Message::Settings(SettingsMessage::Dark(dark)))
                 .padding([5, 14])
                 .style(if chosen {
                     theme::style::selected_button

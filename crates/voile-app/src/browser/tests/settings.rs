@@ -51,10 +51,15 @@ fn appearance_switches_the_theme_and_the_zoom() {
     let path = files.write("a.md", "# 甲\n");
     let mut harness = Harness::new(&[path]);
     harness.send(setting(SettingsMessage::Open(Section::Appearance)));
-    assert_eq!(clicked(&harness.browser, "淺色"), []);
-    assert_eq!(clicked(&harness.browser, "深色"), [Message::ToggleTheme]);
-    harness.send(Message::ToggleTheme);
+    let light = clicked(&harness.browser, "淺色");
+    assert_eq!(light, [setting(SettingsMessage::Dark(false))]);
+    harness.send(setting(SettingsMessage::Dark(false)));
+    assert!(!harness.browser.dark);
+    let dark = clicked(&harness.browser, "深色");
+    assert_eq!(dark, [setting(SettingsMessage::Dark(true))]);
+    harness.send(setting(SettingsMessage::Dark(true)));
     assert!(harness.browser.dark);
+    assert!(harness.loaded().page.is_dark());
     assert_eq!(clicked(&harness.browser, "回到 100%"), []);
     let larger = clicked(&harness.browser, "＋");
     assert_eq!(larger.len(), 1);
