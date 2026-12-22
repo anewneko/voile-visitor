@@ -277,7 +277,7 @@ impl Browser {
         match self.active {
             Some(id) if cancellable => self.choose(id, Choice::Cancel),
             _ => {
-                if !self.clear_selection() {
+                if !self.close_find() && !self.clear_selection() {
                     self.clear_active_marks();
                 }
                 Task::none()

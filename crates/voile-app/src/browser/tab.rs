@@ -7,6 +7,7 @@ use voile_core::draft::ContentHash;
 use voile_core::link::{History, HistoryEntry, find_anchor};
 
 use crate::browser::bookmarks::Pane;
+use crate::browser::find::FindBar;
 use crate::browser::search::SearchPage;
 use crate::conflict::Prompt;
 use crate::editor;
@@ -25,6 +26,7 @@ pub(crate) struct Tab {
     pub(crate) content: Content,
     pub(crate) serial: u64,
     pub(crate) locked: bool,
+    pub(crate) find: FindBar,
 }
 
 pub(crate) enum Content {
@@ -142,6 +144,7 @@ impl Tab {
             content,
             serial,
             locked: false,
+            find: FindBar::default(),
         }
     }
 
@@ -152,6 +155,7 @@ impl Tab {
             content: Content::Library,
             serial,
             locked: false,
+            find: FindBar::default(),
         }
     }
 

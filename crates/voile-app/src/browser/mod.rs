@@ -2,6 +2,7 @@ mod about;
 mod bookmarks;
 mod chrome;
 mod comparing;
+mod find;
 mod icon;
 mod input;
 mod instance;
@@ -166,6 +167,7 @@ pub(crate) enum Message {
     Bookmarks(bookmarks::BookmarkMessage),
     Sidebar(sidebar::SidebarMessage),
     About(bool),
+    Find(find::FindMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -97,7 +97,9 @@ cargo xtask style
 | 書庫分頁 | `Content::Library`、`LibraryTabState`、`LibraryMessage` | app 模組 `browser/library/` |
 | 檢索 | `SearchQuery`、`SearchHit`、`SearchResults`、`Snippet` | core 模組 `search/` |
 | 搜尋分頁 | `Content::Search`、`SearchPage`、`SearchMessage`、`SearchTabState` | app 模組 `browser/search/`；`SearchTabState` 在 core `session/` |
-| 文字標示（命中醒目標示，之後的頁內搜尋共用） | `Highlight`、`Marks`、`MarkTarget`、`Page::set_marks` | app 模組 `render/marks.rs` |
+| 文字標示（檢索命中與頁內搜尋共用） | `Highlight`、`Marks`、`MarkTarget`、`Page::set_marks`、`Page::mark_targets`、`Page::set_current_mark`、`Page::marked_terms` | app 模組 `render/marks.rs` |
+| 頁內搜尋列 | `FindBar`、`FindMessage`、`Message::Find`、`Tab::find` | app 模組 `browser/find/`；`update` 處理完每個訊息後呼叫 `sync_find` |
+| 頁面內容版本 | `Page::revision` | 每次 `sync` 換一個全域唯一的號碼，用來偵測內容變動 |
 | 渲染畫面的選取與位置 | `Selection`、`Spot`、`PieceKey` | app 模組 `render/select/`；`Spot` 是「區塊序號＋片段序號＋片段內位元組偏移」 |
 | 可選取的渲染文字、頁面選取面 | `Piece`、`Surface` | `Piece` 取代 `rich_text`，渲染層的文字一律用它（`inline::rich`／`inline::code`） |
 | 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |

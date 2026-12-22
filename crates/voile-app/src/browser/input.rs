@@ -4,6 +4,7 @@ use iced::{Event, event, mouse, touch, window};
 
 use super::Message;
 use super::bookmarks::{BookmarkMessage, Pane};
+use super::find::FindMessage;
 use super::links::{LinkMessage, RelocateMessage};
 use super::session::SessionMessage;
 use super::sidebar::SidebarMessage;
@@ -64,6 +65,11 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         Key::Named(Named::BrowserForward) => return Some(Message::Forward),
         Key::Named(Named::F5) => return Some(Message::Reload),
         Key::Named(Named::F1) => return Some(Message::About(true)),
+        Key::Named(Named::F3) if !modifiers.command() && !modifiers.alt() => {
+            return Some(Message::Find(FindMessage::Step {
+                forward: !modifiers.shift(),
+            }));
+        }
         Key::Named(Named::F2) => {
             return Some(Message::Links(LinkMessage::Relocate(
                 RelocateMessage::Start,
@@ -89,6 +95,7 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         's' | 'S' => Some(Message::Save),
         'e' | 'E' => Some(Message::ToggleLock),
         'b' | 'B' => Some(Message::Sidebar(SidebarMessage::Toggle)),
+        'f' | 'F' if !modifiers.shift() => Some(Message::Find(FindMessage::Open)),
         'd' | 'D' => Some(Message::Bookmarks(BookmarkMessage::Toggle)),
         'h' | 'H' => Some(Message::Bookmarks(BookmarkMessage::Open(Pane::Visits))),
         'c' | 'C' if !modifiers.shift() => Some(Message::CopyKey),

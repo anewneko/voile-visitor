@@ -3,6 +3,7 @@ use iced::advanced::widget::{self, Operation};
 use iced::widget::{Id, operation};
 use iced::{Rectangle, Task};
 
+use super::find;
 use super::links::LinkMessage;
 use super::sidebar::SidebarMessage;
 use super::tagging::{self, TagMessage};
@@ -17,6 +18,7 @@ impl Browser {
         let checked = self.sync_links();
         self.track_reading();
         self.reveal_in_sidebar();
+        self.sync_find();
         Task::batch([task, checked, self.track_status(before.as_deref())])
     }
 
@@ -138,6 +140,7 @@ impl Browser {
                 self.about = shown;
                 Task::none()
             }
+            Message::Find(message) => self.find(message),
         }
     }
 
@@ -145,9 +148,12 @@ impl Browser {
         if self.refuses_edit(&message) {
             return Task::none();
         }
-        let Some(loaded) = self
-            .active_tab_mut()
-            .and_then(|tab| tab.content.loaded_mut())
+        let Some(tab) = self.active_tab_mut() else {
+            return Task::none();
+        };
+        let Some(loaded) = tab
+            .content
+            .loaded_mut()
             .filter(|loaded| loaded.prompt.is_none())
         else {
             return Task::none();
@@ -156,6 +162,7 @@ impl Browser {
             message,
             editor::Message::Open { .. } | editor::Message::OpenEmpty
         ) {
+            tab.find.hide();
             loaded.page.clear_marks();
             loaded.page.set_selection(None);
         }
@@ -200,7 +207,9 @@ impl Operation<bool> for Typing {
     }
 
     fn focusable(&mut self, id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Focusable) {
-        let input = id.is_some_and(|id| *id == Browser::address_id() || *id == tagging::input_id());
+        let input = id.is_some_and(|id| {
+            *id == Browser::address_id() || *id == tagging::input_id() || *id == find::input_id()
+        });
         self.found |= input && state.is_focused();
     }
 
