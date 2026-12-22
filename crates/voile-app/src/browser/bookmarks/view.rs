@@ -19,7 +19,7 @@ const MISSING: &str = "失效：找不到檔案（可能已被刪除，或在書
 
 impl Browser {
     pub(in crate::browser) fn bookmark_button(&self) -> Element<'_, Message> {
-        let marked = self.is_bookmarked();
+        let marked = self.active_tab().and_then(|tab| self.is_bookmarked(tab));
         let (label, tip) = if marked == Some(true) {
             ("★", "移除這份文件的書籤（Ctrl+D）")
         } else {

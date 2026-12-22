@@ -2,7 +2,7 @@ use iced::widget::{
     Column, button, column, container, keyed_column, row, scrollable, stack, text, text_input,
     tooltip,
 };
-use iced::{Center, Element, Fill, Right, Shrink, Theme};
+use iced::{Center, Element, Fill, Right, Shrink, Theme, padding};
 use voile_core::link::History;
 
 use super::find;
@@ -14,18 +14,17 @@ use crate::theme;
 use crate::{conflict, editor, render};
 
 pub(super) const BAR_TEXT_SIZE: f32 = 14.0;
+const BARS_TOP: f32 = 8.0;
 
 impl Browser {
     pub(crate) fn view(&self) -> Element<'_, Message> {
         let mut reading = column![];
-        if let Some(path) = self.path_bar() {
-            reading = reading.push(path);
-        }
-        if let Some(tags) = self.tag_bar() {
-            reading = reading.push(tags);
-        }
-        if let Some(images) = self.image_bar() {
-            reading = reading.push(images);
+        let bars: Vec<_> = [self.tag_bar(), self.image_bar()]
+            .into_iter()
+            .flatten()
+            .collect();
+        if !bars.is_empty() {
+            reading = reading.push(Column::with_children(bars).padding(padding::top(BARS_TOP)));
         }
         reading = reading.push(self.content());
         let reading = container(reading.width(Fill).height(Fill))

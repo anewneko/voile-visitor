@@ -11,8 +11,10 @@ use std::path::PathBuf;
 
 use iced::Task;
 use voile_core::bookmarks::{Bookmark, BookmarkList, BookmarkStore, Visit, VisitLog, now};
+use voile_core::document::Document;
+use voile_core::link::find_anchor;
 
-use super::tab::TabId;
+use super::tab::{Tab, TabId};
 use super::{Browser, Message};
 use crate::render::PageLayout;
 
@@ -74,7 +76,9 @@ fn bookmark(message: BookmarkMessage) -> Message {
 impl Browser {
     pub(super) fn bookmarking(&mut self, message: BookmarkMessage) -> Task<Message> {
         match message {
-            BookmarkMessage::Toggle => self.toggle_bookmark(),
+            BookmarkMessage::Toggle => self
+                .active
+                .map_or_else(Task::none, |id| self.toggle_bookmark(id)),
             BookmarkMessage::Measured(id, layout) => {
                 self.add_bookmark(id, layout.as_ref());
                 Task::none()
@@ -141,14 +145,13 @@ impl Browser {
         self.save_visits();
     }
 
-    pub(in crate::browser) fn is_bookmarked(&self) -> Option<bool> {
-        let tab = self.active_document()?;
+    pub(in crate::browser) fn is_bookmarked(&self, tab: &Tab) -> Option<bool> {
         tab.content.loaded()?;
         Some(self.bookmarks.list.contains(tab.path()))
     }
 
-    fn toggle_bookmark(&mut self) -> Task<Message> {
-        let Some(tab) = self.active_document() else {
+    pub(in crate::browser) fn toggle_bookmark(&mut self, id: TabId) -> Task<Message> {
+        let Some(tab) = self.tab(id).filter(|tab| tab.is_document()) else {
             return Task::none();
         };
         let Some(loaded) = tab.content.loaded() else {
@@ -156,7 +159,6 @@ impl Browser {
             return Task::none();
         };
         let path = tab.path().to_path_buf();
-        let id = tab.id;
         if let Some(removed) = self.bookmarks.list.get(&path).cloned() {
             self.bookmarks.list.remove(&path);
             self.save_bookmarks();
@@ -179,7 +181,9 @@ impl Browser {
         };
         let top = layout
             .and_then(PageLayout::top_block)
-            .map_or(0, |(block, _)| block);
+            .map(|(block, _)| block)
+            .or_else(|| resting_block(tab, &loaded.document))
+            .unwrap_or(0);
         let added = Bookmark::capture(tab.path().to_path_buf(), &loaded.document, top, now());
         let name = match &added.section {
             Some(section) => format!("{} › {section}", added.display_title()),
@@ -243,6 +247,12 @@ impl Browser {
             self.save_visits();
         }
     }
+}
+
+fn resting_block(tab: &Tab, document: &Document) -> Option<usize> {
+    let entry = tab.history.current();
+    let position = entry.position.map(|position| position.block);
+    position.or_else(|| find_anchor(document, entry.anchor.as_deref()?))
 }
 
 impl Bookmarks {

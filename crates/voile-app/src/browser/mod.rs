@@ -1,6 +1,7 @@
 mod batch;
 mod bookmarks;
 mod chrome;
+mod closing;
 mod comparing;
 mod dialog;
 mod find;
@@ -26,6 +27,7 @@ mod settings;
 mod sidebar;
 mod status;
 mod tab;
+mod tab_menu;
 mod tabs;
 mod tagging;
 mod timer;
@@ -133,6 +135,7 @@ pub(crate) struct Browser {
     sidebar: sidebar::Sidebar,
     outline: Option<outline::OutlinePage>,
     menu: bool,
+    tab_menu: tab_menu::TabMenu,
     dialog: Option<dialog::Dialog>,
     preferences: Preferences,
     preference_store: Option<PreferenceStore>,
@@ -165,6 +168,7 @@ pub(crate) enum Message {
     DragEnded,
     CloseTab(TabId),
     CloseActiveTab,
+    CloseTabs(Vec<TabId>),
     CycleTab { forward: bool },
     ToggleTheme,
     Remember(TabId, Option<PageLayout>),
@@ -188,6 +192,7 @@ pub(crate) enum Message {
     Sidebar(sidebar::SidebarMessage),
     Shortcut(Box<Message>),
     Menu(menu::MenuMessage),
+    TabMenu(tab_menu::TabMenuMessage),
     Settings(settings::SettingsMessage),
     CloseDialog,
     Find(find::FindMessage),
@@ -239,6 +244,7 @@ impl Browser {
             sidebar: sidebar::Sidebar::default(),
             outline: None,
             menu: false,
+            tab_menu: tab_menu::TabMenu::default(),
             dialog: None,
             preferences: Preferences::default(),
             preference_store: None,
@@ -291,6 +297,10 @@ impl Browser {
     fn active_tab_mut(&mut self) -> Option<&mut Tab> {
         let active = self.active?;
         self.tabs.iter_mut().find(|tab| tab.id == active)
+    }
+
+    fn tab(&self, id: TabId) -> Option<&Tab> {
+        self.tabs.iter().find(|tab| tab.id == id)
     }
 
     fn tab_index(&self, id: TabId) -> Option<usize> {

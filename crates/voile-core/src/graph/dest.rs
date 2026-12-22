@@ -80,6 +80,26 @@ impl<'a> Written<'a> {
     }
 }
 
+pub(super) fn fresh_dest(target: &Path, root: Option<&Path>) -> String {
+    let inside = root.and_then(|root| relative_to(root, target));
+    let (style, plain) = match inside {
+        Some(inside) => (Style::Rooted, inside),
+        None => (
+            Style::Absolute { backslash: false },
+            absolute_text(target, false),
+        ),
+    };
+    let written = Written {
+        fragment: Cow::Borrowed(""),
+        style,
+        encoding: Encoding {
+            escapes: crate::link::percent_decode(&plain).is_some(),
+            non_ascii: false,
+        },
+    };
+    written.retarget(Path::new(""), root, target, false)
+}
+
 fn style_of(path: &str, root: Option<&Path>) -> Style {
     let lower = path.to_ascii_lowercase();
     if lower.starts_with("file:") {

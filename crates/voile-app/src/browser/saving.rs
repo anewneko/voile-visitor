@@ -336,7 +336,7 @@ impl Browser {
         Ok(())
     }
 
-    fn mark_dirty(&mut self, id: TabId) {
+    pub(super) fn mark_dirty(&mut self, id: TabId) {
         if let Some((_, loaded)) = self.loaded_tab_mut(id) {
             loaded.draft_dirty = true;
         }

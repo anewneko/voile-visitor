@@ -1,3 +1,4 @@
+mod compose;
 mod extract;
 mod moves;
 mod query;

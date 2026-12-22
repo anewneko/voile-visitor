@@ -7,6 +7,7 @@ use super::bookmarks::BookmarkMessage;
 use super::library::LibraryMessage;
 use super::settings::{Settings, SettingsMessage};
 use super::sidebar::SidebarMessage;
+use super::tab::TabId;
 use super::update::unless_editor_focused;
 use super::{Browser, Message};
 use crate::theme;
@@ -24,6 +25,7 @@ pub(crate) enum Dialog {
     Bookmarks,
     Outline,
     Organize(Box<super::organize::Organize>),
+    CloseTabs(Vec<TabId>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +60,7 @@ impl Browser {
         if !matches!(message, Message::Escape) {
             self.menu = false;
             self.organizer.close_context();
+            self.tab_menu.close();
         }
         if matches!(message, Message::Sidebar(SidebarMessage::Toggle)) && self.editing_inline() {
             return unless_editor_focused(move || Task::done(message.clone()));
@@ -98,6 +101,7 @@ impl Browser {
                 frame(page.title(), Self::outline_view(page), DialogSize::Large)
             }
             Dialog::Organize(organize) => Self::organize_view(organize),
+            Dialog::CloseTabs(closing) => self.close_tabs_view(closing),
         })
     }
 }

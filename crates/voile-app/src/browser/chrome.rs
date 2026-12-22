@@ -1,16 +1,16 @@
 use iced::widget::text::Wrapping;
 use iced::widget::{button, column, container, mouse_area, row, scrollable, text, tooltip};
-use iced::{Center, Element, Fill, Shrink, padding};
+use iced::{Center, Element, Fill, Shrink};
 use voile_core::document::{Document, LineEnding};
 
 use super::tab::Tab;
+use super::tab_menu::TabMenuMessage;
 use super::view::{faded_text, hint};
 use super::{Browser, Message};
 use crate::render;
 use crate::theme;
 
 const TAB_WIDTH: f32 = 200.0;
-const PATH_SIZE: f32 = 12.0;
 const STATUS_SIZE: f32 = 13.0;
 const BOM: char = '\u{feff}';
 
@@ -45,11 +45,11 @@ impl Browser {
         ]
         .spacing(2)
         .align_y(Center);
-        container(bar)
+        let bar = container(bar)
             .padding([4, 6])
             .width(Fill)
-            .style(theme::style::window)
-            .into()
+            .style(theme::style::window);
+        self.with_tab_menu(bar.into())
     }
 
     fn tab_view<'a>(&self, tab: &'a Tab) -> Element<'a, Message> {
@@ -74,27 +74,9 @@ impl Browser {
         let area = mouse_area(styled)
             .on_press(Message::TabPressed(tab.id))
             .on_middle_press(Message::CloseTab(tab.id))
+            .on_right_press(Message::TabMenu(TabMenuMessage::Open(tab.id)))
             .on_enter(Message::TabHovered(tab.id));
         tooltip(area, hint(tab.location()), tooltip::Position::Bottom).into()
-    }
-
-    pub(super) fn path_bar(&self) -> Option<Element<'_, Message>> {
-        let tab = self.active_document()?;
-        let path = text(tab.path().display().to_string())
-            .size(PATH_SIZE)
-            .font(render::mono_font())
-            .wrapping(Wrapping::WordOrGlyph)
-            .style(faded_text);
-        let line = container(column![])
-            .width(Fill)
-            .height(1)
-            .style(theme::style::divider);
-        Some(
-            container(column![path, line].spacing(8))
-                .padding(padding::top(10).left(24).right(24))
-                .width(Fill)
-                .into(),
-        )
     }
 
     pub(super) fn status_bar(&self) -> Element<'_, Message> {
