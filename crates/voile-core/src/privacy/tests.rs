@@ -100,7 +100,7 @@ fn redaction_replaces_only_the_content() {
     let text = "---\r\ntitle: t\r\n---\r\n帳號：a\r\n密碼：>!hunter2!<\r\n`>!code!<`\r\n";
     assert_eq!(
         redact(text),
-        "---\r\ntitle: t\r\n---\r\n帳號：a\r\n密碼：>!（已遮蔽）!<\r\n`>!code!<`\r\n"
+        "---\r\ntitle: t\r\n---\r\n帳號：a\r\n密碼：>!（已遮蔽）!<\r\n`>!（已遮蔽）!<`\r\n"
     );
     assert_eq!(redact(">!a!<>!bb!<"), ">!（已遮蔽）!<>!（已遮蔽）!<");
 }

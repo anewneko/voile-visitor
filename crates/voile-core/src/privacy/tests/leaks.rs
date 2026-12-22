@@ -40,6 +40,35 @@ fn image_descriptions_are_shown_as_written_but_redacted() {
 }
 
 #[test]
+fn pairs_inside_code_are_redacted_line_by_line() {
+    assert_eq!(redact("`x >!pw!< y`"), "`x >!（已遮蔽）!< y`");
+    assert_eq!(
+        redact("```ini\nuser=a\npass=>!pw!< # >!pw2!<\n```\n尾"),
+        "```ini\nuser=a\npass=>!（已遮蔽）!< # >!（已遮蔽）!<\n```\n尾"
+    );
+    assert_eq!(redact("    k: >!pw!<\r\n"), "    k: >!（已遮蔽）!<\r\n");
+    assert_eq!(
+        redact("- a\n\n  ```\n  >!pw!<\n  ```\n"),
+        "- a\n\n  ```\n  >!（已遮蔽）!<\n  ```\n"
+    );
+    assert_eq!(redact(">!甲 `>!pw!<` 乙!<"), ">!（已遮蔽）!<");
+    for unchanged in [
+        "```\n>!跨\n行!<\n```",
+        "`>!!<`",
+        "`>!` 和 `!<`",
+        "`>!甲` 乙!<",
+    ] {
+        assert_eq!(redact(unchanged), unchanged);
+    }
+}
+
+#[test]
+fn a_backslash_before_the_closing_marker_in_code_never_reveals_the_rest() {
+    assert_eq!(redact(r"`>!甲\!<pw!<`"), "`>!（已遮蔽）!<`");
+    assert_eq!(redact(r"`>!C:\pw\!<`"), "`>!（已遮蔽）!<`");
+}
+
+#[test]
 fn a_lone_marker_in_another_cell_does_not_steal_the_partner() {
     let table = |row: &str| format!("| a | b | c |\n|---|---|---|\n{row}\n");
     assert_eq!(contents(&table("| >! | x | >!pw!< |")), ["pw"]);

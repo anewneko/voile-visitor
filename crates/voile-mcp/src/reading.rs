@@ -242,7 +242,11 @@ mod tests {
 
 帳號：admin
 密碼：>!hunter2!<
-`>!程式碼!<`";
+`>!程式碼!<`
+
+---
+密碼：>!hunter3!<
+---";
         let path = fixture.write("帳密.md", text);
         let read = read_book(fixture.config(), &params(&path.display().to_string())).unwrap();
         assert_eq!(
@@ -251,7 +255,11 @@ mod tests {
 
 帳號：admin
 密碼：>!（已遮蔽）!<
-`>!程式碼!<`"
+`>!（已遮蔽）!<`
+
+---
+密碼：>!（已遮蔽）!<
+---"
         );
         assert_eq!(read.book.title, "主機 >!（已遮蔽）!<");
     }

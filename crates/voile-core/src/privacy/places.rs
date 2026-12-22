@@ -7,7 +7,6 @@ use crate::document::{content_start, markdown_options};
 #[derive(Debug, Default)]
 pub(super) struct Places {
     pub(super) text: Vec<(Range<usize>, usize)>,
-    pub(super) code: Vec<Range<usize>>,
     pub(super) verbatim: Vec<Range<usize>>,
     pub(super) raw: Vec<Range<usize>>,
 }
@@ -45,7 +44,8 @@ impl Places {
                     leaf += 1;
                     if matches!(tag, Tag::CodeBlock(_)) {
                         in_code = true;
-                        places.code.push(range);
+                        places.raw.push(range.clone());
+                        places.verbatim.push(range);
                     }
                 }
                 Event::End(tag) if !is_inline_end(tag) => {
@@ -60,7 +60,8 @@ impl Places {
                 }
                 Event::Code(_) => {
                     advance(&mut targets, range.end);
-                    places.code.push(range);
+                    places.raw.push(range.clone());
+                    places.verbatim.push(range);
                 }
                 Event::Html(_) | Event::InlineHtml(_) | Event::FootnoteReference(_) => {
                     advance(&mut targets, range.end);
@@ -69,7 +70,6 @@ impl Places {
                 _ => {}
             }
         }
-        places.raw.extend(places.code.iter().cloned());
         places.text.sort_by_key(|(range, _)| range.start);
         places
     }
