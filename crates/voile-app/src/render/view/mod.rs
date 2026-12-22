@@ -99,16 +99,15 @@ impl Page {
             .padding(PAGE_PADDING)
             .max_width(MAX_WIDTH);
         let select = move |selection| on_message(Message::Select(selection));
-        let body = select::surface(body, self.selection.is_some(), select);
         let body = match footer {
             Some(footer) => with_footer(body, footer),
             None => body.into(),
         };
-        scrollable(container(body).center_x(Fill))
+        let page = scrollable(container(body).center_x(Fill))
             .id(self.scroll_id.clone())
             .width(Fill)
-            .height(Fill)
-            .into()
+            .height(Fill);
+        select::surface(page, self.selection, select).into()
     }
 }
 

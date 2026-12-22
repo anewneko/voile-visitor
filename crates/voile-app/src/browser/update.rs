@@ -42,6 +42,7 @@ impl Browser {
             Message::Page(render::Message::Select(selection)) => self.select(selection),
             Message::Page(render::Message::ToggleTask { block, at }) => self.toggle_task(block, at),
             Message::CopyKey => self.copy_key(),
+            Message::SelectAllKey => self.select_all_key(),
             Message::Editor(message) => self.edit(message),
             Message::UndoKey { redo } => {
                 let message = if redo {

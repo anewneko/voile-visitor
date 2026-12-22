@@ -1,5 +1,5 @@
-use super::text::plain_text;
-use super::{PieceKey, Selection};
+use super::text::{count, plain_text};
+use super::{PieceKey, Selection, Spot};
 use crate::render::page::Page;
 
 impl Page {
@@ -9,6 +9,31 @@ impl Page {
 
     pub(crate) fn has_selection(&self) -> bool {
         self.selection.is_some()
+    }
+
+    pub(crate) fn whole_selection(&self) -> Option<Selection> {
+        let mut blocks = self.blocks.iter().enumerate();
+        let (first, _) = blocks
+            .clone()
+            .find(|(_, rendered)| count(rendered.shown()) > 0)?;
+        let (last, rendered) = blocks.rfind(|(_, rendered)| count(rendered.shown()) > 0)?;
+        let chunks = plain_text(rendered.shown());
+        let end = chunks.last()?;
+        let anchor = Spot {
+            key: PieceKey {
+                block: first,
+                piece: 0,
+            },
+            offset: 0,
+        };
+        let focus = Spot {
+            key: PieceKey {
+                block: last,
+                piece: chunks.len() - 1,
+            },
+            offset: end.text.len(),
+        };
+        (anchor != focus).then_some(Selection { anchor, focus })
     }
 
     pub(crate) fn selected_text(&self) -> Option<String> {

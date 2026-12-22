@@ -1,9 +1,14 @@
+mod click;
 mod geometry;
+mod gesture;
 mod page;
 mod piece;
+mod pointer;
 mod probe;
+mod scroll;
 mod surface;
 mod text;
+mod word;
 
 #[cfg(test)]
 mod tests;

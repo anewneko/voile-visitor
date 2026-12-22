@@ -294,3 +294,9 @@ impl Harness {
         self.send(Message::Prompt(id, choice));
     }
 }
+
+pub(super) fn double_click_elapsed() -> Event {
+    Event::Window(window::Event::RedrawRequested(
+        time::Instant::now() + Duration::from_secs(10),
+    ))
+}

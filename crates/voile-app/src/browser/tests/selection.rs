@@ -4,7 +4,7 @@ use iced::keyboard::{Key, Modifiers};
 use iced::{Event, Point, Settings, mouse};
 use iced_test::simulator::{self, Simulator};
 
-use super::harness::{Files, Harness};
+use super::harness::{Files, Harness, double_click_elapsed};
 use crate::browser::Message;
 use crate::browser::input::shortcut;
 use crate::browser::lock::LOCKED;
@@ -188,7 +188,7 @@ fn dragging_in_the_browser_selects_instead_of_editing_and_a_click_still_edits() 
 
     let mut ui = Simulator::with_size(settings, WINDOW, harness.browser.view());
     ui.point_at(from);
-    let _ = ui.simulate(simulator::click());
+    let _ = ui.simulate(simulator::click().chain([double_click_elapsed()]));
     let messages: Vec<Message> = ui.into_messages().collect();
     for message in messages {
         harness.send(message);
