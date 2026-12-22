@@ -20,6 +20,7 @@ fn failure(harness: &Harness) -> String {
         Content::Missing { .. } => panic!("應顯示無法開啟，卻是找不到"),
         Content::Library => panic!("應顯示無法開啟，卻是書庫分頁"),
         Content::Search(_) => panic!("應顯示無法開啟，卻是搜尋分頁"),
+        Content::Blank => panic!("應顯示無法開啟，卻是新分頁"),
     }
 }
 

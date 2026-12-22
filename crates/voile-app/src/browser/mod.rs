@@ -115,6 +115,7 @@ pub(crate) enum Message {
     AddressSubmitted,
     FocusAddress,
     OpenDialog,
+    NewTab,
     FilesChosen(Vec<PathBuf>),
     FileDropped(PathBuf),
     TabPressed(TabId),
@@ -182,8 +183,8 @@ impl Browser {
             links: links::Links::default(),
             tagging: tagging::Tagging::default(),
         };
-        browser.refresh_waiting_drafts();
         let task = browser.start(paths, resume);
+        browser.refresh_waiting_drafts();
         (browser, task)
     }
 

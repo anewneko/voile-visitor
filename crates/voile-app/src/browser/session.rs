@@ -312,7 +312,7 @@ impl Browser {
     }
 
     pub(super) fn snapshot(&self) -> Session {
-        let documents: Vec<&Tab> = self.tabs.iter().filter(|tab| tab.is_document()).collect();
+        let documents: Vec<&Tab> = self.tabs.iter().filter(|tab| tab.keeps_history()).collect();
         Session {
             window: self.session.window.state(),
             tabs: documents.iter().map(|tab| tab_state(tab)).collect(),

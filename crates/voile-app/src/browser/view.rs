@@ -36,8 +36,8 @@ impl Browser {
 
     fn tab_bar(&self) -> Element<'_, Message> {
         let tabs = self.tabs.iter().map(|tab| self.tab_view(tab));
-        let open = button(text("+").size(16))
-            .on_press(Message::OpenDialog)
+        let add = button(text("+").size(16))
+            .on_press(Message::NewTab)
             .padding([2, 10])
             .style(button::text);
         let tabs = scrollable(row(tabs).spacing(2))
@@ -47,7 +47,7 @@ impl Browser {
             .width(Shrink);
         let bar = row![
             tabs,
-            tooltip(open, hint("開啟檔案（Ctrl+O）"), tooltip::Position::Bottom),
+            tooltip(add, hint("新分頁（Ctrl+T）"), tooltip::Position::Bottom),
         ]
         .spacing(2)
         .align_y(Center);
@@ -186,6 +186,7 @@ impl Browser {
             Content::Failed(reason) => problem("無法開啟這份文件", reason, tab),
             Content::Library => self.library_page(),
             Content::Search(page) => self.search_view(page),
+            Content::Blank => self.welcome(),
         }
     }
 }

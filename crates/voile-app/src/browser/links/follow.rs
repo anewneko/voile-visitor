@@ -43,7 +43,7 @@ impl Browser {
         keep_loaded_pages: bool,
     ) -> Vec<TabId> {
         let mut moved = Vec::new();
-        for tab in self.tabs.iter_mut().filter(|tab| tab.is_document()) {
+        for tab in self.tabs.iter_mut().filter(|tab| tab.keeps_history()) {
             let keep_current = keep_loaded_pages && tab.content.loaded().is_some();
             let before = tab.path().to_path_buf();
             tab.history.relocate(from, to, keep_current);

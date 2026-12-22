@@ -9,7 +9,7 @@ use super::tab::Tab;
 impl Browser {
     pub(super) fn marked_label(&self, tab: &Tab) -> String {
         let mut label = self.label(tab);
-        if tab.locked {
+        if tab.locked && tab.is_document() {
             label = format!("🔒 {label}");
         }
         if tab.is_modified() {

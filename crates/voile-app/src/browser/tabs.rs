@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use iced::Task;
+use iced::widget::operation;
 use voile_core::link::{HistoryEntry, MARKDOWN_EXTENSIONS, normalize};
 use voile_core::watch::same_path;
 
@@ -33,7 +34,31 @@ impl Browser {
         id
     }
 
+    pub(super) fn new_tab(&mut self) -> Task<Message> {
+        let id = self.new_tab_id();
+        let serial = self.new_serial();
+        self.tabs.push(Tab::blank(id, serial));
+        let shown = if self.active.is_some() {
+            self.leave_then(Go::Activate(id))
+        } else {
+            self.active = Some(id);
+            self.show_active(true)
+        };
+        shown.chain(operation::focus(Self::address_id()))
+    }
+
+    pub(super) fn active_is_blank(&self) -> bool {
+        self.active_tab().is_some_and(Tab::is_blank)
+    }
+
     pub(crate) fn open_paths(&mut self, paths: &[PathBuf]) -> Task<Message> {
+        if let Some((first, rest)) = paths.split_first()
+            && self.active_is_blank()
+        {
+            self.add_tabs(rest);
+            let entry = HistoryEntry::new(absolute_path(first), None);
+            return self.leave_then(Go::Push(entry));
+        }
         match self.add_tabs(paths) {
             Some(id) if self.active.is_some() => self.leave_then(Go::Activate(id)),
             Some(id) => {
@@ -134,7 +159,7 @@ impl Browser {
             .add_filter("Markdown", &MARKDOWN_EXTENSIONS)
             .add_filter("文字檔", &["txt"])
             .add_filter("所有檔案", &["*"]);
-        if let Some(tab) = self.active_tab() {
+        if let Some(tab) = self.active_document() {
             dialog = dialog.set_directory(tab.base_dir());
         }
         Task::perform(

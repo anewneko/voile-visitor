@@ -68,6 +68,7 @@ impl Browser {
     }
 
     pub(super) fn active_locked(&self) -> bool {
-        self.active_tab().is_some_and(|tab| tab.locked)
+        self.active_tab()
+            .is_some_and(|tab| tab.locked && tab.is_document())
     }
 }

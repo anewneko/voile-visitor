@@ -27,6 +27,10 @@ pub struct HistoryEntry {
     /// 是否經由文件內的連結到達。舊的瀏覽狀態沒有這個欄位時視為使用者自己開的。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub linked: bool,
+    /// 是否為新分頁的歡迎頁（不是文件，`path` 為空路徑）；只會是歷史的第一頁。
+    /// 舊的瀏覽狀態沒有這個欄位時視為文件。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub blank: bool,
 }
 
 impl HistoryEntry {
@@ -37,6 +41,7 @@ impl HistoryEntry {
             anchor,
             position: None,
             linked: false,
+            blank: false,
         }
     }
 
@@ -45,6 +50,14 @@ impl HistoryEntry {
         Self {
             linked: true,
             ..Self::new(path, anchor)
+        }
+    }
+
+    /// 新分頁的歡迎頁：路徑是空的，不對應任何檔案。
+    pub fn blank() -> Self {
+        Self {
+            blank: true,
+            ..Self::new(PathBuf::new(), None)
         }
     }
 
@@ -155,12 +168,15 @@ impl History {
     }
 
     /// 文件被移動或改名後，把各頁中路徑是 `from` 的改成 `to`（比對方式同
-    /// [`crate::watch::same_path`]），捲動位置、錨點照舊。`skip_current` 為 true 時不改目前這一頁。
-    /// 回傳是否有任何一頁被改到。
+    /// [`crate::watch::same_path`]），捲動位置、錨點照舊。`skip_current` 為 true 時不改目前這一頁；
+    /// 新分頁的歡迎頁（[`HistoryEntry::blank`]）一律不改。回傳是否有任何一頁被改到。
     pub fn relocate(&mut self, from: &Path, to: &Path, skip_current: bool) -> bool {
         let mut changed = false;
         for (index, entry) in self.entries.iter_mut().enumerate() {
-            if (skip_current && index == self.current) || !same_path(&entry.path, from) {
+            if (skip_current && index == self.current)
+                || entry.blank
+                || !same_path(&entry.path, from)
+            {
                 continue;
             }
             entry.path = to.to_path_buf();
