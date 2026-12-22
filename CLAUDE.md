@@ -104,6 +104,7 @@ cargo xtask style
 | 標籤增減的結果、錯誤 | `Retagged`、`TagError` | core 模組 `tags/` |
 | 標籤比對 | `tag_key`、`tag_matches` | core `library/metadata.rs`；`tag_key` 不分大小寫，`tag_matches` 含下層（`a` 符合 `a/b`） |
 | 標籤列表 | `Tag`、`TagList`、`list_tags` | core 模組 `tags/`；`Tag` 是標籤名稱與文件數 |
+| 標籤輸入的切分 | `split_tags` | core `tags/input.rs`；`"…"`、`「…」` 包住的是一個可以含空白的標籤 |
 | 歸檔 | `archived`（`Metadata`、`IndexedDocument` 的欄位）、`set_archived`、`set_archived_in_file`、`include_archived`、`Library::archived_count` | frontmatter `archived: true` |
 | 文件標籤列的 app 狀態與訊息 | `Tagging`、`TagMessage` | app 模組 `browser/tagging/` |
 | 以新全文替換分頁文字（一個復原步驟） | `editor::Message::Retext` | app 模組 `editor/retext.rs` |
@@ -114,6 +115,9 @@ cargo xtask style
 | 斷鏈 | `BrokenLink`、`BrokenReason`、`broken_links`、`check`、`Page::set_broken`、`Colors.broken` | `check` 檢查目前的原文（含未存的編輯） |
 | 連結改寫 | `Rewrite`、`retarget`、`rebase` | `retarget` 改連到被移動文件的連結；`rebase` 改被移動文件自己的相對連結 |
 | 移動文件（改名／移動） | `MovePlan`、`PlannedEdit`、`MoveReport`、`plan_move`、`execute`、`move_document`、`GraphError`；app 的 `RelocateMessage`、`Prompt::Move`、`Choice::Move` | |
+| 移動紀錄 | `MoveRecord`、`find_move`、`moves_after`、`Library::record_move` | core `library/moves.rs`；`graph::execute` 搬檔前寫入 |
+| 歷史中的路徑改成新路徑 | `History::relocate` | |
+| 移動後跟到新路徑（app） | `moved_away`、`follow_moves`、`relocate_histories` | app `browser/links/follow.rs` |
 | 連結關係的 app 狀態與訊息 | `Links`、`LinkMessage` | app 模組 `browser/links/` |
 
 表中沒有的新概念，在工作日誌交接段提出，由協調者補進本表。
