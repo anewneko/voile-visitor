@@ -25,6 +25,7 @@ mod select_keys;
 mod selection;
 mod session;
 mod sidebar;
+mod sidebar_layout;
 mod status;
 mod tabs;
 mod tag_search;

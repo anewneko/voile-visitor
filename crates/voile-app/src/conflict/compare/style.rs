@@ -95,8 +95,14 @@ mod tests {
                 let tint = tint(&theme, side);
                 let fill = over(Color { a: 0.10, ..tint }, scheme.reading);
                 let marked = over(mark(side), fill);
-                assert!(contrast(scheme.text, marked) >= 4.5, "{side:?} 標示 dark={dark}");
-                assert!(contrast(tint, scheme.reading) >= 3.0, "{side:?} 外框 dark={dark}");
+                assert!(
+                    contrast(scheme.text, marked) >= 4.5,
+                    "{side:?} 標示 dark={dark}"
+                );
+                assert!(
+                    contrast(tint, scheme.reading) >= 3.0,
+                    "{side:?} 外框 dark={dark}"
+                );
             }
         }
     }
