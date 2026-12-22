@@ -7,10 +7,10 @@ use iced_test::core::time;
 use iced_test::futures::futures::executor::block_on;
 use iced_test::runtime::user_interface::{Cache, State, UserInterface};
 
-use crate::editor::inline::spans::Colors;
+use crate::editor::inline::runs::Look;
 use crate::editor::inline::state::{Action, Inline};
 use crate::editor::inline::widget::inline_editor;
-use crate::render::DEFAULT_FONT;
+use crate::render::{Colors, DEFAULT_FONT, Zoom};
 use crate::theme;
 
 pub(super) const WINDOW: Size = Size::new(480.0, 400.0);
@@ -18,12 +18,33 @@ pub(super) const ORIGIN: Point = Point::new(20.0, 30.0);
 
 pub(super) struct Lab {
     pub inline: Inline,
+    pub pending: Option<Point>,
+    pub clipboard: Memory,
     renderer: iced::Renderer,
     cache: Cache,
 }
 
-fn view(inline: &Inline) -> Element<'_, Action> {
-    container(inline_editor(inline, |action| action).colors(Colors::of(&theme::theme(true))))
+#[derive(Default)]
+pub(super) struct Memory(pub Option<String>);
+
+impl clipboard::Clipboard for Memory {
+    fn read(&self, _kind: clipboard::Kind) -> Option<String> {
+        self.0.clone()
+    }
+
+    fn write(&mut self, _kind: clipboard::Kind, contents: String) {
+        self.0 = Some(contents);
+    }
+}
+
+fn view(inline: &Inline, pending: Option<Point>) -> Element<'_, Action> {
+    let look = Look {
+        colors: Colors::from_theme(&theme::theme(true)),
+        zoom: Zoom::default(),
+        heading: None,
+        broken: Vec::new(),
+    };
+    container(inline_editor(inline, look, pending, |action| action))
         .padding(iced::Padding {
             top: ORIGIN.y,
             left: ORIGIN.x,
@@ -40,6 +61,8 @@ impl Lab {
             .expect("可建立無視窗渲染器");
         let mut lab = Self {
             inline,
+            pending: None,
+            clipboard: Memory::default(),
             renderer,
             cache: Cache::new(),
         };
@@ -57,7 +80,7 @@ impl Lab {
         cursor: mouse::Cursor,
     ) -> (Vec<Action>, Option<Rectangle>) {
         let mut ui = UserInterface::build(
-            view(&self.inline),
+            view(&self.inline, self.pending),
             WINDOW,
             std::mem::take(&mut self.cache),
             &mut self.renderer,
@@ -67,7 +90,7 @@ impl Lab {
             events,
             cursor,
             &mut self.renderer,
-            &mut clipboard::Null,
+            &mut self.clipboard,
             &mut actions,
         );
         self.cache = ui.into_cache();

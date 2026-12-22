@@ -5,6 +5,7 @@ mod run;
 mod selection;
 mod view;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use iced::Task;
@@ -12,6 +13,7 @@ use iced::widget::Id;
 use voile_core::batch::{BatchReport, TagChange};
 use voile_core::tags::split_tags;
 
+use super::organize::{OrganizeMessage, Start};
 use super::search::{SearchMessage, SearchPage};
 use super::{Browser, Message};
 pub(crate) use confirm::Pending;
@@ -46,6 +48,7 @@ pub(crate) enum BatchMessage {
     Close,
     Done(Action, Arc<Result<BatchReport, String>>),
     Dismiss,
+    Merge,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -116,6 +119,7 @@ impl Browser {
                 self.batch_done(action, &report);
                 Task::none()
             }
+            BatchMessage::Merge => self.merge_selected(),
             message => {
                 let page = self.search_page_mut();
                 let shown = page_results(page);
@@ -123,6 +127,13 @@ impl Browser {
                 Task::none()
             }
         }
+    }
+
+    fn merge_selected(&mut self) -> Task<Message> {
+        let page = self.search_page();
+        let shown = page_results(page);
+        let paths = page.batch.selection.ordered(&shown);
+        self.organize(OrganizeMessage::Start(Start::MergeFrom(paths)))
     }
 
     fn ask_archive(&mut self, action: Action) {
@@ -216,8 +227,13 @@ impl Batch {
             | BatchMessage::Submit
             | BatchMessage::Apply
             | BatchMessage::Confirm
-            | BatchMessage::Done(..) => {}
+            | BatchMessage::Done(..)
+            | BatchMessage::Merge => {}
         }
+    }
+
+    pub(in crate::browser) fn forget(&mut self, paths: &[PathBuf]) {
+        self.reselect(|selection| selection.remove(paths));
     }
 
     fn reselect(&mut self, change: impl FnOnce(&mut BatchSelection)) {

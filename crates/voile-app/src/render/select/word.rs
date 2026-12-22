@@ -41,7 +41,7 @@ fn pointed(text: &str, offset: usize, leans_back: bool) -> Option<(usize, char)>
     }
 }
 
-pub(super) fn around(text: &str, offset: usize, leans_back: bool) -> Range<usize> {
+pub(crate) fn around(text: &str, offset: usize, leans_back: bool) -> Range<usize> {
     let Some((at, c)) = pointed(text, offset, leans_back) else {
         let offset = floor_boundary(text, offset);
         return offset..offset;

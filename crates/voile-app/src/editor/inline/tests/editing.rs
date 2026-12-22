@@ -1,4 +1,5 @@
-use crate::editor::inline::state::{Action, Inline};
+use crate::editor::history::{Change, Kind};
+use crate::editor::inline::state::{Action, Effect, Inline};
 
 const BOLD: &str = "a**粗**b";
 
@@ -76,45 +77,33 @@ fn deleting_all_visible_text_of_a_hidden_span_removes_its_markers() {
 }
 
 #[test]
-fn typing_merges_into_one_undo_step_and_redo_replays_it() {
+fn edits_report_their_undo_kind() {
     let mut inline = Inline::at(BOLD, 6);
-    for c in ["一", "二", "三"] {
-        inline.perform(Action::Insert(c.to_owned()));
-    }
-    assert_eq!(inline.source(), "a**粗一二三**b");
-    inline.perform(Action::Undo);
-    assert_eq!(inline.source(), BOLD);
-    assert_eq!(inline.cursor(), 6);
-    inline.perform(Action::Redo);
-    assert_eq!(inline.source(), "a**粗一二三**b");
-}
-
-#[test]
-fn moving_the_cursor_seals_the_typing_step() {
-    let mut inline = Inline::at(BOLD, 0);
-    inline.perform(Action::Insert("x".to_owned()));
-    inline.perform(Action::Right {
+    let typed = inline.perform(Action::Insert("x".to_owned()));
+    assert!(matches!(
+        typed,
+        Effect::Edited(Change {
+            kind: Kind::Typing,
+            ..
+        })
+    ));
+    assert_eq!(
+        inline.perform(Action::Preedit("ㄊㄞˊ".to_owned(), None)),
+        Effect::None
+    );
+    assert_eq!(inline.source(), "a**粗x**b");
+    let committed = inline.perform(Action::Commit("台".to_owned()));
+    assert_eq!(inline.source(), "a**粗x台**b");
+    assert!(!inline.is_composing());
+    let Effect::Edited(change) = committed else {
+        panic!("輸入法送出應修改原文");
+    };
+    assert_eq!((change.at, change.kind), (7, Kind::Other));
+    let moved = inline.perform(Action::Right {
         select: false,
         word: false,
     });
-    inline.perform(Action::Insert("y".to_owned()));
-    inline.perform(Action::Undo);
-    assert_eq!(inline.source(), "xa**粗**b");
-}
-
-#[test]
-fn ime_commit_inserts_once_and_is_its_own_undo_step() {
-    let mut inline = Inline::at(BOLD, 6);
-    inline.perform(Action::Insert("x".to_owned()));
-    inline.perform(Action::Preedit("ㄊㄞˊ".to_owned(), None));
-    inline.perform(Action::Preedit("台".to_owned(), None));
-    assert_eq!(inline.source(), "a**粗x**b");
-    inline.perform(Action::Preedit(String::new(), None));
-    inline.perform(Action::Commit("台".to_owned()));
-    assert_eq!(inline.source(), "a**粗x台**b");
-    assert!(!inline.is_composing());
-    inline.perform(Action::Undo);
-    assert_eq!(inline.source(), "a**粗x**b");
+    assert_eq!(moved, Effect::Moved);
 }
 
 #[test]

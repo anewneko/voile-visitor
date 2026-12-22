@@ -1,17 +1,22 @@
+mod adapt;
+mod caret;
+mod change;
 mod display;
 mod edit;
-mod geometry;
+mod format;
 mod keys;
 mod markup;
-mod spans;
+mod motion;
+mod runs;
+mod session;
 mod state;
 mod widget;
 
-#[cfg(feature = "inline-spike")]
-mod spike;
-
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
-#[cfg(feature = "inline-spike")]
-pub(crate) use spike::run;
+pub(crate) use runs::Look;
+#[cfg(test)]
+pub(crate) use state::Format;
+pub(crate) use state::{Action, Inline};
+pub(crate) use widget::inline_editor;

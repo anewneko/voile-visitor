@@ -71,7 +71,7 @@ fn a_selection_indents_every_line_it_touches_but_skips_blank_lines() {
     fixture.act(Action::Select(Motion::Home));
     assert!(indent(&mut fixture, false));
     assert_eq!(fixture.source(), "```\n  a\n\n  b\nc\n```\n");
-    let cursor = fixture.state.editing().unwrap().1.cursor();
+    let cursor = fixture.state.editing().unwrap().2;
     assert_eq!(cursor.position, at(4, 0));
     assert_eq!(cursor.selection, Some(at(1, 3)));
     fixture.send(Message::Undo);

@@ -85,7 +85,11 @@ fn action_row(state: &Batch) -> Element<'_, Message> {
         .push(small_button("移除標籤…", open(Action::RemoveTags)))
         .push(small_button("歸檔", open(Action::Archive)))
         .push(small_button("取消歸檔", open(Action::Unarchive)))
-        .push(small_button("取代文字…", open(Action::Replace)));
+        .push(small_button("取代文字…", open(Action::Replace)))
+        .push(small_button(
+            "合併…",
+            (idle && state.selection.len() >= 2).then(|| batch(BatchMessage::Merge)),
+        ));
     if state.running {
         actions = actions.push(text("處理中…").size(13).style(faded_text));
     }

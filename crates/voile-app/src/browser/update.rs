@@ -222,15 +222,26 @@ impl Browser {
 }
 
 pub(super) fn unless_typing(task: impl Fn() -> Task<Message> + Send + 'static) -> Task<Message> {
-    widget::operate(Typing { found: false }).then(
-        move |typing| {
-            if typing { Task::none() } else { task() }
-        },
-    )
+    widget::operate(Typing {
+        found: false,
+        editor: false,
+    })
+    .then(move |typing| if typing { Task::none() } else { task() })
+}
+
+pub(super) fn unless_editor_focused(
+    task: impl Fn() -> Task<Message> + Send + 'static,
+) -> Task<Message> {
+    widget::operate(Typing {
+        found: false,
+        editor: true,
+    })
+    .then(move |typing| if typing { Task::none() } else { task() })
 }
 
 struct Typing {
     found: bool,
+    editor: bool,
 }
 
 impl Operation<bool> for Typing {
@@ -240,6 +251,9 @@ impl Operation<bool> for Typing {
 
     fn focusable(&mut self, id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Focusable) {
         let input = id.is_some_and(|id| {
+            if self.editor {
+                return *id == Id::new(editor::EDITOR_ID);
+            }
             *id == Browser::address_id()
                 || *id == tagging::input_id()
                 || *id == find::input_id()

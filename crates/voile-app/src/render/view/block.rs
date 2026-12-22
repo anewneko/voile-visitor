@@ -1,5 +1,5 @@
 use iced::widget::{checkbox, column, container, row, rule, space, text};
-use iced::{Element, Fill, Shrink, alignment, border};
+use iced::{Color, Element, Fill, Shrink, alignment, border};
 
 use super::Look;
 use super::style::{CODE_SIZE, LINE_HEIGHT, RAW_SIZE, SMALL_SIZE, heading_size};
@@ -7,10 +7,12 @@ use super::{grid, inline};
 use crate::render::Message;
 use crate::render::model::{Alignment, Code, ListItem, Node, Run, Table};
 use crate::render::select;
+use crate::render::zoom::Zoom;
 
 const BULLETS: [&str; 3] = ["•", "◦", "▪"];
 const INNER_SPACING: f32 = 10.0;
-const HEADING_LINE_HEIGHT: f32 = 1.3;
+pub(crate) const HEADING_LINE_HEIGHT: f32 = 1.3;
+const HEADING_RULE_GAP: f32 = 6.0;
 
 pub(super) fn nodes<'a>(nodes: &'a [Node], look: Look<'a>) -> Element<'a, Message> {
     if let [only] = nodes {
@@ -51,15 +53,29 @@ fn heading<'a>(level: u8, runs: &'a [Run], look: Look<'a>) -> Element<'a, Messag
     )
     .width(Fill)
     .into();
+    heading_frame(title, level, look.zoom, look.colors.rule())
+}
+
+pub(crate) fn heading_frame<'a, M: 'a>(
+    title: Element<'a, M>,
+    level: u8,
+    zoom: Zoom,
+    rule_color: Color,
+) -> Element<'a, M> {
     if level <= 2 {
-        column![title, separator(look)].spacing(look.px(6.0)).into()
+        column![title, rule_line(rule_color)]
+            .spacing(zoom.scale(HEADING_RULE_GAP))
+            .into()
     } else {
         title
     }
 }
 
 fn separator(look: Look<'_>) -> Element<'static, Message> {
-    let color = look.colors.rule();
+    rule_line(look.colors.rule())
+}
+
+fn rule_line<'a, M: 'a>(color: Color) -> Element<'a, M> {
     rule::horizontal(1)
         .style(move |_| rule::Style {
             color,

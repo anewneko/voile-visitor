@@ -1,17 +1,39 @@
 use std::ops::Range;
 
-use pulldown_cmark::{Event, Options, Parser, Tag};
+use pulldown_cmark::{BrokenLink, CowStr, Event, Parser, Tag};
+use voile_core::document::BlockKind;
 
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "樣式是互相獨立的開關，對應 Markdown 可以疊加的行內樣式"
-)]
+use crate::render::{Context, markdown_options};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Kind {
+    #[default]
+    Text,
+    Code,
+    Footnote,
+    Faded,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Style {
     pub strong: bool,
     pub emphasis: bool,
-    pub code: bool,
-    pub link: bool,
+    pub strikethrough: bool,
+    pub kind: Kind,
+    pub link: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Decoration {
+    Strong,
+    Emphasis,
+    Strikethrough,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Styled {
+    pub decoration: Decoration,
+    pub outer: Range<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,20 +53,32 @@ impl Run {
 pub(crate) struct Markup {
     pub runs: Vec<Run>,
     pub spans: Vec<Range<usize>>,
+    pub styled: Vec<Styled>,
+    pub links: Vec<String>,
 }
 
 impl Markup {
-    pub(crate) fn parse(source: &str) -> Self {
+    pub(crate) fn parse(source: &str, context: &Context) -> Self {
+        let callback = |link: BrokenLink<'_>| {
+            context
+                .reference(&link.reference)
+                .map(|dest| (CowStr::from(dest.to_owned()), CowStr::from("")))
+        };
+        let options = markdown_options(BlockKind::Paragraph);
+        let parser = Parser::new_with_broken_link_callback(source, options, Some(callback));
         let mut builder = Builder::default();
-        for (event, range) in Parser::new_ext(source, Options::empty()).into_offset_iter() {
+        for (event, range) in parser.into_offset_iter() {
             builder.event(source, event, range);
         }
         builder.runs.sort_by_key(|run| run.source.start);
         let mut markup = Self {
             runs: builder.runs,
             spans: builder.spans,
+            styled: builder.styled,
+            links: builder.links,
         };
         markup.add_escapes(source);
+        markup.add_structure(source.len());
         markup
     }
 
@@ -70,10 +104,42 @@ impl Markup {
         self.spans.sort_by_key(|span| span.start);
     }
 
+    fn add_structure(&mut self, len: usize) {
+        let mut covered: Vec<Range<usize>> = self
+            .runs
+            .iter()
+            .map(|run| run.source.clone())
+            .chain(self.spans.iter().cloned())
+            .filter(|range| !range.is_empty())
+            .collect();
+        covered.sort_by_key(|range| range.start);
+        let mut at = 0;
+        let mut found = Vec::new();
+        for range in covered {
+            if range.start > at {
+                found.push(at..range.start);
+            }
+            at = at.max(range.end);
+        }
+        if at < len {
+            found.push(at..len);
+        }
+        self.spans.extend(found);
+        self.spans.sort_by_key(|span| span.start);
+    }
+
     pub(crate) fn outer_span(&self, at: usize) -> Option<&Range<usize>> {
         self.spans
             .iter()
             .find(|span| span.start <= at && at < span.end)
+    }
+
+    pub(crate) fn outers(&self, decoration: Decoration) -> Vec<Range<usize>> {
+        self.styled
+            .iter()
+            .filter(|styled| styled.decoration == decoration)
+            .map(|styled| styled.outer.clone())
+            .collect()
     }
 }
 
@@ -81,48 +147,104 @@ impl Markup {
 struct Builder {
     runs: Vec<Run>,
     spans: Vec<Range<usize>>,
-    open: Vec<(Tag<'static>, Range<usize>)>,
+    styled: Vec<Styled>,
+    links: Vec<String>,
+    open: Vec<(Tag<'static>, Option<usize>)>,
+    verbatim: Option<(usize, Range<usize>)>,
 }
 
 impl Builder {
     fn style(&self) -> Style {
         let mut style = Style::default();
-        for (tag, _) in &self.open {
+        for (tag, link) in &self.open {
             match tag {
                 Tag::Strong => style.strong = true,
                 Tag::Emphasis => style.emphasis = true,
-                Tag::Link { .. } | Tag::Image { .. } => style.link = true,
+                Tag::Strikethrough => style.strikethrough = true,
+                Tag::Link { .. } => style.link = *link,
                 _ => {}
             }
         }
         style
     }
 
+    fn outermost(&self) -> bool {
+        self.open.iter().all(|(open, _)| !is_inline(open))
+    }
+
     fn event(&mut self, source: &str, event: Event<'_>, range: Range<usize>) {
-        match event {
-            Event::Start(tag) => {
-                let tag = tag.into_static();
-                if is_inline(&tag) && self.open.iter().all(|(open, _)| !is_inline(open)) {
-                    self.spans.push(range.clone());
+        if let Some((depth, whole)) = &mut self.verbatim {
+            match event {
+                Event::Start(_) => *depth += 1,
+                Event::End(_) if *depth == 0 => {
+                    let whole = whole.clone();
+                    self.verbatim = None;
+                    self.faded(source, whole, Kind::Faded);
                 }
-                self.open.push((tag, range));
+                Event::End(_) => *depth -= 1,
+                _ => {}
             }
+            return;
+        }
+        match event {
+            Event::Start(Tag::Image { .. }) => self.verbatim = Some((0, range)),
+            Event::Start(tag) => self.start(tag.into_static(), range),
             Event::End(_) => {
                 self.open.pop();
             }
-            Event::Text(text) | Event::InlineHtml(text) | Event::Html(text) => {
-                self.push(range, text.into_string(), self.style());
-            }
+            Event::Text(text) => self.push(range, text.into_string(), self.style()),
+            Event::InlineHtml(_) | Event::Html(_) => self.faded(source, range, Kind::Faded),
+            Event::FootnoteReference(_) => self.faded(source, range, Kind::Footnote),
             Event::Code(text) => self.code(source, &text, range),
             Event::SoftBreak | Event::HardBreak => {
-                self.push(range, "\n".to_owned(), self.style());
+                let newline = source[range.clone()]
+                    .find(['\n', '\r'])
+                    .map_or(range.start, |at| range.start + at);
+                let ending = newline..range.end;
+                if newline > range.start {
+                    self.spans.push(range.start..newline);
+                }
+                self.push(ending, "\n".to_owned(), self.style());
             }
             _ => {}
         }
     }
 
+    fn start(&mut self, tag: Tag<'static>, range: Range<usize>) {
+        if is_inline(&tag) && self.outermost() {
+            self.spans.push(range.clone());
+        }
+        let decoration = match &tag {
+            Tag::Strong => Some(Decoration::Strong),
+            Tag::Emphasis => Some(Decoration::Emphasis),
+            Tag::Strikethrough => Some(Decoration::Strikethrough),
+            _ => None,
+        };
+        if let Some(decoration) = decoration {
+            self.styled.push(Styled {
+                decoration,
+                outer: range,
+            });
+        }
+        let link = if let Tag::Link { dest_url, .. } = &tag {
+            self.links.push(dest_url.to_string());
+            Some(self.links.len() - 1)
+        } else {
+            None
+        };
+        self.open.push((tag, link));
+    }
+
+    fn faded(&mut self, source: &str, range: Range<usize>, kind: Kind) {
+        let style = Style {
+            kind,
+            ..self.style()
+        };
+        self.push(range.clone(), source[range].to_owned(), style);
+    }
+
     fn code(&mut self, source: &str, text: &str, range: Range<usize>) {
-        if self.open.iter().all(|(open, _)| !is_inline(open)) {
+        if self.outermost() {
             self.spans.push(range.clone());
         }
         let fence = source[range.clone()]
@@ -136,7 +258,7 @@ impl Builder {
             _ => inner,
         };
         let style = Style {
-            code: true,
+            kind: Kind::Code,
             ..self.style()
         };
         self.push(inner, text.to_owned(), style);
@@ -156,63 +278,4 @@ fn is_inline(tag: &Tag<'_>) -> bool {
         tag,
         Tag::Strong | Tag::Emphasis | Tag::Strikethrough | Tag::Link { .. } | Tag::Image { .. }
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn shown(markup: &Markup) -> Vec<(&str, Style)> {
-        markup
-            .runs
-            .iter()
-            .map(|run| (run.shown.as_str(), run.style))
-            .collect()
-    }
-
-    #[test]
-    fn runs_keep_their_source_ranges_and_styles() {
-        let source = "前**粗**與*斜*、`code` 和 [連結](a.md)。";
-        let markup = Markup::parse(source);
-        let bold = Style {
-            strong: true,
-            ..Style::default()
-        };
-        let texts = shown(&markup);
-        assert!(texts.contains(&("粗", bold)), "{texts:?}");
-        for run in &markup.runs {
-            assert!(run.is_verbatim(source), "{run:?}");
-        }
-        assert_eq!(markup.spans.len(), 4);
-        let code = markup.runs.iter().find(|run| run.style.code).unwrap();
-        assert_eq!(&source[code.source.clone()], "code");
-    }
-
-    #[test]
-    fn entities_are_runs_whose_text_differs_from_the_source() {
-        let source = "a &amp; b";
-        let markup = Markup::parse(source);
-        let entity = markup
-            .runs
-            .iter()
-            .find(|run| !run.is_verbatim(source))
-            .unwrap();
-        assert_eq!(entity.shown, "&");
-        assert_eq!(&source[entity.source.clone()], "&amp;");
-    }
-
-    #[test]
-    fn escapes_become_spans_of_their_own() {
-        let markup = Markup::parse(r"a\*b");
-        assert_eq!(markup.spans, vec![1..3]);
-    }
-
-    #[test]
-    fn nested_styles_form_one_outer_span() {
-        let source = "x ***粗斜*** y";
-        let markup = Markup::parse(source);
-        assert_eq!(markup.spans, vec![2..14]);
-        let inner = markup.runs.iter().find(|run| run.shown == "粗斜").unwrap();
-        assert!(inner.style.strong && inner.style.emphasis);
-    }
 }

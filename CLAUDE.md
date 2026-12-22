@@ -76,7 +76,7 @@ cargo xtask style
 | 連結、連結目標 | `Link`、`LinkTarget` | |
 | 錨點 | `Anchor`、`AnchorGenerator` | `AnchorGenerator` 依序產生不重複的錨點 |
 | 分頁、瀏覽歷史 | `Tab`、`History`、`HistoryEntry` | `HistoryEntry` 是瀏覽歷史中的一頁 |
-| 新分頁（歡迎頁分頁） | `HistoryEntry::blank`、`Content::Blank`、`Tab::blank`、`Message::NewTab` | 歷史第一頁是 `blank` 的頁；`Tab::keeps_history` 是文件分頁與新分頁，`Tab::is_document` 不含新分頁 |
+| 新分頁（歡迎頁分頁） | `HistoryEntry::blank`、`Content::Blank`、`Tab::blank`、`Message::NewTab` | 歷史第一頁是 `blank` 的頁；分頁只有文件與新分頁，每個都有歷史；`Tab::is_document` 不含新分頁 |
 | 捲動位置 | `ScrollPosition` | 區塊序號＋區塊內偏移，不記像素 |
 | 草稿、草稿存放處 | `Draft`、`DraftStore` | 模組 `draft/` |
 | 檔案內容雜湊 | `ContentHash` | SHA-256，用來偵測外部修改 |
@@ -90,14 +90,14 @@ cargo xtask style
 | 分頁鎖定編輯 | `locked`（`Tab`、`TabState` 的欄位）、`Message::ToggleLock`、`Browser::lock_switch` | app 模組 `browser/lock.rs`；`lock_switch` 是文件頁面右上角的浮動開關 |
 | 狀態列訊息的自動清除 | `StatusTimer` | app 模組 `browser/status.rs` |
 | 整行縮排 | `editor::Message::Indent` | app 模組 `editor/indent.rs` |
-| 行內所見即所得（原型） | `InlineEditor`（元件）、`Inline`（狀態）、`Markup`（行內標記解析）、`Display`、`Chunk`、`Bias`（顯示字串與原文位置對照） | app 模組 `editor/inline/`；只在測試與 feature `inline-spike` 編譯（WP I0），WP I-a 接續 |
+| 行內所見即所得 | `InlineEditor`（元件）、`Inline`（狀態）、`Markup`（行內標記解析）、`Display`、`Chunk`、`Bias`（顯示字串與原文位置對照）、`Effect`（行內動作的結果）、`Body`（編輯 session 的本體：`Source`／`Inline`） | app 模組 `editor/inline/`、`editor/body.rs`（WP I0 原型、I-a 正式接上段落與標題） |
 | 書庫 | `Library`、`LibraryEntry`、`LibraryId`、`Registry` | core 模組 `library/`；`Registry` 是登錄清單 `libraries.json`，`LibraryId` 是根目錄路徑的 SHA-256 |
 | 索引中的文件 | `IndexedDocument` | |
 | 書庫範圍 | `Scope`（`All`、`One`） | 查詢全部或單一書庫 |
 | frontmatter 中繼資料 | `Metadata` | `title`、`tags`、`archived` |
-| 書庫分頁 | `Content::Library`、`LibraryTabState`、`LibraryMessage` | app 模組 `browser/library/` |
+| 書庫彈窗 | `Dialog::Library`、`LibraryMessage`、`open_library_dialog` | app 模組 `browser/library/`，彈窗在 `library/dialog.rs`；Ctrl+Shift+L 開關 |
 | 檢索 | `SearchQuery`、`SearchHit`、`SearchResults`、`Snippet` | core 模組 `search/` |
-| 搜尋分頁 | `Content::Search`、`SearchPage`、`SearchMessage`、`SearchTabState` | app 模組 `browser/search/`；`SearchTabState` 在 core `session/` |
+| 搜尋彈窗 | `Dialog::Search`、`Searches.page`、`SearchPage`、`SearchMessage`（`Show` 回到上次的結果、`Scrolled` 記捲動位置）、`results_id`、`open_search_dialog`、`SearchDialogState`、`Session.search_dialog` | app 模組 `browser/search/`，彈窗在 `search/dialog.rs`，`search_page()` 回傳 `&SearchPage`；`SearchDialogState` 在 core `session/`，serde alias 讀舊鍵 `search` |
 | 文字標示（檢索命中與頁內搜尋共用） | `Highlight`、`Marks`、`MarkTarget`、`Page::set_marks`、`Page::mark_targets`、`Page::set_current_mark`、`Page::marked_terms` | app 模組 `render/marks.rs` |
 | 頁內搜尋列 | `FindBar`、`FindMessage`、`Message::Find`、`Tab::find` | app 模組 `browser/find/`；`update` 處理完每個訊息後呼叫 `sync_find` |
 | 頁面內容版本 | `Page::revision` | 每次 `sync` 換一個全域唯一的號碼，用來偵測內容變動 |
@@ -109,7 +109,7 @@ cargo xtask style
 | 品牌色表與主題 | `Scheme`（`DARK`、`LIGHT`）、`theme::scheme`、`theme::style::*` | app 模組 `theme/`；色值和 `assets/theme.json` 一致，新元件從這裡取色 |
 | 焦點外框 | `FocusRing`、`focus_ring` | app `theme/focus.rs`；輸入框、編輯區外面包一層 |
 | 彈出選單（「⋯」選單、右鍵選單） | `Popup`、`popup`、`Placement`（`BelowEnd`、`At`）、`Entry`（`item`、`Separator`）、`panel`、`MenuMessage` | app 模組 `browser/menu/`；`Popup` 是自製 overlay，開著時接走所有滑鼠事件 |
-| 共用彈窗 | `Dialog`、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個 |
+| 共用彈窗 | `Dialog`（`Settings`、`Library`、`Search`、`Bookmarks`、`Outline`、`Organize`）、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Browser::is_showing`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個，`show_dialog` 直接取代目前的彈窗；彈窗狀態放在 `Dialog` 外面（`Searches.page`、`Bookmarks.pane`、`Browser.outline`） |
 | 鍵盤來源的訊息 | `Message::Shortcut`、`Browser::shortcut` | `input::to_message` 把鍵盤與滑鼠側鍵訊息包成 `Message::Shortcut`；`Browser::shortcut`（`browser/dialog/mod.rs`）在彈窗開著時只放行 Esc 與開關設定的鍵 |
 | 設定彈窗 | `Settings`、`Section`、`SettingsMessage`、`CacheSize` | app 模組 `browser/settings/`；關於在 `settings/about.rs`，快捷鍵一覽 `KEYS` 在 `settings/keys.rs` |
 | 偏好設定 | `Preferences`、`RemoteImages`、`PreferenceStore`、`PreferenceError` | core 模組 `preferences/`；`PreferenceStore` 讀寫 `preferences.json`（網路圖片的載入方式與信任網域）。主題、字級倍率在 `session.json` |
@@ -117,12 +117,12 @@ cargo xtask style
 | 書庫檔案樹 | `Folder`、`TreeDocument`、`document_tree` | core `library/tree.rs`；讀索引，不掃磁碟 |
 | 檔案樹側欄 | `Sidebar`、`SidebarMessage`（`Shelf` 收合書庫根目錄、`Expand` 展開資料夾）、`SidebarState`；`Sidebar::follow`（目前文件換成另一份時展開）、`Sidebar::list`（收到檔案樹，補展開待展開的文件）、`pending`（待展開）、`Sidebar::reveal`（展開到某份文件） | app 模組 `browser/sidebar/`；`SidebarState` 在 core `session/` |
 | 跨文件大綱（core） | `OutlineDocument`、`OutlineHeading`、`OutlineMatch`、`outline`、`filter_outline` | core `library/outline.rs`；讀索引 `anchors` 表（含層級、文字），不讀磁碟 |
-| 大綱分頁 | `Content::Outline`、`OutlinePage`、`OutlineMessage`、`Listing`、`OutlineTabState`、`OutlineNode` | app 模組 `browser/outline/`；`OutlineTabState` 在 core `session/`；檔案樹入口 `outline_entry`、`SidebarMessage::Hover` |
+| 大綱彈窗 | `Dialog::Outline`、`Browser.outline`、`OutlinePage`、`OutlineMessage`、`Listing`、`open_outline_dialog`、`OutlineDialogState`、`Session.outline_dialog`、`OutlineNode` | app 模組 `browser/outline/`，彈窗在 `outline/dialog.rs`；`OutlineDialogState` 在 core `session/`，serde alias 讀舊鍵 `outline`；檔案樹入口 `outline_entry`、`SidebarMessage::Hover` |
 | 開到錨點（書籤、大綱共用） | `open_at_anchor` | app `browser/bookmarks/open.rs` |
 | 批次操作的結果 | `BatchReport`、`Skipped`、`SkipReason` | core 模組 `batch/` |
 | 批次增減標籤與歸檔 | `TagChange`、`apply_tags` | core 模組 `batch/`；單份規則沿用 `tags/` |
 | 批次取代文字 | `find_matches`、`replace_text`、`preview_replace`、`apply_replace`、`Preview`、`ReplacePreview`、`Excerpt`、`ReplaceError` | core 模組 `batch/`；比對原文、frontmatter 不取代 |
-| 搜尋分頁的多選與批次列 | `Batch`、`BatchMessage`、`BatchSelection`、`SelectedDocument`、`SearchMessage::Batch` | app 模組 `browser/batch/`；`BatchSelection` 不依賴搜尋分頁，可重用 |
+| 搜尋彈窗的多選與批次列 | `Batch`、`BatchMessage`（`Merge` 開合併彈窗）、`BatchSelection`（`ordered` 依目前結果順序排）、`SelectedDocument`、`SearchMessage::Batch` | app 模組 `browser/batch/`；多選在 `search_page().batch.selection`，關掉彈窗也保留，可重用 |
 | 渲染畫面的選取與位置 | `Selection`、`Spot`、`PieceKey` | app 模組 `render/select/`；`Spot` 是「區塊序號＋片段序號＋片段內位元組偏移」 |
 | 可選取的渲染文字、頁面選取面 | `Piece`、`Surface` | `Piece` 取代 `rich_text`，渲染層的文字一律用它（`inline::rich`／`inline::code`） |
 | 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |
@@ -139,7 +139,7 @@ cargo xtask style
 | 以新全文替換分頁文字（一個復原步驟） | `editor::Message::Retext` | app 模組 `editor/retext.rs` |
 | 書籤 | `Bookmark`、`BookmarkList`、`BookmarkStore`、`BookmarkError` | core 模組 `bookmarks/` |
 | 閱讀紀錄 | `Visit`、`VisitLog`、`VISIT_LIMIT` | core 模組 `bookmarks/` |
-| 書籤與閱讀紀錄分頁 | `Content::Bookmarks`、`Pane`、`Bookmarks`、`BookmarkMessage`、`BookmarkTabState` | app 模組 `browser/bookmarks/`；`BookmarkTabState` 在 core `session/` |
+| 書籤與閱讀紀錄彈窗 | `Dialog::Bookmarks`、`Pane`、`Bookmarks`、`Bookmarks.pane`、`BookmarkMessage`、`open_bookmark_dialog` | app 模組 `browser/bookmarks/`，彈窗在 `bookmarks/dialog.rs`；`Bookmarks.pane` 是顯示哪個清單，不寫進 session；Ctrl+Shift+O 書籤、Ctrl+H 閱讀紀錄，都是開關 |
 | 兩版比對、逐段合併 | `Diff`、`Segment`、`Same`、`Hunk`、`Version`、`Side`、`Merge`、`DiffError`；app 的 `Prompt::Compare`、`Compare`、`Choice::Compare`／`Pick`／`PickAll`／`Apply` | core 模組 `diff/`；app 模組 `conflict/compare/`、`browser/comparing.rs`。`Hunk` 是一段差異（連續不同的行），`Side` 是 `Mine`／`Theirs` |
 | 文件中的連結（索引用） | `graph::Link`、`LinkKind`、`graph::links` | core 模組 `graph/`；和 `link/` 的 `Link`（連結解析）不同 |
 | 以書庫根目錄解析的連結目標 | `LinkTarget::resolve_in` | `/` 開頭的連結以書庫根目錄為基準 |
@@ -156,7 +156,7 @@ cargo xtask style
 | 錨點對照表 | `AnchorMap`、`DocumentMap`、`Destination`、`Lookup`（`Unchanged`／`Moved`／`Unknown`） | core `organize/map.rs`；舊 (路徑, 錨點) → 新 (路徑, 錨點) |
 | 標題、節的範圍、拆分檔名 | `section`、`enclosing_heading`、`heading_levels`、`default_split_level`、`split_sections`、`default_split_paths`、`file_name_for`、`unique_path` | core `organize/heading.rs`、`split.rs`、`names.rs` |
 | 依錨點對照改寫歷史與書籤 | `History::remap`、`History::remap_staying`、`BookmarkList::remap` | `remap_staying` 給發動整理操作的分頁：目前這一頁的錨點被搬到別份文件時只清掉錨點、停在原文件 |
-| 整理彈窗（app） | `Organize`（`Dialog::Organize`）、`OrganizeMessage`、`Message::Organize`、`Start`、`Edit`、`MoveForm`、`SplitForm`、`MergeForm`、`Browser::organize_entries` | app 模組 `browser/organize/`；`organize_entries` 是「⋯」選單的三個項目 |
+| 整理彈窗（app） | `Organize`（`Dialog::Organize`）、`OrganizeMessage`、`Message::Organize`、`Start`（`MergeFrom` 是搜尋多選的合併入口）、`Edit`、`MoveForm`、`SplitForm`、`MergeForm`、`Browser::organize_entries` | app 模組 `browser/organize/`；`organize_entries` 是「⋯」選單的三個項目 |
 | 渲染畫面的右鍵選單 | `ContextArea`、`context_area`、`Browser::with_context_menu`、`Browser::context_entries`、`Organizer`（`context_open`、`close_context`）、`block_at`、`chosen_blocks` | app `browser/organize/area.rs`、`context.rs`；`block_at` 把右鍵的 y 換成滑鼠下的區塊，`chosen_blocks` 決定搬選取還是滑鼠下的區塊 |
 | 頁面目前的選取 | `Page::selection` | app `render/select/page.rs` |
 

@@ -12,12 +12,12 @@ impl State {
             return Step::default();
         };
         let range = session.range;
-        let cursor = session.content.cursor();
-        let Some(tail) = cursor.selection else {
+        let (position, selection) = session.cursor();
+        let Some(tail) = selection else {
             return Step::default();
         };
-        let lines = position::lines(&session.content);
-        let head = position::offset_of(&lines, cursor.position);
+        let lines = session.lines();
+        let head = position::offset_of(&lines, position);
         let tail = position::offset_of(&lines, tail);
         let block = &document.source()[range.to_range()];
         let Some(edits) = privacy::toggle_private(block, &[SourceRange::new(head, tail)]) else {

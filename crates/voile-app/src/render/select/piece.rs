@@ -5,11 +5,12 @@ use iced::advanced::widget::text::{self as text_widget, LineHeight, Shaping, Wra
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Layout, Shell, Widget, layout, renderer};
 use iced::{
-    Color, Element, Event, Length, Pixels, Point, Rectangle, Renderer, Size, Theme, Vector,
-    alignment, mouse,
+    Color, Element, Event, Length, Pixels, Point, Rectangle, Renderer, Size, Theme, alignment,
+    mouse,
 };
 
 use super::PieceKey;
+use super::decorate::{Decor, decorate};
 use super::figure::{Figure, FigureState, FigureStyle};
 use super::geometry::{self, Extent};
 
@@ -150,61 +151,19 @@ impl<'a, M> Piece<'a, M> {
         text_color: Color,
         layout: Layout<'_>,
     ) {
-        let translation = layout.position() - Point::ORIGIN;
-        for (index, span) in self.spans.iter().enumerate() {
-            let hovered = self.on_link_click.is_some() && Some(index) == self.hovered_link;
-            if span.highlight.is_none() && !span.underline && !span.strikethrough && !hovered {
-                continue;
-            }
-            let regions = state.paragraph.span_bounds(index);
-            if let Some(highlight) = span.highlight {
-                for bounds in &regions {
-                    let bounds = Rectangle::new(
-                        bounds.position() - Vector::new(span.padding.left, span.padding.top),
-                        bounds.size() + Size::new(span.padding.x(), span.padding.y()),
-                    );
-                    renderer.fill_quad(
-                        renderer::Quad {
-                            bounds: bounds + translation,
-                            border: highlight.border,
-                            ..renderer::Quad::default()
-                        },
-                        highlight.background,
-                    );
-                }
-            }
-            if span.underline || span.strikethrough || hovered {
-                let size = span.size.unwrap_or(Pixels(self.size));
-                let line_height = span
-                    .line_height
-                    .unwrap_or(LineHeight::Relative(self.line_height))
-                    .to_absolute(size);
-                let color = span.color.unwrap_or(text_color);
-                let baseline =
-                    translation + Vector::new(0.0, size.0 + (line_height.0 - size.0) / 2.0);
-                for bounds in &regions {
-                    let mut lines = Vec::new();
-                    if span.underline || hovered {
-                        lines.push(size.0 * 0.08);
-                    }
-                    if span.strikethrough {
-                        lines.push(size.0 / 2.0);
-                    }
-                    for lift in lines {
-                        renderer.fill_quad(
-                            renderer::Quad {
-                                bounds: Rectangle::new(
-                                    bounds.position() + baseline - Vector::new(0.0, lift),
-                                    Size::new(bounds.width, 1.0),
-                                ),
-                                ..renderer::Quad::default()
-                            },
-                            color,
-                        );
-                    }
-                }
-            }
-        }
+        let decor = Decor {
+            spans: &self.spans,
+            size: self.size,
+            line_height: self.line_height,
+            text_color,
+            hovered: self.hovered_link.filter(|_| self.on_link_click.is_some()),
+        };
+        decorate(
+            renderer,
+            &state.paragraph,
+            &decor,
+            layout.position() - Point::ORIGIN,
+        );
     }
 }
 

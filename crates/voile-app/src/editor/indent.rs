@@ -1,4 +1,4 @@
-use iced::widget::text_editor::{Cursor, Position};
+use iced::widget::text_editor::Position;
 use voile_core::document::{Document, SourceRange};
 
 use super::history::{Change, Kind};
@@ -82,10 +82,10 @@ impl State {
             return Step::default();
         };
         let range = session.range;
-        let cursor = session.content.cursor();
-        let lines = position::lines(&session.content);
+        let (head, tail) = session.cursor();
+        let lines = session.lines();
         let block = &document.source()[range.to_range()];
-        let (first, last) = touched(cursor);
+        let (first, last) = touched(head, tail);
         if last >= lines.len()
             || block.len() != lines.last().map_or(0, |l| l.start + l.text + l.ending)
         {
@@ -96,11 +96,9 @@ impl State {
         if removed == plan.inserted {
             return Step::default();
         }
-        let cursor_before = range.start + position::offset_of(&lines, cursor.position);
-        let cursor_after = range.start + plan.moved(&lines, cursor.position);
-        let anchor = cursor
-            .selection
-            .map(|at| range.start + plan.moved(&lines, at));
+        let cursor_before = range.start + position::offset_of(&lines, head);
+        let cursor_after = range.start + plan.moved(&lines, head);
+        let anchor = tail.map(|at| range.start + plan.moved(&lines, at));
         let at = range.start + plan.from;
         document
             .replace_range(SourceRange::new(at, range.start + plan.to), &plan.inserted)
@@ -133,21 +131,13 @@ impl State {
         let Some(anchor) = anchor.filter(|&at| range.start <= at && at <= range.end) else {
             return;
         };
-        let lines = position::lines(&session.content);
-        let selection = position::position_at(&lines, anchor - range.start);
-        let position = session.content.cursor().position;
-        if selection != position {
-            session.content.move_to(Cursor {
-                position,
-                selection: Some(selection),
-            });
-        }
+        let cursor = session.offset();
+        session.select(Some(anchor - range.start), cursor);
     }
 }
 
-fn touched(cursor: Cursor) -> (usize, usize) {
-    let head = cursor.position;
-    let Some(tail) = cursor.selection else {
+fn touched(head: Position, tail: Option<Position>) -> (usize, usize) {
+    let Some(tail) = tail else {
         return (head.line, head.line);
     };
     let (start, end) = if (tail.line, tail.column) < (head.line, head.column) {
