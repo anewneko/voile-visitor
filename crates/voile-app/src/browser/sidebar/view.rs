@@ -89,30 +89,29 @@ impl Browser {
         rows: Column<'a, Message>,
         entry: &'a LibraryEntry,
     ) -> Column<'a, Message> {
-        let tree = self.sidebar.tree(entry.id());
-        let open = tree
-            .and_then(|tree| tree.as_ref().ok())
-            .is_none_or(|tree| self.sidebar.is_open(tree, true));
-        let caret = tree.and_then(|tree| tree.as_ref().ok()).map(|_| open);
-        let rows = rows.push(folder_row(entry.name(), entry.root(), caret, 0, true));
+        let open = self.sidebar.is_shelf_open(entry.root());
+        let toggle = SidebarMessage::Shelf(entry.root().to_path_buf());
+        let rows = rows.push(folder_row(entry.name(), toggle, open, 0, true));
         if !open {
             return rows;
         }
-        match tree {
+        match self.sidebar.tree(entry.id()) {
             Some(Ok(tree)) if tree.document_count() == 0 => {
                 rows.push(note("沒有 Markdown 文件".to_owned(), 1))
             }
             Some(Ok(tree)) => self.folder_children(rows, tree, 1),
-            Some(Err(_)) | None => rows.push(note(self.shelf_status(entry), 1)),
+            Some(Err(error)) => rows.push(note(self.shelf_status(entry, Some(error)), 1)),
+            None => rows.push(note(self.shelf_status(entry, None), 1)),
         }
     }
 
-    fn shelf_status(&self, entry: &LibraryEntry) -> String {
-        match self.libraries.status(entry.id()) {
-            Status::Opening => "讀取索引中…".to_owned(),
-            Status::Scanning { done, total } => format!("掃描中 {done}／{total}"),
-            Status::Ready { .. } => "整理清單中…".to_owned(),
-            Status::Unavailable { reason, .. } | Status::Failed(reason) => reason.clone(),
+    fn shelf_status(&self, entry: &LibraryEntry, error: Option<&String>) -> String {
+        match (self.libraries.status(entry.id()), error) {
+            (Status::Opening, _) => "讀取索引中…".to_owned(),
+            (Status::Scanning { done, total }, _) => format!("掃描中 {done}／{total}"),
+            (Status::Ready { .. }, None) => "整理清單中…".to_owned(),
+            (Status::Ready { .. }, Some(error)) => format!("無法列出文件：{error}"),
+            (Status::Unavailable { reason, .. } | Status::Failed(reason), _) => reason.clone(),
         }
     }
 
@@ -123,14 +122,9 @@ impl Browser {
         depth: u16,
     ) -> Column<'a, Message> {
         for child in &folder.folders {
-            let open = self.sidebar.is_open(child, false);
-            rows = rows.push(folder_row(
-                child.name.clone(),
-                &child.path,
-                Some(open),
-                depth,
-                false,
-            ));
+            let open = self.sidebar.is_folder_open(&child.path);
+            let toggle = SidebarMessage::Expand(child.path.clone());
+            rows = rows.push(folder_row(child.name.clone(), toggle, open, depth, false));
             if open {
                 rows = self.folder_children(rows, child, depth + 1);
             }
@@ -162,16 +156,12 @@ fn label<'a>(name: impl text::IntoFragment<'a>, font: Font) -> Element<'a, Messa
 
 fn folder_row<'a>(
     name: String,
-    path: &Path,
-    open: Option<bool>,
+    toggle: SidebarMessage,
+    open: bool,
     depth: u16,
     root: bool,
 ) -> Element<'a, Message> {
-    let caret = match open {
-        Some(true) => "▼",
-        Some(false) => "▶",
-        None => "",
-    };
+    let caret = if open { "▼" } else { "▶" };
     let font = if root {
         render::ui_bold_font()
     } else {
@@ -183,7 +173,7 @@ fn folder_row<'a>(
     ]
     .align_y(Center);
     button(content)
-        .on_press_maybe(open.map(|_| sidebar(SidebarMessage::Expand(path.to_path_buf()))))
+        .on_press(sidebar(toggle))
         .width(Fill)
         .padding(padding::left(4.0 + indent(depth)).right(4).top(3).bottom(3))
         .style(theme::style::text_button)

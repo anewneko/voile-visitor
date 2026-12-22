@@ -24,6 +24,7 @@ mod search_snapshots;
 mod select_keys;
 mod selection;
 mod session;
+mod sidebar;
 mod status;
 mod tabs;
 mod tag_search;

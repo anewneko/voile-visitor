@@ -18,6 +18,7 @@ pub(crate) const SIDEBAR_WIDTH: f32 = 240.0;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SidebarMessage {
     Toggle,
+    Shelf(PathBuf),
     Expand(PathBuf),
     Open(PathBuf),
     OpenInBackground(PathBuf),
@@ -66,27 +67,23 @@ impl Sidebar {
         self.shelves.get(id)
     }
 
-    pub(crate) fn is_open(&self, folder: &Folder, root: bool) -> bool {
-        if root {
-            !self.collapsed.contains(&folder.path)
-        } else {
-            self.expanded.contains(&folder.path)
+    pub(crate) fn is_shelf_open(&self, root: &Path) -> bool {
+        !self.collapsed.contains(root)
+    }
+
+    pub(crate) fn is_folder_open(&self, folder: &Path) -> bool {
+        self.expanded.contains(folder)
+    }
+
+    fn toggle_shelf(&mut self, root: PathBuf) {
+        if !self.collapsed.remove(&root) {
+            self.collapsed.insert(root);
         }
     }
 
-    fn toggle(&mut self, path: PathBuf) {
-        let is_root = self
-            .shelves
-            .values()
-            .filter_map(|tree| tree.as_ref().ok())
-            .any(|tree| tree.path == path);
-        let set = if is_root {
-            &mut self.collapsed
-        } else {
-            &mut self.expanded
-        };
-        if !set.remove(&path) {
-            set.insert(path);
+    fn toggle_folder(&mut self, folder: PathBuf) {
+        if !self.expanded.remove(&folder) {
+            self.expanded.insert(folder);
         }
     }
 
@@ -123,8 +120,12 @@ impl Browser {
                 self.sidebar.hidden = !self.sidebar.hidden;
                 Task::none()
             }
+            SidebarMessage::Shelf(root) => {
+                self.sidebar.toggle_shelf(root);
+                Task::none()
+            }
             SidebarMessage::Expand(path) => {
-                self.sidebar.toggle(path);
+                self.sidebar.toggle_folder(path);
                 Task::none()
             }
             SidebarMessage::Open(path) => self.open_from_tree(path, false),

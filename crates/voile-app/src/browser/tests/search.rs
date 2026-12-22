@@ -39,7 +39,7 @@ fn attach(harness: &mut Harness, files: &Files) {
     harness.browser.libraries = Libraries::new(registry);
 }
 
-fn index(harness: &Harness) {
+pub(super) fn index(harness: &Harness) {
     let registry = harness.browser.libraries.registry().unwrap();
     for entry in registry.entries() {
         let mut library = Library::open(entry, &registry.index_file(entry)).unwrap();
@@ -47,7 +47,7 @@ fn index(harness: &Harness) {
     }
 }
 
-fn library_id(harness: &Harness, name: &str) -> LibraryId {
+pub(super) fn library_id(harness: &Harness, name: &str) -> LibraryId {
     let entries = harness.browser.libraries.entries();
     let entry = entries.iter().find(|entry| entry.name() == name).unwrap();
     entry.id().clone()
