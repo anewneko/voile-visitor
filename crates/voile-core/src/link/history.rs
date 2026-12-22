@@ -192,12 +192,36 @@ impl History {
         &mut self,
         remap: impl Fn(&Path, Option<&str>) -> Option<(PathBuf, Option<String>)>,
     ) -> bool {
+        self.remap_entries(remap, None)
+    }
+
+    /// 同 [`History::remap`]，但目前這一頁留在原文件：它的錨點被搬到別份文件時只清掉錨點（保留
+    /// 捲動位置），同一份文件內的錨點變動照樣套用。給發動搬移、拆分或合併的分頁用。
+    pub fn remap_staying(
+        &mut self,
+        remap: impl Fn(&Path, Option<&str>) -> Option<(PathBuf, Option<String>)>,
+    ) -> bool {
+        self.remap_entries(remap, Some(self.current))
+    }
+
+    fn remap_entries(
+        &mut self,
+        remap: impl Fn(&Path, Option<&str>) -> Option<(PathBuf, Option<String>)>,
+        staying: Option<usize>,
+    ) -> bool {
         let mut changed = false;
-        for entry in self.entries.iter_mut().filter(|entry| !entry.blank) {
+        for (index, entry) in self.entries.iter_mut().enumerate() {
+            if entry.blank {
+                continue;
+            }
             let Some((path, anchor)) = remap(&entry.path, entry.anchor.as_deref()) else {
                 continue;
             };
             if !same_path(&path, &entry.path) {
+                if staying == Some(index) {
+                    changed |= entry.anchor.take().is_some();
+                    continue;
+                }
                 entry.position = None;
             }
             entry.path = path;

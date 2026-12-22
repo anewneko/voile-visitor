@@ -88,6 +88,31 @@ fn histories_follow_the_map() {
 }
 
 #[test]
+fn the_current_page_can_stay_in_its_document() {
+    let mut earlier = HistoryEntry::new(path("a.md"), Some("安裝-步驟".to_owned()));
+    earlier.position = Some(ScrollPosition {
+        block: 3,
+        within: 0.0,
+    });
+    let mut current = earlier.clone();
+    current.position = Some(ScrollPosition {
+        block: 5,
+        within: 0.0,
+    });
+    let mut history = History::new(earlier);
+    history.push(HistoryEntry::new(path("c.md"), None));
+    history.push(current.clone());
+    assert!(history.remap_staying(remap));
+    let entries = history.entries();
+    assert_eq!(entries[0].path, path("b.md"));
+    assert_eq!(entries[1].anchor.as_deref(), Some("丙"));
+    assert_eq!(entries[2].path, path("a.md"));
+    assert_eq!(entries[2].anchor, None);
+    assert_eq!(entries[2].position, current.position);
+    assert!(!history.remap_staying(remap));
+}
+
+#[test]
 fn bookmarks_follow_the_map() {
     let bookmark = |name: &str, anchor: Option<&str>| Bookmark {
         path: path(name),

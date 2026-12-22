@@ -62,6 +62,7 @@ impl Browser {
                 return Task::none();
             }
         };
+        let initiator = self.organize_form().map(|organize| organize.tab);
         let written: Vec<PathBuf> = report
             .written
             .iter()
@@ -69,7 +70,7 @@ impl Browser {
             .map(|(path, _)| path.clone())
             .collect();
         self.refresh_written(&written);
-        let tasks = self.follow_map(&plan.map, &report.deleted);
+        let tasks = self.follow_map(&plan.map, &report.deleted, initiator);
         if let Some(tab) = self.active_tab() {
             self.address = tab.address();
         }
@@ -99,7 +100,12 @@ impl Browser {
         }
     }
 
-    fn follow_map(&mut self, map: &AnchorMap, deleted: &[PathBuf]) -> Vec<Task<Message>> {
+    fn follow_map(
+        &mut self,
+        map: &AnchorMap,
+        deleted: &[PathBuf],
+        initiator: Option<TabId>,
+    ) -> Vec<Task<Message>> {
         let remap = |path: &Path, anchor: Option<&str>| {
             map.moved(path, anchor)
                 .map(|destination| (destination.path, destination.anchor))
@@ -107,7 +113,13 @@ impl Browser {
         let mut moved: Vec<TabId> = Vec::new();
         for tab in self.tabs.iter_mut().filter(|tab| tab.keeps_history()) {
             let before = tab.path().to_path_buf();
-            tab.history.remap(remap);
+            let stays =
+                initiator == Some(tab.id) && !deleted.iter().any(|path| same_path(path, &before));
+            if stays {
+                tab.history.remap_staying(remap);
+            } else {
+                tab.history.remap(remap);
+            }
             if !same_path(tab.path(), &before) {
                 moved.push(tab.id);
             }
