@@ -7,10 +7,10 @@ use iced_test::core::time;
 use iced_test::futures::futures::executor::block_on;
 use iced_test::runtime::user_interface::{Cache, State, UserInterface};
 
-use crate::editor::inline::spans::Colors;
+use crate::editor::inline::runs::Look;
 use crate::editor::inline::state::{Action, Inline};
 use crate::editor::inline::widget::inline_editor;
-use crate::render::DEFAULT_FONT;
+use crate::render::{Colors, DEFAULT_FONT, Zoom};
 use crate::theme;
 
 pub(super) const WINDOW: Size = Size::new(480.0, 400.0);
@@ -23,7 +23,13 @@ pub(super) struct Lab {
 }
 
 fn view(inline: &Inline) -> Element<'_, Action> {
-    container(inline_editor(inline, |action| action).colors(Colors::of(&theme::theme(true))))
+    let look = Look {
+        colors: Colors::from_theme(&theme::theme(true)),
+        zoom: Zoom::default(),
+        heading: None,
+        broken: Vec::new(),
+    };
+    container(inline_editor(inline, look, None, |action| action))
         .padding(iced::Padding {
             top: ORIGIN.y,
             left: ORIGIN.x,

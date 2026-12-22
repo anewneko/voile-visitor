@@ -27,9 +27,6 @@ use view::Placement;
 pub(crate) use view::view;
 pub(crate) use word::is_cjk;
 
-#[cfg(feature = "inline-spike")]
-pub(crate) use inline::run as inline_spike;
-
 pub(crate) const EDITOR_ID: &str = "voile-block-editor";
 const PADDING_X: f32 = 8.0;
 const PADDING_Y: f32 = 4.0;

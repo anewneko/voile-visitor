@@ -10,7 +10,7 @@ const EDGE: f32 = 16.0;
 const SPEED_PER_PIXEL: f32 = 20.0;
 const MAX_SPEED: f32 = 4000.0;
 
-pub(super) fn speed(bounds: Rectangle, at: Point) -> f32 {
+pub(crate) fn speed(bounds: Rectangle, at: Point) -> f32 {
     let top = bounds.y + EDGE;
     let bottom = bounds.y + bounds.height - EDGE;
     let overshoot = if at.y < top {
@@ -23,13 +23,13 @@ pub(super) fn speed(bounds: Rectangle, at: Point) -> f32 {
     (overshoot * SPEED_PER_PIXEL).clamp(-MAX_SPEED, MAX_SPEED)
 }
 
-pub(super) fn inside(bounds: Rectangle, at: Point) -> Point {
+pub(crate) fn inside(bounds: Rectangle, at: Point) -> Point {
     let top = bounds.y + 1.0;
     let bottom = (bounds.y + bounds.height - 1.0).max(top);
     Point::new(at.x, at.y.clamp(top, bottom))
 }
 
-pub(super) fn distance(speed: f32, elapsed: Duration) -> f32 {
+pub(crate) fn distance(speed: f32, elapsed: Duration) -> f32 {
     speed * elapsed.as_secs_f32()
 }
 

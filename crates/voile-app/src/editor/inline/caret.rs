@@ -1,34 +1,16 @@
-use iced::advanced::graphics::text::cosmic_text::{Affinity, Buffer, Cursor, LayoutRun};
+use iced::advanced::graphics::text::cosmic_text::{Affinity, Buffer, LayoutRun};
 use iced::{Point, Rectangle, Size};
 
 use super::display::Bias;
+use crate::render::{Hit, cursor_at};
 
-pub(crate) fn offset_of(buffer: &Buffer, cursor: Cursor) -> usize {
-    let before: usize = buffer
-        .lines
-        .iter()
-        .take(cursor.line)
-        .map(|line| line.text().len() + line.ending().as_str().len())
-        .sum();
-    let within = buffer
-        .lines
-        .get(cursor.line)
-        .map_or(0, |line| cursor.index.min(line.text().len()));
-    before + within
-}
-
-pub(crate) fn cursor_at(buffer: &Buffer, offset: usize, affinity: Affinity) -> Cursor {
-    let mut start = 0;
-    for (index, line) in buffer.lines.iter().enumerate() {
-        let end = start + line.text().len();
-        if offset <= end {
-            return Cursor::new_with_affinity(index, offset.saturating_sub(start), affinity);
-        }
-        start = end + line.ending().as_str().len();
-    }
-    let last = buffer.lines.len().saturating_sub(1);
-    let length = buffer.lines.last().map_or(0, |line| line.text().len());
-    Cursor::new_with_affinity(last, length, affinity)
+pub(crate) fn bias(hit: Hit) -> (usize, Bias) {
+    let bias = if hit.leans_back {
+        Bias::Before
+    } else {
+        Bias::After
+    };
+    (hit.offset, bias)
 }
 
 fn run_bounds(run: &LayoutRun<'_>) -> (usize, usize) {
@@ -81,19 +63,6 @@ fn ratio(part: usize, whole: usize) -> f32 {
     part as f32 / whole.max(1) as f32
 }
 
-pub(crate) fn hit(buffer: &Buffer, size: Size, at: Point) -> (usize, Bias) {
-    let x = at.x.clamp(0.0, size.width.max(0.0));
-    let y = at.y.clamp(0.0, (size.height - 0.5).max(0.0));
-    buffer.hit(x, y).map_or((0, Bias::Before), |cursor| {
-        let bias = if cursor.affinity == Affinity::Before {
-            Bias::Before
-        } else {
-            Bias::After
-        };
-        (offset_of(buffer, cursor), bias)
-    })
-}
-
 pub(crate) fn line_edges(buffer: &Buffer, offset: usize) -> (usize, usize) {
     let cursor = cursor_at(buffer, offset, Affinity::After);
     let starts = line_starts(buffer);
@@ -130,26 +99,6 @@ fn line_starts(buffer: &Buffer) -> Vec<usize> {
             let current = start;
             start += line.text().len() + line.ending().as_str().len();
             current
-        })
-        .collect()
-}
-
-pub(crate) fn highlights(buffer: &Buffer, from: usize, to: usize) -> Vec<Rectangle> {
-    if from >= to {
-        return Vec::new();
-    }
-    let start = cursor_at(buffer, from, Affinity::After);
-    let end = cursor_at(buffer, to, Affinity::Before);
-    buffer
-        .layout_runs()
-        .filter_map(|run| {
-            let (x, width) = run.highlight(start, end)?;
-            (width > 0.0).then(|| {
-                Rectangle::new(
-                    Point::new(x, run.line_top),
-                    Size::new(width, run.line_height),
-                )
-            })
         })
         .collect()
 }

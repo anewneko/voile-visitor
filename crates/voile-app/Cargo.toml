@@ -8,9 +8,6 @@ license.workspace = true
 name = "vwv"
 path = "src/main.rs"
 
-[features]
-inline-spike = []
-
 [dependencies]
 iced = { workspace = true, features = ["wgpu", "tiny-skia", "crisp", "thread-pool", "advanced", "image-without-codecs"] }
 image.workspace = true
