@@ -111,7 +111,10 @@ cargo xtask style
 | 歸檔 | `archived`（`Metadata`、`IndexedDocument` 的欄位）、`set_archived`、`set_archived_in_file`、`include_archived`、`Library::archived_count` | frontmatter `archived: true` |
 | 文件標籤列的 app 狀態與訊息 | `Tagging`、`TagMessage` | app 模組 `browser/tagging/` |
 | 以新全文替換分頁文字（一個復原步驟） | `editor::Message::Retext` | app 模組 `editor/retext.rs` |
-| 書籤 | `Bookmark` | |
+| 書籤 | `Bookmark`、`BookmarkList`、`BookmarkStore`、`BookmarkError` | core 模組 `bookmarks/` |
+| 閱讀紀錄 | `Visit`、`VisitLog`、`VISIT_LIMIT` | core 模組 `bookmarks/` |
+| 書籤與閱讀紀錄分頁 | `Content::Bookmarks`、`Pane`、`Bookmarks`、`BookmarkMessage`、`BookmarkTabState` | app 模組 `browser/bookmarks/`；`BookmarkTabState` 在 core `session/` |
+| 兩版比對、逐段合併 | `Diff`、`Segment`、`Same`、`Hunk`、`Version`、`Side`、`Merge`、`DiffError`；app 的 `Prompt::Compare`、`Compare`、`Choice::Compare`／`Pick`／`PickAll`／`Apply` | core 模組 `diff/`；app 模組 `conflict/compare/`、`browser/comparing.rs`。`Hunk` 是一段差異（連續不同的行），`Side` 是 `Mine`／`Theirs` |
 | 文件中的連結（索引用） | `graph::Link`、`LinkKind`、`graph::links` | core 模組 `graph/`；和 `link/` 的 `Link`（連結解析）不同 |
 | 以書庫根目錄解析的連結目標 | `LinkTarget::resolve_in` | `/` 開頭的連結以書庫根目錄為基準 |
 | 反向連結 | `Backlink`、`backlinks` | |
@@ -120,7 +123,7 @@ cargo xtask style
 | 移動文件（改名／移動） | `MovePlan`、`PlannedEdit`、`MoveReport`、`plan_move`、`execute`、`move_document`、`GraphError`；app 的 `RelocateMessage`、`Prompt::Move`、`Choice::Move` | |
 | 移動紀錄 | `MoveRecord`、`find_move`、`moves_after`、`Library::record_move` | core `library/moves.rs`；`graph::execute` 搬檔前寫入 |
 | 歷史中的路徑改成新路徑 | `History::relocate` | |
-| 移動後跟到新路徑（app） | `moved_away`、`follow_moves`、`relocate_histories` | app `browser/links/follow.rs` |
+| 移動後跟到新路徑（app） | `moved_away`、`follow_moves`、`relocate_histories`、`relocate_bookmarks` | app `browser/links/follow.rs` |
 | 連結關係的 app 狀態與訊息 | `Links`、`LinkMessage` | app 模組 `browser/links/` |
 
 表中沒有的新概念，在工作日誌交接段提出，由協調者補進本表。
