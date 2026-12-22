@@ -24,6 +24,7 @@ impl Browser {
         self.track_reading();
         self.reveal_in_sidebar();
         self.sync_find();
+        self.sync_completion();
         let pictured = self.sync_images();
         Task::batch([
             task,
@@ -94,9 +95,13 @@ impl Browser {
             Message::Reload => self.step(Go::Reload),
             Message::AddressChanged(text) => {
                 self.address = text;
+                self.completion.close();
                 Task::none()
             }
-            Message::AddressSubmitted => self.submit_address(),
+            Message::AddressSubmitted => {
+                self.completion.close();
+                self.submit_address()
+            }
             Message::FocusAddress => operation::focus(Self::address_id())
                 .chain(operation::select_all(Self::address_id())),
             Message::OpenDialog => self.open_dialog(),
@@ -144,6 +149,10 @@ impl Browser {
                 Task::none()
             }
             Message::Escape if self.dialog.is_some() => self.close_dialog(),
+            Message::Escape if self.completion.is_open() => {
+                self.completion.close();
+                Task::none()
+            }
             message @ (Message::Save
             | Message::Prompt(..)
             | Message::Escape
@@ -172,6 +181,7 @@ impl Browser {
             Message::Outline(message) => self.outlining(message),
             Message::Zoom(message) => self.zoom(message),
             Message::Organize(message) => self.organize(message),
+            Message::Completion(message) => self.completing(message),
         }
     }
 

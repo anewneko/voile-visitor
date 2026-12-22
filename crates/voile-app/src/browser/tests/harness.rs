@@ -19,6 +19,7 @@ use iced_test::runtime::user_interface::{Cache, State, UserInterface};
 use voile_core::draft::DraftStore;
 use voile_core::session::SessionStore;
 
+use crate::browser::input::to_message;
 use crate::browser::session::Resume;
 use crate::browser::tab::{Content, Loaded, Tab};
 use crate::browser::{Browser, Message};
@@ -162,6 +163,32 @@ impl Harness {
             &mut self.renderer,
         );
         self.cache = ui.into_cache();
+    }
+
+    pub(super) fn interact(&mut self, events: &[Event], cursor: mouse::Cursor) {
+        let mut ui = UserInterface::build(
+            self.browser.view(),
+            WINDOW,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        let mut messages = Vec::new();
+        let (_, statuses) = ui.update(
+            events,
+            cursor,
+            &mut self.renderer,
+            &mut clipboard::Null,
+            &mut messages,
+        );
+        self.cache = ui.into_cache();
+        let heard = events
+            .iter()
+            .zip(statuses)
+            .filter_map(|(event, status)| to_message(event.clone(), status, window::Id::unique()));
+        messages.extend(heard);
+        for message in messages {
+            self.send(message);
+        }
     }
 
     pub(super) fn layout(&mut self) -> PageLayout {

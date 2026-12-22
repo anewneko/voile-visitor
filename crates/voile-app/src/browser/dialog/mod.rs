@@ -55,7 +55,11 @@ impl Browser {
         if self.dialog.is_some() && !toggles_dialog {
             return Task::none();
         }
+        if matches!(message, Message::Completion(_)) {
+            return self.dispatch(message);
+        }
         if !matches!(message, Message::Escape) {
+            self.completion.close();
             self.menu = false;
             self.organizer.close_context();
         }

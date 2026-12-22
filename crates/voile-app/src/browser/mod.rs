@@ -2,6 +2,7 @@ mod batch;
 mod bookmarks;
 mod chrome;
 mod comparing;
+mod completion;
 mod dialog;
 mod find;
 mod icon;
@@ -139,6 +140,7 @@ pub(crate) struct Browser {
     images: imaging::Images,
     zooming: zoom::Zooming,
     organizer: organize::Organizer,
+    completion: completion::Completion,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -195,6 +197,7 @@ pub(crate) enum Message {
     Outline(outline::OutlineMessage),
     Zoom(zoom::ZoomMessage),
     Organize(organize::OrganizeMessage),
+    Completion(completion::CompletionMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -245,6 +248,7 @@ impl Browser {
             images: imaging::Images::default(),
             zooming: zoom::Zooming::default(),
             organizer: organize::Organizer::default(),
+            completion: completion::Completion::default(),
         };
         let task = browser.start(paths, resume);
         browser.refresh_waiting_drafts();
