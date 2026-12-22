@@ -97,7 +97,7 @@ fn the_status_bar_shows_the_zoom_and_clicking_it_resets() {
 fn ctrl_wheel_zooms_and_a_plain_wheel_does_not() {
     let source = long_document("甲", &["乙"]);
     let (_files, mut harness) = open(&source);
-    assert!(zooms(&wheel(&harness, &[1.0])).is_empty());
+    assert_eq!(zooms(&wheel(&harness, &[1.0])), []);
     harness.send(Message::ModifiersChanged(Modifiers::CTRL));
     assert_eq!(zooms(&wheel(&harness, &[1.0])), [ZoomMessage::Larger]);
     assert_eq!(zooms(&wheel(&harness, &[-1.0])), [ZoomMessage::Smaller]);

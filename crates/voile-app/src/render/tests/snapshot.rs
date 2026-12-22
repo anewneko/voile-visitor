@@ -79,7 +79,7 @@ fn report_zoomed_showcase_snapshots() {
     write_snapshots(
         "showcase-150",
         SAMPLE,
-        (1400.0, 6000.0),
+        (1400.0, 4000.0),
         Zoom::from_percent(150),
     );
 }
