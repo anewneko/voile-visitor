@@ -76,6 +76,7 @@ cargo xtask style
 | 連結、連結目標 | `Link`、`LinkTarget` | |
 | 錨點 | `Anchor`、`AnchorGenerator` | `AnchorGenerator` 依序產生不重複的錨點 |
 | 分頁、瀏覽歷史 | `Tab`、`History`、`HistoryEntry` | `HistoryEntry` 是瀏覽歷史中的一頁 |
+| 新分頁（歡迎頁分頁） | `HistoryEntry::blank`、`Content::Blank`、`Tab::blank`、`Message::NewTab` | 歷史第一頁是 `blank` 的頁；`Tab::keeps_history` 是文件分頁與新分頁，`Tab::is_document` 不含新分頁 |
 | 捲動位置 | `ScrollPosition` | 區塊序號＋區塊內偏移，不記像素 |
 | 草稿、草稿存放處 | `Draft`、`DraftStore` | 模組 `draft/` |
 | 檔案內容雜湊 | `ContentHash` | SHA-256，用來偵測外部修改 |
