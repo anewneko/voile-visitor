@@ -1,6 +1,44 @@
 use iced::advanced::graphics::text::cosmic_text::{Affinity, Buffer, Cursor, LayoutRun};
 use iced::{Point, Rectangle, Size};
 
+const EXTENT_SLACK: f32 = 1.0;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Extent {
+    pub min: f32,
+    pub max: f32,
+}
+
+impl Extent {
+    pub(crate) fn union(self, other: Self) -> Self {
+        Self {
+            min: self.min.max(other.min),
+            max: self.max.max(other.max),
+        }
+    }
+}
+
+pub(super) fn extent(buffer: &Buffer) -> Extent {
+    let size = buffer.metrics().font_size;
+    let mut extent = Extent::default();
+    for shape in buffer.lines.iter().filter_map(|line| line.shape_opt()) {
+        let mut line = 0.0_f32;
+        for word in shape.spans.iter().flat_map(|span| &span.words) {
+            let width = word.width(size);
+            line += width;
+            if !word.blank {
+                extent.min = extent.min.max(width);
+            }
+        }
+        extent.max = extent.max.max(line);
+    }
+    let padded = |width: f32| width.ceil() + EXTENT_SLACK;
+    Extent {
+        min: padded(extent.min),
+        max: padded(extent.max),
+    }
+}
+
 pub(super) fn text_len(buffer: &Buffer) -> usize {
     let lines = buffer.lines.len();
     buffer

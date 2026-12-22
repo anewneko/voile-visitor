@@ -80,7 +80,7 @@ plain text with 中文 mixed
     indented code block
 
 ```text
-這是一行非常長的程式碼，用來確認水平捲動：0123456789 abcdefghijklmnopqrstuvwxyz 0123456789 abcdefghijklmnopqrstuvwxyz
+這是一行非常長的程式碼，用來確認自動換行：0123456789 abcdefghijklmnopqrstuvwxyz 0123456789 abcdefghijklmnopqrstuvwxyz
 ```
 
 ## 表格

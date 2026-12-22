@@ -1,7 +1,7 @@
-use iced::Padding;
 use iced::border::{Border, Radius};
 use iced::widget::span;
-use iced::widget::text::{Span, Wrapping};
+use iced::widget::text::Span;
+use iced::{Fill, Padding};
 
 use super::Look;
 use super::style::CODE_LINE_HEIGHT;
@@ -53,7 +53,7 @@ pub(super) fn code<'a>(
     piece(spans, look.key())
         .size(size)
         .line_height(CODE_LINE_HEIGHT)
-        .wrapping(Wrapping::None)
+        .width(Fill)
         .selected(look.selected(), look.colors.selection)
 }
 

@@ -1,9 +1,9 @@
-use iced::widget::{checkbox, column, container, row, rule, scrollable, space, table, text};
+use iced::widget::{checkbox, column, container, row, rule, space, text};
 use iced::{Element, Fill, Shrink, alignment, border};
 
 use super::Look;
-use super::inline;
 use super::style::{CODE_SIZE, LINE_HEIGHT, RAW_SIZE, SMALL_SIZE, heading_size};
+use super::{grid, inline};
 use crate::render::Message;
 use crate::render::model::{Alignment, Code, ListItem, Node, Run, Table};
 use crate::render::select;
@@ -68,19 +68,15 @@ fn separator(look: Look<'_>) -> Element<'static, Message> {
 
 fn code_block<'a>(code: &'a Code, look: Look<'a>) -> Element<'a, Message> {
     let background = look.colors.code_background;
-    let content = container(inline::code(code, look, CODE_SIZE, false)).padding([12, 16]);
-    container(
-        scrollable(content).direction(scrollable::Direction::Horizontal(
-            scrollable::Scrollbar::default().width(6).scroller_width(6),
-        )),
-    )
-    .width(Fill)
-    .style(move |_| container::Style {
-        background: Some(background.into()),
-        border: border::rounded(6),
-        ..container::Style::default()
-    })
-    .into()
+    container(inline::code(code, look, CODE_SIZE, false))
+        .padding([12, 16])
+        .width(Fill)
+        .style(move |_| container::Style {
+            background: Some(background.into()),
+            border: border::rounded(6),
+            ..container::Style::default()
+        })
+        .into()
 }
 
 fn list<'a>(start: Option<u64>, items: &'a [ListItem], look: Look<'a>) -> Element<'a, Message> {
@@ -158,38 +154,28 @@ fn quote<'a>(body: &'a [Node], look: Look<'a>) -> Element<'a, Message> {
 
 fn grid<'a>(data: &'a Table, look: Look<'a>) -> Element<'a, Message> {
     let width = data.header.len();
-    let cell_look = move |row: usize, index: usize| Look {
-        piece: look.piece + row * width + index,
-        ..look
-    };
-    let columns = data.header.iter().enumerate().map(move |(index, header)| {
-        let align = match data.alignments.get(index) {
+    let aligns = (0..width)
+        .map(|index| match data.alignments.get(index) {
             Some(Alignment::Center) => alignment::Horizontal::Center,
             Some(Alignment::Right) => alignment::Horizontal::Right,
             Some(Alignment::Left) | None => alignment::Horizontal::Left,
-        };
-        table::column(
-            inline::rich(header, cell_look(0, index), look.size, LINE_HEIGHT),
-            move |(row, cells): (usize, &'a Vec<Vec<Run>>)| -> Element<'a, Message> {
-                match cells.get(index) {
-                    Some(cell) => {
-                        inline::rich(cell, cell_look(row + 1, index), look.size, LINE_HEIGHT).into()
-                    }
-                    None => text("").into(),
-                }
-            },
-        )
-        .align_x(align)
-    });
-    scrollable(
-        table(columns, data.rows.iter().enumerate())
-            .padding_x(12)
-            .padding_y(6),
-    )
-    .direction(scrollable::Direction::Horizontal(
-        scrollable::Scrollbar::default().width(6).scroller_width(6),
-    ))
-    .into()
+        })
+        .collect();
+    let rows = std::iter::once(&data.header).chain(&data.rows);
+    let cells = rows
+        .enumerate()
+        .flat_map(|(row, cells)| {
+            (0..width).map(move |index| {
+                let runs = cells.get(index).map_or(&[][..], Vec::as_slice);
+                let cell_look = Look {
+                    piece: look.piece + row * width + index,
+                    ..look
+                };
+                inline::rich(runs, cell_look, look.size, LINE_HEIGHT)
+            })
+        })
+        .collect();
+    grid::grid(aligns, cells).into()
 }
 
 fn footnote<'a>(number: usize, body: &'a [Node], look: Look<'a>) -> Element<'a, Message> {
