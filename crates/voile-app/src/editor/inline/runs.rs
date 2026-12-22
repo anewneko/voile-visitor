@@ -4,7 +4,7 @@ use super::display::{Display, Part};
 use super::markup::{Kind, Style};
 use crate::render::{
     Colors, Face, HEADING_LINE_HEIGHT, Highlight, LINE_HEIGHT, Mark, Run, Spacing, TEXT_SIZE,
-    Weighting, Zoom, code_face, heading_size, prose_accent, prose_face, private_ends, segments,
+    Weighting, Zoom, code_face, heading_size, private_ends, prose_accent, prose_face, segments,
     text_span,
 };
 

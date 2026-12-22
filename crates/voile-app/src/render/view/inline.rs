@@ -143,9 +143,11 @@ pub(crate) fn text_span<'a>(
         piece = piece.color(color).underline(true).link(link);
     }
     if run.private {
-        piece = piece
-            .background(colors.private)
-            .border(code_border(ends.first, ends.last, zoom.scale(PRIVATE_RADIUS)));
+        piece = piece.background(colors.private).border(code_border(
+            ends.first,
+            ends.last,
+            zoom.scale(PRIVATE_RADIUS),
+        ));
     }
     highlighted(piece, run.highlight, colors)
 }
