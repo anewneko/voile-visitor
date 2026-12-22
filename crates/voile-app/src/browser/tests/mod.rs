@@ -1,5 +1,6 @@
 mod bookmarks;
 mod bookmarks_follow;
+mod brand_snapshots;
 mod comparing;
 mod drafts;
 mod editing;

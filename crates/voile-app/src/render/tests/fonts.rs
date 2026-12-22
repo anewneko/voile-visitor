@@ -134,3 +134,20 @@ fn every_code_run_in_showcase_is_shaped_without_fallback() {
     }
     assert!(checked > 10);
 }
+
+#[test]
+#[ignore = "量測字型載入：cargo test --release -p voile-app perf_loading_bundled_fonts -- --ignored --nocapture"]
+fn perf_loading_bundled_fonts() {
+    let start = std::time::Instant::now();
+    let faces = font_system()
+        .write()
+        .expect("字型系統鎖可取得")
+        .raw()
+        .db()
+        .len();
+    let system = start.elapsed();
+    let start = std::time::Instant::now();
+    assert!(crate::render::load_fonts(), "內建字型應可載入");
+    let bundled = start.elapsed();
+    println!("系統字型 {faces} 個：{system:?}；載入內建字型：{bundled:?}");
+}
