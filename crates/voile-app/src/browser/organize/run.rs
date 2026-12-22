@@ -62,7 +62,7 @@ impl Browser {
                 return Task::none();
             }
         };
-        let initiator = self.organize_form().map(|organize| organize.tab);
+        let initiator = self.organize_form().and_then(|organize| organize.tab);
         let written: Vec<PathBuf> = report
             .written
             .iter()
@@ -70,6 +70,7 @@ impl Browser {
             .map(|(path, _)| path.clone())
             .collect();
         self.refresh_written(&written);
+        self.search_page_mut().batch.forget(&report.deleted);
         let tasks = self.follow_map(&plan.map, &report.deleted, initiator);
         if let Some(tab) = self.active_tab() {
             self.address = tab.address();
