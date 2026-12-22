@@ -104,6 +104,9 @@ cargo xtask style
 | 焦點外框 | `FocusRing`、`focus_ring` | app `theme/focus.rs`；輸入框、編輯區外面包一層 |
 | 書庫檔案樹 | `Folder`、`TreeDocument`、`document_tree` | core `library/tree.rs`；讀索引，不掃磁碟 |
 | 檔案樹側欄 | `Sidebar`、`SidebarMessage`（`Shelf` 收合書庫根目錄、`Expand` 展開資料夾）、`SidebarState` | app 模組 `browser/sidebar/`；`SidebarState` 在 core `session/` |
+| 跨文件大綱（core） | `OutlineDocument`、`OutlineHeading`、`OutlineMatch`、`outline`、`filter_outline` | core `library/outline.rs`；讀索引 `anchors` 表（含層級、文字），不讀磁碟 |
+| 大綱分頁 | `Content::Outline`、`OutlinePage`、`OutlineMessage`、`Listing`、`OutlineTabState`、`OutlineNode` | app 模組 `browser/outline/`；`OutlineTabState` 在 core `session/`；檔案樹入口 `outline_entry`、`SidebarMessage::Hover` |
+| 開到錨點（書籤、大綱共用） | `open_at_anchor` | app `browser/bookmarks/open.rs` |
 | 渲染畫面的選取與位置 | `Selection`、`Spot`、`PieceKey` | app 模組 `render/select/`；`Spot` 是「區塊序號＋片段序號＋片段內位元組偏移」 |
 | 可選取的渲染文字、頁面選取面 | `Piece`、`Surface` | `Piece` 取代 `rich_text`，渲染層的文字一律用它（`inline::rich`／`inline::code`） |
 | 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |
