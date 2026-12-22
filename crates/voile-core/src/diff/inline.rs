@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use similar::{Algorithm, DiffTag, capture_diff_slices_deadline};
 
+use super::slide;
 use crate::document::SourceRange;
 
 const DEADLINE: Duration = Duration::from_millis(200);
@@ -33,22 +34,22 @@ pub(super) fn marks(mine: &str, theirs: &str) -> (Marks, Marks) {
     let new_keys: Vec<&str> = new.iter().map(|range| &theirs[range.clone()]).collect();
     let deadline = Instant::now() + DEADLINE;
     let ops = capture_diff_slices_deadline(Algorithm::Myers, &old_keys, &new_keys, Some(deadline));
+    let runs = slide::runs(&ops, &old_keys, &new_keys);
     let mut old_marks = Vec::new();
     let mut new_marks = Vec::new();
     let mut same_chars = 0;
-    let last = ops.len().saturating_sub(1);
-    for (index, op) in ops.iter().enumerate() {
-        let (tag, old_range, new_range) = op.as_tag_tuple();
-        if tag == DiffTag::Equal {
-            let chars = mine[bytes(&old, &old_range)].chars().count();
+    let last = runs.len().saturating_sub(1);
+    for (index, run) in runs.iter().enumerate() {
+        if run.tag == DiffTag::Equal {
+            let chars = mine[bytes(&old, &run.old)].chars().count();
             let sandwiched = index > 0 && index < last;
             if !(sandwiched && chars <= SMALL_GAP) {
                 same_chars += chars;
                 continue;
             }
         }
-        push(&mut old_marks, &old, &old_range);
-        push(&mut new_marks, &new, &new_range);
+        push(&mut old_marks, &old, &run.old);
+        push(&mut new_marks, &new, &run.new);
     }
     let longest = mine.chars().count().max(theirs.chars().count());
     #[expect(

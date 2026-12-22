@@ -7,6 +7,7 @@
 mod inline;
 mod lines;
 mod merge;
+mod slide;
 
 #[cfg(test)]
 mod tests;

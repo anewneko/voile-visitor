@@ -202,3 +202,26 @@ fn compares_against_the_file_on_disk() {
     ));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn an_inserted_sentence_is_marked_up_to_its_punctuation() {
+    let diff = Diff::new(
+        "這份文件用來測試。\n",
+        "這一句是我加的，這份文件用來測試。\n",
+    );
+    let hunk = hunks(&diff)[0];
+    assert_eq!(
+        marked(&hunk.theirs.text, &hunk.theirs.marks),
+        ["這一句是我加的，"]
+    );
+}
+
+#[test]
+fn an_appended_sentence_is_marked_after_the_previous_one() {
+    let diff = Diff::new("第一句。結尾\n", "第一句。第二句。結尾\n");
+    let hunk = hunks(&diff)[0];
+    assert_eq!(marked(&hunk.theirs.text, &hunk.theirs.marks), ["第二句。"]);
+    let diff = Diff::new("一句。另一句。\n", "一句。\n");
+    let hunk = hunks(&diff)[0];
+    assert_eq!(marked(&hunk.mine.text, &hunk.mine.marks), ["另一句。"]);
+}
