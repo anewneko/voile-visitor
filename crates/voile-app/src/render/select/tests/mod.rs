@@ -2,6 +2,7 @@ mod drag;
 mod geometry;
 mod gesture;
 mod text;
+mod wrap;
 
 use iced::{Rectangle, Settings};
 use iced_test::simulator::Simulator;

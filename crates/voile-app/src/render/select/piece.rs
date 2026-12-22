@@ -10,7 +10,7 @@ use iced::{
 };
 
 use super::PieceKey;
-use super::geometry;
+use super::geometry::{self, Extent};
 
 type OnLink<'a, M> = Box<dyn Fn(usize) -> M + 'a>;
 
@@ -20,7 +20,6 @@ pub(crate) struct Piece<'a, M> {
     size: f32,
     line_height: f32,
     width: Length,
-    wrapping: Wrapping,
     selected: Option<(usize, usize)>,
     selection_color: Color,
     hovered_link: Option<usize>,
@@ -32,6 +31,7 @@ pub(super) struct PieceState {
     pub paragraph: Paragraph,
     spans: Vec<Span<'static, usize>>,
     span_pressed: Option<usize>,
+    extent: Option<Extent>,
 }
 
 impl PieceState {
@@ -47,7 +47,6 @@ pub(crate) fn piece<M>(spans: Vec<Span<'_, usize>>, key: PieceKey) -> Piece<'_, 
         size: 16.0,
         line_height: 1.3,
         width: Length::Shrink,
-        wrapping: Wrapping::default(),
         selected: None,
         selection_color: Color::TRANSPARENT,
         hovered_link: None,
@@ -68,11 +67,6 @@ impl<'a, M> Piece<'a, M> {
 
     pub(crate) fn width(mut self, width: impl Into<Length>) -> Self {
         self.width = width.into();
-        self
-    }
-
-    pub(crate) fn wrapping(mut self, wrapping: Wrapping) -> Self {
-        self.wrapping = wrapping;
         self
     }
 
@@ -97,8 +91,38 @@ impl<'a, M> Piece<'a, M> {
             align_x: text_widget::Alignment::Default,
             align_y: alignment::Vertical::Top,
             shaping: Shaping::Advanced,
-            wrapping: self.wrapping,
+            wrapping: Wrapping::WordOrGlyph,
         }
+    }
+
+    fn prepare(&self, state: &mut PieceState, bounds: Size, font: iced::Font) {
+        if state.spans == self.spans {
+            match state.paragraph.compare(self.text((), bounds, font)) {
+                Difference::None => {}
+                Difference::Bounds => state.paragraph.resize(bounds),
+                Difference::Shape => self.reshape(state, bounds, font),
+            }
+        } else {
+            self.reshape(state, bounds, font);
+            state.spans = self.spans.iter().cloned().map(Span::to_static).collect();
+        }
+    }
+
+    fn reshape(&self, state: &mut PieceState, bounds: Size, font: iced::Font) {
+        state.paragraph = Paragraph::with_spans(self.text(self.spans.as_slice(), bounds, font));
+        state.extent = None;
+    }
+
+    pub(crate) fn extent(&self, tree: &mut Tree, renderer: &Renderer) -> Extent {
+        let state = tree.state.downcast_mut::<PieceState>();
+        let bounds = match state.paragraph.bounds() {
+            Size::ZERO => Size::INFINITE,
+            bounds => bounds,
+        };
+        self.prepare(state, bounds, renderer.default_font());
+        *state
+            .extent
+            .get_or_insert_with(|| geometry::extent(state.paragraph.buffer()))
     }
 
     fn draw_decorations(
@@ -177,6 +201,7 @@ impl<M> Widget<M, Theme, Renderer> for Piece<'_, M> {
             paragraph: Paragraph::default(),
             spans: Vec::new(),
             span_pressed: None,
+            extent: None,
         })
     }
 
@@ -193,21 +218,7 @@ impl<M> Widget<M, Theme, Renderer> for Piece<'_, M> {
         let state = tree.state.downcast_mut::<PieceState>();
         state.key = self.key;
         layout::sized(limits, self.width, Length::Shrink, |limits| {
-            let bounds = limits.max();
-            let font = renderer.default_font();
-            let shaped = |piece: &Self| {
-                Paragraph::with_spans(piece.text(piece.spans.as_slice(), bounds, font))
-            };
-            if state.spans == self.spans {
-                match state.paragraph.compare(self.text((), bounds, font)) {
-                    Difference::None => {}
-                    Difference::Bounds => state.paragraph.resize(bounds),
-                    Difference::Shape => state.paragraph = shaped(self),
-                }
-            } else {
-                state.paragraph = shaped(self);
-                state.spans = self.spans.iter().cloned().map(Span::to_static).collect();
-            }
+            self.prepare(state, limits.max(), renderer.default_font());
             state.paragraph.min_bounds()
         })
     }
