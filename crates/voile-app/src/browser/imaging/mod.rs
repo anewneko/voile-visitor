@@ -1,3 +1,6 @@
+mod consent;
+mod view;
+
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -8,7 +11,7 @@ use voile_core::watch::{Depth, Watcher, same_path};
 
 use super::tab::{Tab, TabId};
 use super::{Browser, Go, Message};
-use crate::images::{self, ImageKey};
+use crate::images::{self, DiskCache, Fetch, ImageKey};
 use crate::render::{PageLayout, Picture};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -16,9 +19,9 @@ pub(crate) enum ImageMessage {
     Loaded(ImageKey, Picture),
     Measured(TabId, Option<PageLayout>),
     Changed(Vec<PathBuf>),
+    LoadAll,
 }
 
-#[derive(Default)]
 pub(crate) struct Images {
     store: HashMap<ImageKey, Picture>,
     pending: HashSet<ImageKey>,
@@ -27,6 +30,26 @@ pub(crate) struct Images {
     synced: HashMap<TabId, u64>,
     arrived: Vec<(ImageKey, Picture)>,
     measuring: bool,
+    allowed: HashSet<ImageKey>,
+    allowed_documents: HashSet<PathBuf>,
+    pub(in crate::browser) cache: Option<DiskCache>,
+}
+
+impl Default for Images {
+    fn default() -> Self {
+        Self {
+            store: HashMap::new(),
+            pending: HashSet::new(),
+            refresh: HashSet::new(),
+            users: HashMap::new(),
+            synced: HashMap::new(),
+            arrived: Vec::new(),
+            measuring: false,
+            allowed: HashSet::new(),
+            allowed_documents: HashSet::new(),
+            cache: DiskCache::in_config_dir(),
+        }
+    }
 }
 
 impl Browser {
@@ -74,6 +97,7 @@ impl Browser {
             }
             let tab = &mut self.tabs[index];
             let base = tab.base_dir();
+            let allow_all = images.allowed_documents.contains(tab.path());
             let Some(loaded) = tab.content.loaded_mut() else {
                 continue;
             };
@@ -96,6 +120,14 @@ impl Browser {
                     .entry(key.clone())
                     .or_default()
                     .push((id, src.clone()));
+                if allow_all && matches!(key, ImageKey::Remote(_)) {
+                    images.allowed.insert(key.clone());
+                }
+                if images.allowed.contains(&key)
+                    && images.store.get(&key) == Some(&Picture::Blocked)
+                {
+                    images.store.remove(&key);
+                }
                 if let Some(picture) = images.store.get(&key) {
                     loaded.page.set_picture(&src, picture.clone());
                     continue;
@@ -119,10 +151,17 @@ impl Browser {
 
     fn request(&mut self, key: ImageKey) -> Task<Message> {
         let refresh = self.images.refresh.remove(&key);
+        let fetch = match (&key, self.images.allowed.contains(&key), refresh) {
+            (ImageKey::Remote(_), false, _) => Fetch::CacheOnly,
+            (_, _, true) => Fetch::Refresh,
+            _ => Fetch::Network,
+        };
         let message_key = key.clone();
-        Task::perform(images::load_in_background(key, refresh), move |picture| {
-            Message::Images(ImageMessage::Loaded(message_key.clone(), picture))
-        })
+        let cache = self.images.cache.clone();
+        Task::perform(
+            images::load_in_background(key, fetch, cache),
+            move |picture| Message::Images(ImageMessage::Loaded(message_key.clone(), picture)),
+        )
     }
 
     fn library_root(&self, tab: &Tab) -> Option<PathBuf> {
@@ -136,6 +175,10 @@ impl Browser {
         match message {
             ImageMessage::Loaded(key, picture) => {
                 self.images.pending.remove(&key);
+                if picture == Picture::Blocked && self.images.allowed.contains(&key) {
+                    self.images.pending.insert(key.clone());
+                    return self.request(key);
+                }
                 self.images.store.insert(key.clone(), picture.clone());
                 self.images.arrived.push((key, picture));
                 self.anchor_then_apply()
@@ -153,6 +196,7 @@ impl Browser {
                     _ => Task::none(),
                 }
             }
+            ImageMessage::LoadAll => self.load_all_images(),
             ImageMessage::Changed(paths) => {
                 let changed: Vec<ImageKey> = self
                     .images
@@ -188,21 +232,17 @@ impl Browser {
             .active_tab()
             .and_then(|tab| tab.content.loaded())
             .map(|loaded| loaded.page.measure());
-        match (shows_active, page, active) {
-            (true, Some(measure), Some(id)) => {
-                if self.images.measuring {
-                    return Task::none();
-                }
-                self.images.measuring = true;
-                measure.collect().map(move |layouts| {
-                    Message::Images(ImageMessage::Measured(id, layouts.into_iter().next()))
-                })
-            }
-            _ => {
-                self.apply_arrived();
-                Task::none()
-            }
+        let (true, Some(measure), Some(id)) = (shows_active, page, active) else {
+            self.apply_arrived();
+            return Task::none();
+        };
+        if self.images.measuring {
+            return Task::none();
         }
+        self.images.measuring = true;
+        measure.collect().map(move |layouts| {
+            Message::Images(ImageMessage::Measured(id, layouts.into_iter().next()))
+        })
     }
 
     fn apply_arrived(&mut self) {

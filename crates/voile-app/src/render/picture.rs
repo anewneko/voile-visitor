@@ -10,8 +10,9 @@ pub(crate) const PLACEHOLDER: &str = concat!(
     "0000000000000000000000000000000000000000000000000000000000000000",
     "\u{200B}"
 );
-pub(crate) const PLACEHOLDER_GLYPHS: usize = 64;
+pub(crate) const PLACEHOLDER_GLYPHS: u16 = 64;
 const LOADING: &str = "載入中…";
+const BLOCKED: &str = "網路圖片，點一下載入";
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ImageSpec {
@@ -26,6 +27,7 @@ pub(crate) enum Picture {
     Loading,
     Ready { handle: Handle, size: Size },
     Failed(String),
+    Blocked,
 }
 
 pub(crate) type Pictures = HashMap<String, Picture>;
@@ -41,6 +43,7 @@ pub(crate) enum Shown {
     Image(Handle, Size),
     Frame(Size),
     Label(String),
+    Blocked(String),
 }
 
 impl Media<'_> {
@@ -53,6 +56,7 @@ impl Media<'_> {
                 Shown::Image(handle.clone(), spec.sized(*size))
             }
             Some(Picture::Failed(reason)) => Shown::Label(spec.label(reason)),
+            Some(Picture::Blocked) => Shown::Blocked(spec.label(BLOCKED)),
             Some(Picture::Loading) | None => match spec.declared() {
                 Some(size) => Shown::Frame(size),
                 None => Shown::Label(spec.label(LOADING)),
@@ -106,6 +110,13 @@ impl Page {
         self.pictures.get(src)
     }
 
+    pub(crate) fn blocked_count(&self) -> usize {
+        self.image_sources()
+            .into_iter()
+            .filter(|src| self.pictures.get(*src) == Some(&Picture::Blocked))
+            .count()
+    }
+
     pub(crate) fn set_picture(&mut self, src: &str, picture: Picture) -> bool {
         if self.pictures.get(src) == Some(&picture) {
             return false;
@@ -150,7 +161,7 @@ mod tests {
     #[test]
     fn placeholder_is_zero_width_spaces_around_fixed_glyphs() {
         let inner = PLACEHOLDER.trim_matches('\u{200B}');
-        assert_eq!(inner.len(), PLACEHOLDER_GLYPHS);
+        assert_eq!(inner.len(), usize::from(PLACEHOLDER_GLYPHS));
         assert!(inner.chars().all(|ch| ch == '0'));
     }
 

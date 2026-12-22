@@ -14,7 +14,7 @@ mod word;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use figure::{Figure, FigureColors, initial_span};
+pub(crate) use figure::{Figure, FigureStyle, initial_span};
 pub(crate) use geometry::Extent;
 pub(crate) use piece::{Piece, piece};
 pub(crate) use surface::surface;

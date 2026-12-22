@@ -10,7 +10,7 @@ use iced::{
 };
 
 use super::PieceKey;
-use super::figure::{Figure, FigureColors, FigureState};
+use super::figure::{Figure, FigureState, FigureStyle};
 use super::geometry::{self, Extent};
 
 type OnLink<'a, M> = Box<dyn Fn(usize) -> M + 'a>;
@@ -24,7 +24,7 @@ pub(crate) struct Piece<'a, M> {
     pub(super) selected: Option<(usize, usize)>,
     pub(super) selection_color: Color,
     pub(super) figures: Vec<Figure>,
-    pub(super) figure_colors: FigureColors,
+    pub(super) figure_style: FigureStyle,
     hovered_link: Option<usize>,
     on_link_click: Option<OnLink<'a, M>>,
 }
@@ -54,7 +54,9 @@ pub(crate) fn piece<M>(spans: Vec<Span<'_, usize>>, key: PieceKey) -> Piece<'_, 
         selected: None,
         selection_color: Color::TRANSPARENT,
         figures: Vec::new(),
-        figure_colors: FigureColors {
+        figure_style: FigureStyle {
+            scale: 1.0,
+            action: Color::BLACK,
             text: Color::BLACK,
             frame: Color::BLACK,
             background: Color::TRANSPARENT,
@@ -86,9 +88,9 @@ impl<'a, M> Piece<'a, M> {
         self
     }
 
-    pub(crate) fn figures(mut self, figures: Vec<Figure>, colors: FigureColors) -> Self {
+    pub(crate) fn figures(mut self, figures: Vec<Figure>, style: FigureStyle) -> Self {
         self.figures = figures;
-        self.figure_colors = colors;
+        self.figure_style = style;
         self
     }
 

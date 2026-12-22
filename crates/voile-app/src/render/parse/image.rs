@@ -200,16 +200,13 @@ fn attributes(text: &str) -> Vec<(String, String)> {
             continue;
         };
         let after = after.trim_start();
-        let (value, remaining) = match after.chars().next() {
-            Some(quote @ ('"' | '\'')) => {
-                let inner = &after[1..];
-                let close = inner.find(quote).unwrap_or(inner.len());
-                (&inner[..close], inner.get(close + 1..).unwrap_or(""))
-            }
-            _ => {
-                let end = after.find(char::is_whitespace).unwrap_or(after.len());
-                (&after[..end], &after[end..])
-            }
+        let (value, remaining) = if let Some(quote @ ('"' | '\'')) = after.chars().next() {
+            let inner = &after[1..];
+            let close = inner.find(quote).unwrap_or(inner.len());
+            (&inner[..close], inner.get(close + 1..).unwrap_or(""))
+        } else {
+            let end = after.find(char::is_whitespace).unwrap_or(after.len());
+            (&after[..end], &after[end..])
         };
         found.push((name, decode_entities(value)));
         rest = remaining.trim_start();

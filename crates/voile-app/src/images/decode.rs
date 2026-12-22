@@ -67,7 +67,7 @@ fn raster(bytes: &[u8]) -> Result<Picture, String> {
     let rgba = image.into_rgba8();
     Ok(Picture::Ready {
         handle: Handle::from_rgba(rgba.width(), rgba.height(), rgba.into_raw()),
-        size: Size::new(width as f32, height as f32),
+        size: Size::new(side(width), side(height)),
     })
 }
 
@@ -87,8 +87,21 @@ pub(crate) fn shrink(width: u32, height: u32, limit: u32) -> (u32, u32) {
         return (width, height);
     }
     let scale = f64::from(limit) / f64::from(longest);
-    let scaled = |side: u32| ((f64::from(side) * scale).round() as u32).max(1);
+    let scaled = |side: u32| to_pixels((f64::from(side) * scale).round());
     (scaled(width), scaled(height))
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "呼叫端已把值限制在 1 到圖集上限 2048 之間，先夾住範圍再轉型"
+)]
+fn to_pixels(value: f64) -> u32 {
+    value.clamp(1.0, f64::from(MAX_SIDE)) as u32
+}
+
+fn side(pixels: u32) -> f32 {
+    f32::from(u16::try_from(pixels).unwrap_or(u16::MAX))
 }
 
 fn fonts() -> Arc<usvg::fontdb::Database> {
@@ -117,8 +130,8 @@ fn svg(bytes: &[u8]) -> Result<Picture, String> {
         return Err("SVG 沒有尺寸".to_owned());
     }
     let longest = width.max(height);
-    let scale = SVG_SCALE.min(MAX_TEXTURE as f32 / longest);
-    let pixels = |side: f32| ((side * scale).ceil() as u32).max(1);
+    let scale = SVG_SCALE.min(side(MAX_TEXTURE) / longest);
+    let pixels = |side: f32| to_pixels(f64::from(side * scale).ceil());
     let mut pixmap = tiny_skia::Pixmap::new(pixels(width), pixels(height))
         .ok_or_else(|| "SVG 太大".to_owned())?;
     resvg::render(

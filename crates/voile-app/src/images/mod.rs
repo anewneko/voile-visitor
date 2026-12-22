@@ -10,7 +10,7 @@ use iced::futures::channel::oneshot;
 use voile_core::link::LinkTarget;
 
 use crate::render::Picture;
-use cache::DiskCache;
+pub(crate) use cache::DiskCache;
 
 const MAX_FILE: u64 = 50 * 1024 * 1024;
 
@@ -43,10 +43,25 @@ fn is_web(url: &str) -> bool {
     lower.starts_with("http://") || lower.starts_with("https://")
 }
 
-pub(crate) fn load(key: &ImageKey, refresh: bool) -> Picture {
-    let bytes = match key {
-        ImageKey::Local(path) => read_local(path),
-        ImageKey::Remote(url) => fetch::remote(url, refresh, DiskCache::in_config_dir().as_ref()),
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fetch {
+    CacheOnly,
+    Network,
+    Refresh,
+}
+
+pub(crate) fn load(key: &ImageKey, fetch: Fetch, cache: Option<&DiskCache>) -> Picture {
+    let bytes = match (key, fetch) {
+        (ImageKey::Local(path), _) => read_local(path),
+        (ImageKey::Remote(url), Fetch::CacheOnly) => {
+            match cache.and_then(|cache| cache.read(url)) {
+                Some(cached) => Ok(cached.bytes),
+                None => return Picture::Blocked,
+            }
+        }
+        (ImageKey::Remote(url), Fetch::Network | Fetch::Refresh) => {
+            fetch::remote(url, fetch == Fetch::Refresh, cache)
+        }
     };
     match bytes {
         Ok(bytes) => decode::decode(&bytes),
@@ -54,10 +69,14 @@ pub(crate) fn load(key: &ImageKey, refresh: bool) -> Picture {
     }
 }
 
-pub(crate) async fn load_in_background(key: ImageKey, refresh: bool) -> Picture {
+pub(crate) async fn load_in_background(
+    key: ImageKey,
+    fetch: Fetch,
+    cache: Option<DiskCache>,
+) -> Picture {
     let (sender, receiver) = oneshot::channel();
     pool::run(move || {
-        let _ = sender.send(load(&key, refresh));
+        let _ = sender.send(load(&key, fetch, cache.as_ref()));
     });
     receiver
         .await
@@ -84,10 +103,23 @@ fn read_error(error: &io::Error) -> String {
 }
 
 #[cfg(test)]
+pub(crate) fn sample_png(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let image = image::RgbaImage::from_pixel(width, height, image::Rgba([1, 2, 3, 255]));
+    image
+        .write_to(
+            &mut std::io::Cursor::new(&mut bytes),
+            image::ImageFormat::Png,
+        )
+        .expect("可編碼 PNG");
+    bytes
+}
+
+#[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{ImageKey, load, resolve};
+    use super::{DiskCache, Fetch, ImageKey, load, resolve};
     use crate::render::Picture;
 
     #[test]
@@ -130,12 +162,35 @@ mod tests {
         let dir = std::env::temp_dir();
         let missing = ImageKey::Local(dir.join("voile-no-such-image.png"));
         assert_eq!(
-            load(&missing, false),
+            load(&missing, Fetch::Network, None),
             Picture::Failed("找不到檔案".to_owned())
         );
         assert!(matches!(
-            load(&ImageKey::Local(dir), false),
+            load(&ImageKey::Local(dir), Fetch::Network, None),
             Picture::Failed(reason) if reason.contains("資料夾")
         ));
+    }
+
+    #[test]
+    fn cache_only_shows_cached_web_images_and_blocks_the_rest() {
+        let dir = std::env::temp_dir().join(format!("voile-cache-only-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cache = DiskCache::new(dir.clone());
+        let cached = ImageKey::Remote("https://example.invalid/cached.png".to_owned());
+        let unseen = ImageKey::Remote("https://example.invalid/unseen.png".to_owned());
+        cache.write(
+            "https://example.invalid/cached.png",
+            &super::sample_png(3, 2),
+        );
+        assert!(matches!(
+            load(&cached, Fetch::CacheOnly, Some(&cache)),
+            Picture::Ready { size, .. } if size == iced::Size::new(3.0, 2.0)
+        ));
+        assert_eq!(
+            load(&unseen, Fetch::CacheOnly, Some(&cache)),
+            Picture::Blocked
+        );
+        assert_eq!(load(&unseen, Fetch::CacheOnly, None), Picture::Blocked);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

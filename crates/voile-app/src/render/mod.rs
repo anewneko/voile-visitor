@@ -34,6 +34,7 @@ pub(crate) use zoom::Zoom;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Message {
     LinkClicked(String),
+    LoadImage(String),
     Select(Option<Selection>),
     ToggleTask { block: usize, at: usize },
 }

@@ -4,10 +4,11 @@ use iced::widget::text::Span;
 use iced::{Fill, Padding};
 
 use super::Look;
-use super::style::{CODE_LINE_HEIGHT, Colors};
+use super::style::CODE_LINE_HEIGHT;
 use crate::render::Message;
 use crate::render::model::{Code, Highlight, Mark, Run};
-use crate::render::select::{Figure, FigureColors, Piece, initial_span, piece};
+use crate::render::picture::{ImageSpec, Shown};
+use crate::render::select::{Figure, FigureStyle, Piece, initial_span, piece};
 
 const CODE_RADIUS: f32 = 4.0;
 const CODE_PADDING: f32 = 3.0;
@@ -19,15 +20,25 @@ pub(super) fn rich<'a>(
     size: f32,
     line_height: f32,
 ) -> Piece<'a, Message> {
-    let links = look.links;
+    let links = look.links();
+    let specs = look.media().specs;
     piece(spans(runs, look, size * line_height), look.key())
         .size(size)
         .line_height(line_height)
         .selected(look.selected(), look.colors.selection)
-        .figures(figures(runs, look), figure_colors(look.colors))
-        .on_link_click(move |index: usize| {
-            Message::LinkClicked(links.get(index).cloned().unwrap_or_default())
-        })
+        .figures(figures(runs, look), figure_style(look))
+        .on_link_click(move |index: usize| link_message(links, specs, index))
+}
+
+fn link_message(links: &[String], specs: &[ImageSpec], index: usize) -> Message {
+    match index.checked_sub(links.len()) {
+        None => Message::LinkClicked(links.get(index).cloned().unwrap_or_default()),
+        Some(image) => Message::LoadImage(
+            specs
+                .get(image)
+                .map_or_else(String::new, |spec| spec.src.clone()),
+        ),
+    }
 }
 
 pub(super) fn code<'a>(
@@ -62,9 +73,15 @@ fn spans<'a>(runs: &'a [Run], look: Look<'a>, line: f32) -> Vec<Span<'a, usize>>
     runs.iter()
         .map(|run| {
             if let Mark::Image(index) = run.mark {
-                let figure = initial_span(span(run.text.as_str()), &look.media.shown(index), line);
-                return match run.link {
-                    Some(link) => figure.link(link),
+                let shown = look.media().shown(index);
+                let figure =
+                    initial_span(span(run.text.as_str()), &shown, line, look.zoom.factor());
+                let target = match shown {
+                    Shown::Blocked(_) => Some(look.links().len() + index),
+                    _ => run.link,
+                };
+                return match target {
+                    Some(target) => figure.link(target),
                     None => figure,
                 };
             }
@@ -110,15 +127,18 @@ fn figures(runs: &[Run], look: Look<'_>) -> Vec<Figure> {
         .filter_map(|(span, run)| match run.mark {
             Mark::Image(index) => Some(Figure {
                 span,
-                shown: look.media.shown(index),
+                shown: look.media().shown(index),
             }),
             _ => None,
         })
         .collect()
 }
 
-fn figure_colors(colors: Colors) -> FigureColors {
-    FigureColors {
+fn figure_style(look: Look<'_>) -> FigureStyle {
+    let colors = look.colors;
+    FigureStyle {
+        scale: look.zoom.factor(),
+        action: colors.link,
         text: colors.faded,
         frame: colors.rule,
         background: colors.code_background,
@@ -161,7 +181,7 @@ mod tests {
     use super::spans;
     use crate::render::Page;
     use crate::render::model::Node;
-    use crate::render::picture::{Media, Pictures};
+    use crate::render::picture::Pictures;
     use crate::render::view::Look;
     use crate::render::view::style::{Colors, TEXT_SIZE};
 
@@ -181,7 +201,7 @@ mod tests {
         let broken: HashSet<String> = broken.iter().map(|dest| (*dest).to_owned()).collect();
         let look = Look {
             colors: Colors::from_theme(theme),
-            links: page.links(0),
+            parsed: &page.blocks[0].parsed,
             broken: &broken,
             size: TEXT_SIZE,
             zoom: crate::render::Zoom::DEFAULT,
@@ -189,10 +209,7 @@ mod tests {
             block: 0,
             piece: 0,
             selection: None,
-            media: Media {
-                specs: &[],
-                pictures: &Pictures::new(),
-            },
+            pictures: &Pictures::new(),
         };
         spans(runs, look, 25.6)
             .into_iter()

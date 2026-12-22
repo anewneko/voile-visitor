@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -6,10 +7,11 @@ use std::time::{Duration, SystemTime};
 use sha2::{Digest, Sha256};
 
 pub(crate) const CACHE_LIMIT: u64 = 200 * 1024 * 1024;
-pub(crate) const FRESH_FOR: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+pub(crate) const FRESH_FOR: Duration = Duration::from_hours(7 * 24);
 const KEEP_AFTER_EVICTION: u64 = CACHE_LIMIT / 4 * 3;
 const SUFFIX: &str = ".img";
 
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DiskCache {
     dir: PathBuf,
 }
@@ -30,7 +32,10 @@ impl DiskCache {
 
     fn path(&self, url: &str) -> PathBuf {
         let digest = Sha256::digest(url.as_bytes());
-        let name: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+        let name = digest.iter().fold(String::new(), |mut name, byte| {
+            let _ = write!(name, "{byte:02x}");
+            name
+        });
         self.dir.join(format!("{name}{SUFFIX}"))
     }
 

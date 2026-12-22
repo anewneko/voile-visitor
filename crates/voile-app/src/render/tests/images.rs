@@ -18,11 +18,11 @@ fn settings() -> Settings {
     }
 }
 
-fn solid(width: u32, height: u32, rgba: [u8; 4]) -> Picture {
-    let pixels = rgba.repeat((width * height) as usize);
+fn solid(width: u16, height: u16, rgba: [u8; 4]) -> Picture {
+    let pixels = rgba.repeat(usize::from(width) * usize::from(height));
     Picture::Ready {
-        handle: Handle::from_rgba(width, height, pixels),
-        size: Size::new(width as f32, height as f32),
+        handle: Handle::from_rgba(u32::from(width), u32::from(height), pixels),
+        size: Size::new(f32::from(width), f32::from(height)),
     }
 }
 

@@ -4,6 +4,7 @@ use iced::widget::{Id, operation};
 use iced::{Rectangle, Task};
 
 use super::find;
+use super::imaging::ImageMessage;
 use super::links::LinkMessage;
 use super::outline::{self, OutlineMessage};
 use super::sidebar::SidebarMessage;
@@ -43,7 +44,11 @@ impl Browser {
                 | Message::Links(LinkMessage::Checked(..) | LinkMessage::Listed(..))
                 | Message::Tagging(TagMessage::Listed(..))
                 | Message::Sidebar(SidebarMessage::Listed(..))
-                | Message::Images(_)
+                | Message::Images(
+                    ImageMessage::Loaded(..)
+                        | ImageMessage::Measured(..)
+                        | ImageMessage::Changed(_)
+                )
                 | Message::Outline(OutlineMessage::Listed(..))
         ) {
             self.session.unpin();
@@ -55,6 +60,7 @@ impl Browser {
     fn dispatch(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Page(render::Message::LinkClicked(raw)) => self.follow_link(&raw),
+            Message::Page(render::Message::LoadImage(src)) => self.load_image(&src),
             Message::Page(render::Message::Select(selection)) => self.select(selection),
             Message::Page(render::Message::ToggleTask { block, at }) => self.toggle_task(block, at),
             Message::CopyKey => self.copy_key(),
