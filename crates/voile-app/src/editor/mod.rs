@@ -157,7 +157,6 @@ impl State {
         self.session.as_ref().and_then(|session| session.pending)
     }
 
-    #[cfg(test)]
     pub(crate) fn is_inline(&self) -> bool {
         self.session
             .as_ref()

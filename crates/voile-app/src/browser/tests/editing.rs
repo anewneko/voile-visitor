@@ -1,4 +1,5 @@
-use iced::keyboard::key::Named;
+use iced::keyboard::key::{Code, Named, Physical};
+use iced::keyboard::{self, Key, Modifiers};
 use iced::widget::Id;
 use iced::widget::text_editor::{Action, Edit};
 use iced::{Event, Point, Settings, Size, mouse};
@@ -278,4 +279,68 @@ fn empty_documents_offer_a_place_to_start_typing() {
     let messages = with_focused_editor(&harness, Vec::new(), "hi");
     send_all(&mut harness, messages);
     assert_eq!(harness.loaded().document.source(), "hi");
+}
+
+fn ctrl_key(c: &str, code: Code) -> Event {
+    Event::Keyboard(keyboard::Event::KeyPressed {
+        key: Key::Character(c.into()),
+        modified_key: Key::Character(c.into()),
+        physical_key: Physical::Code(code),
+        location: keyboard::Location::Standard,
+        modifiers: Modifiers::CTRL,
+        text: None,
+        repeat: false,
+    })
+}
+
+#[test]
+fn ctrl_b_bolds_in_the_inline_editor_and_toggles_the_tree_elsewhere() {
+    let files = Files::new();
+    let path = files.write("a.md", "前段\n\nhello world\n\n- 清單\n");
+    let mut harness = Harness::new(&[path]);
+    let toggle = || Message::Shortcut(Box::new(Message::Sidebar(SidebarMessage::Toggle)));
+    let shown = harness.browser.sidebar.is_shown();
+    harness.send(toggle());
+    assert_ne!(
+        harness.browser.sidebar.is_shown(),
+        shown,
+        "不在編輯時切換檔案樹"
+    );
+    harness.send(toggle());
+
+    open_block(&mut harness, 1);
+    let mut ui = simulator(&harness);
+    ui.click(Id::new(EDITOR_ID)).expect("找得到編輯框");
+    let _ = ui.simulate([ctrl_key("ㄖ", Code::KeyB)]);
+    let messages: Vec<Message> = ui.into_messages().collect();
+    send_all(&mut harness, messages);
+    harness.send(toggle());
+    assert_eq!(
+        harness.browser.sidebar.is_shown(),
+        shown,
+        "行內編輯中不切換"
+    );
+    assert!(
+        harness.loaded().document.source().contains("**"),
+        "注音鍵盤下 Ctrl+B 也加粗：{:?}",
+        harness.loaded().document.source()
+    );
+
+    harness.send(Message::FocusAddress);
+    harness.send(toggle());
+    assert_ne!(
+        harness.browser.sidebar.is_shown(),
+        shown,
+        "焦點在網址列時切換"
+    );
+    harness.send(toggle());
+
+    open_block(&mut harness, 2);
+    assert!(!harness.loaded().editor.is_inline());
+    harness.send(toggle());
+    assert_ne!(
+        harness.browser.sidebar.is_shown(),
+        shown,
+        "原文編輯框照舊切換"
+    );
 }

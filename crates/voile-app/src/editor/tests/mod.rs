@@ -2,6 +2,7 @@ mod editing;
 mod indent;
 mod inline;
 mod keys;
+mod layout;
 mod undo;
 
 use iced::widget::text_editor::{Action, Edit, Motion, Position};
