@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::document::Document;
 use crate::link::{History, HistoryEntry, ScrollPosition};
 use crate::session::{
-    CursorPlace, LibraryTabState, SearchTabState, Session, SessionError, SessionStore, TabState,
-    ViewPlace, WindowState,
+    BookmarkTabState, CursorPlace, LibraryTabState, SearchTabState, Session, SessionError,
+    SessionStore, TabState, ViewPlace, WindowState,
 };
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
@@ -84,6 +84,11 @@ fn sample() -> Session {
             archived: true,
         }),
         backlinks_collapsed: true,
+        bookmarks: Some(BookmarkTabState {
+            position: 0,
+            active: false,
+            visits: true,
+        }),
     }
 }
 
@@ -331,4 +336,33 @@ fn new_tabs_keep_their_place_and_history_through_the_file() {
     assert!(restored.tabs[2].history.can_go_forward());
     let text = fs::read_to_string(store.file()).unwrap();
     assert_eq!(text.matches("\"blank\": true").count(), 2, "{text}");
+}
+
+#[test]
+fn the_bookmarks_tab_is_optional_and_remembers_which_list_it_shows() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    fs::create_dir_all(store.file().parent().unwrap()).unwrap();
+    fs::write(store.file(), b"{\"version\": 1, \"tabs\": []}").unwrap();
+    let session = store.load().unwrap().unwrap();
+    assert_eq!(session.bookmarks, None);
+    store.save(&session).unwrap();
+    assert!(
+        !fs::read_to_string(store.file())
+            .unwrap()
+            .contains("bookmarks")
+    );
+    let open = Session {
+        bookmarks: Some(BookmarkTabState {
+            position: 2,
+            active: false,
+            visits: false,
+        }),
+        ..session
+    };
+    store.save(&open).unwrap();
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert!(text.contains("\"bookmarks\""), "{text}");
+    assert!(!text.contains("\"visits\""), "{text}");
+    assert_eq!(store.load().unwrap(), Some(open));
 }

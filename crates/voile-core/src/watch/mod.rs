@@ -19,10 +19,17 @@ pub use watcher::{DEFAULT_DELAY, Depth, MAX_WAIT, Watcher};
 /// 兩個路徑是否指向同一個檔案（Windows 不分大小寫，`/` 與 `\` 視為相同）。只比對文字，不讀取檔案系統。
 pub fn same_path(a: &Path, b: &Path) -> bool {
     if cfg!(windows) {
-        let key = |path: &Path| path.to_string_lossy().replace('/', "\\").to_lowercase();
-        key(a) == key(b)
+        path_key(a) == path_key(b)
     } else {
         a == b
+    }
+}
+
+pub(crate) fn path_key(path: &Path) -> String {
+    if cfg!(windows) {
+        path.to_string_lossy().replace('/', "\\").to_lowercase()
+    } else {
+        path.to_string_lossy().into_owned()
     }
 }
 

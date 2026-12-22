@@ -52,13 +52,13 @@ cargo xtask style
 | `cargo test --release -p voile-core library_perf -- --ignored --nocapture` | 書庫掃描的效能 |
 | `cargo test --release -p voile-core search_perf -- --ignored --nocapture` | 全文搜尋的效能 |
 
-手動測試時，建議先設定 `VOILE_CONFIG_DIR` 指向一個測試資料夾，避免動到自己平常用的草稿、瀏覽狀態與書庫。設定目錄不同的程式會被當成另一個執行個體，可以和已安裝的版本同時開著。
+手動測試時，建議先設定 `VOILE_CONFIG_DIR` 指向一個測試資料夾，避免動到自己平常用的草稿、瀏覽狀態、書籤、閱讀紀錄與書庫。設定目錄不同的程式會被當成另一個執行個體，可以和已安裝的版本同時開著。
 
 ## 專案結構
 
 ```
 crates/
-├─ voile-core/   所有規則：文件模型、連結、草稿、瀏覽狀態、檔案監看、書庫、檢索、標籤、連結關係
+├─ voile-core/   所有規則：文件模型、連結、草稿、瀏覽狀態、檔案監看、書庫、檢索、標籤、連結關係、書籤與閱讀紀錄
 ├─ voile-app/    GUI（iced），執行檔 vwv
 └─ voile-mcp/    MCP server，執行檔 vwv-mcp
 packaging/       Windows 安裝程式（Inno Setup 腳本、繁體中文翻譯檔）
