@@ -8,6 +8,7 @@ use voile_core::link::{History, HistoryEntry, find_anchor};
 
 use crate::browser::bookmarks::Pane;
 use crate::browser::find::FindBar;
+use crate::browser::outline::OutlinePage;
 use crate::browser::search::SearchPage;
 use crate::conflict::Prompt;
 use crate::editor;
@@ -37,6 +38,7 @@ pub(crate) enum Content {
     Search(Box<SearchPage>),
     Blank,
     Bookmarks(Pane),
+    Outline(Box<OutlinePage>),
 }
 
 pub(crate) struct Loaded {
@@ -106,7 +108,8 @@ impl Content {
             | Self::Library
             | Self::Search(_)
             | Self::Blank
-            | Self::Bookmarks(_) => None,
+            | Self::Bookmarks(_)
+            | Self::Outline(_) => None,
         }
     }
 
@@ -118,7 +121,8 @@ impl Content {
             | Self::Library
             | Self::Search(_)
             | Self::Blank
-            | Self::Bookmarks(_) => None,
+            | Self::Bookmarks(_)
+            | Self::Outline(_) => None,
         }
     }
 }
@@ -181,6 +185,27 @@ impl Tab {
         }
     }
 
+    pub(crate) fn outline(id: TabId, serial: u64, page: OutlinePage) -> Self {
+        Self {
+            content: Content::Outline(Box::new(page)),
+            ..Self::library(id, serial)
+        }
+    }
+
+    pub(crate) fn outline_page(&self) -> Option<&OutlinePage> {
+        match &self.content {
+            Content::Outline(page) => Some(page),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn outline_page_mut(&mut self) -> Option<&mut OutlinePage> {
+        match &mut self.content {
+            Content::Outline(page) => Some(page),
+            _ => None,
+        }
+    }
+
     pub(crate) fn is_library(&self) -> bool {
         matches!(self.content, Content::Library)
     }
@@ -206,7 +231,11 @@ impl Tab {
     pub(crate) fn is_document(&self) -> bool {
         !matches!(
             self.content,
-            Content::Library | Content::Search(_) | Content::Blank | Content::Bookmarks(_)
+            Content::Library
+                | Content::Search(_)
+                | Content::Blank
+                | Content::Bookmarks(_)
+                | Content::Outline(_)
         )
     }
 
@@ -217,7 +246,7 @@ impl Tab {
     pub(crate) fn keeps_history(&self) -> bool {
         !matches!(
             self.content,
-            Content::Library | Content::Search(_) | Content::Bookmarks(_)
+            Content::Library | Content::Search(_) | Content::Bookmarks(_) | Content::Outline(_)
         )
     }
 
@@ -227,6 +256,7 @@ impl Tab {
             Content::Blank => BLANK_TITLE.to_owned(),
             Content::Search(page) => page.hint(),
             Content::Bookmarks(pane) => pane.hint().to_owned(),
+            Content::Outline(page) => page.hint(),
             _ => self.path().display().to_string(),
         }
     }
@@ -234,7 +264,7 @@ impl Tab {
     pub(crate) fn address(&self) -> String {
         match &self.content {
             Content::Search(page) => page.text.clone(),
-            Content::Blank | Content::Bookmarks(_) => String::new(),
+            Content::Blank | Content::Bookmarks(_) | Content::Outline(_) => String::new(),
             _ => self.path().display().to_string(),
         }
     }
@@ -255,6 +285,7 @@ impl Tab {
             Content::Search(page) => return page.title(),
             Content::Blank => return BLANK_TITLE.to_owned(),
             Content::Bookmarks(pane) => return pane.title().to_owned(),
+            Content::Outline(page) => return page.title(),
             _ => {}
         }
         self.path().file_name().map_or_else(

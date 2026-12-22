@@ -3,6 +3,7 @@
 
 #![warn(missing_docs)]
 
+pub mod batch;
 pub mod bookmarks;
 pub mod diff;
 pub mod document;

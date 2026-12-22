@@ -1,3 +1,5 @@
+mod batch;
+mod batch_snapshots;
 mod bookmarks;
 mod bookmarks_follow;
 mod brand_snapshots;
@@ -18,6 +20,7 @@ mod lock;
 mod navigation;
 mod new_tab;
 mod opening;
+mod outline;
 mod perf;
 mod relocate;
 mod saving;
@@ -35,3 +38,4 @@ mod tag_snapshots;
 mod tagging;
 mod ui;
 mod watching;
+mod zoom;

@@ -21,9 +21,18 @@ CREATE TABLE IF NOT EXISTS anchors (
     document INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
     position INTEGER NOT NULL,
     name TEXT NOT NULL,
+    level INTEGER NOT NULL,
+    text TEXT NOT NULL,
     PRIMARY KEY (document, position)
 );
 ";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct HeadingRecord {
+    pub(crate) name: String,
+    pub(crate) level: u8,
+    pub(crate) text: String,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LinkRecord {
@@ -50,7 +59,7 @@ pub(crate) fn write(
     transaction: &Transaction<'_>,
     id: i64,
     links: &[LinkRecord],
-    anchors: &[String],
+    anchors: &[HeadingRecord],
 ) -> rusqlite::Result<()> {
     transaction.execute("DELETE FROM links WHERE document = ?1", [id])?;
     transaction.execute("DELETE FROM anchors WHERE document = ?1", [id])?;
@@ -69,10 +78,17 @@ pub(crate) fn write(
             link.dest,
         ])?;
     }
-    let mut insert = transaction
-        .prepare("INSERT INTO anchors (document, position, name) VALUES (?1, ?2, ?3)")?;
-    for (position, name) in anchors.iter().enumerate() {
-        insert.execute(params![id, to_i64(position), name])?;
+    let mut insert = transaction.prepare(
+        "INSERT INTO anchors (document, position, name, level, text) VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
+    for (position, anchor) in anchors.iter().enumerate() {
+        insert.execute(params![
+            id,
+            to_i64(position),
+            anchor.name,
+            anchor.level,
+            anchor.text
+        ])?;
     }
     Ok(())
 }

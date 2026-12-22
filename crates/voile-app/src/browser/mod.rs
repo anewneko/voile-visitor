@@ -1,4 +1,5 @@
 mod about;
+mod batch;
 mod bookmarks;
 mod chrome;
 mod comparing;
@@ -13,6 +14,7 @@ mod links;
 mod lock;
 mod middle_click;
 mod navigation;
+mod outline;
 mod saving;
 mod screen;
 mod search;
@@ -27,6 +29,7 @@ mod timer;
 mod update;
 mod view;
 mod watching;
+mod zoom;
 
 #[cfg(test)]
 mod tests;
@@ -75,7 +78,11 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
             let searched = browser.refresh_search();
             let tagged = browser.refresh_tags();
             let tree = browser.refresh_tree();
-            (browser, Task::batch([task, searched, tagged, tree]))
+            let outlined = browser.refresh_outline();
+            (
+                browser,
+                Task::batch([task, searched, tagged, tree, outlined]),
+            )
         },
         Browser::update,
         Browser::view,
@@ -121,6 +128,7 @@ pub(crate) struct Browser {
     sidebar: sidebar::Sidebar,
     about: bool,
     images: imaging::Images,
+    zooming: zoom::Zooming,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -171,6 +179,8 @@ pub(crate) enum Message {
     About(bool),
     Find(find::FindMessage),
     Images(imaging::ImageMessage),
+    Outline(outline::OutlineMessage),
+    Zoom(zoom::ZoomMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -215,6 +225,7 @@ impl Browser {
             sidebar: sidebar::Sidebar::default(),
             about: false,
             images: imaging::Images::default(),
+            zooming: zoom::Zooming::default(),
         };
         let task = browser.start(paths, resume);
         browser.refresh_waiting_drafts();

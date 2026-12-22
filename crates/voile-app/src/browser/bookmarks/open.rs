@@ -25,6 +25,15 @@ impl Browser {
             ));
             return Task::none();
         }
+        self.open_at_anchor(path, anchor, background)
+    }
+
+    pub(in crate::browser) fn open_at_anchor(
+        &mut self,
+        path: &Path,
+        anchor: Option<String>,
+        background: bool,
+    ) -> Task<Message> {
         let existing = self
             .tabs
             .iter_mut()

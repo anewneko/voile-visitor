@@ -1,5 +1,5 @@
 use iced::Task;
-use voile_core::session::{BookmarkTabState, LibraryTabState, SearchTabState};
+use voile_core::session::{BookmarkTabState, LibraryTabState, OutlineTabState, SearchTabState};
 
 use super::SearchPage;
 use crate::browser::tab::Tab;
@@ -9,6 +9,7 @@ enum Special {
     Library(LibraryTabState),
     Search(SearchTabState),
     Bookmarks(BookmarkTabState),
+    Outline(OutlineTabState),
 }
 
 impl Browser {
@@ -62,17 +63,20 @@ impl Browser {
         library: Option<LibraryTabState>,
         search: Option<SearchTabState>,
         bookmarks: Option<BookmarkTabState>,
+        outline: Option<OutlineTabState>,
     ) {
         let mut specials: Vec<(usize, Special)> = Vec::new();
         specials.extend(library.map(|state| (state.position, Special::Library(state))));
         specials.extend(search.map(|state| (state.position, Special::Search(state))));
         specials.extend(bookmarks.map(|state| (state.position, Special::Bookmarks(state))));
+        specials.extend(outline.map(|state| (state.position, Special::Outline(state))));
         specials.sort_by_key(|(position, _)| *position);
         for (_, special) in specials {
             match special {
                 Special::Library(state) => self.restore_library_tab(Some(state)),
                 Special::Search(state) => self.restore_search_tab(Some(state)),
                 Special::Bookmarks(state) => self.restore_bookmark_tab(state),
+                Special::Outline(state) => self.restore_outline_tab(state),
             }
         }
     }

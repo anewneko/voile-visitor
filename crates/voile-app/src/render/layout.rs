@@ -72,6 +72,30 @@ impl Page {
             })
     }
 
+    pub(crate) fn scroll_within_block<M: Send + 'static>(
+        &self,
+        index: usize,
+        fraction: f32,
+    ) -> Task<M> {
+        let scroll_id = self.scroll_id.clone();
+        self.measure().then(move |layout| {
+            let within = layout
+                .blocks
+                .get(index)
+                .map_or(0.0, |block| block.height * fraction);
+            match layout.offset_of(index, within) {
+                Some(y) => operation::scroll_to(
+                    scroll_id.clone(),
+                    AbsoluteOffset {
+                        x: None,
+                        y: Some(y),
+                    },
+                ),
+                None => Task::none(),
+            }
+        })
+    }
+
     pub(crate) fn reveal_block<M: Send + 'static>(
         &self,
         index: usize,

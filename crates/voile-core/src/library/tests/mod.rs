@@ -1,5 +1,6 @@
 mod index;
 mod metadata;
+mod outline;
 mod paths;
 mod perf;
 mod registry;

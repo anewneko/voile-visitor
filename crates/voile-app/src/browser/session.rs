@@ -127,6 +127,7 @@ impl Browser {
 
     fn restore_session(&mut self, previous: Session) -> Task<Message> {
         self.dark = previous.dark;
+        self.zooming = super::zoom::Zooming::restore(previous.zoom);
         self.links.collapsed = previous.backlinks_collapsed;
         self.sidebar = super::sidebar::Sidebar::restore(previous.sidebar.clone());
         let active = previous.active_index();
@@ -147,7 +148,12 @@ impl Browser {
         }
         let shown = active.or((!self.tabs.is_empty()).then_some(0));
         self.active = shown.map(|index| self.tabs[index].id);
-        self.restore_special_tabs(previous.library, previous.search, previous.bookmarks);
+        self.restore_special_tabs(
+            previous.library,
+            previous.search,
+            previous.bookmarks,
+            previous.outline,
+        );
         focus
     }
 
@@ -326,6 +332,8 @@ impl Browser {
             backlinks_collapsed: self.links.collapsed,
             bookmarks: self.bookmark_tab_state(),
             sidebar: self.sidebar.state(),
+            outline: self.outline_tab_state(),
+            zoom: self.zooming.stored(),
         }
     }
 }

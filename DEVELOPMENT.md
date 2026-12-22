@@ -47,8 +47,8 @@ cargo xtask style
 
 | 指令 | 內容 |
 |------|------|
-| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定）；標籤列與搜尋分頁的截圖（`tag_snapshots`）固定輸出到 `%TEMP%\voile-wpc-snapshots\`；衝突比對畫面的截圖（`compare_snapshots`）固定輸出到 `%TEMP%\voile-wph-snapshots\`；檔案樹側欄、頁內搜尋列與 About 的深淺主題截圖（`brand_snapshots`）固定輸出到 `%TEMP%\voile-wpk-snapshots\` |
-| `cargo test --release -p voile-app perf -- --ignored --nocapture` | 開頁、重建畫面、拖曳選取、載入內建字型的效能 |
+| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定；`showcase-150` 是 150% 字級）；標籤列與搜尋分頁的截圖（`tag_snapshots`）固定輸出到 `%TEMP%\voile-wpc-snapshots\`；衝突比對畫面的截圖（`compare_snapshots`）固定輸出到 `%TEMP%\voile-wph-snapshots\`；檔案樹側欄、頁內搜尋列與 About 的深淺主題截圖（`brand_snapshots`）固定輸出到 `%TEMP%\voile-wpk-snapshots\` |
+| `cargo test --release -p voile-app perf -- --ignored --nocapture` | 開頁、重建畫面、拖曳選取、字級縮放、載入內建字型的效能 |
 | `cargo test --release -p voile-core library_perf -- --ignored --nocapture` | 書庫掃描的效能 |
 | `cargo test --release -p voile-core search_perf -- --ignored --nocapture` | 全文搜尋的效能 |
 
@@ -72,7 +72,7 @@ assets/          README 用的圖片
 - **原始文字是唯一真相。**編輯只替換對應的原始文字範圍，不會從語法樹重新輸出整份 Markdown。沒編輯到的部分逐位元組保持不變，包括 CRLF 和結尾換行。
 - **寫檔一律先寫暫存檔再改名**，寫入前比對內容雜湊，檔案被別人改過就不直接覆蓋，交給使用者決定。
 - **MCP 不提供改寫內容的工具。**AI 直接編輯 md 檔，app 透過檔案監看反映變動。
-- **書庫索引只是快取。**每個書庫一個 SQLite 檔（WAL 模式），放在設定目錄，不放進書庫資料夾；隨時可以從原檔重建。GUI 和 MCP 可以同時讀寫。文件之間的連結與標題錨點也存在同一個索引裡，反向連結、斷鏈、改名時改寫連結都從這裡查。
+- **書庫索引只是快取。**每個書庫一個 SQLite 檔（WAL 模式），放在設定目錄，不放進書庫資料夾；隨時可以從原檔重建。GUI 和 MCP 可以同時讀寫。文件之間的連結與標題（錨點、層級、文字）也存在同一個索引裡，反向連結、斷鏈、改名時改寫連結、跨文件大綱都從這裡查。索引結構改變時升 `SCHEMA_VERSION`（`library/index.rs`），舊索引開啟時會自動重建。
 
 ## 主要依賴
 

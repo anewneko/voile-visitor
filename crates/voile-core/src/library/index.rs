@@ -6,10 +6,10 @@ use std::time::Duration;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use super::LibraryError;
-use super::links::{self, LinkRecord};
+use super::links::{self, HeadingRecord, LinkRecord};
 use super::paths::{path_key, relative_key};
 
-pub(crate) const SCHEMA_VERSION: &str = "5";
+pub(crate) const SCHEMA_VERSION: &str = "6";
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 const SIDE_FILES: [&str; 2] = ["-wal", "-shm"];
 
@@ -67,7 +67,7 @@ pub(crate) struct Record {
     pub(crate) problem: Option<String>,
     pub(crate) body: String,
     pub(crate) links: Vec<LinkRecord>,
-    pub(crate) anchors: Vec<String>,
+    pub(crate) anchors: Vec<HeadingRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

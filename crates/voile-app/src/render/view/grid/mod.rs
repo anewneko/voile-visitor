@@ -6,6 +6,7 @@ use iced::{
     Alignment, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, alignment, mouse,
 };
 
+use crate::render::Zoom;
 use crate::render::select::{Extent, Piece};
 
 const PADDING_X: f32 = 12.0;
@@ -15,6 +16,8 @@ const SEPARATOR: f32 = 1.0;
 pub(super) struct Grid<'a, M> {
     aligns: Vec<alignment::Horizontal>,
     cells: Vec<Piece<'a, M>>,
+    padding_x: f32,
+    padding_y: f32,
 }
 
 #[derive(Default)]
@@ -23,8 +26,17 @@ struct Metrics {
     rows: Vec<f32>,
 }
 
-pub(super) fn grid<M>(aligns: Vec<alignment::Horizontal>, cells: Vec<Piece<'_, M>>) -> Grid<'_, M> {
-    Grid { aligns, cells }
+pub(super) fn grid<M>(
+    aligns: Vec<alignment::Horizontal>,
+    cells: Vec<Piece<'_, M>>,
+    zoom: Zoom,
+) -> Grid<'_, M> {
+    Grid {
+        aligns,
+        cells,
+        padding_x: zoom.scale(PADDING_X),
+        padding_y: zoom.scale(PADDING_Y),
+    }
 }
 
 fn gaps(count: usize, padding: f32) -> f32 {
@@ -43,7 +55,7 @@ impl<M> Grid<'_, M> {
             let column = &mut extents[index % count];
             *column = column.union(cell.extent(state, renderer));
         }
-        widths::distribute(&extents, available - gaps(count, PADDING_X))
+        widths::distribute(&extents, available - gaps(count, self.padding_x))
     }
 }
 
@@ -101,9 +113,9 @@ impl<M> Widget<M, Theme, Renderer> for Grid<'_, M> {
                 node
             })
             .collect();
-        let mut y = PADDING_Y;
+        let mut y = self.padding_y;
         for (row, line) in nodes.chunks_mut(count).enumerate() {
-            let mut x = PADDING_X;
+            let mut x = self.padding_x;
             for ((node, &width), &align) in line.iter_mut().zip(&columns).zip(&self.aligns) {
                 node.move_to_mut(Point::new(x, y));
                 node.align_mut(
@@ -111,13 +123,13 @@ impl<M> Widget<M, Theme, Renderer> for Grid<'_, M> {
                     Alignment::Start,
                     Size::new(width, heights[row]),
                 );
-                x += width + PADDING_X * 2.0 + SEPARATOR;
+                x += width + self.padding_x * 2.0 + SEPARATOR;
             }
-            y += heights[row] + PADDING_Y * 2.0 + SEPARATOR;
+            y += heights[row] + self.padding_y * 2.0 + SEPARATOR;
         }
         let size = Size::new(
-            columns.iter().sum::<f32>() + gaps(count, PADDING_X),
-            heights.iter().sum::<f32>() + gaps(rows, PADDING_Y),
+            columns.iter().sum::<f32>() + gaps(count, self.padding_x),
+            heights.iter().sum::<f32>() + gaps(rows, self.padding_y),
         );
         *tree.state.downcast_mut::<Metrics>() = Metrics {
             columns,
@@ -202,7 +214,7 @@ impl<M> Widget<M, Theme, Renderer> for Grid<'_, M> {
         };
         let mut x = bounds.x;
         for width in metrics.columns.iter().rev().skip(1).rev() {
-            x += width + PADDING_X * 2.0;
+            x += width + self.padding_x * 2.0;
             line(Rectangle::new(
                 Point::new(x, bounds.y),
                 Size::new(SEPARATOR, bounds.height),
@@ -211,7 +223,7 @@ impl<M> Widget<M, Theme, Renderer> for Grid<'_, M> {
         }
         let mut y = bounds.y;
         for height in metrics.rows.iter().rev().skip(1).rev() {
-            y += height + PADDING_Y * 2.0;
+            y += height + self.padding_y * 2.0;
             line(Rectangle::new(
                 Point::new(bounds.x, y),
                 Size::new(bounds.width, SEPARATOR),
