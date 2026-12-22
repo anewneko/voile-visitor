@@ -13,6 +13,7 @@ use crate::render::select::{Figure, FigureStyle, Piece, initial_span, piece};
 const CODE_RADIUS: f32 = 4.0;
 const CODE_PADDING: f32 = 3.0;
 const FOOTNOTE_SIZE: f32 = 12.0;
+const PRIVATE_RADIUS: f32 = 3.0;
 
 pub(super) fn rich<'a>(
     runs: &'a [Run],
@@ -71,7 +72,8 @@ pub(super) fn code<'a>(
 
 fn spans<'a>(runs: &'a [Run], look: Look<'a>, line: f32) -> Vec<Span<'a, usize>> {
     runs.iter()
-        .map(|run| {
+        .enumerate()
+        .map(|(index, run)| {
             if let Mark::Image(index) = run.mark {
                 let shown = look.media().shown(index);
                 let figure =
@@ -116,9 +118,25 @@ fn spans<'a>(runs: &'a [Run], look: Look<'a>, line: f32) -> Vec<Span<'a, usize>>
                 };
                 piece = piece.color(color).underline(true).link(link);
             }
+            if run.private {
+                piece = private(piece, runs, index, look);
+            }
             highlighted(piece, run.highlight, look)
         })
         .collect()
+}
+
+fn private<'a>(
+    piece: Span<'a, usize>,
+    runs: &[Run],
+    index: usize,
+    look: Look<'_>,
+) -> Span<'a, usize> {
+    let first = index == 0 || !runs[index - 1].private;
+    let last = runs.get(index + 1).is_none_or(|next| !next.private);
+    piece
+        .background(look.colors.private)
+        .border(code_border(first, last, look.px(PRIVATE_RADIUS)))
 }
 
 fn figures(runs: &[Run], look: Look<'_>) -> Vec<Figure> {

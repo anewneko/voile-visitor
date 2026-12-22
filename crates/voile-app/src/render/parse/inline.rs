@@ -1,3 +1,7 @@
+use std::ops::Range;
+
+use voile_core::privacy::{CLOSE_SENTINEL, OPEN_SENTINEL};
+
 use crate::render::font::{self, Face, Spacing, Weighting};
 use crate::render::model::{Highlight, Mark, Run};
 use crate::render::picture::PLACEHOLDER;
@@ -11,6 +15,9 @@ pub(super) struct Inlines {
     pub strikethrough: usize,
     pub links: Vec<usize>,
     soft_break: bool,
+    private: bool,
+    at: Range<usize>,
+    exact: bool,
 }
 
 impl Inlines {
@@ -18,13 +25,40 @@ impl Inlines {
         self.runs.is_empty()
     }
 
+    pub fn locate(&mut self, at: Range<usize>, exact: bool) {
+        self.at = at;
+        self.exact = exact;
+    }
+
     pub fn take(&mut self) -> Vec<Run> {
         self.soft_break = false;
+        self.private = false;
         std::mem::take(&mut self.runs)
     }
 
     pub fn text(&mut self, text: &str) {
-        self.push(text, Mark::Plain);
+        if !text.contains([OPEN_SENTINEL, CLOSE_SENTINEL]) {
+            self.push(text, Mark::Plain);
+            return;
+        }
+        let base = self.at.clone();
+        let mut start = 0;
+        let markers = text
+            .char_indices()
+            .filter(|(_, ch)| matches!(*ch, OPEN_SENTINEL | CLOSE_SENTINEL));
+        for (index, marker) in markers {
+            self.push_part(text, start..index, &base);
+            self.private = marker == OPEN_SENTINEL;
+            start = index + marker.len_utf8();
+        }
+        self.push_part(text, start..text.len(), &base);
+    }
+
+    fn push_part(&mut self, text: &str, part: Range<usize>, base: &Range<usize>) {
+        if self.exact {
+            self.at = base.start + part.start..base.start + part.end;
+        }
+        self.push(&text[part], Mark::Plain);
     }
 
     pub fn faded(&mut self, text: &str) {
@@ -110,7 +144,10 @@ impl Inlines {
             matches!((before, after), (Some(a), Some(b)) if font::is_wide(a) && font::is_wide(b));
         if !joins_wide_text {
             let weighting = self.weighting();
-            let run = self.prose_run(" ", weighting, false, Mark::Plain);
+            let run = Run {
+                source: self.at.start..self.at.start,
+                ..self.prose_run(" ", weighting, false, Mark::Plain)
+            };
             self.append(run);
         }
     }
@@ -124,6 +161,8 @@ impl Inlines {
             link: self.links.last().copied(),
             strikethrough: self.strikethrough > 0,
             highlight: Highlight::None,
+            private: self.private,
+            source: self.at.clone(),
         }
     }
 
@@ -135,8 +174,11 @@ impl Inlines {
             && last.mark == run.mark
             && last.link == run.link
             && last.strikethrough == run.strikethrough
+            && last.private == run.private
         {
             last.text.push_str(&run.text);
+            last.source =
+                last.source.start.min(run.source.start)..last.source.end.max(run.source.end);
             return;
         }
         self.runs.push(run);

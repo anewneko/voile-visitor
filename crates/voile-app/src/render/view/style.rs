@@ -25,6 +25,7 @@ pub(crate) struct Colors {
     pub mark: Color,
     pub mark_current: Color,
     pub selection: Color,
+    pub private: Color,
 }
 
 impl Colors {
@@ -47,12 +48,14 @@ impl Colors {
             mark: text,
             mark_current: text,
             selection: scheme.selection,
+            private: color!(0xdd_e3_f0),
         };
         if scheme.dark {
             Self {
                 emphasis: color!(0xc9_b3_f5),
                 mark: color!(0x4a_3b_1c),
                 mark_current: color!(0x6b_4c_10),
+                private: color!(0x33_40_5e),
                 ..base
             }
         } else {

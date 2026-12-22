@@ -5,6 +5,7 @@ use pulldown_cmark::{
     Alignment as CmarkAlignment, BrokenLink, CodeBlockKind, CowStr, Event, Parser, Tag, TagEnd,
 };
 use voile_core::document::BlockKind;
+use voile_core::privacy;
 
 use super::context::{self, Context};
 use super::highlight;
@@ -48,8 +49,9 @@ fn markdown(text: &str, kind: BlockKind, context: &Context, dark: bool) -> Parse
             .reference(&link.reference)
             .map(|dest| (CowStr::from(dest.to_owned()), CowStr::from("")))
     };
+    let marked = privacy::mark_private(text);
     let parser =
-        Parser::new_with_broken_link_callback(text, context::options(kind), Some(callback));
+        Parser::new_with_broken_link_callback(&marked, context::options(kind), Some(callback));
     let mut builder = Builder::new(context, dark);
     for (event, range) in parser.into_offset_iter() {
         if matches!(event, Event::TaskListMarker(_)) {
@@ -58,6 +60,8 @@ fn markdown(text: &str, kind: BlockKind, context: &Context, dark: bool) -> Parse
                 .and_then(|mark| mark.find('['))
                 .map(|open| range.start + open + 1);
         }
+        let exact = matches!(&event, Event::Text(piece) if marked.get(range.clone()) == Some(piece.as_ref()));
+        builder.inlines.locate(range, exact);
         builder.event(event);
     }
     builder.finish()

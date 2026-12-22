@@ -7,6 +7,7 @@ mod piece;
 mod pointer;
 mod probe;
 mod scroll;
+mod source;
 mod surface;
 mod text;
 mod word;

@@ -6,6 +6,7 @@ mod inlines;
 mod marks;
 mod page;
 mod position;
+mod private;
 mod snapshot;
 mod ui;
 mod zoom;
