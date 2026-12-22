@@ -151,6 +151,14 @@ cargo xtask style
 | 歷史中的路徑改成新路徑 | `History::relocate` | |
 | 移動後跟到新路徑（app） | `moved_away`、`follow_moves`、`relocate_histories`、`relocate_bookmarks` | app `browser/links/follow.rs` |
 | 連結關係的 app 狀態與訊息 | `Links`、`LinkMessage` | app 模組 `browser/links/` |
+| 段落搬移、拆分、合併（core） | `Reorganization`、`FileChange`、`Role`、`Operation`、`Warning`、`OrganizeError`、`OrganizeReport`、`plan_move_blocks`、`plan_split`、`plan_merge`、`execute` | core 模組 `organize/`；`plan_*` 只算計畫不寫檔，確認後 `execute` 寫入 |
+| 搬移的目標與位置、拆分與合併的選項 | `Target`、`Insertion`、`MergeOptions`、`SplitSection` | core `organize/`；`Insertion::AfterHeading(n)`／`SectionEnd(n)` 用「第幾個標題」指定，不用區塊序號 |
+| 錨點對照表 | `AnchorMap`、`DocumentMap`、`Destination`、`Lookup`（`Unchanged`／`Moved`／`Unknown`） | core `organize/map.rs`；舊 (路徑, 錨點) → 新 (路徑, 錨點) |
+| 標題、節的範圍、拆分檔名 | `section`、`enclosing_heading`、`heading_levels`、`default_split_level`、`split_sections`、`default_split_paths`、`file_name_for`、`unique_path` | core `organize/heading.rs`、`split.rs`、`names.rs` |
+| 依錨點對照改寫歷史與書籤 | `History::remap`、`History::remap_staying`、`BookmarkList::remap` | `remap_staying` 給發動整理操作的分頁：目前這一頁的錨點被搬到別份文件時只清掉錨點、停在原文件 |
+| 整理彈窗（app） | `Organize`（`Dialog::Organize`）、`OrganizeMessage`、`Message::Organize`、`Start`、`Edit`、`MoveForm`、`SplitForm`、`MergeForm`、`Browser::organize_entries` | app 模組 `browser/organize/`；`organize_entries` 是「⋯」選單的三個項目 |
+| 渲染畫面的右鍵選單 | `ContextArea`、`context_area`、`Browser::with_context_menu`、`Browser::context_entries`、`Organizer`（`context_open`、`close_context`）、`block_at`、`chosen_blocks` | app `browser/organize/area.rs`、`context.rs`；`block_at` 把右鍵的 y 換成滑鼠下的區塊，`chosen_blocks` 決定搬選取還是滑鼠下的區塊 |
+| 頁面目前的選取 | `Page::selection` | app `render/select/page.rs` |
 
 表中沒有的新概念，在工作日誌交接段提出，由協調者補進本表。
 
