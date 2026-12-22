@@ -109,7 +109,7 @@ cargo xtask style
 | 品牌色表與主題 | `Scheme`（`DARK`、`LIGHT`）、`theme::scheme`、`theme::style::*` | app 模組 `theme/`；色值和 `assets/theme.json` 一致，新元件從這裡取色 |
 | 焦點外框 | `FocusRing`、`focus_ring` | app `theme/focus.rs`；輸入框、編輯區外面包一層 |
 | 書庫檔案樹 | `Folder`、`TreeDocument`、`document_tree` | core `library/tree.rs`；讀索引，不掃磁碟 |
-| 檔案樹側欄 | `Sidebar`、`SidebarMessage`（`Shelf` 收合書庫根目錄、`Expand` 展開資料夾）、`SidebarState` | app 模組 `browser/sidebar/`；`SidebarState` 在 core `session/` |
+| 檔案樹側欄 | `Sidebar`、`SidebarMessage`（`Shelf` 收合書庫根目錄、`Expand` 展開資料夾）、`SidebarState`；`Sidebar::follow`（目前文件換成另一份時展開）、`Sidebar::list`（收到檔案樹，補展開待展開的文件）、`pending`（待展開）、`Sidebar::reveal`（展開到某份文件） | app 模組 `browser/sidebar/`；`SidebarState` 在 core `session/` |
 | 跨文件大綱（core） | `OutlineDocument`、`OutlineHeading`、`OutlineMatch`、`outline`、`filter_outline` | core `library/outline.rs`；讀索引 `anchors` 表（含層級、文字），不讀磁碟 |
 | 大綱分頁 | `Content::Outline`、`OutlinePage`、`OutlineMessage`、`Listing`、`OutlineTabState`、`OutlineNode` | app 模組 `browser/outline/`；`OutlineTabState` 在 core `session/`；檔案樹入口 `outline_entry`、`SidebarMessage::Hover` |
 | 開到錨點（書籤、大綱共用） | `open_at_anchor` | app `browser/bookmarks/open.rs` |
