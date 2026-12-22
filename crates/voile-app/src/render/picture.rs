@@ -114,10 +114,6 @@ impl Page {
         true
     }
 
-    pub(crate) fn forget_pictures(&mut self) {
-        self.pictures.clear();
-    }
-
     #[cfg(test)]
     pub(crate) fn specs(&self, index: usize) -> &[ImageSpec] {
         self.blocks

@@ -4,6 +4,7 @@ mod chrome;
 mod comparing;
 mod find;
 mod icon;
+mod imaging;
 mod input;
 mod instance;
 mod label;
@@ -119,6 +120,7 @@ pub(crate) struct Browser {
     bookmarks: bookmarks::Bookmarks,
     sidebar: sidebar::Sidebar,
     about: bool,
+    images: imaging::Images,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -168,6 +170,7 @@ pub(crate) enum Message {
     Sidebar(sidebar::SidebarMessage),
     About(bool),
     Find(find::FindMessage),
+    Images(imaging::ImageMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -211,6 +214,7 @@ impl Browser {
             bookmarks: bookmarks::Bookmarks::default(),
             sidebar: sidebar::Sidebar::default(),
             about: false,
+            images: imaging::Images::default(),
         };
         let task = browser.start(paths, resume);
         browser.refresh_waiting_drafts();
@@ -241,6 +245,7 @@ impl Browser {
             self.watch_subscription(),
             self.handoff_subscription(),
             self.library_subscription(),
+            self.image_subscription(),
         ])
     }
 

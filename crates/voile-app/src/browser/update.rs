@@ -14,12 +14,19 @@ use crate::render;
 impl Browser {
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
         let before = self.status.clone();
+        self.before_images(&message);
         let task = self.route(message);
         let checked = self.sync_links();
         self.track_reading();
         self.reveal_in_sidebar();
         self.sync_find();
-        Task::batch([task, checked, self.track_status(before.as_deref())])
+        let pictured = self.sync_images();
+        Task::batch([
+            task,
+            checked,
+            pictured,
+            self.track_status(before.as_deref()),
+        ])
     }
 
     fn route(&mut self, message: Message) -> Task<Message> {
@@ -35,6 +42,7 @@ impl Browser {
                 | Message::Links(LinkMessage::Checked(..) | LinkMessage::Listed(..))
                 | Message::Tagging(TagMessage::Listed(..))
                 | Message::Sidebar(SidebarMessage::Listed(..))
+                | Message::Images(_)
         ) {
             self.session.unpin();
         }
@@ -141,6 +149,7 @@ impl Browser {
                 Task::none()
             }
             Message::Find(message) => self.find(message),
+            Message::Images(message) => self.imaging(message),
         }
     }
 

@@ -1,0 +1,198 @@
+use std::io::Cursor;
+use std::sync::{Arc, OnceLock};
+
+use iced::Size;
+use iced::advanced::image::Handle;
+use image::imageops::FilterType;
+use image::{ImageReader, Limits};
+use resvg::{tiny_skia, usvg};
+
+use crate::render::Picture;
+
+pub(crate) const MAX_SIDE: u32 = 16_384;
+pub(crate) const MAX_PIXELS: u64 = 40_000_000;
+pub(crate) const MAX_TEXTURE: u32 = 2_048;
+const MAX_ALLOCATION: u64 = 512 * 1024 * 1024;
+const SVG_SCALE: f32 = 2.0;
+
+pub(crate) fn decode(bytes: &[u8]) -> Picture {
+    let result = if looks_like_svg(bytes) {
+        svg(bytes)
+    } else {
+        raster(bytes)
+    };
+    result.unwrap_or_else(Picture::Failed)
+}
+
+fn looks_like_svg(bytes: &[u8]) -> bool {
+    if bytes.starts_with(&[0x1f, 0x8b]) {
+        return true;
+    }
+    let head = &bytes[..bytes.len().min(1024)];
+    let text = String::from_utf8_lossy(head);
+    let text = text.trim_start_matches('\u{feff}').trim_start();
+    text.starts_with('<') && text.contains("<svg")
+}
+
+fn raster(bytes: &[u8]) -> Result<Picture, String> {
+    let reader = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|error| format!("無法讀取：{error}"))?;
+    if reader.format().is_none() {
+        return Err("格式不支援".to_owned());
+    }
+    let (width, height) = reader
+        .into_dimensions()
+        .map_err(|error| format!("無法讀取：{error}"))?;
+    check_dimensions(width, height)?;
+    let mut reader = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|error| format!("無法讀取：{error}"))?;
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_SIDE);
+    limits.max_image_height = Some(MAX_SIDE);
+    limits.max_alloc = Some(MAX_ALLOCATION);
+    reader.limits(limits);
+    let image = reader.decode().map_err(|error| match error {
+        image::ImageError::Unsupported(_) => "格式不支援".to_owned(),
+        image::ImageError::Limits(_) => format!("圖片太大（{width}×{height}）"),
+        other => format!("圖片已損毀：{other}"),
+    })?;
+    let image = if width > MAX_TEXTURE || height > MAX_TEXTURE {
+        let (fit_width, fit_height) = shrink(width, height, MAX_TEXTURE);
+        image.resize_exact(fit_width, fit_height, FilterType::Triangle)
+    } else {
+        image
+    };
+    let rgba = image.into_rgba8();
+    Ok(Picture::Ready {
+        handle: Handle::from_rgba(rgba.width(), rgba.height(), rgba.into_raw()),
+        size: Size::new(width as f32, height as f32),
+    })
+}
+
+pub(crate) fn check_dimensions(width: u32, height: u32) -> Result<(), String> {
+    if width == 0 || height == 0 {
+        return Err("圖片沒有內容".to_owned());
+    }
+    if width > MAX_SIDE || height > MAX_SIDE || u64::from(width) * u64::from(height) > MAX_PIXELS {
+        return Err(format!("圖片太大（{width}×{height}）"));
+    }
+    Ok(())
+}
+
+pub(crate) fn shrink(width: u32, height: u32, limit: u32) -> (u32, u32) {
+    let longest = width.max(height);
+    if longest <= limit {
+        return (width, height);
+    }
+    let scale = f64::from(limit) / f64::from(longest);
+    let scaled = |side: u32| ((f64::from(side) * scale).round() as u32).max(1);
+    (scaled(width), scaled(height))
+}
+
+fn fonts() -> Arc<usvg::fontdb::Database> {
+    static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
+    FONTS
+        .get_or_init(|| {
+            let mut database = usvg::fontdb::Database::new();
+            database.load_system_fonts();
+            Arc::new(database)
+        })
+        .clone()
+}
+
+fn svg(bytes: &[u8]) -> Result<Picture, String> {
+    let options = usvg::Options {
+        fontdb: fonts(),
+        ..usvg::Options::default()
+    };
+    let tree = usvg::Tree::from_data(bytes, &options).map_err(|error| match error {
+        usvg::Error::ElementsLimitReached => "SVG 太複雜".to_owned(),
+        other => format!("SVG 無法解析：{other}"),
+    })?;
+    let natural = tree.size();
+    let (width, height) = (natural.width(), natural.height());
+    if !(width.is_finite() && height.is_finite()) || width < 1.0 || height < 1.0 {
+        return Err("SVG 沒有尺寸".to_owned());
+    }
+    let longest = width.max(height);
+    let scale = SVG_SCALE.min(MAX_TEXTURE as f32 / longest);
+    let pixels = |side: f32| ((side * scale).ceil() as u32).max(1);
+    let mut pixmap = tiny_skia::Pixmap::new(pixels(width), pixels(height))
+        .ok_or_else(|| "SVG 太大".to_owned())?;
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixmap.as_mut(),
+    );
+    let rgba: Vec<u8> = pixmap
+        .pixels()
+        .iter()
+        .flat_map(|pixel| {
+            let color = pixel.demultiply();
+            [color.red(), color.green(), color.blue(), color.alpha()]
+        })
+        .collect();
+    Ok(Picture::Ready {
+        handle: Handle::from_rgba(pixmap.width(), pixmap.height(), rgba),
+        size: Size::new(width, height),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_TEXTURE, check_dimensions, decode, shrink};
+    use crate::render::Picture;
+
+    fn png(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        let image = image::RgbaImage::from_pixel(width, height, image::Rgba([1, 2, 3, 255]));
+        image
+            .write_to(
+                &mut std::io::Cursor::new(&mut bytes),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+        bytes
+    }
+
+    fn size_of(picture: &Picture) -> (f32, f32) {
+        match picture {
+            Picture::Ready { size, .. } => (size.width, size.height),
+            other => panic!("應能解碼：{other:?}"),
+        }
+    }
+
+    #[test]
+    fn decodes_png_with_its_natural_size() {
+        assert_eq!(size_of(&decode(&png(30, 20))), (30.0, 20.0));
+    }
+
+    #[test]
+    fn huge_textures_keep_natural_size_but_shrink_pixels() {
+        assert_eq!(shrink(4096, 1024, MAX_TEXTURE), (2048, 512));
+        assert_eq!(shrink(100, 50, MAX_TEXTURE), (100, 50));
+        assert_eq!(size_of(&decode(&png(3000, 10))), (3000.0, 10.0));
+    }
+
+    #[test]
+    fn rejects_unknown_formats_and_oversized_dimensions() {
+        assert_eq!(
+            decode(b"not an image"),
+            Picture::Failed("格式不支援".to_owned())
+        );
+        assert!(check_dimensions(20_000, 10).is_err());
+        assert!(check_dimensions(8_000, 8_000).is_err());
+        assert!(check_dimensions(0, 10).is_err());
+        assert!(check_dimensions(4_000, 3_000).is_ok());
+    }
+
+    #[test]
+    fn renders_svg_at_its_declared_size() {
+        let svg = br#"<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="10"><rect width="40" height="10" fill="red"/></svg>"#;
+        assert_eq!(size_of(&decode(svg)), (40.0, 10.0));
+        assert!(matches!(decode(b"<svg"), Picture::Failed(_)));
+    }
+}
