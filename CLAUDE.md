@@ -102,7 +102,9 @@ cargo xtask style
 | 檢索 | `SearchQuery`、`SearchHit`、`SearchResults`、`Snippet` | core 模組 `search/` |
 | 搜尋彈窗 | `Dialog::Search`、`Searches.page`、`SearchPage`、`SearchMessage`（`Show` 回到上次的結果、`Scrolled` 記捲動位置）、`results_id`、`open_search_dialog`、`SearchDialogState`、`Session.search_dialog` | app 模組 `browser/search/`，彈窗在 `search/dialog.rs`，`search_page()` 回傳 `&SearchPage`；`SearchDialogState` 在 core `session/`，serde alias 讀舊鍵 `search` |
 | 文字標示（檢索命中與頁內搜尋共用） | `Highlight`、`Marks`、`MarkTarget`、`Page::set_marks`、`Page::mark_targets`、`Page::set_current_mark`、`Page::marked_terms` | app 模組 `render/marks.rs` |
-| 圖示與標誌 | `artwork::lock`、`artwork::logo` | app 模組 `browser/artwork.rs`；素材是 `assets/` 的 SVG，圖示的顏色由呼叫端傳入 |
+| 標誌 | `artwork::logo` | app 模組 `browser/artwork.rs`；素材是 `assets/logo-*.svg` |
+| 介面圖示 | `Icon`、`glyph` | app `theme/icon.rs`；素材在 `assets/icons/`，一律 16 px，顏色跟著外層的文字色，要指定時用 `tint` |
+| 按鈕 | `Kind`、`Shape`、`IconShape`、`theme::button`、`button_with`、`icon_button`、`shaped`、`theme::switch` | app `theme/button.rs`、`switch.rs`；數值和 `assets/buttons.json` 一致，畫面不自己寫內距、字級、樣式 |
 | 分頁標題 | `label_view`、`marked_label` | app 模組 `browser/label.rs`；`label_view` 給分頁與對照標示列（鎖是圖示），`marked_label` 只給視窗標題（鎖是 🔒 文字） |
 | 頁內搜尋列 | `FindBar`、`FindMessage`、`Message::Find`、`Tab::find` | app 模組 `browser/find/`；`update` 處理完每個訊息後呼叫 `sync_find` |
 | 頁面內容版本 | `Page::revision` | 每次 `sync` 換一個全域唯一的號碼，用來偵測內容變動 |
