@@ -1,7 +1,7 @@
 use iced::widget::{button, container, opaque, row, text, text_input, tooltip};
 use iced::{Center, Element, Theme, border};
 
-use super::{FindBar, FindMessage, input_id};
+use super::{FindBar, FindMessage, half_input_id};
 use crate::browser::Message;
 use crate::browser::view::{BAR_TEXT_SIZE, hint};
 use crate::theme;
@@ -9,9 +9,9 @@ use crate::theme;
 const INPUT_WIDTH: f32 = 220.0;
 const LABEL_WIDTH: f32 = 96.0;
 
-pub(in crate::browser) fn panel(find: &FindBar) -> Element<'_, Message> {
+pub(in crate::browser) fn panel(find: &FindBar, focused: bool) -> Element<'_, Message> {
     let input = text_input("在頁面中尋找", &find.query)
-        .id(input_id())
+        .id(half_input_id(focused))
         .on_input(|query| Message::Find(FindMessage::Changed(query)))
         .on_submit(Message::Find(FindMessage::Submitted))
         .size(BAR_TEXT_SIZE)

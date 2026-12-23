@@ -122,7 +122,15 @@ impl FindBar {
 }
 
 pub(crate) fn input_id() -> Id {
-    Id::new("browser-find")
+    half_input_id(true)
+}
+
+fn half_input_id(focused: bool) -> Id {
+    Id::new(if focused {
+        "browser-find"
+    } else {
+        "browser-find-other"
+    })
 }
 
 fn prefill(selected: &str) -> Option<String> {

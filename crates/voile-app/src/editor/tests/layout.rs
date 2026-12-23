@@ -28,6 +28,7 @@ fn measure(fixture: &Fixture, zoom: Zoom) -> PageLayout {
         |_| (),
         None,
         zoom,
+        true,
     );
     let mut ui = UserInterface::build(element, WINDOW, Cache::new(), &mut renderer);
     let mut measure = fixture.page.measure_operation();

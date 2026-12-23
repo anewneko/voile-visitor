@@ -29,6 +29,7 @@ pub(crate) struct InlineEditor<'a, M> {
     inline: &'a Inline,
     look: Look,
     pending: Option<Point>,
+    id: &'static str,
     on_action: OnAction<'a, M>,
 }
 
@@ -105,11 +106,17 @@ pub(crate) fn inline_editor<'a, M>(
         inline,
         look,
         pending,
+        id: EDITOR_ID,
         on_action: Box::new(on_action),
     }
 }
 
 impl<M> InlineEditor<'_, M> {
+    pub(crate) fn id(mut self, id: &'static str) -> Self {
+        self.id = id;
+        self
+    }
+
     fn text<T>(&self, content: T, bounds: Size, font: iced::Font) -> iced::advanced::Text<T> {
         iced::advanced::Text {
             content,
@@ -190,7 +197,7 @@ impl<M> Widget<M, Theme, Renderer> for InlineEditor<'_, M> {
         operation: &mut dyn Operation,
     ) {
         let state = tree.state.downcast_mut::<State>();
-        operation.focusable(Some(&Id::new(EDITOR_ID)), layout.bounds(), state);
+        operation.focusable(Some(&Id::new(self.id)), layout.bounds(), state);
     }
 
     fn draw(

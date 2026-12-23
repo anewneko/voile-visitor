@@ -2,6 +2,7 @@ use iced::widget::{button, container, row, text, tooltip};
 use iced::{Center, Element, Fill};
 
 use super::super::settings::SettingsMessage;
+use super::super::tab::Tab;
 use super::super::view::{BAR_TEXT_SIZE, faded_text, hint};
 use super::super::{Browser, Message};
 use super::ImageMessage;
@@ -11,8 +12,13 @@ const LOAD_HINT: &str =
     "只載入這份文件的網路圖片；在關閉 app 之前，這份文件重新整理或再次開啟時也會自動載入";
 
 impl Browser {
+    #[cfg(test)]
     pub(in crate::browser) fn image_bar(&self) -> Option<Element<'_, Message>> {
-        let count = self.active_tab()?.content.loaded()?.page.blocked_count();
+        self.image_bar_of(self.active_tab()?)
+    }
+
+    pub(in crate::browser) fn image_bar_of(&self, tab: &Tab) -> Option<Element<'_, Message>> {
+        let count = tab.content.loaded()?.page.blocked_count();
         if count == 0 {
             return None;
         }
@@ -26,7 +32,7 @@ impl Browser {
             .padding([3, 10])
             .style(theme::style::secondary_button);
         let mut bar = row![container(note).width(Fill)].spacing(8).align_y(Center);
-        let hosts = self.blocked_hosts();
+        let hosts = self.blocked_hosts(tab.id);
         if let (1, Some(host)) = (hosts.len(), hosts.first()) {
             let trust = button(text("一律信任這個網域").size(BAR_TEXT_SIZE))
                 .on_press(Message::Settings(SettingsMessage::TrustHost(host.clone())))

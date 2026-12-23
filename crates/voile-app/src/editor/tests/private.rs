@@ -46,6 +46,7 @@ fn write_snapshots(name: &str, starting: Option<&str>, steps: usize) {
             |_| (),
             None,
             Zoom::default(),
+            true,
         );
         let mut ui = Simulator::with_size(settings.clone(), (800.0, 460.0), element);
         let snapshot = ui.snapshot(&theme).expect("可截圖");

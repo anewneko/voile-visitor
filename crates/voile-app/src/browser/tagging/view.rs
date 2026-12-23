@@ -2,6 +2,7 @@ use iced::widget::{Row, button, column, container, row, text, text_input, toolti
 use iced::{Center, Element, Fill};
 
 use super::{TagMessage, input_id};
+use crate::browser::tab::Tab;
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
 use crate::theme;
@@ -19,8 +20,12 @@ fn tagging(message: TagMessage) -> Message {
 }
 
 impl Browser {
-    pub(in crate::browser) fn tag_bar(&self) -> Option<Element<'_, Message>> {
-        let target = self.tag_target()?;
+    pub(in crate::browser) fn tag_bar<'a>(
+        &self,
+        tab: &'a Tab,
+        focused: bool,
+    ) -> Option<Element<'a, Message>> {
+        let target = self.tag_target(tab)?;
         let enabled = target.enabled;
         let when = |message: TagMessage| enabled.then_some(tagging(message));
         let mut items = Row::new()
@@ -38,7 +43,7 @@ impl Browser {
             ));
         }
         let input = text_input("新增標籤…", target.input)
-            .id(input_id())
+            .id(input_id(focused))
             .on_input_maybe(enabled.then_some(|text| tagging(TagMessage::Input(text))))
             .on_submit_maybe(when(TagMessage::Submit))
             .size(SIZE)

@@ -29,6 +29,7 @@ pub(crate) use view::view;
 pub(crate) use word::is_cjk;
 
 pub(crate) const EDITOR_ID: &str = "voile-block-editor";
+const OTHER_EDITOR_ID: &str = "voile-block-editor-other";
 const PADDING_X: f32 = 8.0;
 const PADDING_Y: f32 = 4.0;
 

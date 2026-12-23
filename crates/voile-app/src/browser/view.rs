@@ -18,16 +18,11 @@ const BARS_TOP: f32 = 8.0;
 
 impl Browser {
     pub(crate) fn view(&self) -> Element<'_, Message> {
-        let mut reading = column![];
-        let bars: Vec<_> = [self.tag_bar(), self.image_bar()]
-            .into_iter()
-            .flatten()
-            .collect();
-        if !bars.is_empty() {
-            reading = reading.push(Column::with_children(bars).padding(padding::top(BARS_TOP)));
-        }
-        reading = reading.push(self.content());
-        let reading = container(reading.width(Fill).height(Fill))
+        let reading = match self.active_tab() {
+            Some(tab) => self.reading(tab, true),
+            None => column![self.welcome()].into(),
+        };
+        let reading = container(reading)
             .width(Fill)
             .height(Fill)
             .style(theme::style::reading);
@@ -74,10 +69,20 @@ impl Browser {
         container(bar).padding([6, 8]).width(Fill).into()
     }
 
-    fn content(&self) -> Element<'_, Message> {
-        let Some(tab) = self.active_tab() else {
-            return self.welcome();
-        };
+    fn reading<'a>(&'a self, tab: &'a Tab, focused: bool) -> Element<'a, Message> {
+        let mut reading = column![];
+        let bars: Vec<_> = [self.tag_bar(tab, focused), self.image_bar_of(tab)]
+            .into_iter()
+            .flatten()
+            .collect();
+        if !bars.is_empty() {
+            reading = reading.push(Column::with_children(bars).padding(padding::top(BARS_TOP)));
+        }
+        let reading = reading.push(self.content_of(tab, focused));
+        reading.width(Fill).height(Fill).into()
+    }
+
+    fn content_of<'a>(&'a self, tab: &'a Tab, focused: bool) -> Element<'a, Message> {
         match &tab.content {
             Content::Page(loaded) => {
                 let body = editor::view(
@@ -89,6 +94,7 @@ impl Browser {
                     Message::Editor,
                     self.backlinks_footer(tab),
                     self.zoom_level(),
+                    focused,
                 );
                 let page = keyed_column([(tab.serial, body)]).height(Fill);
                 let page = middle_click(
@@ -96,10 +102,10 @@ impl Browser {
                     Message::MiddleClick(true),
                     Message::MiddleClick(false),
                 );
-                let page = self.with_context_menu(page.into());
+                let page = self.with_context_menu(page.into(), focused);
                 let mut corner = column![].spacing(6).align_x(Right);
                 if tab.find.open {
-                    corner = corner.push(find::panel(&tab.find));
+                    corner = corner.push(find::panel(&tab.find, focused));
                 }
                 let corner = corner.push(Self::lock_switch(tab));
                 let corner = container(corner)

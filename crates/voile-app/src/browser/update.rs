@@ -273,7 +273,7 @@ impl Operation<bool> for Typing {
                 return *id == Id::new(editor::EDITOR_ID);
             }
             *id == Browser::address_id()
-                || *id == tagging::input_id()
+                || *id == tagging::input_id(true)
                 || *id == find::input_id()
                 || *id == outline::input_id()
                 || super::batch::is_input(id)

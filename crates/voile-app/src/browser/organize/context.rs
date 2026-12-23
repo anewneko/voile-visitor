@@ -60,9 +60,10 @@ impl Browser {
     pub(in crate::browser) fn with_context_menu<'a>(
         &'a self,
         page: Element<'a, Message>,
+        focused: bool,
     ) -> Element<'a, Message> {
         let area = context_area(page, |at, y| organizing(OrganizeMessage::Context { at, y }));
-        let (at, panel) = match self.organizer.context {
+        let (at, panel) = match self.organizer.context.filter(|_| focused) {
             Some((at, block)) => (at, Some(panel(self.context_entries(block)))),
             None => (Point::ORIGIN, None),
         };

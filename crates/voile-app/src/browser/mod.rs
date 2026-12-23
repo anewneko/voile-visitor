@@ -311,6 +311,10 @@ impl Browser {
         self.tabs.iter().find(|tab| tab.id == id)
     }
 
+    fn tab_mut(&mut self, id: TabId) -> Option<&mut Tab> {
+        self.tabs.iter_mut().find(|tab| tab.id == id)
+    }
+
     fn tab_index(&self, id: TabId) -> Option<usize> {
         self.tabs.iter().position(|tab| tab.id == id)
     }
