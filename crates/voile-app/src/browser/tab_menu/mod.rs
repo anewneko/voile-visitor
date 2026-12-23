@@ -1,5 +1,5 @@
 mod explorer;
-mod pointer;
+pub(in crate::browser) mod pointer;
 
 use iced::{Element, Point, Task, clipboard};
 use voile_core::graph::markdown_link;

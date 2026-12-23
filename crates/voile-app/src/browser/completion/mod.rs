@@ -151,7 +151,8 @@ impl Browser {
         let covered = self.dialog.is_some()
             || self.menu
             || self.organizer.context_open()
-            || self.tab_menu.is_open();
+            || self.tab_menu.is_open()
+            || self.sidebar.menu.is_open();
         let stale =
             |round: &mut Round| covered || round.shown != self.address || round.tab != self.active;
         if self.completion.round.as_mut().is_some_and(stale) {
@@ -192,9 +193,7 @@ impl Browser {
     }
 
     fn start_round(&mut self, query: Query, position: Option<isize>) -> Task<Message> {
-        self.menu = false;
-        self.organizer.close_context();
-        self.tab_menu.close();
+        self.close_menus();
         self.completion.serial += 1;
         let serial = self.completion.serial;
         self.completion.round = Some(Round {

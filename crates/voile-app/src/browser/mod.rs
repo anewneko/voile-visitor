@@ -5,6 +5,7 @@ mod chrome;
 mod closing;
 mod comparing;
 mod completion;
+mod create;
 mod dialog;
 mod find;
 mod icon;
@@ -210,6 +211,7 @@ pub(crate) enum Message {
     Zoom(zoom::ZoomMessage),
     Organize(organize::OrganizeMessage),
     Completion(completion::CompletionMessage),
+    Create(create::CreateMessage),
     Mark(marking::MarkMessage),
     Split(split::SplitMessage),
     On(TabId, Box<Message>),
@@ -299,6 +301,7 @@ impl Browser {
             self.watch_subscription(),
             self.handoff_subscription(),
             self.library_subscription(),
+            self.created_subscription(),
             self.image_subscription(),
         ])
     }

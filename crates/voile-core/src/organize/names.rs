@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::library::path_key;
 
-const FORBIDDEN: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
+pub(crate) const FORBIDDEN: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 const MAX_CHARS: usize = 80;
 const UNTITLED: &str = "未命名";
 

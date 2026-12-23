@@ -5,6 +5,7 @@ use iced::widget::{
 use iced::{Center, Element, Fill, Right, Shrink, Theme, padding};
 use voile_core::link::History;
 
+use super::create::CreateMessage;
 use super::find;
 use super::middle_click::middle_click;
 use super::settings::{Section, SettingsMessage, TAGLINE};
@@ -17,6 +18,7 @@ pub(super) const BAR_TEXT_SIZE: f32 = 14.0;
 const BARS_TOP: f32 = 8.0;
 const WELCOME_PADDING: f32 = 24.0;
 const LOGO_CLEARANCE: f32 = 14.0;
+const CREATE_HINT: &str = "選位置與檔名，建立空白的 Markdown 檔案並開始編輯（Ctrl+N）";
 pub(super) const LOGO_ID: &str = "welcome-logo";
 pub(super) const WELCOME_ID: &str = "welcome";
 pub(super) const WELCOME_PAGE_ID: &str = "welcome-page";
@@ -167,6 +169,8 @@ impl Browser {
     }
 
     fn welcome_within(&self, available: f32) -> Element<'_, Message> {
+        let create = theme::button_with(Icon::Document, "新增檔案…", Shape::Large, Kind::Secondary)
+            .on_press(Message::Create(CreateMessage::Choose));
         let mut body = column![
             column![
                 container(artwork::logo(self.dark, available)).id(LOGO_ID),
@@ -176,8 +180,12 @@ impl Browser {
             .align_x(Center),
             text(TAGLINE).size(17).font(render::heading_font()),
             text("按「開啟檔案…」（Ctrl+O）、把 .md 檔拖進視窗，或在上方網址列輸入路徑。").size(15),
-            theme::button_with(Icon::OpenFile, "開啟檔案…", Shape::Large, Kind::Primary)
-                .on_press(Message::OpenDialog),
+            row![
+                theme::button_with(Icon::OpenFile, "開啟檔案…", Shape::Large, Kind::Primary)
+                    .on_press(Message::OpenDialog),
+                tooltip(create, hint(CREATE_HINT), tooltip::Position::Bottom),
+            ]
+            .spacing(12),
         ]
         .spacing(16)
         .align_x(Center);

@@ -9,6 +9,7 @@
 | 動作 | 按鍵 |
 |------|------|
 | 開啟檔案 | Ctrl+O |
+| 新增檔案 | Ctrl+N |
 | 新分頁／關閉分頁 | Ctrl+T／Ctrl+W |
 | 切換分頁 | Ctrl+Tab／Ctrl+Shift+Tab |
 | 上一頁／下一頁 | Alt+←／Alt+→、滑鼠側鍵 |

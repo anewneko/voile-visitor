@@ -36,7 +36,7 @@ pub(crate) use paths::{is_ignored, join, path_key, relative_key, relative_to};
 pub use paths::{is_indexed_name, is_skipped_dir};
 pub use query::IndexedDocument;
 pub use registry::{LibraryEntry, LibraryId, Overlap, Registry, Scope};
-pub use tree::{Folder, TreeDocument, document_tree};
+pub use tree::{Folder, TreeDocument, document_tree, vanished_folders};
 
 /// 掃描進度：需要讀取的檔案中已處理幾個。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

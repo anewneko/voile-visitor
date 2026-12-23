@@ -28,6 +28,7 @@ fn the_sidebar_state_is_written_only_when_it_differs_from_the_default() {
     let text = fs::read_to_string(store.file()).unwrap();
     assert!(text.contains("\"hidden\": true"), "{text}");
     assert!(!text.contains("expanded"), "{text}");
+    assert!(!text.contains("created"), "{text}");
     assert_eq!(store.load().unwrap(), Some(hidden));
 }
 

@@ -6,7 +6,8 @@ use iced::{Center, Element, Fill, Font, padding};
 use voile_core::library::{Folder, LibraryEntry};
 use voile_core::watch::same_path;
 
-use super::reveal::{current_id, tree_id};
+use super::context::{TreeMenuMessage, TreeTarget};
+use super::reveal::{current_id, goal_id, tree_id};
 use super::{SIDEBAR_WIDTH, SidebarMessage};
 use crate::browser::library::{LibraryMessage, Status};
 use crate::browser::tab::Tab;
@@ -60,7 +61,7 @@ impl Browser {
             .spacing(8)
             .padding(padding::top(12).left(8).bottom(8));
         row![
-            container(panel).width(SIDEBAR_WIDTH).height(Fill),
+            self.with_tree_menu(container(panel).width(SIDEBAR_WIDTH).height(Fill)),
             container(column![])
                 .width(1)
                 .height(Fill)
@@ -89,12 +90,13 @@ impl Browser {
         let open = self.sidebar.is_shelf_open(entry.root());
         let toggle = SidebarMessage::Shelf(entry.root().to_path_buf());
         let root = folder_row(entry.name(), toggle, open, 0, true);
-        let rows = rows.push(self.outline_entry(root, entry.root()));
+        let root = self.outline_entry(root, entry.root());
+        let rows = rows.push(with_context(root, TreeTarget::Shelf(entry.id().clone())));
         if !open {
             return rows;
         }
         match self.sidebar.tree(entry.id()) {
-            Some(Ok(tree)) if tree.document_count() == 0 => {
+            Some(Ok(tree)) if tree.folders.is_empty() && tree.documents.is_empty() => {
                 rows.push(note("沒有 Markdown 文件".to_owned(), 1))
             }
             Some(Ok(tree)) => self.folder_children(rows, tree, 1),
@@ -123,7 +125,13 @@ impl Browser {
             let open = self.sidebar.is_folder_open(&child.path);
             let toggle = SidebarMessage::Expand(child.path.clone());
             let item = folder_row(child.name.clone(), toggle, open, depth, false);
-            rows = rows.push(self.outline_entry(item, &child.path));
+            let item = self.outline_entry(item, &child.path);
+            let item = with_context(item, TreeTarget::Folder(child.path.clone()));
+            rows = rows.push(if self.sidebar.is_goal(&child.path) {
+                container(item).id(goal_id()).into()
+            } else {
+                item
+            });
             if open {
                 rows = self.folder_children(rows, child, depth + 1);
             }
@@ -140,6 +148,14 @@ impl Browser {
         }
         rows
     }
+}
+
+fn open_menu(target: TreeTarget) -> Message {
+    sidebar(SidebarMessage::Menu(TreeMenuMessage::Open(target)))
+}
+
+fn with_context(row: Element<'_, Message>, target: TreeTarget) -> Element<'_, Message> {
+    mouse_area(row).on_right_press(open_menu(target)).into()
 }
 
 fn indent(depth: u16) -> f32 {
@@ -211,9 +227,11 @@ fn document_row<'a>(
     let item = theme::shaped(content, Shape::Tree, Kind::row(selected))
         .on_press(sidebar(SidebarMessage::Open(path.to_path_buf())))
         .width(Fill);
-    let area = mouse_area(item).on_middle_press(sidebar(SidebarMessage::OpenInBackground(
-        path.to_path_buf(),
-    )));
+    let area = mouse_area(item)
+        .on_middle_press(sidebar(SidebarMessage::OpenInBackground(
+            path.to_path_buf(),
+        )))
+        .on_right_press(open_menu(TreeTarget::Document(path.to_path_buf())));
     if selected {
         container(area).id(current_id()).into()
     } else {

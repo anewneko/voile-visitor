@@ -85,6 +85,9 @@ pub struct SidebarState {
     /// 收合的書庫根目錄；沒有時不寫出。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub collapsed: Vec<PathBuf>,
+    /// 在程式裡新增的資料夾（絕對路徑）；裡面沒有文件時也要列在檔案樹。沒有時不寫出。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub created: Vec<PathBuf>,
 }
 
 impl SidebarState {
