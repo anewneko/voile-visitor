@@ -1,3 +1,4 @@
+mod command;
 mod entries;
 
 use iced::{Task, clipboard};
@@ -9,6 +10,8 @@ use super::lock::LOCKED;
 use super::update::unless_typing;
 use super::{Browser, Message};
 use crate::editor;
+
+pub(crate) use command::EditCommand;
 
 const CANNOT_PRIVATE: &str = "這段選取無法防窺：碰到程式碼區塊、或跨過表格儲存格等無法包起來的位置";
 const HEADING_PRIVATE: &str = "標題不能使用防窺";
@@ -22,6 +25,7 @@ pub(crate) enum MarkMessage {
     Style(Style),
     Copy,
     Search,
+    InEditor(EditCommand),
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -64,6 +68,7 @@ impl Browser {
                 Some(query) => self.start_search(query),
                 None => Task::none(),
             },
+            MarkMessage::InEditor(command) => self.run_in_editor(command),
         }
     }
 

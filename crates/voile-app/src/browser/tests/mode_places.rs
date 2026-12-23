@@ -241,18 +241,17 @@ fn the_context_menu_never_acts_on_the_hidden_page() {
     }));
     assert!(harness.browser.organizer.context_open());
     assert!(!harness.loaded().page.has_selection());
-    assert!(shows(&harness.browser, "拆分這份文件…"));
-    for hidden in ["複製", "防窺", "粗體", "斜體"] {
+    for hidden in ["搬移這個段落…", "拆分這份文件…", "防窺", "粗體", "斜體"] {
         assert!(!shows(&harness.browser, hidden), "{hidden}");
     }
     let mut ui = Simulator::with_size(settings(), (1000.0, 700.0), harness.browser.view());
-    for label in ["搬移這個段落…", "搬移這一節…", "拆分這份文件…"] {
+    for label in ["剪下", "複製"] {
         let _ = ui.click(label).expect("有這一項");
     }
-    let started = ui
+    let marked = ui
         .into_messages()
-        .any(|message| matches!(message, Message::Organize(OrganizeMessage::Start(_))));
-    assert!(!started, "變灰的項目點不動");
+        .any(|message| matches!(message, Message::Mark(_)));
+    assert!(!marked, "頁面的選取不算，變灰的項目點不動");
     harness.send(Message::Organize(OrganizeMessage::CloseContext));
     assert_eq!(shown_source(&harness), source);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);

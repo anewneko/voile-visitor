@@ -15,6 +15,7 @@ use iced_test::core::{clipboard, time};
 use iced_test::futures::futures::StreamExt;
 use iced_test::futures::futures::executor::block_on;
 use iced_test::runtime::Action;
+use iced_test::runtime::clipboard::Action as ClipboardAction;
 use iced_test::runtime::task::into_stream;
 use iced_test::runtime::user_interface::{Cache, State, UserInterface};
 use voile_core::draft::DraftStore;
@@ -88,6 +89,20 @@ pub(super) struct Harness {
     renderer: iced::Renderer,
     cache: Cache,
     drafts: Option<Files>,
+    pub(super) clipboard: Memory,
+}
+
+#[derive(Default)]
+pub(super) struct Memory(pub(super) Option<String>);
+
+impl clipboard::Clipboard for Memory {
+    fn read(&self, _kind: clipboard::Kind) -> Option<String> {
+        self.0.clone()
+    }
+
+    fn write(&mut self, _kind: clipboard::Kind, contents: String) {
+        self.0 = Some(contents);
+    }
 }
 
 impl Harness {
@@ -116,6 +131,7 @@ impl Harness {
             renderer,
             cache: Cache::new(),
             drafts: None,
+            clipboard: Memory::default(),
         };
         harness.drive(task);
         harness
@@ -134,6 +150,12 @@ impl Harness {
             match action {
                 Action::Output(message) => self.send(message),
                 Action::Widget(mut operation) => self.operate(operation.as_mut()),
+                Action::Clipboard(ClipboardAction::Read { channel, .. }) => {
+                    let _ = channel.send(self.clipboard.0.clone());
+                }
+                Action::Clipboard(ClipboardAction::Write { contents, .. }) => {
+                    self.clipboard.0 = Some(contents);
+                }
                 _ => {}
             }
         }
@@ -179,7 +201,7 @@ impl Harness {
             events,
             cursor,
             &mut self.renderer,
-            &mut clipboard::Null,
+            &mut self.clipboard,
             &mut messages,
         );
         self.cache = ui.into_cache();

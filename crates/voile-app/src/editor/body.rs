@@ -108,6 +108,20 @@ impl Session {
         }
     }
 
+    pub(super) fn has_selection(&self) -> bool {
+        let (position, selection) = self.cursor();
+        selection.is_some_and(|other| other != position)
+    }
+
+    pub(super) fn selected_text(&self) -> Option<String> {
+        let text = match &self.body {
+            Body::Source(content) => content.selection(),
+            Body::Inline(inline) => inline.selected_source().map(str::to_owned),
+            Body::Whole(whole) => whole.content.selection(),
+        };
+        text.filter(|text| !text.is_empty())
+    }
+
     pub(super) fn select(&mut self, anchor: Option<usize>, cursor: usize) {
         match &mut self.body {
             Body::Source(content) => select(content, anchor, cursor),

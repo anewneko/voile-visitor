@@ -9,6 +9,14 @@ use super::word;
 use super::{State, Step};
 
 impl State {
+    pub(crate) fn has_selection(&self) -> bool {
+        self.session.as_ref().is_some_and(Session::has_selection)
+    }
+
+    pub(crate) fn selected_text(&self) -> Option<String> {
+        self.session.as_ref()?.selected_text()
+    }
+
     pub(super) fn act(&mut self, document: &mut Document, action: Action) -> Step {
         if self
             .session
