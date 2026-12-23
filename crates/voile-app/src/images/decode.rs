@@ -119,7 +119,7 @@ fn only_vector(kind: usvg::ImageKind) -> Option<usvg::ImageKind> {
     matches!(kind, usvg::ImageKind::SVG(_)).then_some(kind)
 }
 
-fn embedded_vector_images() -> usvg::ImageHrefResolver<'static> {
+fn vector_images() -> usvg::ImageHrefResolver<'static> {
     let data = usvg::ImageHrefResolver::default_data_resolver();
     usvg::ImageHrefResolver {
         resolve_data: Box::new(move |mime, bytes, options| {
@@ -132,7 +132,7 @@ fn embedded_vector_images() -> usvg::ImageHrefResolver<'static> {
 fn svg(bytes: &[u8]) -> Result<Picture, String> {
     let options = usvg::Options {
         fontdb: fonts(),
-        image_href_resolver: embedded_vector_images(),
+        image_href_resolver: vector_images(),
         ..usvg::Options::default()
     };
     let tree = usvg::Tree::from_data(bytes, &options).map_err(|error| match error {
@@ -241,10 +241,7 @@ mod tests {
             Picture::Ready {
                 handle: Handle::Rgba { pixels, .. },
                 ..
-            } => pixels
-                .chunks_exact(4)
-                .map(|pixel| [pixel[0], pixel[1], pixel[2], pixel[3]])
-                .collect(),
+            } => pixels.as_chunks::<4>().0.iter().copied().collect(),
             other => panic!("應能解碼：{other:?}"),
         }
     }
@@ -254,11 +251,11 @@ mod tests {
     }
 
     fn inline_svg(content: &str) -> String {
-        let bytes: String = svg_of(content)
-            .bytes()
-            .map(|byte| format!("%{byte:02x}"))
-            .collect();
-        image(&format!("data:image/svg+xml,{bytes}"))
+        let escaped = svg_of(content)
+            .replace('<', "%3c")
+            .replace('>', "%3e")
+            .replace('"', "%22");
+        image(&format!("data:image/svg+xml,{escaped}"))
     }
 
     fn with_outside_svg(name: &str, check: impl FnOnce(&str)) {
