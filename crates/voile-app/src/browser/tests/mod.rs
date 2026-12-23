@@ -64,4 +64,6 @@ mod toolbar;
 mod tree_menu;
 mod ui;
 mod watching;
+mod whole_perf;
+mod whole_snapshots;
 mod zoom;

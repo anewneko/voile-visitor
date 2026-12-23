@@ -91,6 +91,9 @@ pub(crate) fn view<'a, M: Clone + 'a>(
         };
         return mouse_area(body).into();
     };
+    if let Some(whole) = &session.whole {
+        return mouse_area(super::whole::view(whole, session, zoom, id).map(on_editor)).into();
+    }
     let mut editor = Some(editor(session, document, page, zoom, id).map(on_editor.clone()));
     let body = match Placement::of(document, session.range) {
         Placement::Empty => frame(
@@ -243,7 +246,7 @@ pub(super) fn bindings(key: KeyPress) -> Option<Binding<Message>> {
     Binding::from_key_press(key)
 }
 
-fn style(theme: &Theme, _status: Status) -> text_editor::Style {
+pub(super) fn style(theme: &Theme, _status: Status) -> text_editor::Style {
     let scheme = theme::scheme(theme);
     text_editor::Style {
         background: Color {

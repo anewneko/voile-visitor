@@ -6,6 +6,8 @@ mod icon;
 mod paint;
 mod palette;
 #[cfg(test)]
+mod segments;
+#[cfg(test)]
 mod spec;
 pub(crate) mod style;
 mod switch;
@@ -28,6 +30,8 @@ pub(crate) use contrast::contrast;
 pub(crate) use focus::focus_ring;
 pub(crate) use icon::{ICON_SIZE, Icon, glyph};
 pub(crate) use paint::{DISABLED_ALPHA, Kind, button_style};
+#[cfg(test)]
+pub(crate) use segments::{Look, segments};
 pub(crate) use switch::switch;
 
 #[derive(Debug, Clone, Copy, PartialEq)]

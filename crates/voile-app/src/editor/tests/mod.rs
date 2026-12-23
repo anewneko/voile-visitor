@@ -6,6 +6,7 @@ mod layout;
 mod perf;
 mod private;
 mod undo;
+mod whole;
 
 use iced::widget::text_editor::{Action, Edit, Motion, Position};
 use iced::{Point, Size};

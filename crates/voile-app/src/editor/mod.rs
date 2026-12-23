@@ -10,6 +10,7 @@ mod retext;
 mod session;
 mod task;
 mod view;
+mod whole;
 mod word;
 
 #[cfg(test)]
@@ -26,6 +27,9 @@ use history::History;
 use view::Placement;
 
 pub(crate) use view::view;
+pub(crate) use whole::Whole;
+#[cfg(test)]
+pub(crate) use whole::WholeFace;
 pub(crate) use word::is_cjk;
 
 pub(crate) const EDITOR_ID: &str = "voile-block-editor";
@@ -68,12 +72,14 @@ pub(crate) enum Message {
     },
     Retext(String),
     TogglePrivate,
+    #[cfg_attr(not(test), expect(dead_code, reason = "原型：只有測試與量測會用"))]
+    OpenWhole(Whole),
 }
 
 impl Message {
     pub(crate) fn changes_text(&self) -> bool {
         match self {
-            Self::Close | Self::ClickAt { .. } => false,
+            Self::Close | Self::ClickAt { .. } | Self::OpenWhole(_) => false,
             Self::Action(action) => action.is_edit(),
             Self::Inline(action) => action.is_edit(),
             _ => true,
@@ -176,6 +182,13 @@ impl State {
         self.session.as_ref().and_then(|session| session.pending)
     }
 
+    #[cfg(test)]
+    pub(crate) fn is_whole(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|session| session.whole.is_some())
+    }
+
     pub(crate) fn is_inline(&self) -> bool {
         self.session
             .as_ref()
@@ -195,6 +208,9 @@ impl State {
         message: Message,
     ) -> (Task<Message>, bool) {
         self.refresh_context(page);
+        if let Some(outcome) = self.whole(document, page, &message) {
+            return outcome;
+        }
         let before = self.placement(document);
         let step = match message {
             Message::Open { block, at, size } => self.open(document, block, at, size),
@@ -221,6 +237,7 @@ impl State {
             Message::ToggleTask { block, at } => self.toggle_task(document, block, at),
             Message::Retext(text) => self.retext(document, &text),
             Message::TogglePrivate => self.toggle_private(document, page),
+            Message::OpenWhole(_) => Step::default(),
         };
         if step.changed {
             page.sync(document);

@@ -38,7 +38,7 @@ pub(crate) use select::{
 #[cfg(test)]
 pub(crate) use select::{PieceKey, Spot};
 pub(crate) use view::style::{
-    BLOCK_SPACING, Colors, LINE_HEIGHT, MAX_WIDTH, TEXT_SIZE, heading_size,
+    BLOCK_SPACING, CODE_SIZE, Colors, LINE_HEIGHT, MAX_WIDTH, TEXT_SIZE, heading_size,
 };
 pub(crate) use view::{
     HEADING_LINE_HEIGHT, heading_frame, page_padding, private_ends, text_span, with_footer,

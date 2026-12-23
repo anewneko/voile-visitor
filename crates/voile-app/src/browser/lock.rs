@@ -11,6 +11,19 @@ pub(super) const LOCKED: &str = "此分頁已鎖定編輯（Ctrl+E 解除）";
 const UNLOCKED: &str = "已解除鎖定，點區塊即可編輯";
 const LABEL: &str = "鎖定編輯";
 
+#[cfg(test)]
+thread_local! {
+    pub(super) static PREVIEW: std::cell::Cell<Option<theme::Look>> =
+        const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+pub(super) const MODES: [(&str, Message); 3] = [
+    ("編輯", Message::ToggleLock),
+    ("鎖定", Message::ToggleLock),
+    ("原始文字", Message::ToggleLock),
+];
+
 impl Browser {
     pub(super) fn toggle_lock(&mut self, id: TabId) -> Task<Message> {
         let active = self.active == Some(id);
@@ -69,6 +82,15 @@ impl Browser {
     }
 
     pub(super) fn lock_switch(tab: &Tab) -> Element<'_, Message> {
+        #[cfg(test)]
+        if let Some(look) = PREVIEW.get() {
+            let whole = tab
+                .content
+                .loaded()
+                .is_some_and(|loaded| loaded.editor.is_whole());
+            let chosen = if whole { 2 } else { usize::from(tab.locked) };
+            return theme::segments(MODES, chosen, look);
+        }
         let locked = tab.locked;
         let tip = if locked {
             "已鎖定：點區塊不會進入編輯。按一下或 Ctrl+E 解除鎖定"

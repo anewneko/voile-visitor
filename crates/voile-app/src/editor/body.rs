@@ -16,6 +16,7 @@ pub(super) struct Session {
     pub range: SourceRange,
     pub body: Body,
     pub pending: Option<Point>,
+    pub whole: Option<super::whole::Whole>,
 }
 
 impl Session {
@@ -48,6 +49,7 @@ impl Session {
             range,
             body,
             pending: None,
+            whole: None,
         }
     }
 
