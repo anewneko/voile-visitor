@@ -103,10 +103,19 @@ fn privacy_markers_hide_until_touched_like_bold() {
 }
 
 #[test]
-fn a_heading_or_line_starting_with_the_marker_is_private() {
+fn a_line_starting_with_the_marker_is_private_but_a_heading_is_not() {
     assert_eq!(shown(">!pw!<", None), "pw");
-    assert_eq!(shown("# >!a!<>!b!<", None), "ab");
-    assert_eq!(private_text("# >!a!<>!b!<"), ["a", "b"]);
+    for heading in ["# >!a!<>!b!<", ">!a!<\n===", ">!a!<\n---"] {
+        assert_eq!(private_text(heading), Vec::<String>::new());
+        let text: String = parse(heading)
+            .runs
+            .into_iter()
+            .map(|run| run.shown)
+            .collect();
+        assert!(heading.contains(&text), "{text:?}");
+        assert!(text.starts_with(">!a!<"), "{text:?}");
+    }
+    assert_eq!(shown("# >!a!<>!b!<", None), ">!a!<>!b!<");
     assert_eq!(shown("`>!a!<` 和 >!b", None), ">!a!< 和 >!b");
     assert_eq!(private_text("`>!a!<` 和 >!b"), Vec::<String>::new());
 }
@@ -141,13 +150,17 @@ fn private_text_matches_the_rendered_page() {
         ">!a **b!< c** d",
         "[>!連結!<](a.md) **粗 >!pw!<**",
         "`>!` 是語法 >!a\\*b &amp; c!<",
+        "# 主機 >!a **b!< c** `>!d!<`",
+        "# 帳密>!pw!<b>x",
+        ">!pw!<\n===",
     ] {
         let page = Page::new(
             &voile_core::document::Document::new(source),
             &crate::theme::theme(false),
         );
-        let [Node::Paragraph(rendered)] = page.nodes(0) else {
-            panic!("應為段落");
+        let [Node::Paragraph(rendered) | Node::Heading { text: rendered, .. }] = page.nodes(0)
+        else {
+            panic!("應為段落或標題");
         };
         let display = Display::build(source, &parse(source), None);
         let edited = pieces(&display, false);

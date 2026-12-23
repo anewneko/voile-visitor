@@ -17,6 +17,7 @@ impl Page {
                 break;
             };
             let marked = privacy::mark_private(&rendered.source);
+            let marked = privacy::restore_plain(&marked);
             for (piece, runs) in run_pieces(&rendered.parsed.nodes).into_iter().enumerate() {
                 let key = PieceKey { block, piece };
                 let Some(runs) = runs.filter(|_| start.key <= key && key <= end.key) else {

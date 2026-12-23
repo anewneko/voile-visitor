@@ -4,7 +4,7 @@ use crate::organize::{
     OrganizeError, Role, default_split_level, default_split_paths, execute, plan_split,
     split_sections,
 };
-use crate::privacy::redact;
+use crate::privacy::private_spans;
 
 const NOTES: &str = "---\ntitle: 筆記\n---\n\n# 筆記\n\n前言 [跳](#安裝)\n\n## 安裝\n\n步驟 [圖](img/a.png)\n\n### 細節\n\n細\n\n## 使用\n\n用 [回](#安裝) [細](#細節)\n";
 
@@ -110,7 +110,7 @@ fn bad_requests_are_refused() {
 }
 
 #[test]
-fn private_titles_stay_private_in_the_list() {
+fn markers_in_titles_are_plain_text_in_the_list() {
     let fixture = Fixture::new("split-private");
     let source = fixture.write("a.md", "## 帳密 >!甲\\!<pw!<乙\n\n內文\n");
     fixture.scan();
@@ -118,6 +118,6 @@ fn private_titles_stay_private_in_the_list() {
     let plan = plan_split(&fixture.registry, &source, 2, &paths).unwrap();
     execute(&fixture.registry, &plan).unwrap();
     let list = fixture.read("a.md");
-    assert_eq!(list, "- [帳密 >!甲!\\<pw!<乙](a/一.md)\n");
-    assert!(!redact(&list).contains("pw"), "{list}");
+    assert_eq!(list, "- [帳密 \\>!甲\\!\\<pw\\!\\<乙](a/一.md)\n");
+    assert_eq!(private_spans(&list), []);
 }

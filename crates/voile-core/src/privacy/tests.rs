@@ -1,3 +1,4 @@
+mod headings;
 mod leaks;
 
 use super::{
@@ -15,9 +16,9 @@ fn contents(text: &str) -> Vec<&str> {
 }
 
 #[test]
-fn finds_spans_in_paragraphs_headings_lists_quotes_and_tables() {
+fn finds_spans_in_paragraphs_lists_quotes_and_tables_but_not_headings() {
     assert_eq!(contents("密碼：>!hunter2!< 結束"), ["hunter2"]);
-    assert_eq!(contents("# 標題 >!秘密!<"), ["秘密"]);
+    assert_eq!(contents("# 標題 >!秘密!<"), Vec::<&str>::new());
     assert_eq!(contents("- 帳號 >!a!<\n- >!b!<"), ["a", "b"]);
     assert_eq!(contents("> 引言 >!c!<"), ["c"]);
     assert_eq!(

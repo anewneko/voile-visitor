@@ -41,6 +41,34 @@ fn a_line_starting_with_the_marker_renders_as_a_paragraph() {
     );
 }
 
+#[test]
+fn headings_show_the_markers_without_a_private_background() {
+    for source in ["# 主機 >!pw!<", "主機 >!pw!<\n===", "主機 >!pw!<\n---"] {
+        let Node::Heading { text, .. } = only_node(source) else {
+            panic!("應為標題：{source:?}");
+        };
+        assert_eq!(text_of(&text), "主機 >!pw!<");
+        assert!(text.iter().all(|run| !run.private), "{source:?}");
+    }
+    let Node::Heading { text, .. } = only_node(">!pw!<\n---") else {
+        panic!("應為標題");
+    };
+    assert_eq!(text_of(&text), ">!pw!<");
+    let Node::List { items, .. } = only_node("- # >!a!<\n- >!b!<") else {
+        panic!("應為清單");
+    };
+    let shown: Vec<(String, bool)> = items
+        .iter()
+        .map(|item| match &item.body[0] {
+            Node::Heading { text, .. } | Node::Paragraph(text) => {
+                (text_of(text), text.iter().any(|run| run.private))
+            }
+            other => panic!("應為標題或段落：{other:?}"),
+        })
+        .collect();
+    assert_eq!(shown, [(">!a!<".to_owned(), false), ("b".to_owned(), true)]);
+}
+
 fn select(block: usize, piece: usize, from: usize, to: usize) -> Selection {
     let spot = |offset| Spot {
         key: PieceKey { block, piece },
@@ -90,6 +118,11 @@ fn selections_map_back_to_the_source() {
     assert_eq!(
         sources(private, select(0, 0, "甲 乙".len(), "甲 乙丙".len())),
         ["丙"]
+    );
+    let heading = "# 甲 >!乙丙!< 丁";
+    assert_eq!(
+        sources(heading, select(0, 0, "甲 ".len(), "甲 >!乙丙!<".len())),
+        [">!乙丙!<"]
     );
     let table = "| a | b |\n|---|---|\n| 值 | 帳號 |\n";
     assert_eq!(sources(table, select(0, 3, 0, "帳號".len())), ["帳號"]);

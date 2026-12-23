@@ -6,7 +6,7 @@ use super::{at, root};
 use crate::document::Document;
 use crate::graph::{links, markdown_link};
 use crate::link::LinkTarget;
-use crate::privacy::{REDACTED, redact};
+use crate::privacy::private_spans;
 
 fn link_of(path: &Path, source: &str) -> String {
     markdown_link(path, Some(&Document::new(source)), Some(&root()))
@@ -115,7 +115,7 @@ fn titles_keep_their_text_inside_the_link() {
 }
 
 #[test]
-fn private_titles_stay_private_inside_the_link() {
+fn markers_in_titles_are_plain_text_inside_the_link() {
     let headings = [
         "密碼 >!pw!<",
         "帳密>!pw!<備份",
@@ -124,16 +124,23 @@ fn private_titles_stay_private_inside_the_link() {
         ">!甲\\!<pw!<乙",
         ">!甲\\!< pw!<",
         "甲 >!pw!< 乙 >!pw!<丙",
+        "只有 >! 開頭",
+        "只有 !< 結尾",
+        "反斜線\\\\>!pw!<",
     ];
     for heading in headings {
         let link = link_of(&at("a.md"), &format!("# {heading}\n"));
-        let hidden = redact(&link);
-        assert!(hidden.contains(REDACTED), "{link}");
-        assert!(!hidden.contains("pw"), "{link} → {hidden}");
+        let around = format!(">!前 {link} 後!< 尾");
+        let expected = heading.replace("\\!", "!").replace("\\\\", "\\");
+        assert_eq!(shown(&link), expected, "{link}");
+        assert_eq!(private_spans(&link), [], "{link}");
+        let outer = private_spans(&around);
+        assert_eq!(outer.len(), 1, "{around}");
+        assert_eq!(&around[outer[0].close..], "!< 尾");
         assert_eq!(links(&Document::new(link.as_str())).len(), 1, "{link}");
     }
     assert_eq!(
         link_of(&at("a.md"), "# 帳密>!pw!<備份\n"),
-        "[帳密>!pw!<備份](/a.md)"
+        "[帳密\\>!pw\\!\\<備份](/a.md)"
     );
 }

@@ -42,7 +42,7 @@ pub(super) fn parse_blocks(source: &str) -> Vec<ParsedBlock> {
         ));
     }
     let marked = privacy::mark_private(source);
-    collect_top_level(&marked[content_start..], content_start, &mut raw);
+    collect_top_level(source, &marked[content_start..], content_start, &mut raw);
     finalize(source, body_start, raw)
 }
 
@@ -71,11 +71,12 @@ fn frontmatter_len(body: &str) -> Option<usize> {
     }
 }
 
-fn collect_top_level(text: &str, offset: usize, out: &mut Vec<ParsedBlock>) {
+fn collect_top_level(source: &str, text: &str, offset: usize, out: &mut Vec<ParsedBlock>) {
     let mut depth = 0usize;
     let mut current: Option<ParsedBlock> = None;
-    for (event, range) in Parser::new_ext(text, markdown_options()).into_offset_iter() {
-        let range = SourceRange::new(range.start + offset, range.end + offset);
+    for (event, place) in Parser::new_ext(text, markdown_options()).into_offset_iter() {
+        let verbatim = text.get(place.clone());
+        let range = SourceRange::new(place.start + offset, place.end + offset);
         match event {
             Event::Start(tag) => {
                 if depth == 0 {
@@ -88,6 +89,9 @@ fn collect_top_level(text: &str, offset: usize, out: &mut Vec<ParsedBlock>) {
                 if depth == 0 {
                     out.extend(current.take());
                 }
+            }
+            Event::Text(fragment) if depth > 0 && verbatim == Some(fragment.as_ref()) => {
+                append_heading_text(current.as_mut(), &source[range.to_range()]);
             }
             Event::Text(fragment) | Event::Code(fragment) if depth > 0 => {
                 append_heading_text(current.as_mut(), &fragment);
@@ -103,7 +107,7 @@ fn collect_top_level(text: &str, offset: usize, out: &mut Vec<ParsedBlock>) {
 
 fn append_heading_text(block: Option<&mut ParsedBlock>, fragment: &str) {
     if let Some(text) = block.and_then(|block| block.heading_text.as_mut()) {
-        text.push_str(&privacy::restore_markers(fragment));
+        text.push_str(fragment);
     }
 }
 

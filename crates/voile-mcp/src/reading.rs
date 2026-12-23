@@ -246,12 +246,15 @@ mod tests {
 
 ---
 密碼：>!hunter3!<
+
+---
+底線式標題 >!hunter4!<
 ---";
         let path = fixture.write("帳密.md", text);
         let read = read_book(fixture.config(), &params(&path.display().to_string())).unwrap();
         assert_eq!(
             read.content,
-            "# 主機 >!（已遮蔽）!<
+            "# 主機 >!內網!<
 
 帳號：admin
 密碼：>!（已遮蔽）!<
@@ -259,8 +262,11 @@ mod tests {
 
 ---
 密碼：>!（已遮蔽）!<
+
+---
+底線式標題 >!hunter4!<
 ---"
         );
-        assert_eq!(read.book.title, "主機 >!（已遮蔽）!<");
+        assert_eq!(read.book.title, "主機 >!內網!<");
     }
 }

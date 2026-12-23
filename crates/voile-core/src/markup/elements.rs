@@ -16,6 +16,7 @@ pub(crate) struct Elements {
     pub(crate) code: Vec<SourceRange>,
     pub(crate) inline: Vec<(Kind, SourceRange)>,
     pub(crate) private: Vec<PrivateSpan>,
+    pub(crate) headings: Vec<SourceRange>,
 }
 
 impl Elements {
@@ -36,6 +37,11 @@ impl Elements {
                 }
                 Event::End(TagEnd::CodeBlock | TagEnd::HtmlBlock) => raw = raw.saturating_sub(1),
                 _ if raw > 0 => {}
+                Event::Start(Tag::Heading { .. }) => {
+                    let body = text[range.to_range()].trim_end_matches(['\r', '\n']);
+                    let end = range.start + body.len();
+                    elements.headings.push(SourceRange::new(range.start, end));
+                }
                 Event::Start(tag) => {
                     if let Some(kind) = inline_kind(&tag) {
                         elements.content.push(range);
@@ -54,6 +60,10 @@ impl Elements {
             }
         }
         elements
+    }
+
+    pub(crate) fn in_heading(&self, range: SourceRange) -> bool {
+        self.headings.iter().any(|heading| inside(range, *heading))
     }
 
     pub(crate) fn styled(&self, kind: Kind) -> impl Iterator<Item = SourceRange> + '_ {

@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
 
-use voile_core::document::Document;
+use voile_core::document::{BlockKind, Document};
 use voile_core::library::Metadata;
-use voile_core::privacy::{redact, redact_plain};
+use voile_core::privacy::redact;
 
 use super::page;
 use crate::render::model::{Node, Run};
 
-const PIECES: [&str; 34] = [
+const PIECES: [&str; 37] = [
     ">!",
     ">!",
     ">!",
@@ -30,6 +30,9 @@ const PIECES: [&str; 34] = [
     "\n\n---\n",
     "\n```\n",
     "\n# ",
+    "\n- # ",
+    "\n===\n",
+    "\n---\n",
     "\n    ",
     "\r\n",
     "**",
@@ -114,17 +117,22 @@ fn private_words(nodes: &[Node], out: &mut BTreeSet<String>) {
 #[test]
 fn everything_shown_as_private_is_redacted_for_ai() {
     let mut seen = 0;
+    let mut headings = 0;
     for seed in 0..DOCUMENTS {
         let text = random_document(seed);
         let page = page(&text);
         let redacted = words(&redact(&text));
         let title = Metadata::parse(&text).title.unwrap_or_default();
-        let title_words = words(&redact_plain(&title));
-        let blocks = Document::new(text.as_str()).blocks().len();
-        for block in 0..blocks {
+        let title_words = words(&title);
+        let document = Document::new(text.as_str());
+        for (block, source) in document.blocks().iter().enumerate() {
             let mut private = BTreeSet::new();
             private_words(page.nodes(block), &mut private);
             seen += private.len();
+            if matches!(source.kind(), BlockKind::Heading { .. }) {
+                headings += 1;
+                assert!(private.is_empty(), "標題裡有防窺：{text:?}");
+            }
             for word in private {
                 assert!(!redacted.contains(&word), "{word} 外洩：{text:?}");
                 assert!(!title_words.contains(&word), "標題外洩 {word}：{text:?}");
@@ -132,4 +140,5 @@ fn everything_shown_as_private_is_redacted_for_ai() {
         }
     }
     assert!(seen > 1000, "隨機文件裡的防窺太少：{seen}");
+    assert!(headings > 1000, "隨機文件裡的標題太少：{headings}");
 }

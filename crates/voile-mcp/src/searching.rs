@@ -237,14 +237,14 @@ token: >!t0ken!<
 ",
         );
         assert_eq!(seek(fixture.config(), &params("hunter2")).unwrap().total, 0);
-        assert_eq!(seek(fixture.config(), &params("內網")).unwrap().total, 0);
+        assert_eq!(seek(fixture.config(), &params("內網")).unwrap().total, 1);
         assert_eq!(seek(fixture.config(), &params("t0ken")).unwrap().total, 0);
         let code = seek(fixture.config(), &params("token")).unwrap();
         assert!(code.hits[0].snippet.contains("token: >!（已遮蔽）!<"));
         let results = seek(fixture.config(), &params("admin")).unwrap();
         let hit = &results.hits[0];
-        assert_eq!(hit.book.title, "主機 >!（已遮蔽）!<");
-        assert_eq!(hit.section, ["主機 >!（已遮蔽）!<"]);
+        assert_eq!(hit.book.title, "主機 >!內網!<");
+        assert_eq!(hit.section, ["主機 >!內網!<"]);
         assert!(hit.snippet.contains("密碼：>!（已遮蔽）!<"));
         assert!(!hit.snippet.contains("hunter2"));
     }
