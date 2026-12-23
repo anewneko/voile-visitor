@@ -46,6 +46,7 @@ mod perf;
 mod polish;
 mod prompt_styles;
 mod reading_top;
+mod readme_images;
 mod relocate;
 mod saving;
 mod search;

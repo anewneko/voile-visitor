@@ -18,6 +18,11 @@ Windows 上的 Markdown 瀏覽器與編輯器。像逛網頁一樣讀你的筆�
 
 像瀏覽器一樣讀 Markdown：點連結換頁、開分頁、按上一頁。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-browse-dark.png">
+  <img alt="程式的主畫面。上方是分頁和網址列，左邊是列出筆記資料夾的檔案樹，右邊是排版好的「陽台種植行事曆」，有標籤、標題、表格，以及連到其他筆記的連結。" src="assets/screenshot-browse-light.png">
+</picture>
+
 - 網址列可以輸入路徑，也可以直接搜尋書庫
 - 左右對照兩份文件
 - 頁內搜尋、書籤、閱讀紀錄、文字縮放
@@ -30,6 +35,11 @@ Windows 上的 Markdown 瀏覽器與編輯器。像逛網頁一樣讀你的筆�
 
 在排版後的畫面上直接改，不必切換到原始碼。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-edit-dark.png">
+  <img alt="左右並排的兩份小番茄筆記。左邊的栽種說明切換到「原始文字」，顯示 Markdown 原文；右邊的日誌是排版後的樣子，有標題、核取清單和表格。" src="assets/screenshot-edit-light.png">
+</picture>
+
 - 只動你改的地方，其餘內容和格式原封不動
 - 想直接改整份 Markdown 時，可以切換到原始文字
 - 儲存由你決定，未存的變更會自動留成草稿
@@ -40,6 +50,11 @@ Windows 上的 Markdown 瀏覽器與編輯器。像逛網頁一樣讀你的筆�
 ### 書庫
 
 把筆記資料夾新增為書庫，就能整理和查找裡面的所有文件。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-search-dark.png">
+  <img alt="搜尋視窗。輸入「澆水」後列出找到的筆記，每一筆都有標題、所在位置、標籤和一段內文，內文裡的「澆水」用顏色標出來。" src="assets/screenshot-search-light.png">
+</picture>
 
 - 中文全文搜尋、標籤、歸檔
 - 反向連結與斷鏈檢查，改名或移動時自動更新連結
