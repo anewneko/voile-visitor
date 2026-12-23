@@ -145,3 +145,34 @@ fn it_waits_for_watchers_inside_the_folder_to_close() {
     closing.join().unwrap();
     assert_eq!(books.read("papers/sub/a.md"), "甲\n");
 }
+
+#[test]
+fn a_folder_holding_another_library_is_neither_renamed_nor_deleted() {
+    let books = Fixture::new("folder-nested");
+    books.write("notes/a.md", "甲\n");
+    books.write("notes/inner/b.md", "乙\n");
+    let other = Fixture::new("folder-nested-other");
+    let mut registry = books.registry.clone();
+    registry.add(other.entry.root()).unwrap();
+    let place = |path: &std::path::Path| {
+        let text = path.to_string_lossy().replace('\\', "\\\\");
+        text.trim_matches('"').to_owned()
+    };
+    let list = fs::read_to_string(registry.file()).unwrap();
+    let nested = list.replace(
+        &place(other.entry.root()),
+        &place(&books.path("notes/inner")),
+    );
+    assert_ne!(list, nested);
+    fs::write(registry.file(), nested).unwrap();
+    registry.reload().unwrap();
+    let notes = books.path("notes");
+    assert!(matches!(
+        plan_rename_folder(&registry, &notes, &books.path("x")),
+        Err(GraphError::HoldsLibrary { name }) if name == "inner"
+    ));
+    assert!(matches!(
+        crate::delete::plan_delete(&registry, &notes),
+        Err(crate::delete::DeleteError::HoldsLibrary { name }) if name == "inner"
+    ));
+}

@@ -147,12 +147,12 @@ fn finish_while_watched(files: &Files, harness: &mut Harness, message: Message) 
             .any(|folder| folder == inner)
     };
     assert!(watched(harness));
-    let watcher = Watcher::new(&inner, Depth::Shallow, |_| {}).unwrap();
+    let alive = Watcher::new(&inner, Depth::Shallow, |_| {}).unwrap();
     let task = harness.browser.update(message);
     assert!(!watched(harness), "執行期間要先停止監看");
     let closing = thread::spawn(move || {
         thread::sleep(Duration::from_millis(200));
-        drop(watcher);
+        drop(alive);
     });
     let mut stream = into_stream(task).unwrap();
     while let Some(action) = block_on(stream.next()) {

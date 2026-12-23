@@ -9,6 +9,7 @@ use super::icons::click_icon;
 use super::search::{index, library_id, settings, with_libraries};
 use crate::browser::library::{LibraryMessage, Status};
 use crate::browser::sidebar::SidebarMessage;
+use crate::browser::sidebar::chosen::TreeItem;
 use crate::browser::{Browser, Message};
 use crate::theme::Icon;
 
@@ -84,7 +85,10 @@ fn folders_and_shelves_expand_and_collapse() {
     let notes = files.path("books/notes");
     assert_eq!(
         clicked(&harness.browser, "notes"),
-        [Message::Sidebar(SidebarMessage::Expand(notes.clone()))]
+        [
+            Message::Sidebar(SidebarMessage::Choose(TreeItem::Folder(notes.clone()))),
+            Message::Sidebar(SidebarMessage::Expand(notes.clone()))
+        ]
     );
     sidebar(&mut harness, SidebarMessage::Expand(notes.clone()));
     assert!(shows(&harness.browser, "inner.md"));
@@ -132,7 +136,10 @@ fn clicking_a_document_opens_it_like_a_bookmark() {
     let mut harness = listed(&files, &[]);
     assert_eq!(
         clicked(&harness.browser, "alpha.md"),
-        [Message::Sidebar(SidebarMessage::Open(alpha.clone()))]
+        [
+            Message::Sidebar(SidebarMessage::Choose(TreeItem::Document(alpha.clone()))),
+            Message::Sidebar(SidebarMessage::Open(alpha.clone()))
+        ]
     );
     sidebar(&mut harness, SidebarMessage::Open(alpha.clone()));
     assert_eq!(harness.browser.tabs.len(), 1);

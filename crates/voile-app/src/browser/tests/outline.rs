@@ -11,6 +11,7 @@ use crate::browser::dialog::Dialog;
 use crate::browser::library::{Libraries, LibraryMessage, Status};
 use crate::browser::outline::{Listing, OutlineMessage, OutlinePage};
 use crate::browser::sidebar::SidebarMessage;
+use crate::browser::sidebar::chosen::TreeItem;
 use crate::browser::{Browser, Message};
 
 const WINDOW: (f32, f32) = (1000.0, 900.0);
@@ -97,7 +98,10 @@ fn hovering_a_folder_in_the_tree_offers_its_outline() {
     harness.send(Message::Sidebar(SidebarMessage::Hover(root, false)));
     assert_eq!(
         clicked(&harness.browser, "大綱"),
-        [Message::Outline(OutlineMessage::Open(notes))]
+        [
+            Message::Sidebar(SidebarMessage::Choose(TreeItem::Folder(notes.clone()))),
+            Message::Outline(OutlineMessage::Open(notes))
+        ]
     );
 }
 

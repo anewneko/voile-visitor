@@ -76,6 +76,7 @@ mod tree_delete;
 mod tree_keys;
 mod tree_menu;
 mod tree_rename;
+mod tree_snapshots;
 mod ui;
 mod watching;
 mod zoom;

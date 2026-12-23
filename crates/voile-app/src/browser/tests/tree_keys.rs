@@ -182,10 +182,10 @@ fn a_focused_input_or_editor_keeps_the_delete_key() {
             harness.drive(operation::focus(tagging::input_id()));
         }),
         ("段落的編輯框", |harness| {
-            harness.type_at_start(1, "字")
+            harness.type_at_start(1, "字");
         }),
         ("程式碼的編輯框", |harness| {
-            harness.type_at_start(2, "字")
+            harness.type_at_start(2, "字");
         }),
         ("原始文字", |harness| {
             harness.send(Message::SetMode(Mode::Source));
