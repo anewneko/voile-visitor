@@ -1,4 +1,4 @@
-use iced::widget::{button, container, row, text, tooltip};
+use iced::widget::{button, column, container, row, text, tooltip};
 use iced::{Center, Element, Fill};
 
 use super::super::settings::SettingsMessage;
@@ -31,7 +31,7 @@ impl Browser {
             .on_press(Message::Images(ImageMessage::LoadAll))
             .padding([3, 10])
             .style(theme::style::secondary_button);
-        let mut bar = row![container(note).width(Fill)].spacing(8).align_y(Center);
+        let mut actions = row![].spacing(8).align_y(Center);
         let hosts = self.blocked_hosts(tab.id);
         if let (1, Some(host)) = (hosts.len(), hosts.first()) {
             let trust = button(text("一律信任這個網域").size(BAR_TEXT_SIZE))
@@ -39,9 +39,15 @@ impl Browser {
                 .padding([3, 10])
                 .style(theme::style::text_button);
             let tip = format!("之後 {host} 的網路圖片不必點就會載入；可在設定的「網路圖片」移除");
-            bar = bar.push(tooltip(trust, hint(tip), tooltip::Position::Bottom));
+            actions = actions.push(tooltip(trust, hint(tip), tooltip::Position::Bottom));
         }
-        let bar = bar.push(tooltip(load, hint(LOAD_HINT), tooltip::Position::Bottom));
+        let actions = actions.push(tooltip(load, hint(LOAD_HINT), tooltip::Position::Bottom));
+        let note = container(note).width(Fill);
+        let bar: Element<'_, Message> = if self.split.is_some() {
+            column![note, actions].spacing(4).into()
+        } else {
+            row![note, actions].spacing(8).align_y(Center).into()
+        };
         Some(container(bar).padding([4, 24]).width(Fill).into())
     }
 }

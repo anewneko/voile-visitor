@@ -1,5 +1,7 @@
 mod divider;
 mod focus;
+mod stored;
+mod twin;
 mod view;
 
 use iced::Task;
@@ -10,6 +12,8 @@ use super::zoom::anchor_of;
 use super::{Browser, Message};
 use crate::editor::EDITOR_ID;
 use crate::render::PageLayout;
+
+pub(super) use twin::HELD_BY_TWIN;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Half {
@@ -51,6 +55,7 @@ pub(crate) enum Change {
     Replace(TabId),
     End { keep: TabId },
     Close(Vec<TabId>),
+    Refresh(TabId),
     Resize(f32),
     Zoom,
 }
@@ -205,6 +210,7 @@ impl Browser {
                 };
                 Task::batch([held, self.drop_tabs(&closing)])
             }
+            Change::Refresh(id) => self.refresh_twin(id, layouts),
             Change::Resize(ratio) => {
                 if let Some(split) = &mut self.split {
                     split.ratio = ratio;
@@ -279,6 +285,16 @@ impl Browser {
                 Task::none()
             }
             Some(Restore::Nothing) | None => Task::none(),
+        }
+    }
+
+    pub(super) fn refresh_shown(&mut self, id: TabId) -> Task<Message> {
+        if self.active == Some(id) {
+            self.show_active(false)
+        } else if self.is_shown(id) {
+            self.restore_tab(id)
+        } else {
+            Task::none()
         }
     }
 

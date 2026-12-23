@@ -47,6 +47,9 @@ impl Browser {
     }
 
     pub(super) fn refuses_edit(&mut self, id: TabId, message: &editor::Message) -> bool {
+        if self.waits_for_twin(id, message) {
+            return true;
+        }
         let locked = self
             .tab(id)
             .is_some_and(|tab| tab.locked && tab.is_document());

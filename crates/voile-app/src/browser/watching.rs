@@ -18,7 +18,7 @@ use crate::render::PageLayout;
 const RETRY_DELAY: Duration = Duration::from_millis(300);
 const MAX_RETRIES: u8 = 5;
 
-type Top = Option<(usize, f32)>;
+pub(super) type Top = Option<(usize, f32)>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Event {
@@ -88,7 +88,8 @@ impl Browser {
         Task::batch(tasks)
     }
 
-    fn check_tab(&mut self, id: TabId, measured: Option<Top>) -> Option<Task<Message>> {
+    pub(super) fn check_tab(&mut self, id: TabId, measured: Option<Top>) -> Option<Task<Message>> {
+        let shown = self.is_shown(id);
         let tab = self.tabs.iter_mut().find(|tab| tab.id == id)?;
         let path = tab.path().to_path_buf();
         let Some(loaded) = tab.content.loaded_mut() else {
@@ -101,8 +102,7 @@ impl Browser {
         match watch::react(&path, loaded.base, loaded.editor.is_modified()) {
             Ok(Reaction::Ignore) => Some(Task::none()),
             Ok(Reaction::Reload(text)) => {
-                let active = self.active == Some(id);
-                if active && measured.is_none() {
+                if shown && measured.is_none() {
                     return Some(loaded.page.measure().collect().map(move |layouts| {
                         Message::Watch(Event::Measured(id, layouts.into_iter().next()))
                     }));
@@ -164,15 +164,11 @@ impl Browser {
         };
         tab.reload(&theme, serial);
         self.recover(id);
-        if self.active == Some(id) {
-            self.show_active(false)
-        } else {
-            Task::none()
-        }
+        self.refresh_shown(id)
     }
 
     fn reload_in_place(&mut self, id: TabId, text: String, top: Top) -> Task<Message> {
-        let active = self.active == Some(id);
+        let shown = self.is_shown(id);
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return Task::none();
         };
@@ -188,7 +184,7 @@ impl Browser {
             return Task::none();
         };
         let index = loaded.document.index_of(block).unwrap_or(index);
-        if active {
+        if shown {
             loaded.page.scroll_to_block(index, within)
         } else {
             tab.history.current_mut().position = Some(ScrollPosition {

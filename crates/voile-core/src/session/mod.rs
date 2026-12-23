@@ -5,6 +5,7 @@
 
 mod outline;
 mod place;
+mod split;
 mod store;
 mod window;
 
@@ -19,6 +20,7 @@ use crate::link::History;
 
 pub use outline::{OutlineDialogState, OutlineNode};
 pub use place::{CursorPlace, Located, Place, ViewPlace};
+pub use split::SplitState;
 pub use store::{SessionError, SessionStore};
 pub use window::{WindowState, WindowTracker};
 
@@ -65,6 +67,10 @@ pub struct Session {
     /// 舊檔沒有這個欄位時為 100%。範圍與步進由 app 決定，讀到超出範圍的值時由 app 修正。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zoom: Option<u16>,
+    /// 左右對照；沒有分割時為 `None`，也不寫出（舊版讀到時略過，只顯示目前分頁）。
+    /// 讀取時用 [`Session::valid_split`] 取得檢查過的值。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split: Option<SplitState>,
 }
 
 /// 書庫檔案樹側欄的狀態。書庫根節點預設展開，資料夾預設收合，所以只記和預設不同的節點。
@@ -137,5 +143,10 @@ impl Session {
     /// 目前分頁的位置；超出範圍時為 `None`。
     pub fn active_index(&self) -> Option<usize> {
         self.active.filter(|&index| index < self.tabs.len())
+    }
+
+    /// 左右對照的狀態；位置超出範圍、左右相同、或目前分頁不在其中時為 `None`，寬度比例夾在合理範圍內。
+    pub fn valid_split(&self) -> Option<SplitState> {
+        self.split?.checked(self.tabs.len(), self.active_index()?)
     }
 }

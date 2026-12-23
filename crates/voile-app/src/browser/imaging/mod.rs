@@ -10,15 +10,16 @@ use iced::{Subscription, Task};
 use voile_core::preferences::Preferences;
 use voile_core::watch::{Depth, Watcher, same_path};
 
+use super::split::Layouts;
 use super::tab::{Tab, TabId};
 use super::{Browser, Go, Message};
 use crate::images::{self, DiskCache, Fetch, ImageKey};
-use crate::render::{PageLayout, Picture};
+use crate::render::Picture;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum ImageMessage {
     Loaded(ImageKey, Picture),
-    Measured(TabId, Option<PageLayout>),
+    Measured(Layouts),
     Changed(Vec<PathBuf>),
     LoadAll,
 }
@@ -184,18 +185,14 @@ impl Browser {
                 self.images.arrived.push((key, picture));
                 self.anchor_then_apply()
             }
-            ImageMessage::Measured(id, layout) => {
+            ImageMessage::Measured(layouts) => {
                 self.images.measuring = false;
                 self.apply_arrived();
-                let top = layout.as_ref().and_then(PageLayout::top_block);
-                match (self.active == Some(id), top, self.active_tab()) {
-                    (true, Some((index, within)), Some(tab)) => {
-                        tab.content.loaded().map_or_else(Task::none, |loaded| {
-                            loaded.page.scroll_to_block(index, within)
-                        })
-                    }
-                    _ => Task::none(),
-                }
+                Task::batch(layouts.iter().filter_map(|(id, layout)| {
+                    let tab = self.tab(*id).filter(|tab| self.is_shown(tab.id))?;
+                    let (index, within) = layout.top_block()?;
+                    Some(tab.content.loaded()?.page.scroll_to_block(index, within))
+                }))
             }
             ImageMessage::LoadAll => self.load_all_images(),
             ImageMessage::Changed(paths) => {
@@ -222,28 +219,22 @@ impl Browser {
     }
 
     fn anchor_then_apply(&mut self) -> Task<Message> {
-        let active = self.active;
-        let shows_active = self.images.arrived.iter().any(|(key, _)| {
+        let shown = self.images.arrived.iter().any(|(key, _)| {
             self.images
                 .users
                 .get(key)
-                .is_some_and(|users| users.iter().any(|(tab, _)| Some(*tab) == active))
+                .is_some_and(|users| users.iter().any(|(tab, _)| self.is_shown(*tab)))
         });
-        let page = self
-            .active_tab()
-            .and_then(|tab| tab.content.loaded())
-            .map(|loaded| loaded.page.measure());
-        let (true, Some(measure), Some(id)) = (shows_active, page, active) else {
+        if !shown || !self.shows_document() {
             self.apply_arrived();
             return Task::none();
-        };
+        }
         if self.images.measuring {
             return Task::none();
         }
         self.images.measuring = true;
-        measure.collect().map(move |layouts| {
-            Message::Images(ImageMessage::Measured(id, layouts.into_iter().next()))
-        })
+        self.measure_shown()
+            .map(|layouts| Message::Images(ImageMessage::Measured(layouts)))
     }
 
     fn apply_arrived(&mut self) {

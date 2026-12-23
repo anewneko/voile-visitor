@@ -46,7 +46,7 @@ pub(crate) struct Links {
     revision: u64,
     revisions: HashMap<LibraryId, u64>,
     serial: u64,
-    subject: Option<check::Subject>,
+    subjects: Vec<check::Subject>,
     shown: HashMap<TabId, Arc<Checked>>,
     lists: HashMap<LibraryId, broken::BrokenList>,
     expanded: HashSet<LibraryId>,
@@ -101,6 +101,6 @@ impl Browser {
     }
 
     pub(super) fn sync_links(&mut self) -> Task<Message> {
-        Task::batch([self.check_active(), self.list_broken()])
+        Task::batch([self.check_shown(), self.list_broken()])
     }
 }

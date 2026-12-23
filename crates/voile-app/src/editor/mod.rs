@@ -70,6 +70,17 @@ pub(crate) enum Message {
     TogglePrivate,
 }
 
+impl Message {
+    pub(crate) fn changes_text(&self) -> bool {
+        match self {
+            Self::Close | Self::ClickAt { .. } => false,
+            Self::Action(action) => action.is_edit(),
+            Self::Inline(action) => action.is_edit(),
+            _ => true,
+        }
+    }
+}
+
 pub(crate) struct State {
     session: Option<Session>,
     history: History,

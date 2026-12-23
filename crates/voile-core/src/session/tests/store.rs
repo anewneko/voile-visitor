@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::document::Document;
 use crate::link::{History, HistoryEntry, ScrollPosition};
 use crate::session::{
-    CursorPlace, SearchDialogState, Session, SessionError, SessionStore, SidebarState, TabState,
-    ViewPlace, WindowState,
+    CursorPlace, SearchDialogState, Session, SessionError, SessionStore, SidebarState, SplitState,
+    TabState, ViewPlace, WindowState,
 };
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
@@ -85,6 +85,11 @@ fn sample() -> Session {
         },
         outline: None,
         zoom: Some(130),
+        split: Some(SplitState {
+            left: 0,
+            right: 1,
+            ratio: 420,
+        }),
     }
 }
 

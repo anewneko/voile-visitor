@@ -99,15 +99,16 @@ impl Browser {
                     Message::MiddleClick(false),
                 );
                 let page = self.with_context_menu(page.into(), focused);
+                let split = self.split.is_some();
                 let mut corner = column![].spacing(6).align_x(Right);
                 if tab.find.open {
-                    corner = corner.push(find::panel(&tab.find, focused));
+                    corner = corner.push(find::panel(&tab.find, focused, split));
                 }
                 let corner = corner.push(Self::lock_switch(tab));
                 let corner = container(corner)
                     .width(Fill)
                     .align_x(Right)
-                    .padding([8, 24]);
+                    .padding([8, if split { 12 } else { 24 }]);
                 let layers = stack![page, corner].width(Fill).height(Fill);
                 if let Some(prompt) = &loaded.prompt {
                     let id = tab.id;
