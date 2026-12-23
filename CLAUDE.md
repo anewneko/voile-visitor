@@ -153,7 +153,7 @@ cargo xtask style
 | 標籤列表 | `Tag`、`TagList`、`list_tags` | core 模組 `tags/`；`Tag` 是標籤名稱與文件數 |
 | 標籤輸入的切分 | `split_tags` | core `tags/input.rs`；`"…"`、`「…」` 包住的是一個可以含空白的標籤 |
 | 歸檔 | `archived`（`Metadata`、`IndexedDocument` 的欄位）、`set_archived`、`set_archived_in_file`、`include_archived`、`Library::archived_count` | frontmatter `archived: true` |
-| 文件標籤列的 app 狀態與訊息 | `Tagging`、`TagMessage` | app 模組 `browser/tagging/` |
+| 文件標籤列的 app 狀態與訊息 | `Tagging`、`TagMessage`；「+」的小視窗 `Picker`、`Choice`、`Offer`、`Offered`、`Anchored`、`sync_tag_picker` | app 模組 `browser/tagging/`；`Offer` 是清單要列的內容，`Anchored` 是記住打開位置的疊層元件 |
 | 以新全文替換分頁文字（一個復原步驟） | `editor::Message::Retext` | app 模組 `editor/retext.rs` |
 | 書籤 | `Bookmark`、`BookmarkList`、`BookmarkStore`、`BookmarkError` | core 模組 `bookmarks/` |
 | 閱讀紀錄 | `Visit`、`VisitLog`、`VISIT_LIMIT` | core 模組 `bookmarks/` |
