@@ -1,7 +1,7 @@
 mod keys;
 mod wheel;
 
-use iced::widget::{button, text, tooltip};
+use iced::widget::tooltip;
 use iced::{Element, Task};
 use voile_core::link::History;
 
@@ -10,12 +10,11 @@ use super::tab::TabId;
 use super::view::hint;
 use super::{Browser, Message};
 use crate::render::{PageLayout, Zoom};
-use crate::theme;
+use crate::theme::{self, Kind, Shape};
 
 pub(super) use keys::key;
 pub(super) use wheel::wheel;
 
-const INDICATOR_SIZE: f32 = 13.0;
 const INDICATOR_TIP: &str = "閱讀區的字級（Ctrl+＝ 放大、Ctrl+－ 縮小）；按一下回到 100%";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -93,10 +92,8 @@ impl Browser {
         if zoom.is_default() {
             return None;
         }
-        let label = button(text(zoom.label()).size(INDICATOR_SIZE))
-            .on_press(Message::Zoom(ZoomMessage::Reset))
-            .padding([0, 6])
-            .style(theme::style::text_button);
+        let label = theme::button(zoom.label(), Shape::Small, Kind::Text)
+            .on_press(Message::Zoom(ZoomMessage::Reset));
         Some(tooltip(label, hint(INDICATOR_TIP), tooltip::Position::Top).into())
     }
 }

@@ -1,8 +1,14 @@
+mod button;
 #[cfg(test)]
 mod contrast;
 mod focus;
+mod icon;
+mod paint;
 mod palette;
+#[cfg(test)]
+mod spec;
 pub(crate) mod style;
+mod switch;
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -11,9 +17,16 @@ use std::sync::LazyLock;
 
 use iced::{Color, Theme, color};
 
+pub(crate) use button::{
+    IconShape, Shape, button, button_with, chip_frame, chip_name, icon_button, label,
+    removable_chip, shaped,
+};
 #[cfg(test)]
 pub(crate) use contrast::contrast;
 pub(crate) use focus::focus_ring;
+pub(crate) use icon::{ICON_SIZE, Icon, glyph};
+pub(crate) use paint::{DISABLED_ALPHA, Kind, button_style};
+pub(crate) use switch::switch;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Scheme {

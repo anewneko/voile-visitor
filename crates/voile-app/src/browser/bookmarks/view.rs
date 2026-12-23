@@ -1,18 +1,17 @@
 use std::path::Path;
 
 use iced::widget::{
-    Column, button, column, container, mouse_area, row, scrollable, text, text_input, tooltip,
+    Column, column, container, mouse_area, row, scrollable, text, text_input, tooltip,
 };
 use iced::{Center, Element, Fill, mouse};
 use voile_core::bookmarks::{Bookmark, Visit, now};
 
 use super::{BookmarkMessage, Pane, bookmark};
-use crate::browser::view::{BAR_TEXT_SIZE, faded_text, hint};
+use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
-use crate::render;
-use crate::theme;
+use crate::theme::{self, Icon, IconShape, Kind, Shape};
 
-const NO_BOOKMARKS: &str = "還沒有書籤。在文件頁面按工具列的「☆」（Ctrl+D）加入；\
+const NO_BOOKMARKS: &str = "還沒有書籤。在文件頁面按工具列的書籤圖示（Ctrl+D）加入；\
                             加入時會記下畫面頂端所在的章節，開啟時跳到那裡。";
 const NO_VISITS: &str = "還沒有閱讀紀錄。開啟的文件會依時間記在這裡（每份文件一筆，最多 500 份）。";
 const MISSING: &str = "失效：找不到檔案（可能已被刪除，或在書庫外、用其他程式移動）";
@@ -20,19 +19,21 @@ const MISSING: &str = "失效：找不到檔案（可能已被刪除，或在書
 impl Browser {
     pub(in crate::browser) fn bookmark_button(&self) -> Element<'_, Message> {
         let marked = self.active_tab().and_then(|tab| self.is_bookmarked(tab));
-        let (label, tip) = if marked == Some(true) {
-            ("★", "移除這份文件的書籤（Ctrl+D）")
+        let (icon, kind, tip) = if marked == Some(true) {
+            (
+                Icon::BookmarkFilled,
+                Kind::Selected,
+                "移除這份文件的書籤（Ctrl+D）",
+            )
         } else {
-            ("☆", "把這份文件加入書籤，記下目前的章節（Ctrl+D）")
+            (
+                Icon::Bookmark,
+                Kind::Icon,
+                "把這份文件加入書籤，記下目前的章節（Ctrl+D）",
+            )
         };
-        let toggle = button(text(label).size(BAR_TEXT_SIZE))
-            .on_press_maybe(marked.map(|_| bookmark(BookmarkMessage::Toggle)))
-            .padding([5, 10])
-            .style(if marked == Some(true) {
-                theme::style::primary_button
-            } else {
-                theme::style::secondary_button
-            });
+        let toggle = theme::icon_button(icon, IconShape::Medium, kind)
+            .on_press_maybe(marked.map(|_| bookmark(BookmarkMessage::Toggle)));
         tooltip(toggle, hint(tip), tooltip::Position::Bottom).into()
     }
 
@@ -103,10 +104,12 @@ impl Browser {
             .spacing(10);
         if missing > 0 {
             list = list.push(
-                button(text(format!("移除失效的書籤（{missing} 個）")).size(13))
-                    .on_press(bookmark(BookmarkMessage::RemoveMissing(Pane::Bookmarks)))
-                    .padding([5, 12])
-                    .style(theme::style::secondary_button),
+                theme::button(
+                    format!("移除失效的書籤（{missing} 個）"),
+                    Shape::Small,
+                    Kind::Secondary,
+                )
+                .on_press(bookmark(BookmarkMessage::RemoveMissing(Pane::Bookmarks))),
             );
         }
         list.into()
@@ -137,23 +140,17 @@ impl Browser {
         let clear: Element<'_, Message> = if state.confirm_clear {
             row![
                 text("確定要清除全部的閱讀紀錄嗎？").size(13),
-                button(text("清除").size(13))
-                    .on_press(bookmark(BookmarkMessage::ConfirmClear(true)))
-                    .padding([5, 12])
-                    .style(theme::style::danger_button),
-                button(text("取消").size(13))
-                    .on_press(bookmark(BookmarkMessage::ConfirmClear(false)))
-                    .padding([5, 12])
-                    .style(theme::style::secondary_button),
+                theme::button("清除", Shape::Small, Kind::Danger)
+                    .on_press(bookmark(BookmarkMessage::ConfirmClear(true))),
+                theme::button("取消", Shape::Small, Kind::Secondary)
+                    .on_press(bookmark(BookmarkMessage::ConfirmClear(false))),
             ]
             .spacing(8)
             .align_y(Center)
             .into()
         } else {
-            button(text("清除閱讀紀錄…").size(13))
+            theme::button("清除閱讀紀錄…", Shape::Small, Kind::Secondary)
                 .on_press(bookmark(BookmarkMessage::Clear))
-                .padding([5, 12])
-                .style(theme::style::secondary_button)
                 .into()
         };
         column![
@@ -181,20 +178,8 @@ impl Browser {
 }
 
 fn pane_button<'a>(pane: Pane, current: Pane) -> Element<'a, Message> {
-    let selected = pane == current;
-    let font = if selected {
-        render::ui_bold_font()
-    } else {
-        render::ui_font()
-    };
-    button(text(pane.title()).size(13).font(font))
+    theme::button(pane.title(), Shape::Small, Kind::chosen(pane == current))
         .on_press(bookmark(BookmarkMessage::Show(pane)))
-        .padding([4, 12])
-        .style(if selected {
-            theme::style::selected_button
-        } else {
-            theme::style::secondary_button
-        })
         .into()
 }
 
@@ -235,13 +220,12 @@ fn entry<'a>(
         .on_press(pick(false))
         .on_middle_press(pick(true))
         .interaction(mouse::Interaction::Pointer);
-    let remove = button(text("×").size(16))
-        .on_press(bookmark(BookmarkMessage::Remove {
+    let remove = theme::icon_button(Icon::Close, IconShape::Small, Kind::Icon).on_press(bookmark(
+        BookmarkMessage::Remove {
             pane,
             path: path.to_path_buf(),
-        }))
-        .padding([4, 10])
-        .style(theme::style::text_button);
+        },
+    ));
     let remove = tooltip(remove, hint(remove_hint(pane)), tooltip::Position::Left);
     row![card, remove].spacing(4).align_y(Center).into()
 }

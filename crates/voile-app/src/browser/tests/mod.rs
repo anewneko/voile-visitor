@@ -14,6 +14,7 @@ mod enter_folder;
 mod find;
 mod follow;
 mod harness;
+mod icons;
 mod images;
 mod input;
 mod instance;

@@ -3,12 +3,14 @@ use iced::keyboard::{Key, Modifiers};
 use iced_test::simulator::Simulator;
 
 use super::harness::{Files, Harness, long_document};
+use super::icons::click_icon;
 use super::search::{settings, type_address, with_libraries};
 use crate::browser::Message;
 use crate::browser::find::{FindBar, FindMessage};
 use crate::browser::input::shortcut;
 use crate::browser::search::SearchMessage;
 use crate::render::{self, MarkTarget, PieceKey, Selection, Spot};
+use crate::theme::Icon;
 
 const MIXED: &str = "---\ntitle: 關鍵字\n---\n\n# 關鍵字標題\n\n段落有 Rust 與 rust。\n\n\
 | 欄 | 值 |\n|----|----|\n| 關鍵字 | x |\n\n```text\n關鍵字\n```\n";
@@ -250,15 +252,10 @@ fn the_bar_shows_the_count_and_its_buttons_send_messages() {
     query(&mut harness, "關鍵字");
     let view = || Simulator::with_size(settings(), (1000.0, 700.0), harness.browser.view());
     assert!(view().find("第 1／2 處").is_ok());
-    for (label, message) in [
-        ("↓", FindMessage::Step { forward: true }),
-        ("↑", FindMessage::Step { forward: false }),
+    for (icon, message) in [
+        (Icon::ArrowDown, FindMessage::Step { forward: true }),
+        (Icon::ArrowUp, FindMessage::Step { forward: false }),
     ] {
-        let mut ui = view();
-        let _ = ui.click(label).expect("找得到按鈕");
-        assert_eq!(
-            ui.into_messages().collect::<Vec<_>>(),
-            [Message::Find(message)]
-        );
+        assert_eq!(click_icon(&harness.browser, icon), [Message::Find(message)]);
     }
 }

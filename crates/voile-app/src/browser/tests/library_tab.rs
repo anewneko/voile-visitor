@@ -7,6 +7,7 @@ use iced_test::simulator::Simulator;
 use voile_core::library::{LibraryId, Registry};
 
 use super::harness::{Files, Harness};
+use super::icons::click_icon;
 use crate::browser::dialog::Dialog;
 use crate::browser::input::shortcut;
 use crate::browser::library::{Libraries, LibraryMessage, Status};
@@ -15,6 +16,7 @@ use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::{Browser, Message};
 use crate::render::DEFAULT_FONT;
+use crate::theme::Icon;
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
 
@@ -203,7 +205,7 @@ fn document_actions_wait_while_the_library_dialog_is_open() {
         "b.md".to_owned(),
     )));
     harness.send(library(LibraryMessage::Open));
-    assert!(!clicked(&harness.browser, "←").contains(&Message::Back));
+    assert!(!click_icon(&harness.browser, Icon::Back).contains(&Message::Back));
     for message in [
         Message::Back,
         Message::Reload,

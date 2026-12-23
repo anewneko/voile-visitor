@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use iced::widget::text::Wrapping;
-use iced::widget::{Column, button, column, container, mouse_area, row, scrollable, text, tooltip};
-use iced::{Center, Element, Fill, Font, Length, padding};
+use iced::widget::{Column, column, container, mouse_area, row, scrollable, space, text, tooltip};
+use iced::{Center, Element, Fill, Font, padding};
 use voile_core::library::{Folder, LibraryEntry};
 use voile_core::watch::same_path;
 
@@ -10,15 +10,15 @@ use super::reveal::{current_id, tree_id};
 use super::{SIDEBAR_WIDTH, SidebarMessage};
 use crate::browser::library::{LibraryMessage, Status};
 use crate::browser::tab::Tab;
-use crate::browser::view::{BAR_TEXT_SIZE, faded_text, hint};
+use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
 use crate::render;
-use crate::theme;
+use crate::theme::{self, ICON_SIZE, Icon, IconShape, Kind, Shape, glyph};
 
 const SIZE: f32 = 13.0;
 const INDENT: f32 = 14.0;
-const CARET_SIZE: f32 = 9.0;
-const CARET_WIDTH: f32 = 14.0;
+const CARET_GAP: f32 = 4.0;
+const EDGE: f32 = 4.0;
 const TOGGLE_HINT: &str = "顯示或隱藏書庫檔案樹（Ctrl+B）";
 const EMPTY: &str = "還沒有書庫。新增書庫後，這裡會列出其中的 Markdown 文件。";
 
@@ -28,15 +28,13 @@ fn sidebar(message: SidebarMessage) -> Message {
 
 impl Browser {
     pub(in crate::browser) fn sidebar_button(&self) -> Element<'_, Message> {
-        let style = if self.sidebar.is_shown() {
-            theme::style::selected_button
+        let (icon, kind) = if self.sidebar.is_shown() {
+            (Icon::SidebarOpen, Kind::Selected)
         } else {
-            theme::style::secondary_button
+            (Icon::Sidebar, Kind::Icon)
         };
-        let toggle = button(text("檔案樹").size(BAR_TEXT_SIZE))
-            .on_press(sidebar(SidebarMessage::Toggle))
-            .padding([5, 10])
-            .style(style);
+        let toggle = theme::icon_button(icon, IconShape::Medium, kind)
+            .on_press(sidebar(SidebarMessage::Toggle));
         tooltip(toggle, hint(TOGGLE_HINT), tooltip::Position::Bottom).into()
     }
 
@@ -72,14 +70,11 @@ impl Browser {
     }
 
     fn empty_shelf(&self) -> Element<'_, Message> {
-        let add = button(text("新增書庫…").size(SIZE))
-            .on_press_maybe(
-                self.libraries
-                    .can_add()
-                    .then_some(Message::Library(LibraryMessage::Add)),
-            )
-            .padding([4, 12])
-            .style(theme::style::primary_button);
+        let add = theme::button("新增書庫…", Shape::Small, Kind::Primary).on_press_maybe(
+            self.libraries
+                .can_add()
+                .then_some(Message::Library(LibraryMessage::Add)),
+        );
         column![text(EMPTY).size(SIZE).style(faded_text), add]
             .spacing(10)
             .padding([0, 6])
@@ -151,11 +146,30 @@ fn indent(depth: u16) -> f32 {
     f32::from(depth) * INDENT
 }
 
-fn label<'a>(name: impl text::IntoFragment<'a>, font: Font) -> Element<'a, Message> {
-    container(text(name).size(SIZE).font(font).wrapping(Wrapping::None))
-        .width(Fill)
-        .clip(true)
-        .into()
+fn tree_row<'a>(
+    caret: Option<Icon>,
+    icon: Icon,
+    name: impl text::IntoFragment<'a>,
+    font: Font,
+    depth: u16,
+) -> Element<'a, Message> {
+    let caret: Element<'a, Message> = match caret {
+        Some(caret) => glyph(caret).into(),
+        None => space().width(ICON_SIZE).into(),
+    };
+    let name = theme::label(name, Shape::Tree)
+        .font(font)
+        .wrapping(Wrapping::None);
+    row![
+        space().width(indent(depth)),
+        caret,
+        space().width(CARET_GAP),
+        glyph(icon),
+        space().width(Shape::Tree.gap()),
+        container(name).width(Fill).clip(true),
+    ]
+    .align_y(Center)
+    .into()
 }
 
 fn folder_row<'a>(
@@ -165,22 +179,20 @@ fn folder_row<'a>(
     depth: u16,
     root: bool,
 ) -> Element<'a, Message> {
-    let caret = if open { "▼" } else { "▶" };
-    let font = if root {
-        render::ui_bold_font()
+    let caret = if open {
+        Icon::ChevronDown
     } else {
-        render::ui_font()
+        Icon::ChevronRight
     };
-    let content = row![
-        container(text(caret).size(CARET_SIZE)).width(CARET_WIDTH),
-        label(name, font),
-    ]
-    .align_y(Center);
-    button(content)
+    let (icon, font) = match (root, open) {
+        (true, _) => (Icon::Library, render::ui_bold_font()),
+        (false, true) => (Icon::FolderOpen, render::ui_font()),
+        (false, false) => (Icon::Folder, render::ui_font()),
+    };
+    let content = tree_row(Some(caret), icon, name, font, depth);
+    theme::shaped(content, Shape::Tree, Kind::Text)
         .on_press(sidebar(toggle))
         .width(Fill)
-        .padding(padding::left(4.0 + indent(depth)).right(4).top(3).bottom(3))
-        .style(theme::style::text_button)
         .into()
 }
 
@@ -190,21 +202,15 @@ fn document_row<'a>(
     depth: u16,
     selected: bool,
 ) -> Element<'a, Message> {
-    let (font, style): (Font, fn(&iced::Theme, button::Status) -> button::Style) = if selected {
-        (render::ui_bold_font(), theme::style::selected_row)
+    let font = if selected {
+        render::ui_bold_font()
     } else {
-        (render::ui_font(), theme::style::text_button)
+        render::ui_font()
     };
-    let content = row![
-        container(text("")).width(Length::Fixed(CARET_WIDTH)),
-        label(name, font),
-    ]
-    .align_y(Center);
-    let item = button(content)
+    let content = tree_row(None, Icon::Document, name, font, depth);
+    let item = theme::shaped(content, Shape::Tree, Kind::row(selected))
         .on_press(sidebar(SidebarMessage::Open(path.to_path_buf())))
-        .width(Fill)
-        .padding(padding::left(4.0 + indent(depth)).right(4).top(3).bottom(3))
-        .style(style);
+        .width(Fill);
     let area = mouse_area(item).on_middle_press(sidebar(SidebarMessage::OpenInBackground(
         path.to_path_buf(),
     )));
@@ -218,7 +224,7 @@ fn document_row<'a>(
 fn note<'a>(message: String, depth: u16) -> Element<'a, Message> {
     container(text(message).size(12).style(faded_text))
         .padding(
-            padding::left(4.0 + CARET_WIDTH + indent(depth))
+            padding::left(EDGE + ICON_SIZE + CARET_GAP + indent(depth))
                 .top(2)
                 .bottom(2),
         )

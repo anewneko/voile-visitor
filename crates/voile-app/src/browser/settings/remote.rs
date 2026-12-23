@@ -1,4 +1,4 @@
-use iced::widget::{Column, button, column, container, row, text, text_input};
+use iced::widget::{Column, column, container, row, text, text_input};
 use iced::{Center, Element, Fill, Theme};
 use voile_core::preferences::RemoteImages;
 
@@ -7,7 +7,7 @@ use super::{CacheSize, Settings, SettingsMessage};
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
 use crate::images::{CACHE_DAYS, CACHE_LIMIT};
-use crate::theme;
+use crate::theme::{self, Icon, Kind, Shape};
 
 const PRIVACY: &str = "載入網路圖片時，圖片所在的伺服器會得知你的 IP 位址與開啟時間。";
 const SESSION_NOTE: &str = "點了才載入時：在文件裡點一下圖片只載入那一張，按標籤列下方的「載入網路圖片」載入這份文件全部的網路圖片；這兩種允許只記到關閉程式為止。";
@@ -21,15 +21,8 @@ impl Browser {
     pub(super) fn image_settings<'a>(&'a self, state: &'a Settings) -> Element<'a, Message> {
         let policy = self.preferences.remote_images;
         let choice = |label: &'static str, value: RemoteImages| {
-            let chosen = policy == value;
-            button(text(label).size(TEXT_SIZE))
+            theme::button(label, Shape::Medium, Kind::chosen(policy == value))
                 .on_press(settings(SettingsMessage::RemoteImages(value)))
-                .padding([5, 14])
-                .style(if chosen {
-                    theme::style::selected_button
-                } else {
-                    theme::style::secondary_button
-                })
         };
         column![
             setting(
@@ -71,10 +64,8 @@ impl Browser {
             Column::with_children(hosts.iter().map(|host| {
                 row![
                     text(host.as_str()).size(TEXT_SIZE).width(Fill),
-                    button(text("移除").size(13))
-                        .on_press(settings(SettingsMessage::RemoveHost(host.clone())))
-                        .padding([2, 10])
-                        .style(theme::style::text_button),
+                    theme::button("移除", Shape::Small, Kind::Text)
+                        .on_press(settings(SettingsMessage::RemoveHost(host.clone()))),
                 ]
                 .align_y(Center)
                 .into()
@@ -91,12 +82,10 @@ impl Browser {
             .padding(6)
             .width(320)
             .style(theme::style::input);
-        let add = button(text("加入").size(TEXT_SIZE))
+        let add = theme::button_with(Icon::Plus, "加入", Shape::Medium, Kind::Secondary)
             .on_press_maybe(
                 (!state.host.trim().is_empty()).then_some(settings(SettingsMessage::AddHost)),
-            )
-            .padding([5, 14])
-            .style(theme::style::secondary_button);
+            );
         let mut body = column![
             list,
             row![theme::focus_ring(input), add]
@@ -118,10 +107,8 @@ fn cache_row<'a>(cache: CacheSize) -> Element<'a, Message> {
         CacheSize::Known(size) => (format!("目前大小：{}", size_label(size)), size > 0),
         CacheSize::Clearing => ("清除中…".to_owned(), false),
     };
-    let clear = button(text("清除快取").size(TEXT_SIZE))
-        .on_press_maybe(clearable.then_some(settings(SettingsMessage::ClearCache)))
-        .padding([5, 14])
-        .style(theme::style::secondary_button);
+    let clear = theme::button("清除快取", Shape::Medium, Kind::Secondary)
+        .on_press_maybe(clearable.then_some(settings(SettingsMessage::ClearCache)));
     container(
         row![text(label).size(TEXT_SIZE), clear]
             .spacing(16)

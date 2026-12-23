@@ -1,5 +1,5 @@
 use iced::widget::text::Wrapping;
-use iced::widget::{button, column, container, mouse_area, row, scrollable, text, tooltip};
+use iced::widget::{column, container, mouse_area, row, scrollable, text, tooltip};
 use iced::{Center, Element, Fill, Shrink};
 use voile_core::document::{Document, LineEnding};
 
@@ -8,7 +8,7 @@ use super::tab_menu::TabMenuMessage;
 use super::view::{faded_text, hint};
 use super::{Browser, Message};
 use crate::render;
-use crate::theme;
+use crate::theme::{self, Icon, IconShape, Kind};
 
 const TAB_WIDTH: f32 = 200.0;
 const TAB_PADDING: f32 = 4.0;
@@ -31,10 +31,8 @@ pub(crate) fn format_label(document: &Document) -> String {
 impl Browser {
     pub(super) fn tab_bar(&self) -> Element<'_, Message> {
         let tabs = self.tabs.iter().map(|tab| self.tab_view(tab));
-        let add = button(text("+").size(16))
-            .on_press(Message::NewTab)
-            .padding([2, 10])
-            .style(theme::style::text_button);
+        let add =
+            theme::icon_button(Icon::Plus, IconShape::Small, Kind::Icon).on_press(Message::NewTab);
         let tabs = scrollable(row(tabs).spacing(2))
             .direction(scrollable::Direction::Horizontal(
                 scrollable::Scrollbar::new().width(3).scroller_width(3),
@@ -56,10 +54,8 @@ impl Browser {
     fn tab_view<'a>(&self, tab: &'a Tab) -> Element<'a, Message> {
         let active = self.active == Some(tab.id);
         let shown = self.is_shown(tab.id);
-        let close = button(text("×").size(14))
-            .on_press(Message::CloseTab(tab.id))
-            .padding([0, 4])
-            .style(theme::style::text_button);
+        let close = theme::icon_button(Icon::Close, IconShape::Mini, Kind::Icon)
+            .on_press(Message::CloseTab(tab.id));
         let label = tooltip(
             self.label_view(tab, shown),
             hint(tab.location()),
@@ -101,9 +97,11 @@ impl Browser {
                     .size(STATUS_SIZE)
                     .wrapping(Wrapping::WordOrGlyph)
             )
+            .padding([4, 0])
             .width(Fill),
         ]
-        .spacing(16);
+        .spacing(16)
+        .align_y(Center);
         if let Some(zoom) = self.zoom_indicator() {
             bar = bar.push(zoom);
         }
@@ -118,6 +116,6 @@ impl Browser {
             .width(Fill)
             .height(1)
             .style(theme::style::divider);
-        column![line, container(bar).padding([4, 12]).width(Fill)].into()
+        column![line, container(bar).padding([0, 12]).width(Fill)].into()
     }
 }

@@ -1,6 +1,6 @@
 use iced::font::Weight;
 use iced::widget::text::Span;
-use iced::widget::{Column, button, checkbox, column, rich_text, row, span, text, text_input};
+use iced::widget::{Column, checkbox, column, rich_text, row, span, text, text_input};
 use iced::{Center, Color, Element, Font};
 use voile_core::batch::{Excerpt, ReplacePreview};
 
@@ -10,7 +10,7 @@ use super::{Batch, BatchMessage, batch, find_input_id, with_input_id};
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
 use crate::render::{self, DEFAULT_FONT};
-use crate::theme;
+use crate::theme::{self, Kind, Shape};
 
 const HELP: &str = "完全相符、區分大小寫（不是正規表示式）；frontmatter 內的文字不會被取代。";
 const NEW_FONT: Font = Font {
@@ -39,10 +39,8 @@ impl Browser {
             .padding([6, 8])
             .style(theme::style::input);
         let ready = !replace.find.is_empty() && !replace.loading;
-        let preview = button(text("預覽").size(13))
-            .on_press_maybe(ready.then(|| batch(BatchMessage::Submit)))
-            .padding([5, 12])
-            .style(theme::style::primary_button);
+        let preview = theme::button("預覽", Shape::Small, Kind::Primary)
+            .on_press_maybe(ready.then(|| batch(BatchMessage::Submit)));
         let mut panel = column![
             row![
                 theme::focus_ring(find),
@@ -108,16 +106,12 @@ fn preview_list<'a>(
     for note in notes {
         list = list.push(text(note).size(12).style(faded_text));
     }
-    let apply = button(
-        text(format!(
-            "取代 {} 份文件中的 {occurrences} 處…",
-            chosen.len()
-        ))
-        .size(13),
+    let apply = theme::button(
+        format!("取代 {} 份文件中的 {occurrences} 處…", chosen.len()),
+        Shape::Small,
+        Kind::Primary,
     )
-    .on_press_maybe((!chosen.is_empty()).then(|| batch(BatchMessage::Apply)))
-    .padding([5, 12])
-    .style(theme::style::primary_button);
+    .on_press_maybe((!chosen.is_empty()).then(|| batch(BatchMessage::Apply)));
     list.push(apply).into()
 }
 

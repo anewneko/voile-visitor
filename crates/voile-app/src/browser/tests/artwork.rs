@@ -8,6 +8,7 @@ use iced_test::simulator::Simulator;
 use voile_core::draft::{ContentHash, Draft};
 
 use super::harness::{Files, Harness};
+use super::icons::icons;
 use super::search::{settings, with_libraries};
 use super::split::{split, split_open};
 use crate::browser::label::LOCK_ID;
@@ -17,6 +18,7 @@ use crate::browser::split::SplitMessage;
 use crate::browser::tab_menu::TabMenuMessage;
 use crate::browser::view::{LOGO_ID, WELCOME_ID, WELCOME_PAGE_ID};
 use crate::browser::{Browser, Message};
+use crate::theme::Icon;
 
 const WINDOW: Size = Size::new(1000.0, 700.0);
 const LONG_NAME: &str = "一個名稱非常非常長而且一定會被分頁寬度截斷的檔案.md";
@@ -76,11 +78,11 @@ fn a_locked_tab_shows_the_dot_the_lock_and_the_name_in_that_order() {
     let [lock] = locks(browser)[..] else {
         panic!("只有鎖定的分頁有鎖")
     };
-    let dot = texts(browser, "●")[0];
+    let dot = icons(browser, Icon::Unsaved)[0];
     let name = texts(browser, "a.md")[0];
     assert!(dot.x + dot.width <= lock.x && lock.x + lock.width <= name.x);
-    assert_close(lock.width, 14.0);
-    assert_close(lock.height, 14.0);
+    assert_close(lock.width, 16.0);
+    assert_close(lock.height, 16.0);
     assert_close(lock.center_y(), name.center_y());
     assert_close(name.y, unlocked.y);
     harness.send(Message::ToggleLock);
@@ -103,10 +105,10 @@ fn the_lock_does_not_move_the_close_button_of_a_truncated_tab() {
     let files = Files::new();
     let path = files.write(LONG_NAME, "# 甲\n");
     let mut harness = Harness::new(&[path]);
-    let before = texts(&harness.browser, "×")[0];
+    let before = icons(&harness.browser, Icon::Close)[0];
     harness.send(Message::ToggleLock);
     assert_eq!(locks(&harness.browser).len(), 1);
-    assert_eq!(texts(&harness.browser, "×")[0], before);
+    assert_eq!(icons(&harness.browser, Icon::Close)[0], before);
 }
 
 #[test]

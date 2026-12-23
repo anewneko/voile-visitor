@@ -1,8 +1,8 @@
 use iced::font::Weight;
 use iced::widget::text::Span;
 use iced::widget::{
-    Column, Row, button, checkbox, column, combo_box, container, mouse_area, rich_text, row,
-    scrollable, span, text, text_input,
+    Column, Row, checkbox, column, combo_box, container, mouse_area, rich_text, row, scrollable,
+    span, text, text_input,
 };
 use iced::{Center, Color, Element, Fill, Font, mouse};
 use voile_core::search::{SearchHit, SearchResults, Snippet};
@@ -15,7 +15,7 @@ use crate::browser::tagging::badge;
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
 use crate::render::{self, DEFAULT_FONT};
-use crate::theme;
+use crate::theme::{self, Kind, Shape};
 
 const HELP: &str = "輸入詞後按 Enter。多個詞以空白分開，文件要包含全部的詞；含空白的詞用引號包住。\
                     在網址列輸入不是路徑的文字，或以「?」開頭，也會在這裡搜尋。";
@@ -39,10 +39,8 @@ impl Browser {
             .size(16)
             .padding(8)
             .style(theme::style::input);
-        let go = button(text("搜尋"))
-            .on_press(search(SearchMessage::Submit))
-            .padding([7, 16])
-            .style(theme::style::primary_button);
+        let go = theme::button("搜尋", Shape::Medium, Kind::Primary)
+            .on_press(search(SearchMessage::Submit));
         let mut body = column![
             row![theme::focus_ring(input), go]
                 .spacing(8)
@@ -100,10 +98,8 @@ impl Browser {
             .push(text("標籤").size(13).style(faded_text));
         for tag in &page.tags {
             filters = filters.push(
-                button(text(format!("{tag} ×")).size(13))
-                    .on_press(search(SearchMessage::RemoveTag(tag.clone())))
-                    .padding([4, 10])
-                    .style(theme::style::primary_button),
+                theme::removable_chip(tag.as_str(), true)
+                    .on_press(search(SearchMessage::RemoveTag(tag.clone()))),
             );
         }
         let add = combo_box(self.tagging.options(), "新增標籤…", None, |option| {
@@ -162,19 +158,8 @@ fn scope_button<'a>(
     selected: bool,
     library: Option<std::path::PathBuf>,
 ) -> Element<'a, Message> {
-    let font = if selected {
-        render::ui_bold_font()
-    } else {
-        render::ui_font()
-    };
-    button(text(label).size(13).font(font))
+    theme::button(label, Shape::Small, Kind::chosen(selected))
         .on_press(search(SearchMessage::Scope(library)))
-        .padding([4, 10])
-        .style(if selected {
-            theme::style::selected_button
-        } else {
-            theme::style::secondary_button
-        })
         .into()
 }
 

@@ -1,6 +1,6 @@
 use iced::widget::{
-    Column, button, column, container, keyed_column, responsive, row, scrollable, stack, text,
-    text_input, tooltip,
+    Column, column, container, keyed_column, responsive, row, scrollable, stack, text, text_input,
+    tooltip,
 };
 use iced::{Center, Element, Fill, Right, Shrink, Theme, padding};
 use voile_core::link::History;
@@ -10,7 +10,7 @@ use super::middle_click::middle_click;
 use super::settings::{Section, SettingsMessage, TAGLINE};
 use super::tab::{Content, Tab};
 use super::{APP_NAME, Browser, JAPANESE_NAME, Message, artwork, zoom};
-use crate::theme;
+use crate::theme::{self, Icon, IconShape, Kind, Shape};
 use crate::{conflict, editor, render};
 
 pub(super) const BAR_TEXT_SIZE: f32 = 14.0;
@@ -55,9 +55,13 @@ impl Browser {
             .style(theme::style::input);
         let bar = row![
             self.sidebar_button(),
-            nav_button("←", "上一頁（Alt+←）", can_back.then_some(Message::Back)),
             nav_button(
-                "→",
+                Icon::Back,
+                "上一頁（Alt+←）",
+                can_back.then_some(Message::Back)
+            ),
+            nav_button(
+                Icon::Forward,
                 "下一頁（Alt+→）",
                 can_forward.then_some(Message::Forward)
             ),
@@ -145,11 +149,8 @@ impl Browser {
     }
 }
 
-fn nav_button<'a>(label: &'a str, tip: &'a str, message: Option<Message>) -> Element<'a, Message> {
-    let button = button(text(label).size(BAR_TEXT_SIZE))
-        .on_press_maybe(message)
-        .padding([5, 10])
-        .style(theme::style::secondary_button);
+fn nav_button(icon: Icon, tip: &str, message: Option<Message>) -> Element<'_, Message> {
+    let button = theme::icon_button(icon, IconShape::Medium, Kind::Icon).on_press_maybe(message);
     tooltip(button, hint(tip), tooltip::Position::Bottom).into()
 }
 
@@ -175,10 +176,8 @@ impl Browser {
             .align_x(Center),
             text(TAGLINE).size(17).font(render::heading_font()),
             text("按「開啟檔案…」（Ctrl+O）、把 .md 檔拖進視窗，或在上方網址列輸入路徑。").size(15),
-            button(text("開啟檔案…"))
-                .on_press(Message::OpenDialog)
-                .padding([6, 14])
-                .style(theme::style::primary_button),
+            theme::button_with(Icon::OpenFile, "開啟檔案…", Shape::Large, Kind::Primary)
+                .on_press(Message::OpenDialog),
         ]
         .spacing(16)
         .align_x(Center);
@@ -187,10 +186,8 @@ impl Browser {
             sections = sections.push(self.draft_list());
         }
         body = body.push(sections.push(self.library_summary()));
-        let about = button(text(format!("關於 {APP_NAME}（F1）")).size(13))
-            .on_press(Message::Settings(SettingsMessage::Open(Section::About)))
-            .padding([4, 10])
-            .style(theme::style::text_button);
+        let about = theme::button(format!("關於 {APP_NAME}（F1）"), Shape::Small, Kind::Text)
+            .on_press(Message::Settings(SettingsMessage::Open(Section::About)));
         body = body.push(about);
         let page = container(body).center_x(Fill).padding(WELCOME_PADDING);
         container(scrollable(page).height(Shrink).id(WELCOME_PAGE_ID))
@@ -210,11 +207,9 @@ impl Browser {
                 text(path.display().to_string()).size(12).style(faded_text),
             ]
             .spacing(2);
-            button(label)
+            theme::shaped(label, Shape::Menu, Kind::Text)
                 .on_press(Message::FilesChosen(vec![path.clone()]))
                 .width(Fill)
-                .padding([6, 10])
-                .style(theme::style::text_button)
                 .into()
         });
         let list = scrollable(Column::with_children(entries).spacing(2)).height(Shrink);
@@ -234,16 +229,12 @@ impl Browser {
 fn problem<'a>(title: &'a str, detail: &'a str, tab: &'a Tab) -> Element<'a, Message> {
     let mut actions = row![].spacing(8);
     if tab.history.can_go_back() {
-        actions = actions.push(
-            button(text("回上一頁"))
-                .on_press(Message::Back)
-                .style(theme::style::primary_button),
-        );
+        actions = actions
+            .push(theme::button("回上一頁", Shape::Medium, Kind::Primary).on_press(Message::Back));
     }
     actions = actions.push(
-        button(text("重新載入"))
-            .on_press(Message::Reload)
-            .style(theme::style::secondary_button),
+        theme::button_with(Icon::Reload, "重新載入", Shape::Medium, Kind::Secondary)
+            .on_press(Message::Reload),
     );
     let body: Column<'a, Message> = column![
         text(title).size(26),

@@ -1,6 +1,6 @@
 use iced::advanced::widget::operate;
 use iced::advanced::widget::operation::focusable;
-use iced::widget::{button, center, column, container, mouse_area, opaque, row, text, tooltip};
+use iced::widget::{center, column, container, mouse_area, opaque, row, text, tooltip};
 use iced::{Center, Element, Fill, Length, Shrink, Task};
 
 use super::bookmarks::BookmarkMessage;
@@ -13,7 +13,7 @@ use super::tab::TabId;
 use super::update::unless_editor_focused;
 use super::view::hint;
 use super::{Browser, Message};
-use crate::theme;
+use crate::theme::{self, Icon, IconShape, Kind};
 
 const MEDIUM_WIDTH: f32 = 720.0;
 const LARGE_WIDTH: f32 = 960.0;
@@ -126,10 +126,8 @@ pub(crate) fn frame<'a>(
     body: impl Into<Element<'a, Message>>,
     size: DialogSize,
 ) -> Element<'a, Message> {
-    let close = button(text("×").size(18))
-        .on_press(Message::CloseDialog)
-        .padding([0, 8])
-        .style(theme::style::text_button);
+    let close = theme::icon_button(Icon::Close, IconShape::Small, Kind::Icon)
+        .on_press(Message::CloseDialog);
     let close = tooltip(close, hint("關閉（Esc）"), tooltip::Position::Bottom);
     let header = row![text(title).size(TITLE_SIZE).width(Fill), close].align_y(Center);
     let divider = container(column![])
@@ -171,6 +169,7 @@ mod tests {
     use super::{DialogSize, frame};
     use crate::browser::Message;
     use crate::render::{DEFAULT_FONT, bundled_fonts};
+    use crate::theme::Icon;
 
     fn settings() -> Settings {
         Settings {
@@ -192,7 +191,7 @@ mod tests {
                 Simulator::with_size(settings(), (1000.0, 700.0), frame("標題", body, size));
             assert!(ui.find("標題").is_ok());
             assert!(ui.find("第 0 行").is_ok());
-            let _ = ui.click("×").expect("找得到關閉鈕");
+            let _ = ui.click(Icon::Close.id()).expect("找得到關閉鈕");
             let messages: Vec<Message> = ui.into_messages().collect();
             assert_eq!(messages, [Message::CloseDialog]);
         }

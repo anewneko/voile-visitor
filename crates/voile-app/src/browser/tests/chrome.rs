@@ -4,12 +4,14 @@ use iced_test::simulator::Simulator;
 use voile_core::document::Document;
 
 use super::harness::{Files, Harness};
+use super::icons::click_icon;
 use super::search::settings;
 use crate::browser::chrome::format_label;
 use crate::browser::input::shortcut;
 use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::{Browser, Message};
+use crate::theme::Icon;
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
 
@@ -71,9 +73,7 @@ fn f1_opens_about_in_the_settings_and_escape_or_the_close_button_closes_it() {
     harness.send(about.clone());
     assert!(harness.browser.dialog.is_none());
     harness.send(about);
-    let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
-    let _ = ui.click("×").expect("找得到關閉鈕");
-    let messages: Vec<Message> = ui.into_messages().collect();
+    let messages = click_icon(&harness.browser, Icon::Close);
     assert!(messages.contains(&Message::CloseDialog), "{messages:?}");
 }
 

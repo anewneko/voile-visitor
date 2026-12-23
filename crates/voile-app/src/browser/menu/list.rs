@@ -1,14 +1,15 @@
-use iced::widget::{Column, button, column, container, row, text};
-use iced::{Center, Element, Fill, Theme};
+use iced::widget::button::{Status, Style};
+use iced::widget::{Column, column, container, row, text};
+use iced::{Center, Color, Element, Fill, Theme};
 
-use crate::theme;
+use crate::theme::{self, Icon, Kind, Shape, glyph};
 
 const WIDTH: f32 = 248.0;
-const TEXT_SIZE: f32 = 14.0;
 const KEY_SIZE: f32 = 12.0;
 
 pub(crate) enum Entry<M> {
     Item {
+        icon: Option<Icon>,
         label: String,
         keys: Option<&'static str>,
         action: Option<M>,
@@ -23,9 +24,27 @@ impl<M> Entry<M> {
         action: Option<M>,
     ) -> Self {
         Self::Item {
+            icon: None,
             label: label.into(),
             keys,
             action,
+        }
+    }
+
+    pub(crate) fn with_icon(self, icon: Icon) -> Self {
+        match self {
+            Self::Item {
+                label,
+                keys,
+                action,
+                ..
+            } => Self::Item {
+                icon: Some(icon),
+                label,
+                keys,
+                action,
+            },
+            Self::Separator => Self::Separator,
         }
     }
 }
@@ -58,10 +77,11 @@ pub(crate) fn panel<'a, M: Clone + 'a>(
         .enumerate()
         .map(|(index, entry)| match entry {
             Entry::Item {
+                icon,
                 label,
                 keys,
                 action,
-            } => item(label, keys, action, highlight == Some(index)),
+            } => item(icon, label, keys, action, highlight == Some(index)),
             Entry::Separator => separator(),
         });
     let element = container(Column::with_children(rows).spacing(1).width(WIDTH))
@@ -77,6 +97,7 @@ pub(crate) fn panel<'a, M: Clone + 'a>(
 }
 
 fn item<'a, M: Clone + 'a>(
+    icon: Option<Icon>,
     label: String,
     keys: Option<&'static str>,
     action: Option<M>,
@@ -86,14 +107,24 @@ fn item<'a, M: Clone + 'a>(
     let highlighted = highlighted && enabled;
     let keys = text(keys.unwrap_or_default())
         .size(KEY_SIZE)
-        .style(move |theme: &Theme| key_style(theme, enabled, highlighted));
-    let content = row![text(label).size(TEXT_SIZE).width(Fill), keys]
-        .spacing(16)
-        .align_y(Center);
-    button(content)
+        .style(move |theme: &Theme| text::Style {
+            color: Some(faint(theme, enabled)),
+        });
+    let mut name = row![].spacing(Shape::Menu.gap()).align_y(Center);
+    if let Some(icon) = icon {
+        name = name.push(glyph(icon).tint(move |theme| {
+            if highlighted {
+                theme::scheme(theme).text
+            } else {
+                faint(theme, enabled)
+            }
+        }));
+    }
+    let name = name.push(theme::label(label, Shape::Menu).width(Fill));
+    let content = row![name.width(Fill), keys].spacing(16).align_y(Center);
+    theme::shaped(content, Shape::Menu, Kind::Text)
         .on_press_maybe(action)
         .width(Fill)
-        .padding([5, 10])
         .style(move |theme, status| item_style(theme, status, highlighted))
         .into()
 }
@@ -106,34 +137,20 @@ fn separator<'a, M: 'a>() -> Element<'a, M> {
     container(line).padding([4, 6]).into()
 }
 
-pub(super) fn item_style(
-    theme: &Theme,
-    status: button::Status,
-    highlighted: bool,
-) -> button::Style {
-    if highlighted {
-        return theme::style::selected_row(theme, status);
-    }
-    let status = match status {
-        button::Status::Disabled => status,
-        _ => button::Status::Active,
+pub(super) fn item_style(theme: &Theme, status: Status, highlighted: bool) -> Style {
+    let status = match (status, highlighted) {
+        (Status::Disabled | Status::Pressed, true) | (Status::Disabled, false) => status,
+        (_, true) => Status::Hovered,
+        (_, false) => Status::Active,
     };
-    theme::style::text_button(theme, status)
+    theme::button_style(theme, Kind::Text, status, Shape::Menu.radius())
 }
 
-fn key_style(theme: &Theme, enabled: bool, highlighted: bool) -> text::Style {
-    let scheme = theme::scheme(theme);
-    let muted = scheme.muted;
-    text::Style {
-        color: Some(if highlighted {
-            scheme.selection_text
-        } else if enabled {
-            muted
-        } else {
-            iced::Color {
-                a: muted.a * 0.45,
-                ..muted
-            }
-        }),
+fn faint(theme: &Theme, enabled: bool) -> Color {
+    let muted = theme::scheme(theme).muted;
+    if enabled {
+        muted
+    } else {
+        muted.scale_alpha(theme::DISABLED_ALPHA)
     }
 }
