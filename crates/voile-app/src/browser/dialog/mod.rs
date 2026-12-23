@@ -4,6 +4,7 @@ use iced::widget::{center, column, container, mouse_area, opaque, row, text, too
 use iced::{Center, Element, Fill, Length, Shrink, Task};
 
 use super::bookmarks::BookmarkMessage;
+use super::create::{CreateForm, create_view};
 use super::library::LibraryMessage;
 use super::menu::MenuMessage;
 use super::organize::OrganizeMessage;
@@ -29,6 +30,7 @@ pub(crate) enum Dialog {
     Outline,
     Organize(Box<super::organize::Organize>),
     CloseTabs(Vec<TabId>),
+    Create(CreateForm),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,9 +72,7 @@ impl Browser {
         };
         if !matches!(message, Message::Escape) {
             self.completion.close();
-            self.menu = false;
-            self.organizer.close_context();
-            self.tab_menu.close();
+            self.close_menus();
         }
         if closes_own_menu {
             return Task::none();
@@ -117,6 +117,7 @@ impl Browser {
             }
             Dialog::Organize(organize) => Self::organize_view(organize),
             Dialog::CloseTabs(closing) => self.close_tabs_view(closing),
+            Dialog::Create(form) => create_view(form),
         })
     }
 }

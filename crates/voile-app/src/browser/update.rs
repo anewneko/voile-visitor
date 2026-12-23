@@ -51,7 +51,7 @@ impl Browser {
                 | Message::StatusExpired(_)
                 | Message::Links(LinkMessage::Checked(..) | LinkMessage::Listed(..))
                 | Message::Tagging(TagMessage::Listed(..))
-                | Message::Sidebar(SidebarMessage::Listed(..))
+                | Message::Sidebar(SidebarMessage::Listed(..) | SidebarMessage::Vanished)
                 | Message::Images(
                     ImageMessage::Loaded(..)
                         | ImageMessage::Measured(..)
@@ -155,6 +155,10 @@ impl Browser {
                 self.tab_menu.close();
                 Task::none()
             }
+            Message::Escape if self.sidebar.menu.is_open() => {
+                self.sidebar.menu.close();
+                Task::none()
+            }
             Message::Escape if self.menu => {
                 self.menu = false;
                 Task::none()
@@ -196,6 +200,7 @@ impl Browser {
             Message::Zoom(message) => self.zoom(message),
             Message::Organize(message) => self.organize(message),
             Message::Completion(message) => self.completing(message),
+            Message::Create(message) => self.creating(message),
             Message::Split(message) => self.splitting(message),
             Message::On(id, message) => self.on_tab(id, *message),
         }

@@ -33,6 +33,7 @@ pub use heading::{default_split_level, enclosing_heading, heading_levels, sectio
 pub use map::{AnchorMap, Destination, DocumentMap, Lookup};
 pub use merge::{MergeOptions, plan_merge};
 pub use movement::{Insertion, Target, plan_move_blocks};
+pub(crate) use names::FORBIDDEN;
 pub use names::{file_name_for, unique_path};
 pub use split::{SplitSection, default_split_paths, plan_split, split_sections};
 

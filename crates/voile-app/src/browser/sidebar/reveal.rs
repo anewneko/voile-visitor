@@ -12,8 +12,12 @@ pub(super) fn tree_id() -> Id {
     Id::new("sidebar-tree")
 }
 
-pub(super) fn current_id() -> Id {
+pub(in crate::browser) fn current_id() -> Id {
     Id::new("sidebar-current-document")
+}
+
+pub(in crate::browser) fn goal_id() -> Id {
+    Id::new("sidebar-created-folder")
 }
 
 impl Browser {
@@ -24,21 +28,25 @@ impl Browser {
                 Some("檔案樹裡還沒有這份文件（書庫可能還在掃描，或不收錄這種檔案）".to_owned());
             return Task::none();
         }
-        operate(current_row()).then(|row| match row.offset_to_show() {
-            Some(y) => scroll_to(
-                tree_id(),
-                AbsoluteOffset {
-                    x: None,
-                    y: Some(y),
-                },
-            ),
-            None => Task::none(),
-        })
+        show_row(current_id())
     }
 }
 
-#[derive(Default)]
-struct FindCurrent {
+pub(super) fn show_row(id: Id) -> Task<Message> {
+    operate(row_place(id)).then(|row| match row.offset_to_show() {
+        Some(y) => scroll_to(
+            tree_id(),
+            AbsoluteOffset {
+                x: None,
+                y: Some(y),
+            },
+        ),
+        None => Task::none(),
+    })
+}
+
+struct FindRow {
+    id: Id,
     view: Option<(Rectangle, Rectangle, Vector)>,
     row: Option<Rectangle>,
 }
@@ -62,17 +70,21 @@ impl RowPlace {
     }
 }
 
-pub(in crate::browser) fn current_row() -> impl Operation<RowPlace> {
-    FindCurrent::default()
+pub(in crate::browser) fn row_place(id: Id) -> impl Operation<RowPlace> {
+    FindRow {
+        id,
+        view: None,
+        row: None,
+    }
 }
 
-impl Operation<RowPlace> for FindCurrent {
+impl Operation<RowPlace> for FindRow {
     fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<RowPlace>)) {
         operate(self);
     }
 
     fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
-        if id == Some(&current_id()) {
+        if id == Some(&self.id) {
             self.row = Some(bounds);
         }
     }

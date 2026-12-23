@@ -82,6 +82,7 @@ fn sample() -> Session {
             hidden: true,
             expanded: vec![PathBuf::from("/筆記/notes")],
             collapsed: vec![PathBuf::from("/書庫")],
+            created: vec![PathBuf::from("/筆記/空的")],
         },
         outline: None,
         zoom: Some(130),

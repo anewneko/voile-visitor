@@ -2,12 +2,12 @@ use iced::advanced::widget::{Operation, Tree};
 use iced::advanced::{Clipboard, Layout, Shell, Widget, layout, overlay, renderer};
 use iced::{Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse};
 
-pub(super) struct RightPointer<'a, M> {
+pub(in crate::browser) struct RightPointer<'a, M> {
     content: Element<'a, M>,
     on_point: fn(Point) -> M,
 }
 
-pub(super) fn right_pointer<'a, M: 'a>(
+pub(in crate::browser) fn right_pointer<'a, M: 'a>(
     content: impl Into<Element<'a, M>>,
     on_point: fn(Point) -> M,
 ) -> RightPointer<'a, M> {

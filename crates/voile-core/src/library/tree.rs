@@ -1,7 +1,8 @@
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
-use super::paths::join;
+use super::paths::{is_ignored, join, relative_key, relative_to};
 use super::{FulltextReader, LibraryEntry, LibraryError, Registry};
 
 /// 書庫檔案樹中的一個資料夾；書庫根目錄也是一個 `Folder`。
@@ -29,7 +30,7 @@ pub struct TreeDocument {
 impl Folder {
     /// 以根目錄 `root` 與文件的相對路徑（以 `/` 分隔）建立檔案樹。
     ///
-    /// 只有含文件的資料夾才會出現；同一層的資料夾、文件各自依名稱排序（不分大小寫，相同時再比原字串）。
+    /// 只有含文件的資料夾才會出現（其他要顯示的用 [`Folder::add_folders`] 加入）；同一層的資料夾、文件各自依名稱排序（不分大小寫，相同時再比原字串）。
     pub fn build<S: AsRef<str>>(root: &Path, relatives: impl IntoIterator<Item = S>) -> Self {
         let mut tree = Self {
             path: root.to_path_buf(),
@@ -50,6 +51,33 @@ impl Folder {
         let Some(name) = parts.pop() else {
             return;
         };
+        self.descend(root, &parts).documents.push(TreeDocument {
+            name: name.to_owned(),
+            path: join(root, relative),
+        });
+    }
+
+    /// 把沒有文件也要顯示的資料夾加進檔案樹（含中間各層），重新排序。
+    ///
+    /// `folders` 是絕對路徑；已經在樹裡的不重複加，不在根目錄底下、或書庫不收錄的略過。不檢查磁碟。
+    pub fn add_folders<P: AsRef<Path>>(&mut self, folders: impl IntoIterator<Item = P>) {
+        let root = self.path.clone();
+        for folder in folders {
+            let Some(relative) = relative_to(&root, folder.as_ref()) else {
+                continue;
+            };
+            if !is_ignored(&relative) {
+                let parts: Vec<&str> = relative
+                    .split('/')
+                    .filter(|part| !part.is_empty())
+                    .collect();
+                self.descend(&root, &parts);
+            }
+        }
+        self.sort();
+    }
+
+    fn descend(&mut self, root: &Path, parts: &[&str]) -> &mut Self {
         let mut folder = self;
         let mut prefix = String::new();
         for part in parts {
@@ -57,10 +85,19 @@ impl Folder {
                 prefix.push('/');
             }
             prefix.push_str(part);
-            let existing = folder.folders.iter().position(|child| child.name == part);
+            let children = &folder.folders;
+            let existing = children
+                .iter()
+                .position(|child| child.name == *part)
+                .or_else(|| {
+                    let key = relative_key(part);
+                    children
+                        .iter()
+                        .position(|child| relative_key(&child.name) == key)
+                });
             let index = existing.unwrap_or_else(|| {
                 folder.folders.push(Self {
-                    name: part.to_owned(),
+                    name: (*part).to_owned(),
                     path: join(root, &prefix),
                     ..Self::default()
                 });
@@ -68,10 +105,7 @@ impl Folder {
             });
             folder = &mut folder.folders[index];
         }
-        folder.documents.push(TreeDocument {
-            name: name.to_owned(),
-            path: join(root, relative),
-        });
+        folder
     }
 
     fn sort(&mut self) {
@@ -114,4 +148,25 @@ pub fn document_tree(registry: &Registry, entry: &LibraryEntry) -> Result<Folder
         .collect::<rusqlite::Result<_>>()
         .map_err(|error| reader.error(error))?;
     Ok(Folder::build(entry.root(), relatives))
+}
+
+/// 記下的資料夾 `folders` 中，不必再記的那些：不屬於任何書庫，或已從磁碟消失。
+///
+/// 書庫的根目錄目前無法存取時（例如外接硬碟拔掉），無法判斷是否消失，所以不列入。
+pub fn vanished_folders(registry: &Registry, folders: &[PathBuf]) -> Vec<PathBuf> {
+    let vanished = |folder: &&PathBuf| match registry.library_of(folder) {
+        Some(entry) => is_gone(folder) && entry.root().is_dir(),
+        None => true,
+    };
+    folders.iter().filter(vanished).cloned().collect()
+}
+
+fn is_gone(folder: &Path) -> bool {
+    match fs::metadata(folder) {
+        Ok(metadata) => !metadata.is_dir(),
+        Err(error) => matches!(
+            error.kind(),
+            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+        ),
+    }
 }

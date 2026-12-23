@@ -1,0 +1,207 @@
+mod view;
+
+use std::path::{Path, PathBuf};
+
+use iced::Task;
+use iced::widget::{Id, operation};
+use voile_core::create::{CreateError, create_document, create_document_at, create_folder};
+use voile_core::watch::same_path;
+
+use super::dialog::Dialog;
+use super::library::Status;
+use super::tab::Tab;
+use super::tabs::absolute_path;
+use super::{Browser, Message};
+use crate::editor;
+pub(super) use view::create_view;
+
+const SUGGESTED_NAME: &str = "未命名.md";
+const FILTER: [&str; 2] = ["md", "markdown"];
+const LOCKED: &str = "這個分頁已鎖定編輯，按 Ctrl+E 解除後才能輸入";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NewKind {
+    Document,
+    Folder,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum CreateMessage {
+    Choose,
+    Chosen(Option<PathBuf>),
+    Ask(NewKind, PathBuf),
+    Name(String),
+    Submit,
+    Begin(PathBuf),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct CreateForm {
+    pub(crate) kind: NewKind,
+    pub(crate) folder: PathBuf,
+    pub(crate) name: String,
+    pub(crate) problem: Option<String>,
+}
+
+impl CreateForm {
+    fn create(&self) -> Result<PathBuf, CreateError> {
+        match self.kind {
+            NewKind::Document => create_document(&self.folder, &self.name),
+            NewKind::Folder => create_folder(&self.folder, &self.name),
+        }
+    }
+}
+
+pub(super) fn input_id() -> Id {
+    Id::new("create-name")
+}
+
+impl Browser {
+    pub(super) fn creating(&mut self, message: CreateMessage) -> Task<Message> {
+        match message {
+            CreateMessage::Choose => self.choose_new_file(),
+            CreateMessage::Chosen(Some(path)) => self.create_chosen(&path),
+            CreateMessage::Chosen(None) => Task::none(),
+            CreateMessage::Ask(kind, folder) => self
+                .show_dialog(Dialog::Create(CreateForm {
+                    kind,
+                    folder,
+                    name: String::new(),
+                    problem: None,
+                }))
+                .chain(operation::focus(input_id())),
+            CreateMessage::Name(name) => {
+                if let Some(Dialog::Create(form)) = &mut self.dialog {
+                    form.name = name;
+                    form.problem = None;
+                }
+                Task::none()
+            }
+            CreateMessage::Submit => self.submit_name(),
+            CreateMessage::Begin(path) => self.begin_new_file(&path),
+        }
+    }
+
+    fn submit_name(&mut self) -> Task<Message> {
+        let Some(Dialog::Create(form)) = &mut self.dialog else {
+            return Task::none();
+        };
+        let kind = form.kind;
+        match form.create() {
+            Ok(path) => {
+                self.dialog = None;
+                match kind {
+                    NewKind::Document => self.open_new_file(&path),
+                    NewKind::Folder => self.folder_created(path),
+                }
+            }
+            Err(error) => {
+                form.problem = Some(error.to_string());
+                operation::focus(input_id())
+            }
+        }
+    }
+
+    fn create_chosen(&mut self, path: &Path) -> Task<Message> {
+        match create_document_at(&absolute_path(path)) {
+            Ok(path) => {
+                self.dialog = None;
+                self.open_new_file(&path)
+            }
+            Err(error) => {
+                self.status = Some(format!("沒有新增檔案：{error}"));
+                Task::none()
+            }
+        }
+    }
+
+    fn open_new_file(&mut self, path: &Path) -> Task<Message> {
+        self.status = None;
+        self.sidebar.expect(path);
+        let checked = self.check(path, 0);
+        let begin = Message::Create(CreateMessage::Begin(path.to_path_buf()));
+        checked
+            .chain(self.open_here(path.to_path_buf()))
+            .chain(Task::done(begin))
+    }
+
+    fn begin_new_file(&mut self, path: &Path) -> Task<Message> {
+        let created = format!("已新增：{}", path.display());
+        let notice = self.status.take();
+        let opened = self
+            .active_document()
+            .filter(|tab| same_path(tab.path(), path))
+            .map(|tab| (tab.id, tab.locked, tab.content.loaded().is_some()));
+        let Some((id, locked, true)) = opened else {
+            let reason = notice.map_or_else(String::new, |notice| format!("：{notice}"));
+            self.status = Some(format!("{created}，但沒有開啟{reason}"));
+            return Task::none();
+        };
+        let task = if locked {
+            Task::none()
+        } else {
+            self.edit_from_end(id)
+        };
+        self.status = Some(match notice {
+            Some(notice) => notice,
+            None if locked => format!("{created}。{LOCKED}"),
+            None => created,
+        });
+        task
+    }
+
+    fn edit_from_end(&mut self, id: super::tab::TabId) -> Task<Message> {
+        let wrap = self.editor_message(id);
+        let Some(tab) = self.tab_mut(id) else {
+            return Task::none();
+        };
+        let Some(loaded) = tab
+            .content
+            .loaded_mut()
+            .filter(|loaded| loaded.prompt.is_none())
+        else {
+            return Task::none();
+        };
+        let end = loaded.document.source().len();
+        if end == 0 {
+            return self.edit_in(id, editor::Message::OpenEmpty);
+        }
+        tab.find.hide();
+        loaded
+            .editor
+            .resume(&loaded.document, &loaded.page, end)
+            .map(wrap)
+    }
+
+    fn choose_new_file(&self) -> Task<Message> {
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title("新增檔案")
+            .add_filter("Markdown", &FILTER)
+            .set_file_name(SUGGESTED_NAME);
+        if let Some(folder) = self.new_file_folder() {
+            dialog = dialog.set_directory(folder);
+        }
+        Task::perform(
+            async move {
+                let chosen = dialog.save_file().await;
+                chosen.map(|file| file.path().to_path_buf())
+            },
+            |chosen| Message::Create(CreateMessage::Chosen(chosen)),
+        )
+    }
+
+    pub(super) fn new_file_folder(&self) -> Option<PathBuf> {
+        if let Some(folder) = self.active_document().map(Tab::base_dir)
+            && folder.is_dir()
+        {
+            return Some(folder);
+        }
+        let usable =
+            |status: &Status| !matches!(status, Status::Unavailable { .. } | Status::Failed(_));
+        self.libraries
+            .entries()
+            .iter()
+            .find(|entry| usable(self.libraries.status(entry.id())) && entry.root().is_dir())
+            .map(|entry| entry.root().to_path_buf())
+    }
+}

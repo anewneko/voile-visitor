@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::operation::{Outcome, black_box};
+use iced::widget::Id;
 use iced::widget::text_editor::{self, Edit};
 use iced::{Event, Pixels, Point, Rectangle, Size, Task, Theme, mouse, window};
 use iced_test::core::input_method::InputMethod;
@@ -21,7 +22,7 @@ use voile_core::session::SessionStore;
 
 use crate::browser::input::to_message;
 use crate::browser::session::Resume;
-use crate::browser::sidebar::reveal::{RowPlace, current_row};
+use crate::browser::sidebar::reveal::{RowPlace, current_id, row_place};
 use crate::browser::tab::{Content, Loaded, Tab, TabId};
 use crate::browser::{Browser, Message};
 use crate::conflict::{Choice, Prompt};
@@ -214,7 +215,11 @@ impl Harness {
     }
 
     pub(super) fn current_tree_row(&mut self) -> RowPlace {
-        let mut find = current_row();
+        self.tree_row(current_id())
+    }
+
+    pub(super) fn tree_row(&mut self, id: Id) -> RowPlace {
+        let mut find = row_place(id);
         let mut ui = UserInterface::build(
             self.browser.view(),
             WINDOW,
@@ -225,7 +230,7 @@ impl Harness {
         self.cache = ui.into_cache();
         match find.finish() {
             Outcome::Some(row) => row,
-            _ => panic!("檔案樹裡應有目前文件"),
+            _ => panic!("檔案樹裡應有這一列"),
         }
     }
 

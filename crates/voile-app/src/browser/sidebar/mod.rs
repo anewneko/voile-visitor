@@ -1,3 +1,5 @@
+pub(in crate::browser) mod context;
+pub(in crate::browser) mod created;
 pub(in crate::browser) mod reveal;
 mod view;
 
@@ -6,13 +8,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use iced::Task;
-use voile_core::library::{Folder, LibraryId, document_tree};
+use voile_core::library::{Folder, LibraryId, document_tree, vanished_folders};
 use voile_core::link::HistoryEntry;
 use voile_core::session::SidebarState;
 use voile_core::watch::same_path;
 
 use super::search::in_background;
 use super::{Browser, Go, Message};
+use context::{TreeMenu, TreeMenuMessage};
+use created::Created;
 
 pub(crate) const SIDEBAR_WIDTH: f32 = 240.0;
 
@@ -23,7 +27,9 @@ pub(crate) enum SidebarMessage {
     Expand(PathBuf),
     Open(PathBuf),
     OpenInBackground(PathBuf),
-    Listed(u64, Arc<Shelves>),
+    Listed(u64, Arc<Shelves>, Vec<PathBuf>),
+    Vanished,
+    Menu(TreeMenuMessage),
     Hover(PathBuf, bool),
     Reveal(PathBuf),
 }
@@ -41,6 +47,8 @@ pub(crate) struct Sidebar {
     followed: Vec<PathBuf>,
     pending: bool,
     hovered: Option<PathBuf>,
+    created: Created,
+    pub(in crate::browser) menu: TreeMenu,
 }
 
 impl Sidebar {
@@ -49,6 +57,7 @@ impl Sidebar {
             hidden: state.hidden,
             expanded: state.expanded.into_iter().collect(),
             collapsed: state.collapsed.into_iter().collect(),
+            created: Created::restore(state.created),
             ..Self::default()
         }
     }
@@ -62,6 +71,7 @@ impl Sidebar {
             hidden: self.hidden,
             expanded,
             collapsed,
+            created: self.created.folders().to_vec(),
         }
     }
 
@@ -129,6 +139,11 @@ impl Sidebar {
         self.revealed = Some(document);
     }
 
+    pub(in crate::browser) fn expect(&mut self, document: &Path) {
+        self.pending = !self.reveal(document);
+        self.revealed = Some(document.to_path_buf());
+    }
+
     fn list(&mut self, shelves: Arc<Shelves>) {
         self.shelves = shelves;
         if self.pending
@@ -176,12 +191,16 @@ impl Browser {
                 Task::none()
             }
             SidebarMessage::Reveal(path) => self.reveal_document(&path),
-            SidebarMessage::Listed(serial, shelves) => {
-                if serial == self.sidebar.serial {
-                    self.sidebar.list(shelves);
+            SidebarMessage::Listed(serial, shelves, vanished) => {
+                if serial != self.sidebar.serial {
+                    return Task::none();
                 }
-                Task::none()
+                self.sidebar.created.forget(&vanished);
+                self.sidebar.list(shelves);
+                self.show_created_folder()
             }
+            SidebarMessage::Vanished => self.refresh_tree(),
+            SidebarMessage::Menu(message) => self.tree_menu(message),
         }
     }
 
@@ -191,20 +210,26 @@ impl Browser {
         };
         self.sidebar.serial += 1;
         let serial = self.sidebar.serial;
+        let mut created = self.sidebar.created.folders().to_vec();
         Task::perform(
             in_background(move || {
-                registry
+                let vanished = vanished_folders(&registry, &created);
+                created.retain(|folder| !vanished.contains(folder));
+                let list = |entry| {
+                    let mut tree = document_tree(&registry, entry).map_err(|e| e.to_string())?;
+                    tree.add_folders(&created);
+                    Ok(tree)
+                };
+                let shelves = registry
                     .entries()
                     .iter()
-                    .map(|entry| {
-                        let tree = document_tree(&registry, entry).map_err(|e| e.to_string());
-                        (entry.id().clone(), tree)
-                    })
-                    .collect::<Shelves>()
+                    .map(|entry| (entry.id().clone(), list(entry)))
+                    .collect::<Shelves>();
+                (shelves, vanished)
             }),
-            move |shelves| {
-                let shelves = Arc::new(shelves.unwrap_or_default());
-                Message::Sidebar(SidebarMessage::Listed(serial, shelves))
+            move |listed| {
+                let (shelves, vanished) = listed.unwrap_or_default();
+                Message::Sidebar(SidebarMessage::Listed(serial, Arc::new(shelves), vanished))
             },
         )
     }
@@ -223,22 +248,23 @@ impl Browser {
     }
 
     fn open_from_tree(&mut self, path: PathBuf, background: bool) -> Task<Message> {
-        let background = background || self.modifiers.command();
-        let existing = self.find_open(&path);
-        if background {
-            if existing.is_none() {
+        if background || self.modifiers.command() {
+            if self.find_open(&path).is_none() {
                 let _ = self.insert_tab(HistoryEntry::new(path.clone(), None));
             }
             self.status = Some(format!("已在背景分頁開啟：{}", path.display()));
             return Task::none();
         }
-        if let Some(id) = existing {
+        self.open_here(path)
+    }
+
+    pub(super) fn open_here(&mut self, path: PathBuf) -> Task<Message> {
+        if let Some(id) = self.find_open(&path) {
             return self.activate(id);
         }
         if self.active.is_some() {
             return self.leave_then(Go::Push(HistoryEntry::new(path, None)));
         }
-        let id = self.insert_tab(HistoryEntry::new(path, None));
-        self.activate(id)
+        self.open_tab(HistoryEntry::new(path, None), true)
     }
 }

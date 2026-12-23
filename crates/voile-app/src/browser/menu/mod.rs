@@ -71,6 +71,13 @@ impl Browser {
         }
     }
 
+    pub(super) fn close_menus(&mut self) {
+        self.menu = false;
+        self.organizer.close_context();
+        self.tab_menu.close();
+        self.sidebar.menu.close();
+    }
+
     pub(super) fn is_asking(&self) -> bool {
         self.active_tab()
             .and_then(|tab| tab.content.loaded())

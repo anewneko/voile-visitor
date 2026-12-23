@@ -5,6 +5,7 @@ use iced::{Event, event, mouse, touch, window};
 use super::Message;
 use super::bookmarks::{BookmarkMessage, Pane};
 use super::completion::CompletionMessage;
+use super::create::CreateMessage;
 use super::find::FindMessage;
 use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
@@ -34,7 +35,7 @@ pub(crate) fn to_message(
             ..
         }) => zoom::key(&key, physical_key, modifiers)
             .or_else(|| shortcut(&key, latin(&key, physical_key), modifiers))
-            .filter(|message| !(repeat && opens_menu(message)))
+            .filter(|message| !(repeat && opens_once(message)))
             .map(pressed),
         Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Back)) => {
             Some(pressed(Message::Back))
@@ -54,10 +55,12 @@ pub(crate) fn to_message(
     }
 }
 
-fn opens_menu(message: &Message) -> bool {
+fn opens_once(message: &Message) -> bool {
     matches!(
         message,
-        Message::Menu(MenuMessage::Key) | Message::Organize(OrganizeMessage::ContextKey)
+        Message::Menu(MenuMessage::Key)
+            | Message::Organize(OrganizeMessage::ContextKey)
+            | Message::Create(CreateMessage::Choose)
     )
 }
 
@@ -146,6 +149,7 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         }
         'o' | 'O' => Some(Message::OpenDialog),
         'p' | 'P' if modifiers.shift() => Some(Message::Mark(MarkMessage::PrivateKey)),
+        'n' | 'N' if !modifiers.shift() => Some(Message::Create(CreateMessage::Choose)),
         't' | 'T' => Some(Message::NewTab),
         'w' | 'W' => Some(Message::CloseActiveTab),
         'l' | 'L' if modifiers.shift() => Some(Message::Library(LibraryMessage::Open)),
