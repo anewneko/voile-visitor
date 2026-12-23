@@ -63,6 +63,7 @@ crates/
 └─ voile-mcp/    MCP server，執行檔 vwv-mcp
 packaging/       Windows 安裝程式（Inno Setup 腳本、繁體中文翻譯檔）
 xtask/           開發用工具（風格檢查、產生安裝程式），不隨產品發布
+docs/            給使用者的詳細說明（README 只放大略介紹）
 assets/          README 用的圖片
 ```
 
