@@ -1,6 +1,6 @@
 use iced::widget::{
-    Column, button, column, container, keyed_column, row, scrollable, stack, text, text_input,
-    tooltip,
+    Column, button, column, container, keyed_column, responsive, row, scrollable, stack, text,
+    text_input, tooltip,
 };
 use iced::{Center, Element, Fill, Right, Shrink, Theme, padding};
 use voile_core::link::History;
@@ -9,12 +9,15 @@ use super::find;
 use super::middle_click::middle_click;
 use super::settings::{Section, SettingsMessage, TAGLINE};
 use super::tab::{Content, Tab};
-use super::{APP_NAME, Browser, JAPANESE_NAME, Message, zoom};
+use super::{APP_NAME, Browser, JAPANESE_NAME, Message, artwork, zoom};
 use crate::theme;
 use crate::{conflict, editor, render};
 
 pub(super) const BAR_TEXT_SIZE: f32 = 14.0;
 const BARS_TOP: f32 = 8.0;
+const WELCOME_PADDING: f32 = 24.0;
+const LOGO_CLEARANCE: f32 = 14.0;
+pub(super) const LOGO_ID: &str = "welcome-logo";
 
 impl Browser {
     pub(crate) fn view(&self) -> Element<'_, Message> {
@@ -157,12 +160,16 @@ pub(super) fn hint<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Messag
 
 impl Browser {
     pub(super) fn welcome(&self) -> Element<'_, Message> {
+        responsive(|size| self.welcome_within(size.width - 2.0 * WELCOME_PADDING)).into()
+    }
+
+    fn welcome_within(&self, available: f32) -> Element<'_, Message> {
         let mut body = column![
             column![
-                text(APP_NAME).size(34).font(render::heading_font()),
+                container(artwork::logo(self.dark, available)).id(LOGO_ID),
                 text(JAPANESE_NAME).size(13).style(faded_text),
             ]
-            .spacing(2)
+            .spacing(LOGO_CLEARANCE)
             .align_x(Center),
             text(TAGLINE).size(17).font(render::heading_font()),
             text("按「開啟檔案…」（Ctrl+O）、把 .md 檔拖進視窗，或在上方網址列輸入路徑。").size(15),
@@ -173,16 +180,17 @@ impl Browser {
         ]
         .spacing(16)
         .align_x(Center);
+        let mut sections = column![].spacing(16).max_width(640);
         if !self.waiting_drafts.is_empty() {
-            body = body.push(self.draft_list());
+            sections = sections.push(self.draft_list());
         }
-        body = body.push(self.library_summary());
+        body = body.push(sections.push(self.library_summary()));
         let about = button(text(format!("關於 {APP_NAME}（F1）")).size(13))
             .on_press(Message::Settings(SettingsMessage::Open(Section::About)))
             .padding([4, 10])
             .style(theme::style::text_button);
         body = body.push(about);
-        container(body).center(Fill).padding(24).into()
+        container(body).center(Fill).padding(WELCOME_PADDING).into()
     }
 
     fn draft_list(&self) -> Element<'_, Message> {

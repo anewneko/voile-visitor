@@ -1,3 +1,4 @@
+mod artwork;
 mod batch;
 mod batch_snapshots;
 mod bookmarks;

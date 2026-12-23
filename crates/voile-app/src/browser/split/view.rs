@@ -1,15 +1,13 @@
-use iced::widget::text::Wrapping;
 use iced::widget::{button, column, container, row, text, tooltip};
-use iced::{Center, Element, Fill, Theme};
+use iced::{Center, Element, Fill};
 
 use super::divider::split_view;
 use super::{Half, Split, SplitMessage, splitting};
 use crate::browser::tab::Tab;
-use crate::browser::view::{faded_text, hint};
+use crate::browser::view::hint;
 use crate::browser::{Browser, Message};
 use crate::theme;
 
-const LABEL_SIZE: f32 = 13.0;
 const COLLAPSE_HINT: &str = "收起這一邊，分頁留著";
 
 impl Browser {
@@ -51,18 +49,8 @@ impl Browser {
     }
 
     fn half_header<'a>(&self, tab: &'a Tab, focused: bool) -> Element<'a, Message> {
-        let label = text(self.marked_label(tab))
-            .size(LABEL_SIZE)
-            .wrapping(Wrapping::None)
-            .style(move |theme: &Theme| {
-                if focused {
-                    text::Style::default()
-                } else {
-                    faded_text(theme)
-                }
-            });
         let label = tooltip(
-            container(label).width(Fill).clip(true),
+            self.label_view(tab, focused),
             hint(tab.location()),
             tooltip::Position::Bottom,
         );

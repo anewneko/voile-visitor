@@ -1,22 +1,51 @@
 use std::ffi::OsStr;
 use std::path::{Component, Path};
 
+use iced::widget::text::Wrapping;
+use iced::widget::{container, row, text};
+use iced::{Center, Element, Fill, Theme};
 use voile_core::watch::same_path;
 
-use super::Browser;
 use super::tab::Tab;
+use super::{Browser, Message, artwork};
+use crate::theme;
+
+const LABEL_SIZE: f32 = 13.0;
+const MARK_SPACING: f32 = 4.0;
+pub(super) const LOCK_ID: &str = "lock-mark";
 
 impl Browser {
     pub(super) fn marked_label(&self, tab: &Tab) -> String {
-        let mut label = self.label(tab);
-        if tab.locked && tab.is_document() {
-            label = format!("🔒 {label}");
-        }
+        let label = self.label(tab);
+        let lock = if shows_lock(tab) { "🔒 " } else { "" };
+        let modified = if tab.is_modified() { "● " } else { "" };
+        format!("{modified}{lock}{label}")
+    }
+
+    pub(super) fn label_view(&self, tab: &Tab, strong: bool) -> Element<'static, Message> {
+        let color = move |theme: &Theme| {
+            let scheme = theme::scheme(theme);
+            if strong { scheme.text } else { scheme.muted }
+        };
+        let part = |content: String| {
+            text(content)
+                .size(LABEL_SIZE)
+                .wrapping(Wrapping::None)
+                .style(move |theme| text::Style {
+                    color: Some(color(theme)),
+                })
+        };
+        let mut parts = row![].spacing(MARK_SPACING).align_y(Center);
         if tab.is_modified() {
-            format!("● {label}")
-        } else {
-            label
+            parts = parts.push(part("●".to_owned()));
         }
+        if shows_lock(tab) {
+            parts = parts.push(container(artwork::lock(color)).id(LOCK_ID));
+        }
+        container(parts.push(part(self.label(tab))))
+            .width(Fill)
+            .clip(true)
+            .into()
     }
 
     fn label(&self, tab: &Tab) -> String {
@@ -33,6 +62,10 @@ impl Browser {
             None => name,
         }
     }
+}
+
+fn shows_lock(tab: &Tab) -> bool {
+    tab.locked && tab.is_document()
 }
 
 fn folder_hint(path: &Path, namesakes: &[&Path]) -> Option<String> {
