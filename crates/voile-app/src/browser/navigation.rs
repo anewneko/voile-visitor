@@ -32,6 +32,11 @@ impl Browser {
         if let Some(text) = search::search_text(&input, &target) {
             return self.start_search(text);
         }
+        if let LinkTarget::File { path, .. } = &target
+            && path.is_dir()
+        {
+            return self.enter_folder(&input);
+        }
         let new_tab = self.active_document().is_none() && !self.active_is_blank();
         self.go_to(target, new_tab, false)
     }

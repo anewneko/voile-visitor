@@ -49,7 +49,7 @@ struct Round {
     query: Query,
     shown: String,
     listing: Listing,
-    position: isize,
+    position: Option<isize>,
     offset: f32,
 }
 
@@ -85,7 +85,7 @@ impl Round {
 
     fn current(&self) -> Option<usize> {
         let count = isize::try_from(self.candidates().len()).ok()?;
-        usize::try_from(self.position.checked_rem_euclid(count)?).ok()
+        usize::try_from(self.position?.checked_rem_euclid(count)?).ok()
     }
 
     fn continues(&self, forward: bool) -> bool {
@@ -94,7 +94,7 @@ impl Round {
             Listing::Failed(_) => false,
             Listing::Ready(candidates) => match candidates.as_slice() {
                 [] => false,
-                [only] => !(only.folder && forward),
+                [only] => self.position.is_none() || !(only.folder && forward),
                 _ => true,
             },
         }
@@ -168,7 +168,11 @@ impl Browser {
         else {
             return self.start_completion(forward);
         };
-        round.position += if forward { 1 } else { -1 };
+        round.position = Some(match round.position {
+            Some(position) if forward => position + 1,
+            Some(position) => position - 1,
+            None => first_position(forward),
+        });
         match round.current() {
             Some(index) => self.fill(index),
             None => Task::none(),
@@ -176,19 +180,30 @@ impl Browser {
     }
 
     fn start_completion(&mut self, forward: bool) -> Task<Message> {
+        let query = Query::parse(&self.address);
+        self.start_round(query, Some(first_position(forward)))
+    }
+
+    pub(super) fn enter_folder(&mut self, address: &str) -> Task<Message> {
+        let query = Query::inside(address);
+        self.address.clone_from(&query.head);
+        let listing = self.start_round(query, None);
+        operation::move_cursor_to_end(Self::address_id()).chain(listing)
+    }
+
+    fn start_round(&mut self, query: Query, position: Option<isize>) -> Task<Message> {
         self.menu = false;
         self.organizer.close_context();
         self.tab_menu.close();
         self.completion.serial += 1;
         let serial = self.completion.serial;
-        let query = Query::parse(&self.address);
         self.completion.round = Some(Round {
             serial,
             tab: self.active,
             query: query.clone(),
             shown: self.address.clone(),
             listing: Listing::Loading,
-            position: if forward { 0 } else { -1 },
+            position,
             offset: 0.0,
         });
         let base = self.address_base();
@@ -247,7 +262,7 @@ impl Browser {
         };
         match round.current() {
             Some(index) => self.fill(index),
-            None => Task::none(),
+            None => operation::scroll_to(list_id(), AbsoluteOffset { x: 0.0, y: 0.0 }),
         }
     }
 
@@ -268,6 +283,10 @@ impl Browser {
             AbsoluteOffset { x: 0.0, y },
         ))
     }
+}
+
+fn first_position(forward: bool) -> isize {
+    if forward { 0 } else { -1 }
 }
 
 fn open_sections(tab: &Tab) -> Option<Vec<Section>> {

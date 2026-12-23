@@ -9,6 +9,7 @@ mod comparing;
 mod completion;
 mod drafts;
 mod editing;
+mod enter_folder;
 mod find;
 mod follow;
 mod harness;

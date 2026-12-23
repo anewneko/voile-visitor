@@ -44,6 +44,19 @@ impl Query {
             place: Place::Folder { separator },
         }
     }
+
+    pub(crate) fn inside(folder: &str) -> Self {
+        let path = folder.split_once('#').map_or(folder, |(path, _)| path);
+        let mut query = Self::parse(path);
+        if let Place::Folder { separator } = query.place
+            && !query.stem.is_empty()
+        {
+            query.head.push_str(&query.stem);
+            query.head.push(separator);
+            query.stem.clear();
+        }
+        query
+    }
 }
 
 fn unquoted(address: &str) -> &str {
@@ -102,6 +115,23 @@ mod tests {
         assert_eq!(folder(".."), split(r"..\", "", '\\'));
         assert_eq!(folder("../.."), split("../../", "", '/'));
         assert_eq!(folder("."), split("", ".", '\\'));
+    }
+
+    #[test]
+    fn a_folder_is_entered_with_the_separator_that_was_typed() {
+        for (address, head) in [
+            ("docs", r"docs\"),
+            (r"docs\", r"docs\"),
+            ("a/docs", "a/docs/"),
+            (r"C:\my docs", r"C:\my docs\"),
+            ("C:", r"C:\"),
+            ("..", r"..\"),
+            (".", r".\"),
+            ("docs#安裝", r"docs\"),
+        ] {
+            let query = Query::inside(address);
+            assert_eq!((query.head.as_str(), query.stem.as_str()), (head, ""));
+        }
     }
 
     #[test]
