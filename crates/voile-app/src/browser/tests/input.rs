@@ -3,6 +3,7 @@ use iced::keyboard::{Key, Modifiers};
 use iced::{Event, event, mouse, window};
 
 use crate::browser::Message;
+use crate::browser::completion::CompletionMessage;
 use crate::browser::input::{shortcut, to_activity, to_message};
 use crate::browser::session::SessionMessage;
 use crate::browser::settings::{Section, SettingsMessage};
@@ -64,7 +65,15 @@ fn control_shortcuts_manage_tabs_and_files() {
     );
     assert_eq!(latin('o', Modifiers::empty()), None);
     assert_eq!(latin('x', Modifiers::CTRL), None);
-    assert_eq!(named(Named::Tab, Modifiers::empty()), None);
+}
+
+#[test]
+fn plain_tab_asks_for_address_completion() {
+    let key = |forward| Some(Message::Completion(CompletionMessage::Key { forward }));
+    assert_eq!(named(Named::Tab, Modifiers::empty()), key(true));
+    assert_eq!(named(Named::Tab, Modifiers::SHIFT), key(false));
+    assert_eq!(named(Named::Tab, Modifiers::ALT), None);
+    assert_eq!(named(Named::Tab, Modifiers::LOGO), None);
 }
 
 #[test]

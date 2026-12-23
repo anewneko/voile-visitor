@@ -6,6 +6,7 @@ mod brand_snapshots;
 mod chrome;
 mod closing;
 mod comparing;
+mod completion;
 mod drafts;
 mod editing;
 mod find;

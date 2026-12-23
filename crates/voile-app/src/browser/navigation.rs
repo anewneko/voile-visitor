@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use iced::Task;
 use voile_core::link::{HistoryEntry, LinkTarget, ScrollPosition};
 
@@ -26,16 +28,19 @@ impl Browser {
         if input.is_empty() {
             return Task::none();
         }
-        let base = match self.active_document() {
-            Some(tab) => tab.base_dir(),
-            None => std::env::current_dir().unwrap_or_default(),
-        };
-        let target = LinkTarget::resolve(&input, &base);
+        let target = LinkTarget::resolve(&input, &self.address_base());
         if let Some(text) = search::search_text(&input, &target) {
             return self.start_search(text);
         }
         let new_tab = self.active_document().is_none() && !self.active_is_blank();
         self.go_to(target, new_tab, false)
+    }
+
+    pub(super) fn address_base(&self) -> PathBuf {
+        match self.active_document() {
+            Some(tab) => tab.base_dir(),
+            None => std::env::current_dir().unwrap_or_default(),
+        }
     }
 
     fn go_to(&mut self, target: LinkTarget, new_tab: bool, linked: bool) -> Task<Message> {

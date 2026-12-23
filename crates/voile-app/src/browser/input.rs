@@ -4,6 +4,7 @@ use iced::{Event, event, mouse, touch, window};
 
 use super::Message;
 use super::bookmarks::{BookmarkMessage, Pane};
+use super::completion::CompletionMessage;
 use super::find::FindMessage;
 use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
@@ -101,6 +102,11 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
             return Some(Message::CycleTab {
                 forward: !modifiers.shift(),
             });
+        }
+        Key::Named(Named::Tab) if (modifiers - Modifiers::SHIFT).is_empty() => {
+            return Some(Message::Completion(CompletionMessage::Key {
+                forward: !modifiers.shift(),
+            }));
         }
         _ => {}
     }

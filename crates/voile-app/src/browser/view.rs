@@ -65,7 +65,7 @@ impl Browser {
                 "下一頁（Alt+→）",
                 can_forward.then_some(Message::Forward)
             ),
-            theme::focus_ring(address),
+            self.with_completion(theme::focus_ring(address)),
             self.bookmark_button(),
             self.more_button(),
         ]
