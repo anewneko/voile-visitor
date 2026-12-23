@@ -9,6 +9,7 @@ pub(super) struct Places {
     pub(super) text: Vec<(Range<usize>, usize)>,
     pub(super) verbatim: Vec<Range<usize>>,
     pub(super) raw: Vec<Range<usize>>,
+    pub(super) headings: Vec<Range<usize>>,
 }
 
 impl Places {
@@ -42,6 +43,9 @@ impl Places {
                 }
                 Event::Start(tag) if !is_inline(&tag) => {
                     leaf += 1;
+                    if matches!(tag, Tag::Heading { .. }) {
+                        places.headings.push(range.clone());
+                    }
                     if matches!(tag, Tag::CodeBlock(_)) {
                         in_code = true;
                         places.raw.push(range.clone());
@@ -72,6 +76,16 @@ impl Places {
         }
         places.text.sort_by_key(|(range, _)| range.start);
         places
+    }
+
+    pub(super) fn is_in_heading(&self, wanted: &Range<usize>) -> bool {
+        let index = self
+            .headings
+            .partition_point(|heading| heading.start <= wanted.start);
+        index
+            .checked_sub(1)
+            .and_then(|index| self.headings.get(index))
+            .is_some_and(|heading| wanted.end <= heading.end)
     }
 }
 

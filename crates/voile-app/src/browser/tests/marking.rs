@@ -1,5 +1,5 @@
 use iced::keyboard::{Key, Modifiers};
-use iced::widget::text_editor::Action;
+use iced::widget::text_editor::{Action, Motion};
 use iced::{Point, Size};
 use voile_core::markup::Style;
 
@@ -12,8 +12,12 @@ use crate::editor;
 use crate::render::{self, PieceKey, Selection, Spot};
 
 fn select(harness: &mut Harness, from: usize, to: usize) {
-    let spot = |offset| Spot {
-        key: PieceKey { block: 0, piece: 0 },
+    select_blocks(harness, (0, from), (0, to));
+}
+
+fn select_blocks(harness: &mut Harness, from: (usize, usize), to: (usize, usize)) {
+    let spot = |(block, offset)| Spot {
+        key: PieceKey { block, piece: 0 },
         offset,
     };
     harness.send(Message::Page(render::Message::Select(Some(Selection {
@@ -138,6 +142,65 @@ fn the_shortcut_wraps_the_selection_inside_the_block_editor() {
     assert_eq!(source(&harness), "第一段\n\n密碼 hunter2\n");
     harness.send(Message::Editor(editor::Message::Undo));
     assert_eq!(source(&harness), "第一段\n\n>!密碼 hunter2!<\n");
+}
+
+fn open_block(harness: &mut Harness, block: usize) {
+    let block = harness.loaded().document.blocks()[block].id();
+    harness.send(Message::Editor(editor::Message::Open {
+        block,
+        at: Point::ORIGIN,
+        size: Size::new(100.0, 20.0),
+    }));
+}
+
+#[test]
+fn a_heading_selection_cannot_be_made_private() {
+    for text in ["# 主機 pw\n", "主機 pw\n===\n", "# 主機 >!pw!<\n"] {
+        let (_files, mut harness) = open(text);
+        select(&mut harness, "主機 ".len(), "主機 pw".len());
+        let labels = labels(&mut harness);
+        assert!(labels.contains(&("防窺".to_owned(), false)), "{text:?}");
+        assert!(labels.contains(&("粗體".to_owned(), true)), "{text:?}");
+        harness.send(Message::Mark(MarkMessage::PrivateKey));
+        assert_eq!(source(&harness), text);
+        assert_eq!(harness.status(), "標題不能使用防窺");
+        assert!(!harness.loaded().editor.is_modified());
+    }
+}
+
+#[test]
+fn a_selection_over_a_heading_and_text_only_wraps_the_text() {
+    let (_files, mut harness) = open("# 主機\n\n密碼 pw\n");
+    select_blocks(&mut harness, (0, 0), (1, "密碼 pw".len()));
+    assert!(labels(&mut harness).contains(&("防窺".to_owned(), true)));
+    harness.send(Message::Mark(MarkMessage::PrivateKey));
+    assert_eq!(source(&harness), "# 主機\n\n>!密碼 pw!<\n");
+    harness.send(Message::Editor(editor::Message::Undo));
+    assert_eq!(source(&harness), "# 主機\n\n密碼 pw\n");
+}
+
+#[test]
+fn the_shortcut_explains_itself_while_editing_a_heading() {
+    for (text, select_all) in [
+        ("# 主機 pw\n", true),
+        ("# 主機 pw\n", false),
+        ("主機 pw\n---\n", true),
+        ("- # 主機\n", true),
+        ("- # 主機\n", false),
+    ] {
+        let (_files, mut harness) = open(text);
+        open_block(&mut harness, 0);
+        let action = if select_all {
+            Action::SelectAll
+        } else {
+            Action::Move(Motion::DocumentEnd)
+        };
+        harness.send(Message::Editor(editor::Message::Action(action)));
+        harness.send(Message::Mark(MarkMessage::PrivateKey));
+        assert_eq!(source(&harness), text);
+        assert_eq!(harness.status(), "標題不能使用防窺", "{text:?}");
+        assert!(harness.loaded().editor.is_editing());
+    }
 }
 
 #[test]

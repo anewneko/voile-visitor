@@ -2,12 +2,39 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use super::places::{Places, leaf_of};
-use super::{CLOSE, CLOSE_SENTINEL, OPEN, OPEN_SENTINEL, PrivateSpan};
+use super::{
+    CLOSE, CLOSE_SENTINEL, OPEN, OPEN_SENTINEL, PLAIN_CLOSE_SENTINEL, PLAIN_OPEN_SENTINEL,
+    PrivateSpan, SENTINELS,
+};
 
 const MAX_ROUNDS: usize = 16;
 const NEUTRAL: char = '\u{90}';
 
-pub(super) fn private_spans(text: &str) -> Vec<PrivateSpan> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Pair {
+    pub(super) span: PrivateSpan,
+    pub(super) in_heading: bool,
+}
+
+pub(super) fn pairs(text: &str) -> Vec<Pair> {
+    let mut pairs: Vec<Pair> = matched(text)
+        .into_iter()
+        .map(|span| Pair {
+            span,
+            in_heading: false,
+        })
+        .collect();
+    if pairs.is_empty() {
+        return pairs;
+    }
+    let places = Places::parse(&substitute(text, &pairs));
+    for pair in &mut pairs {
+        pair.in_heading = places.is_in_heading(&pair.span.outer().to_range());
+    }
+    pairs
+}
+
+fn matched(text: &str) -> Vec<PrivateSpan> {
     if !has_markers(text) {
         return Vec::new();
     }
@@ -18,7 +45,7 @@ pub(super) fn private_spans(text: &str) -> Vec<PrivateSpan> {
         if spans.is_empty() {
             return spans;
         }
-        let places = Places::parse(&substitute(text, &spans));
+        let places = Places::parse(&substitute_spans(text, &spans));
         let before = ignored.len();
         spans.retain(|span| accept(text, *span, &places, &mut ignored));
         if ignored.len() == before {
@@ -35,14 +62,34 @@ pub(super) fn has_markers(text: &str) -> bool {
     text.contains(OPEN) && text.contains(CLOSE)
 }
 
-pub(super) fn substitute(text: &str, spans: &[PrivateSpan]) -> String {
+fn substitute_spans(text: &str, spans: &[PrivateSpan]) -> String {
+    replace_markers(text, spans, |_| (OPEN_SENTINEL, CLOSE_SENTINEL))
+}
+
+pub(super) fn substitute(text: &str, pairs: &[Pair]) -> String {
+    let spans: Vec<PrivateSpan> = pairs.iter().map(|pair| pair.span).collect();
+    replace_markers(text, &spans, |index| {
+        if pairs[index].in_heading {
+            (PLAIN_OPEN_SENTINEL, PLAIN_CLOSE_SENTINEL)
+        } else {
+            (OPEN_SENTINEL, CLOSE_SENTINEL)
+        }
+    })
+}
+
+fn replace_markers(
+    text: &str,
+    spans: &[PrivateSpan],
+    sentinels: impl Fn(usize) -> (char, char),
+) -> String {
     let mut out = String::with_capacity(text.len());
     let mut at = 0;
-    for span in spans {
+    for (index, span) in spans.iter().enumerate() {
+        let (open, close) = sentinels(index);
         push_neutral(&mut out, &text[at..span.open]);
-        out.push(OPEN_SENTINEL);
+        out.push(open);
         push_neutral(&mut out, &text[span.open + OPEN.len()..span.close]);
-        out.push(CLOSE_SENTINEL);
+        out.push(close);
         at = span.close + CLOSE.len();
     }
     push_neutral(&mut out, &text[at..]);
@@ -50,11 +97,8 @@ pub(super) fn substitute(text: &str, spans: &[PrivateSpan]) -> String {
 }
 
 fn push_neutral(out: &mut String, text: &str) {
-    if text.contains([OPEN_SENTINEL, CLOSE_SENTINEL]) {
-        out.push_str(&text.replace(
-            [OPEN_SENTINEL, CLOSE_SENTINEL],
-            NEUTRAL.encode_utf8(&mut [0; 4]),
-        ));
+    if text.contains(SENTINELS) {
+        out.push_str(&text.replace(SENTINELS, NEUTRAL.encode_utf8(&mut [0; 4])));
     } else {
         out.push_str(text);
     }

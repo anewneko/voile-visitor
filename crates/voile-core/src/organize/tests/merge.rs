@@ -2,6 +2,7 @@ use super::Fixture;
 use crate::draft::ContentHash;
 use crate::library::find_move;
 use crate::organize::{MergeOptions, OrganizeError, Role, Warning, execute, plan_merge};
+use crate::privacy::private_spans;
 
 const A: &str = "---\ntags: [甲]\n---\n\n# 甲\n\n## 範例\n\n甲文\n";
 const B: &str = "---\ntitle: 乙篇\ntags: [乙]\nauthor: 某\n---\n\n乙文 [範](#範例) [甲](a.md#範例)\n\n## 範例\n\n乙例\n";
@@ -54,6 +55,28 @@ fn merging_appends_documents_and_deletes_the_originals() {
         .unwrap()
         .unwrap();
     assert_eq!(record.to, paths[0]);
+}
+
+#[test]
+fn markers_in_titles_are_plain_text_in_the_redirect() {
+    let fixture = Fixture::new("merge-heading-markers");
+    let paths = [
+        fixture.write("a.md", "# 帳密 >!pw!<\n\n甲\n"),
+        fixture.write("b.md", "# 乙\n\n乙文\n"),
+    ];
+    fixture.scan();
+    let options = MergeOptions {
+        demote: false,
+        redirect: true,
+    };
+    let plan = plan_merge(&fixture.registry, &paths, options).unwrap();
+    execute(&fixture.registry, &plan).unwrap();
+    let redirect = fixture.read("b.md");
+    assert!(
+        redirect.contains("[帳密 \\>!pw\\!<](a.md#乙)"),
+        "{redirect}"
+    );
+    assert_eq!(private_spans(&redirect), []);
 }
 
 #[test]

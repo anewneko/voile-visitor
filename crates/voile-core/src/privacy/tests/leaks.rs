@@ -1,7 +1,6 @@
 use super::contents;
-use crate::document::Document;
-use crate::library::Metadata;
-use crate::privacy::{mark_private, redact, redact_plain};
+use crate::document::{BlockKind, Document};
+use crate::privacy::{mark_private, redact};
 
 fn hides(text: &str) {
     let redacted = redact(text);
@@ -84,12 +83,26 @@ fn escaped_markers_do_not_steal_the_partner() {
 
 #[test]
 fn text_between_two_rules_is_not_frontmatter() {
-    let text = "# 主機\n\n說明\n\n---\n密碼：>!pw!<\n---\n\n+++\n>!pw!<\n+++\n";
+    let text = "# 主機\n\n說明\n\n---\n密碼：>!pw!<\n\n---\n\n+++\n>!pw!<\n+++\n";
     assert_eq!(contents(text), ["pw", "pw"]);
     hides(text);
-    let frontmatter = "---\ntitle: >!t!<\n---\n\n---\n密碼：>!pw!<\n---\n";
+    let frontmatter = "---\ntitle: >!t!<\n---\n\n---\n密碼：>!pw!<\n\n---\n";
     assert_eq!(contents(frontmatter), ["pw"]);
     assert!(redact(frontmatter).contains("title: >!t!<"));
+}
+
+#[test]
+fn text_directly_above_the_second_rule_is_a_heading() {
+    let text = "# 主機\n\n說明\n\n---\n密碼：>!標題!<\n---\n\n+++\n>!pw!<\n+++\n";
+    assert_eq!(
+        Document::new(text).blocks()[3].kind(),
+        BlockKind::Heading { level: 2 }
+    );
+    assert_eq!(contents(text), ["pw"]);
+    hides(text);
+    let frontmatter = "---\ntitle: >!t!<\n---\n\n---\n密碼：>!標題!<\n---\n";
+    assert_eq!(contents(frontmatter), Vec::<&str>::new());
+    assert_eq!(redact(frontmatter), frontmatter);
 }
 
 #[test]
@@ -121,21 +134,6 @@ fn control_characters_already_in_the_text_are_not_markers() {
     assert_eq!(marked.len(), text.len());
     assert!(!marked.contains(['\u{91}', '\u{92}']));
     assert_eq!(redact(text), text);
-}
-
-#[test]
-fn flattened_titles_hide_everything_between_the_outer_markers() {
-    for heading in [
-        r"# 主機 >!甲\!<pw!< 尾",
-        "# 主機 >!甲 `!<` pw!< 尾",
-        "# 主機 >!甲!< `!<` >!乙 `!<` pw!< 尾",
-    ] {
-        let title = Metadata::parse(heading).title.unwrap();
-        assert_eq!(redact_plain(&title), "主機 >!（已遮蔽）!< 尾", "{heading}");
-    }
-    assert_eq!(redact_plain("沒有 >! 成對"), "沒有 >! 成對");
-    assert_eq!(redact_plain("!< 反過來 >!"), "!< 反過來 >!");
-    assert_eq!(redact_plain(">!<"), ">!<");
 }
 
 #[test]

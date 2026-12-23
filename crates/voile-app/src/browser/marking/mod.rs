@@ -11,6 +11,7 @@ use super::{Browser, Message};
 use crate::editor;
 
 const CANNOT_PRIVATE: &str = "這段選取無法防窺：碰到程式碼區塊、或跨過表格儲存格等無法包起來的位置";
+const HEADING_PRIVATE: &str = "標題不能使用防窺";
 const CANNOT_STYLE: &str = "這段選取無法套用格式：會和連結、程式碼或防窺交錯";
 const QUERY_LIMIT: usize = 200;
 
@@ -92,14 +93,21 @@ impl Browser {
     }
 
     fn toggle_private(&mut self) -> Task<Message> {
-        let editing = self
-            .active_tab()
-            .and_then(|tab| tab.content.loaded())
-            .is_some_and(|loaded| loaded.editor.is_editing());
-        if editing {
+        let Some(loaded) = self.active_tab().and_then(|tab| tab.content.loaded()) else {
+            return Task::none();
+        };
+        if loaded.editor.is_editing() {
+            if !self.active_locked() && loaded.editor.is_in_heading(&loaded.document) {
+                self.status = Some(HEADING_PRIVATE.to_owned());
+                return Task::none();
+            }
             return self.edit(editor::Message::TogglePrivate);
         }
-        self.rewrite_selection(privacy::toggle_private, CANNOT_PRIVATE)
+        let refusal = match self.selection_sources() {
+            Some((text, ranges)) if privacy::in_headings(&text, &ranges) => HEADING_PRIVATE,
+            _ => CANNOT_PRIVATE,
+        };
+        self.rewrite_selection(privacy::toggle_private, refusal)
     }
 
     fn rewrite_selection(

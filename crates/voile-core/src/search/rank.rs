@@ -72,9 +72,5 @@ pub(crate) fn conceal(mut candidate: Candidate) -> Candidate {
     if let std::borrow::Cow::Owned(body) = privacy::redact(&candidate.body) {
         candidate.body = body;
     }
-    candidate.document.title = candidate
-        .document
-        .title
-        .map(|title| privacy::redact_plain(&title).into_owned());
     candidate
 }

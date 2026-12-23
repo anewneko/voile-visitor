@@ -65,8 +65,8 @@ pub fn search(registry: &Registry, query: &SearchQuery, limit: usize) -> SearchR
 }
 
 /// 和 [`search`] 一樣，但防窺（[`crate::privacy`]）的內容不參與比對：先把每份文件的防窺內容換成
-/// [`crate::privacy::REDACTED`] 再比對、排序、產生片段與章節，標題也一樣遮蔽。給 MCP 使用，
-/// 無法用「搜某個詞有沒有結果」反推出防窺內容。結果的 [`SearchHit::first`] 是遮蔽後文字的位置。
+/// [`crate::privacy::REDACTED`] 再比對、排序、產生片段與章節；標題不能使用防窺，照原文比對。
+/// 給 MCP 使用，無法用「搜某個詞有沒有結果」反推出防窺內容。結果的 [`SearchHit::first`] 是遮蔽後文字的位置。
 pub fn search_concealed(registry: &Registry, query: &SearchQuery, limit: usize) -> SearchResults {
     run(registry, query, limit, true)
 }

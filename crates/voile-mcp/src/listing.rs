@@ -294,7 +294,7 @@ mod tests {
     }
 
     #[test]
-    fn titles_hide_private_content() {
+    fn titles_show_markers_as_written() {
         let fixture = Fixture::new("catalog-private");
         fixture.write(
             "a.md",
@@ -302,6 +302,6 @@ mod tests {
 ",
         );
         let listed = catalog(fixture.config(), &CatalogParams::default()).unwrap();
-        assert_eq!(listed.books[0].title, "主機 >!（已遮蔽）!<");
+        assert_eq!(listed.books[0].title, "主機 >!內網!<");
     }
 }

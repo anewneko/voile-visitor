@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use super::places::Places;
-use super::scan::{has_markers, private_spans, substitute};
+use super::scan::{has_markers, pairs, substitute};
 use super::{CLOSE, OPEN, REDACTED};
 use crate::document::{Document, SourceRange};
 
@@ -9,6 +9,7 @@ use crate::document::{Document, SourceRange};
 ///
 /// 遮蔽的範圍比 [`super::private_spans`] 大：
 /// - 程式碼（行內與區塊）與圖片說明裡同一行成對的 `>!…!<` 也遮蔽，畫面上則照原文顯示。
+///   標題裡的除外：標題不能使用防窺，整個標題都照原文回傳。
 /// - 畫面是逐區塊解析的，所以除了整份文件，也把每個區塊單獨解析一次，兩者取聯集：
 ///   只要畫面上會顯示成防窺，這裡一定遮蔽。
 pub fn redact(text: &str) -> Cow<'_, str> {
@@ -26,22 +27,18 @@ pub fn redact(text: &str) -> Cow<'_, str> {
     replace(text, hidden)
 }
 
-/// 遮蔽已經去掉行內標記的一行文字（例如標題的純文字）。這種文字分不出跳脫、程式碼裡的標記，
-/// 所以從第一個 `>!` 到最後一個 `!<` 全部遮蔽，寧可多遮。
-pub fn redact_plain(text: &str) -> Cow<'_, str> {
-    let content = text.find(OPEN).zip(text.rfind(CLOSE));
-    let hidden = content
-        .map(|(open, close)| (open + OPEN.len(), close))
-        .filter(|(start, end)| start < end)
-        .map(|(start, end)| SourceRange::new(start, end));
-    replace(text, hidden.into_iter().collect())
-}
-
 fn hidden_ranges(text: &str, offset: usize) -> Vec<SourceRange> {
-    let spans = private_spans(text);
-    let places = Places::parse(&substitute(text, &spans));
-    let mut hidden: Vec<SourceRange> = spans.into_iter().map(super::PrivateSpan::content).collect();
-    for range in places.verbatim {
+    let pairs = pairs(text);
+    let places = Places::parse(&substitute(text, &pairs));
+    let mut hidden: Vec<SourceRange> = pairs
+        .into_iter()
+        .filter(|pair| !pair.in_heading)
+        .map(|pair| pair.span.content())
+        .collect();
+    for range in &places.verbatim {
+        if places.is_in_heading(range) {
+            continue;
+        }
         verbatim_pairs(&text[range.clone()], range.start, &mut hidden);
     }
     hidden
