@@ -80,7 +80,7 @@ fn a_single_click_reaches_the_block_only_after_the_click_delay() {
     let page = page("第一段文字\n");
     let bounds = block_bounds(&page, 0);
     let at = Point::new(bounds.x + 20.0, bounds.y + 10.0);
-    let before = Instant::now() + CLICK_DELAY - Duration::from_millis(1);
+    let before = Instant::now() + Duration::from_millis(199);
     let waiting = run(&page, at, vec![press(), release(), frame(before)]);
     assert!(!clicked(&waiting), "{waiting:?}");
 
