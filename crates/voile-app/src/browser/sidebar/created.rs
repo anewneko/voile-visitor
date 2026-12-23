@@ -6,8 +6,9 @@ use iced::{Subscription, Task};
 use voile_core::library::Folder;
 use voile_core::watch::{Depth, Watcher, same_path};
 
+use super::chosen::TreeItem;
 use super::reveal::{goal_id, show_row};
-use super::{Sidebar, SidebarMessage};
+use super::{Sidebar, SidebarMessage, folders_to};
 use crate::browser::{Browser, Message};
 
 #[derive(Debug, Default)]
@@ -38,6 +39,14 @@ impl Created {
         self.awaited = true;
     }
 
+    pub(super) fn relocate(&mut self, follow: impl Fn(&mut PathBuf)) {
+        self.folders
+            .iter_mut()
+            .chain(&mut self.goal)
+            .for_each(follow);
+        self.folders.sort();
+    }
+
     pub(super) fn forget(&mut self, vanished: &[PathBuf]) {
         self.folders.retain(|folder| !vanished.contains(folder));
     }
@@ -53,6 +62,17 @@ impl Sidebar {
         let above = folder.ancestors().skip(1);
         let above = above.take_while(|parent| !same_path(parent, root));
         self.expanded.extend(above.map(Path::to_path_buf));
+    }
+
+    pub(super) fn holds(&self, item: &TreeItem) -> bool {
+        match item {
+            TreeItem::Folder(folder) => self.lists(folder),
+            TreeItem::Document(document) => self
+                .shelves
+                .values()
+                .filter_map(|tree| tree.as_ref().ok())
+                .any(|tree| folders_to(tree, document).is_some()),
+        }
     }
 
     fn lists(&self, folder: &Path) -> bool {

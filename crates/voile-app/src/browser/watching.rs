@@ -32,6 +32,7 @@ impl Browser {
             .tabs
             .iter()
             .filter_map(|tab| tab.path().parent().map(Path::to_path_buf))
+            .filter(|folder| !self.is_resting(folder))
             .collect();
         Subscription::batch(
             folders
@@ -39,6 +40,11 @@ impl Browser {
                 .map(|folder| Subscription::run_with(folder, watch_folder)),
         )
         .map(Message::Watch)
+    }
+
+    pub(super) fn is_resting(&self, folder: &Path) -> bool {
+        let resting = self.resting.as_deref();
+        resting.is_some_and(|above| is_within(folder, above))
     }
 
     pub(super) fn watching(&mut self, event: Event) -> Task<Message> {
@@ -207,6 +213,11 @@ pub(super) fn refresh(loaded: &mut Loaded, text: String) {
     loaded.document.set_source(text);
     loaded.page.sync(&loaded.document);
     loaded.editor.reloaded(&loaded.document);
+}
+
+pub(super) fn is_within(path: &Path, folder: &Path) -> bool {
+    path.ancestors()
+        .any(|above| watch::same_path(above, folder))
 }
 
 #[expect(

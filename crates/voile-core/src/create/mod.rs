@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+use crate::watch::same_path;
+
 pub use name::{NameError, document_name, folder_name};
 
 /// 無法新增檔案或資料夾的原因。
@@ -78,6 +80,26 @@ pub fn create_folder(folder: &Path, name: &str) -> Result<PathBuf, CreateError> 
     let path = folder.join(&name);
     fs::create_dir(&path).map_err(|error| explain(error, folder, name, &path))?;
     Ok(path)
+}
+
+/// 文件 `path` 在同一個資料夾裡改名成 `name` 後的路徑。只檢查、不動檔案。
+///
+/// 名稱規則見 [`document_name`]。同名的檔案已存在時回傳 [`CreateError::Exists`]；只改大小寫可以。
+pub fn renamed_document(path: &Path, name: &str) -> Result<PathBuf, CreateError> {
+    vacant(path, document_name(name)?)
+}
+
+/// 資料夾 `path` 在同一個位置改名成 `name` 後的路徑。只檢查、不動檔案。名稱規則見 [`folder_name`]。
+pub fn renamed_folder(path: &Path, name: &str) -> Result<PathBuf, CreateError> {
+    vacant(path, folder_name(name)?)
+}
+
+fn vacant(path: &Path, name: String) -> Result<PathBuf, CreateError> {
+    let renamed = path.with_file_name(&name);
+    if !same_path(path, &renamed) && fs::symlink_metadata(&renamed).is_ok() {
+        return Err(CreateError::Exists { name });
+    }
+    Ok(renamed)
 }
 
 fn explain(source: io::Error, folder: &Path, name: String, path: &Path) -> CreateError {

@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::{
     CreateError, NameError, create_document, create_document_at, create_folder, document_name,
-    folder_name,
+    folder_name, renamed_document, renamed_folder,
 };
 
 struct TempDir(PathBuf);
@@ -170,4 +170,20 @@ fn a_folder_without_write_permission_is_explained() {
     );
     assert_eq!(fs::read_to_string(&existing).unwrap(), "內容\n");
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn a_new_name_is_checked_like_a_new_file_and_may_only_change_its_case() {
+    let dir = TempDir::new();
+    let a = dir.path().join("a.md");
+    fs::write(&a, "甲").unwrap();
+    fs::create_dir(dir.path().join("notes")).unwrap();
+    let document = |name| renamed_document(&a, name);
+    assert_eq!(document("b").unwrap(), dir.path().join("b.md"));
+    assert_eq!(document("A.md").unwrap(), dir.path().join("A.md"));
+    assert!(matches!(document("x/y"), Err(CreateError::Name(_))));
+    let folder = |name| renamed_folder(&dir.path().join("notes"), name);
+    assert_eq!(folder("Notes").unwrap(), dir.path().join("Notes"));
+    assert!(matches!(folder("a.md"), Err(CreateError::Exists { .. })));
+    assert!(matches!(folder("node_modules"), Err(CreateError::Name(_))));
 }

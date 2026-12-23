@@ -149,24 +149,26 @@ impl Browser {
             }
             LibraryMessage::Worker(id, status) => {
                 let ready = matches!(status, Status::Ready { .. });
-                if ready {
-                    self.links.index_changed(&id);
-                }
                 self.library_status(id.clone(), status);
                 if ready {
-                    let followed = self.follow_moves(&id);
-                    Task::batch([
-                        self.refresh_search(),
-                        self.refresh_tags(),
-                        self.refresh_tree(),
-                        self.refresh_outline(),
-                        followed,
-                    ])
+                    self.index_changed(&id)
                 } else {
                     Task::none()
                 }
             }
         }
+    }
+
+    pub(super) fn index_changed(&mut self, id: &LibraryId) -> Task<Message> {
+        self.links.index_changed(id);
+        let followed = self.follow_moves(id);
+        Task::batch([
+            self.refresh_search(),
+            self.refresh_tags(),
+            self.refresh_tree(),
+            self.refresh_outline(),
+            followed,
+        ])
     }
 
     fn add_library(&mut self, root: &std::path::Path) {

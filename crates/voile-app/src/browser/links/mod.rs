@@ -1,6 +1,7 @@
 mod broken;
 mod check;
 mod follow;
+mod moving;
 mod open;
 mod relocate;
 mod view;
@@ -15,6 +16,8 @@ use voile_core::library::LibraryId;
 
 use super::tab::TabId;
 use super::{Browser, Message};
+pub(super) use moving::DELETING;
+pub(crate) use moving::Relocation;
 pub(crate) use relocate::RelocateMessage;
 
 #[derive(Debug, Clone, PartialEq)]

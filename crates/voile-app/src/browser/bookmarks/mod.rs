@@ -65,7 +65,7 @@ pub(crate) struct Bookmarks {
     filter: String,
     pub(crate) missing: HashSet<PathBuf>,
     confirm_clear: bool,
-    noted: Vec<(TabId, PathBuf)>,
+    pub(super) noted: Vec<(TabId, PathBuf)>,
     pub(crate) pane: Pane,
 }
 
