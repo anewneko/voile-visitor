@@ -23,12 +23,12 @@ use crate::browser::{Browser, Message};
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
 
-fn shows(browser: &Browser, label: &str) -> bool {
+pub(super) fn shows(browser: &Browser, label: &str) -> bool {
     let mut ui = Simulator::with_size(settings(), WINDOW, browser.view());
     ui.find(label).is_ok()
 }
 
-fn right_click(harness: &mut Harness, label: &str) {
+pub(super) fn right_click(harness: &mut Harness, label: &str) {
     let at = {
         let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
         ui.find(label).expect("找得到這一列").bounds().center()
@@ -37,7 +37,7 @@ fn right_click(harness: &mut Harness, label: &str) {
     harness.interact(&[press(mouse::Button::Right)], mouse::Cursor::Available(at));
 }
 
-fn pick(harness: &mut Harness, label: &str) {
+pub(super) fn pick(harness: &mut Harness, label: &str) {
     let messages: Vec<Message> = {
         let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
         let _ = ui.click(label).expect("找得到選單項目");
@@ -55,7 +55,7 @@ fn asked(harness: &Harness) -> (NewKind, PathBuf) {
     }
 }
 
-fn shelves() -> (Files, Harness) {
+pub(super) fn shelves() -> (Files, Harness) {
     let files = Files::new();
     files.write("books/alpha.md", "# 首篇\n");
     files.write("books/notes/inner.md", "# 內頁\n");
@@ -68,7 +68,7 @@ fn shelves() -> (Files, Harness) {
     (files, harness)
 }
 
-fn refresh(harness: &mut Harness) {
+pub(super) fn refresh(harness: &mut Harness) {
     let task = harness.browser.refresh_tree();
     harness.drive(task);
 }

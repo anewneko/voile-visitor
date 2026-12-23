@@ -9,7 +9,7 @@ use std::thread;
 
 use iced::Task;
 use iced::futures::channel::oneshot;
-use voile_core::library::{LibraryEntry, Scope, tag_key};
+use voile_core::library::{LibraryEntry, LibraryId, Scope, tag_key};
 use voile_core::search::{SearchQuery, SearchResults, search, terms};
 use voile_core::watch::same_path;
 
@@ -29,6 +29,7 @@ pub(crate) enum SearchMessage {
     Finished(u64, Arc<SearchResults>),
     Pick { index: usize, background: bool },
     Show,
+    ShowIn(LibraryId),
     Scrolled(f32),
     LibraryInput(String),
     LibrarySubmit,
@@ -137,6 +138,7 @@ impl Browser {
                 self.open_hit(index, background)
             }
             SearchMessage::Show => self.show_search_dialog(),
+            SearchMessage::ShowIn(id) => self.show_search_in(&id),
             SearchMessage::Scrolled(offset) => {
                 self.search_page_mut().scroll = offset;
                 Task::none()

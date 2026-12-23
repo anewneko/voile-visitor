@@ -2,10 +2,11 @@ use iced::advanced::widget::operate;
 use iced::advanced::widget::operation::focusable;
 use iced::widget::{center, column, container, mouse_area, opaque, row, text, tooltip};
 use iced::{Center, Element, Fill, Length, Shrink, Task};
+use voile_core::library::LibraryEntry;
 
 use super::bookmarks::BookmarkMessage;
 use super::create::{CreateForm, create_view};
-use super::library::LibraryMessage;
+use super::library::{LibraryMessage, remove_view};
 use super::menu::MenuMessage;
 use super::organize::OrganizeMessage;
 use super::settings::{Settings, SettingsMessage};
@@ -25,6 +26,7 @@ const TITLE_SIZE: f32 = 15.0;
 pub(crate) enum Dialog {
     Settings(Settings),
     Library,
+    RemoveLibrary(LibraryEntry),
     Search,
     Bookmarks,
     Outline,
@@ -102,6 +104,7 @@ impl Browser {
         Some(match self.dialog.as_ref()? {
             Dialog::Settings(settings) => self.settings_view(settings),
             Dialog::Library => frame("書庫", self.library_page(), DialogSize::Medium),
+            Dialog::RemoveLibrary(library) => remove_view(library),
             Dialog::Search => {
                 let page = self.search_page();
                 frame(page.title(), self.search_view(page), DialogSize::Large)

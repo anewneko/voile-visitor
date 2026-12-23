@@ -8,7 +8,7 @@ use iced::{Center, Color, Element, Fill, Font, mouse};
 use voile_core::search::{SearchHit, SearchResults, Snippet};
 use voile_core::watch::same_path;
 
-use super::dialog::results_id;
+use super::dialog::{input_id, results_id};
 use super::{SearchMessage, SearchPage};
 use crate::browser::batch::BatchMessage;
 use crate::browser::tagging::badge;
@@ -34,6 +34,7 @@ impl Browser {
         page: &'a SearchPage,
     ) -> Element<'a, Message> {
         let input = text_input("輸入要搜尋的詞，按 Enter", &page.input)
+            .id(input_id())
             .on_input(|text| search(SearchMessage::Input(text)))
             .on_submit(search(SearchMessage::Submit))
             .size(16)
