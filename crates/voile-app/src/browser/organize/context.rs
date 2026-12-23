@@ -7,6 +7,7 @@ use super::{OrganizeMessage, Start, context_area, organizing};
 use crate::browser::menu::{Entry, Placement, first};
 use crate::browser::{Browser, Message};
 use crate::render::PageLayout;
+use crate::theme::Icon;
 
 fn start(start: Start) -> Message {
     organizing(OrganizeMessage::Start(start))
@@ -168,17 +169,20 @@ impl Browser {
                         section: false,
                     }))
                 }),
-            ),
+            )
+            .with_icon(Icon::MoveSection),
             Entry::item(
                 "拆分這份文件…",
                 None,
                 able.then(|| pick(start(Start::Split))),
-            ),
+            )
+            .with_icon(Icon::Split),
             Entry::item(
                 "把其他文件合併到這裡…",
                 None,
                 able.then(|| pick(start(Start::Merge))),
-            ),
+            )
+            .with_icon(Icon::Merge),
         ]
     }
 }

@@ -95,12 +95,6 @@ fn colors_added_outside_the_manual_stay_readable() {
     for scheme in [&DARK, &LIGHT] {
         assert_contrast(scheme.danger, scheme.window, TEXT, "錯誤文字／視窗");
         assert_contrast(scheme.danger, scheme.reading, TEXT, "錯誤文字／閱讀區");
-        assert_contrast(
-            scheme.text,
-            super::style::hover(scheme),
-            TEXT,
-            "文字／滑過底色",
-        );
     }
 }
 

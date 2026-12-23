@@ -2,22 +2,22 @@ use std::path::Path;
 
 use iced::widget::text::Wrapping;
 use iced::widget::{
-    Column, button, checkbox, column, container, mouse_area, row, scrollable, space, text,
-    text_input,
+    Column, checkbox, column, container, mouse_area, row, scrollable, space, text, text_input,
+    tooltip,
 };
-use iced::{Center, Element, Fill, Length, padding};
+use iced::{Center, Element, Fill, padding};
 use voile_core::library::{OutlineDocument, OutlineMatch, filter_outline};
 use voile_core::session::OutlineNode;
 
 use super::{Listing, OutlineMessage, OutlinePage, input_id, outlined};
-use crate::browser::view::faded_text;
+use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
 use crate::render;
-use crate::theme;
+use crate::theme::{self, Icon, IconShape, Kind, Shape};
 
 const ROW_LIMIT: usize = 3000;
 const INDENT: f32 = 18.0;
-const CARET_WIDTH: f32 = 18.0;
+const CARET_WIDTH: f32 = 20.0;
 const EMPTY: &str = "這個資料夾裡沒有 Markdown 文件。";
 
 impl Browser {
@@ -25,10 +25,8 @@ impl Browser {
         let filtering = !page.filter.trim().is_empty();
         let ready = matches!(page.listing, Listing::Ready(_));
         let action = |label, message| {
-            button(text(label).size(13))
+            theme::button(label, Shape::Small, Kind::Secondary)
                 .on_press_maybe((ready && !filtering).then_some(outlined(message)))
-                .padding([4, 12])
-                .style(theme::style::secondary_button)
         };
         let filter = text_input("篩選：標題或文件名稱…", &page.filter)
             .id(input_id())
@@ -152,8 +150,7 @@ fn document_row<'a>(page: &OutlinePage, document: &'a OutlineDocument) -> Elemen
     let node = OutlineNode::document(document.path.clone());
     let caret = caret(page, node, !document.headings.is_empty());
     let mut label = row![
-        text(document.display_title())
-            .size(15)
+        theme::label(document.display_title(), Shape::Menu)
             .font(render::ui_bold_font())
             .wrapping(Wrapping::WordOrGlyph)
     ]
@@ -178,7 +175,7 @@ fn heading_row<'a>(
     let depth = document.ancestors(index).count() + 1;
     let node = OutlineNode::heading(document.path.clone(), heading.anchor.clone());
     let caret = caret(page, node, document.has_children(index));
-    let label = text(&heading.text).size(14).wrapping(Wrapping::WordOrGlyph);
+    let label = theme::label(&heading.text, Shape::Menu).wrapping(Wrapping::WordOrGlyph);
     let open = entry(label.into(), &document.path, Some(&heading.anchor));
     #[expect(clippy::cast_precision_loss, reason = "標題最多六層，縮排深度很小")]
     let indent = depth as f32 * INDENT;
@@ -189,21 +186,18 @@ fn heading_row<'a>(
 }
 
 fn caret<'a>(page: &OutlinePage, node: OutlineNode, expandable: bool) -> Element<'a, Message> {
-    let slot = container(text("")).width(Length::Fixed(CARET_WIDTH));
+    let slot = space().width(CARET_WIDTH);
     if !expandable || !page.filter.trim().is_empty() {
         return slot.into();
     }
-    let symbol = if page.is_collapsed(&node) {
-        "▶"
+    let (icon, tip) = if page.is_collapsed(&node) {
+        (Icon::ChevronRight, "展開")
     } else {
-        "▼"
+        (Icon::ChevronDown, "收合")
     };
-    button(text(symbol).size(9))
-        .on_press(outlined(OutlineMessage::Toggle(node)))
-        .width(Length::Fixed(CARET_WIDTH))
-        .padding([4, 3])
-        .style(theme::style::text_button)
-        .into()
+    let toggle = theme::icon_button(icon, IconShape::Mini, Kind::Icon)
+        .on_press(outlined(OutlineMessage::Toggle(node)));
+    tooltip(toggle, hint(tip), tooltip::Position::Bottom).into()
 }
 
 fn entry<'a>(
@@ -218,11 +212,9 @@ fn entry<'a>(
             background,
         })
     };
-    let item = button(label)
+    let item = theme::shaped(label, Shape::Menu, Kind::Text)
         .on_press(pick(false))
-        .width(Fill)
-        .padding(padding::left(4).right(6).top(3).bottom(3))
-        .style(theme::style::text_button);
+        .width(Fill);
     mouse_area(item).on_middle_press(pick(true)).into()
 }
 

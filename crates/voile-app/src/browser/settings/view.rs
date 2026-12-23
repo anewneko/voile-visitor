@@ -1,4 +1,4 @@
-use iced::widget::{Column, button, column, container, row, scrollable, text, tooltip};
+use iced::widget::{Column, column, container, row, scrollable, text, tooltip};
 use iced::{Center, Element, Fill};
 
 use super::{Section, Settings, SettingsMessage, about, keys};
@@ -7,7 +7,7 @@ use crate::browser::view::{faded_text, hint};
 use crate::browser::zoom::ZoomMessage;
 use crate::browser::{Browser, Message};
 use crate::render::Zoom;
-use crate::theme;
+use crate::theme::{self, Icon, IconShape, Kind, Shape};
 
 const NAV_WIDTH: f32 = 168.0;
 pub(super) const HEADING_SIZE: f32 = 17.0;
@@ -19,17 +19,14 @@ impl Browser {
         settings: &'a Settings,
     ) -> Element<'a, Message> {
         let nav = Column::with_children(Section::ALL.map(|section| {
-            let style = if section == settings.section {
-                theme::style::selected_row
-            } else {
-                theme::style::text_button
-            };
-            button(text(section.title()).size(TEXT_SIZE))
-                .on_press(Message::Settings(SettingsMessage::Show(section)))
-                .width(Fill)
-                .padding([6, 12])
-                .style(style)
-                .into()
+            theme::button(
+                section.title(),
+                Shape::Nav,
+                Kind::row(section == settings.section),
+            )
+            .on_press(Message::Settings(SettingsMessage::Show(section)))
+            .width(Fill)
+            .into()
         }))
         .spacing(2)
         .width(NAV_WIDTH);
@@ -63,32 +60,25 @@ impl Browser {
 
     fn appearance(&self) -> Element<'_, Message> {
         let choice = |label: &'static str, dark: bool| {
-            let chosen = self.dark == dark;
-            button(text(label).size(TEXT_SIZE))
+            theme::button(label, Shape::Medium, Kind::chosen(self.dark == dark))
                 .on_press(Message::Settings(SettingsMessage::Dark(dark)))
-                .padding([5, 14])
-                .style(if chosen {
-                    theme::style::selected_button
-                } else {
-                    theme::style::secondary_button
-                })
         };
         let zoom = self.zoom_level();
-        let step = |label: &'static str, message: ZoomMessage, enabled: bool| {
-            button(text(label).size(TEXT_SIZE))
+        let step = |icon: Icon, message: ZoomMessage, enabled: bool| {
+            theme::icon_button(icon, IconShape::Medium, Kind::Secondary)
                 .on_press_maybe(enabled.then_some(Message::Zoom(message)))
-                .padding([5, 12])
-                .style(theme::style::secondary_button)
         };
-        let smaller = step("－", ZoomMessage::Smaller, zoom.smaller() != zoom);
-        let larger = step("＋", ZoomMessage::Larger, zoom.larger() != zoom);
+        let smaller = step(Icon::Minus, ZoomMessage::Smaller, zoom.smaller() != zoom);
+        let larger = step(Icon::Plus, ZoomMessage::Larger, zoom.larger() != zoom);
+        let reset = theme::button("回到 100%", Shape::Medium, Kind::Secondary)
+            .on_press_maybe((!zoom.is_default()).then_some(Message::Zoom(ZoomMessage::Reset)));
         let zoom_row = row![
             tooltip(smaller, hint("縮小（Ctrl+－）"), tooltip::Position::Bottom),
             container(text(zoom.label()).size(TEXT_SIZE))
                 .width(64)
                 .center_x(64),
             tooltip(larger, hint("放大（Ctrl+＝）"), tooltip::Position::Bottom),
-            step("回到 100%", ZoomMessage::Reset, !zoom.is_default()),
+            reset,
         ]
         .spacing(8)
         .align_y(Center);

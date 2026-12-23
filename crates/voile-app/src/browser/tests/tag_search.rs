@@ -1,6 +1,7 @@
 use voile_core::library::LibraryId;
 
 use super::harness::{Files, Harness};
+use super::icons::{click_at, removable_chip};
 use super::search::with_libraries;
 use super::tagging::{clicked, shows, tag};
 use crate::browser::Message;
@@ -66,7 +67,7 @@ fn clicking_a_tag_on_a_document_searches_for_it() {
         harness.browser.address,
         files.path("books/a.md").display().to_string()
     );
-    assert!(shows(&harness.browser, "Rust ×"));
+    assert!(removable_chip(&harness.browser, "Rust").is_some());
     assert!(shows(&harness.browser, "標籤：Rust"));
 }
 
@@ -88,7 +89,8 @@ fn the_filter_row_adds_removes_tags_and_includes_archived_documents() {
     let page = harness.browser.search_page();
     assert_eq!(page.tags, ["rust", "RUST/iced"]);
     let remove = Message::Search(SearchMessage::RemoveTag("rust".to_owned()));
-    assert!(clicked(&harness.browser, "rust ×").contains(&remove));
+    let chip = removable_chip(&harness.browser, "rust").expect("找得到篩選中的標籤");
+    assert!(click_at(&harness.browser, chip.center()).contains(&remove));
     harness.send(remove);
     search(
         &mut harness,

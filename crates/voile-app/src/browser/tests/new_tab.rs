@@ -9,6 +9,7 @@ use iced_test::simulator::Simulator;
 use voile_core::draft::{ContentHash, Draft};
 
 use super::harness::{Files, Harness, long_document};
+use super::icons::click_icon;
 use super::search::{settings, type_address, with_libraries};
 use crate::browser::dialog::Dialog;
 use crate::browser::input::shortcut;
@@ -17,6 +18,7 @@ use crate::browser::menu::MenuMessage;
 use crate::browser::search::SearchMessage;
 use crate::browser::tab::TabId;
 use crate::browser::{Browser, Message};
+use crate::theme::Icon;
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
 
@@ -72,7 +74,7 @@ fn plus_and_ctrl_t_ask_for_a_new_tab_while_ctrl_o_still_opens_files() {
     assert_eq!(ctrl('o'), Some(Message::OpenDialog));
     let files = Files::new();
     let (mut harness, _) = two_documents(&files);
-    assert!(clicked(&harness.browser, "+").contains(&Message::NewTab));
+    assert!(click_icon(&harness.browser, Icon::Plus).contains(&Message::NewTab));
     harness.send(Message::Menu(MenuMessage::Open));
     assert!(
         clicked(&harness.browser, "開啟檔案…").contains(&Message::Menu(MenuMessage::Pick(

@@ -1,7 +1,7 @@
 use iced::widget::{
-    Column, Space, button, checkbox, column, container, row, scrollable, text, text_input, tooltip,
+    Column, Space, checkbox, column, container, row, scrollable, text, text_input, tooltip,
 };
-use iced::{Element, Fill};
+use iced::{Center, Element, Fill};
 use voile_core::organize::Insertion;
 
 use super::confirm_view::confirm;
@@ -10,7 +10,7 @@ use super::{Edit, OrganizeMessage, organizing};
 use crate::browser::dialog::{DialogSize, frame};
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
-use crate::theme;
+use crate::theme::{self, Icon, IconShape, Shape};
 
 pub(super) const TEXT_SIZE: f32 = 14.0;
 const LIST_HEIGHT: f32 = 220.0;
@@ -35,27 +35,20 @@ pub(super) fn action(
     message: Option<Message>,
     primary: bool,
 ) -> Element<'_, Message> {
-    button(text(content).size(TEXT_SIZE))
+    let kind = if primary {
+        theme::Kind::Primary
+    } else {
+        theme::Kind::Secondary
+    };
+    theme::button(content, Shape::Medium, kind)
         .on_press_maybe(message)
-        .padding([6, 16])
-        .style(if primary {
-            theme::style::primary_button
-        } else {
-            theme::style::secondary_button
-        })
         .into()
 }
 
 fn choice<'a>(content: String, chosen: bool, message: Message) -> Element<'a, Message> {
-    button(text(content).size(TEXT_SIZE))
+    theme::button(content, Shape::Menu, theme::Kind::row(chosen))
         .on_press(message)
         .width(Fill)
-        .padding([4, 10])
-        .style(if chosen {
-            theme::style::selected_row
-        } else {
-            theme::style::text_button
-        })
         .into()
 }
 
@@ -100,8 +93,9 @@ fn filter_input(filter: &str) -> Element<'_, Message> {
     input("篩選：標題或路徑…", filter, Edit::Filter)
 }
 
-fn symbol<'a>(label: &'a str, tip: &'a str, change: Option<Edit>) -> Element<'a, Message> {
-    let button = action(label, change.map(edit), false);
+fn symbol(icon: Icon, tip: &str, change: Option<Edit>) -> Element<'_, Message> {
+    let button = theme::icon_button(icon, IconShape::Small, theme::Kind::Icon)
+        .on_press_maybe(change.map(edit));
     tooltip(button, hint(tip), tooltip::Position::Bottom).into()
 }
 
@@ -297,22 +291,23 @@ fn merge_view(form: &MergeForm) -> Element<'_, Message> {
             )))
             .width(Fill),
             symbol(
-                "↑",
+                Icon::ArrowUp,
                 "往上移",
                 (index > 0).then_some(Edit::Shift(index, true))
             ),
             symbol(
-                "↓",
+                Icon::ArrowDown,
                 "往下移",
                 (index + 1 < form.order.len()).then_some(Edit::Shift(index, false))
             ),
             symbol(
-                "×",
+                Icon::Close,
                 "不合併這份文件",
                 (form.order.len() > 1).then_some(Edit::Remove(index))
             ),
         ]
         .spacing(4)
+        .align_y(Center)
         .into()
     }))
     .spacing(4);

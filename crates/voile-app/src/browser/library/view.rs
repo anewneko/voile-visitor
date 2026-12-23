@@ -1,4 +1,4 @@
-use iced::widget::{Column, button, column, container, row, scrollable, text, text_input, tooltip};
+use iced::widget::{Column, column, container, row, scrollable, text, text_input, tooltip};
 use iced::{Center, Element, Fill, Shrink};
 use voile_core::library::LibraryEntry;
 
@@ -6,7 +6,7 @@ use super::{LibraryMessage, Status};
 use crate::browser::search::SearchMessage;
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
-use crate::theme;
+use crate::theme::{self, Kind, Shape};
 
 const INTRO: &str = "新增書庫後，會掃描資料夾中所有的 Markdown 文件（.md、.markdown）並建立索引，\
                      供搜尋、標籤等功能使用。不會搬動或改寫原檔；資料夾內的變動會自動反映。";
@@ -40,10 +40,8 @@ impl Browser {
             let rows = entries.iter().map(|entry| self.library_row(entry));
             body = body.push(Column::with_children(rows).spacing(10));
         }
-        let add = button(text("新增書庫…"))
-            .on_press_maybe(libraries.can_add().then_some(library(LibraryMessage::Add)))
-            .padding([6, 14])
-            .style(theme::style::primary_button);
+        let add = theme::button("新增書庫…", Shape::Medium, Kind::Primary)
+            .on_press_maybe(libraries.can_add().then_some(library(LibraryMessage::Add)));
         body = body.push(add).push(text(RULES).size(12).style(faded_text));
         scrollable(container(body).padding(24).center_x(Fill))
             .height(Shrink)
@@ -56,10 +54,8 @@ impl Browser {
             .on_submit(Message::Search(SearchMessage::LibrarySubmit))
             .padding(6)
             .style(theme::style::input);
-        let go = button(text("搜尋"))
-            .on_press(Message::Search(SearchMessage::LibrarySubmit))
-            .padding([6, 14])
-            .style(theme::style::primary_button);
+        let go = theme::button("搜尋", Shape::Medium, Kind::Primary)
+            .on_press(Message::Search(SearchMessage::LibrarySubmit));
         row![theme::focus_ring(input), go]
             .spacing(8)
             .align_y(Center)
@@ -84,14 +80,10 @@ impl Browser {
         ]
         .spacing(4)
         .width(Fill);
-        let rescan = button(text("重新掃描").size(14))
-            .on_press(library(LibraryMessage::Rescan(id.clone())))
-            .padding([5, 10])
-            .style(theme::style::secondary_button);
-        let remove = button(text("移除").size(14))
-            .on_press(library(LibraryMessage::Remove(id.clone())))
-            .padding([5, 10])
-            .style(theme::style::secondary_button);
+        let rescan = theme::button("重新掃描", Shape::Small, Kind::Secondary)
+            .on_press(library(LibraryMessage::Rescan(id.clone())));
+        let remove = theme::button("移除", Shape::Small, Kind::Secondary)
+            .on_press(library(LibraryMessage::Remove(id.clone())));
         let actions = row![
             self.broken_button(entry),
             tooltip(rescan, hint(RESCAN_HINT), tooltip::Position::Bottom),
@@ -132,9 +124,8 @@ impl Browser {
                 .align_y(Center),
             );
         }
-        let manage = button(text("管理書庫…"))
-            .on_press(library(LibraryMessage::Open))
-            .style(theme::style::secondary_button);
+        let manage = theme::button("管理書庫…", Shape::Medium, Kind::Secondary)
+            .on_press(library(LibraryMessage::Open));
         body.push(manage).into()
     }
 

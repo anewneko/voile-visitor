@@ -1,13 +1,13 @@
 mod compare;
 mod moving;
 
-use iced::widget::{Column, button, column, container, opaque, row, text};
-use iced::{Color, Element, Fill, Theme, border};
+use iced::widget::{Column, column, container, opaque, row, text};
+use iced::{Color, Element, Fill, Theme};
 use voile_core::diff::Side;
 use voile_core::graph::MovePlan;
 
 use crate::render::Zoom;
-use crate::theme;
+use crate::theme::{self, Kind, Shape};
 pub(crate) use compare::Compare;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,15 +118,13 @@ fn card_view<'a>(card: Card) -> Element<'a, Choice> {
         .into_iter()
         .enumerate()
         .map(|(index, (label, choice))| {
-            let style = match (index, choice) {
-                (_, Choice::Cancel) => theme::style::secondary_button,
-                (0, _) => theme::style::primary_button,
-                _ => theme::style::secondary_button,
+            let kind = match (index, choice) {
+                (_, Choice::Discard) => Kind::Danger,
+                (0, choice) if choice != Choice::Cancel => Kind::Primary,
+                _ => Kind::Secondary,
             };
-            button(text(label).size(14))
+            theme::button(label, Shape::Medium, kind)
                 .on_press(choice)
-                .padding([6, 14])
-                .style(style)
                 .into()
         });
     let mut body: Column<'a, Choice> =
@@ -137,7 +135,7 @@ fn card_view<'a>(card: Card) -> Element<'a, Choice> {
         body = body.push(text(note).size(13).style(faded_text));
     }
     body = body.push(row(buttons).spacing(8).wrap());
-    let dialog = container(body).padding(24).style(card_style);
+    let dialog = container(body).padding(24).style(theme::style::card_dialog);
     opaque(container(dialog).center(Fill).padding(24).style(backdrop))
 }
 
@@ -145,19 +143,6 @@ fn faded_text(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(theme::scheme(theme).muted),
     }
-}
-
-fn card_style(theme: &Theme) -> container::Style {
-    let scheme = theme::scheme(theme);
-    container::Style::default()
-        .background(scheme.reading)
-        .color(scheme.text)
-        .border(border::rounded(10).color(scheme.border).width(1))
-        .shadow(iced::Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, 0.3),
-            offset: iced::Vector::new(0.0, 4.0),
-            blur_radius: 16.0,
-        })
 }
 
 fn backdrop(_theme: &Theme) -> container::Style {

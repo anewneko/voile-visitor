@@ -1,4 +1,4 @@
-use iced::widget::{button, column, container, row, text};
+use iced::widget::{column, container, row, text};
 use iced::{Element, Task};
 use voile_core::watch::same_path;
 
@@ -8,7 +8,7 @@ use super::tab::{Content, Tab, TabId};
 use super::view::faded_text;
 use super::{Browser, Message};
 use crate::conflict::Prompt;
-use crate::theme;
+use crate::theme::{self, Kind, Shape};
 
 const TEXT_SIZE: f32 = 14.0;
 
@@ -154,14 +154,9 @@ impl Browser {
     pub(super) fn close_tabs_view(&self, closing: &[TabId]) -> Element<'_, Message> {
         let unsaved = self.count_unsaved(closing);
         let actions = row![
-            button(text("關閉").size(TEXT_SIZE))
-                .on_press(Message::CloseTabs(closing.to_vec()))
-                .padding([5, 14])
-                .style(theme::style::primary_button),
-            button(text("取消").size(TEXT_SIZE))
-                .on_press(Message::CloseDialog)
-                .padding([5, 14])
-                .style(theme::style::secondary_button),
+            theme::button("關閉", Shape::Medium, Kind::Primary)
+                .on_press(Message::CloseTabs(closing.to_vec())),
+            theme::button("取消", Shape::Medium, Kind::Secondary).on_press(Message::CloseDialog),
         ]
         .spacing(8);
         let body = column![

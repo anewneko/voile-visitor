@@ -1,5 +1,5 @@
-use iced::widget::{Space, button, container, row, text, tooltip};
-use iced::{Center, Element, Left, Right, Task};
+use iced::widget::tooltip;
+use iced::{Element, Task};
 
 use super::tab::{Tab, TabId};
 use super::view::hint;
@@ -10,8 +10,6 @@ use crate::theme;
 pub(super) const LOCKED: &str = "此分頁已鎖定編輯（Ctrl+E 解除）";
 const UNLOCKED: &str = "已解除鎖定，點區塊即可編輯";
 const LABEL: &str = "鎖定編輯";
-const KNOB: f32 = 12.0;
-const TRACK_WIDTH: f32 = 30.0;
 
 impl Browser {
     pub(super) fn toggle_lock(&mut self, id: TabId) -> Task<Message> {
@@ -77,18 +75,7 @@ impl Browser {
         } else {
             "鎖定這個分頁，點區塊不會進入編輯（Ctrl+E）"
         };
-        let knob = container(Space::new().width(KNOB).height(KNOB))
-            .style(move |theme| theme::style::switch_knob(theme, locked));
-        let track = container(knob)
-            .padding(2)
-            .width(TRACK_WIDTH)
-            .align_x(if locked { Right } else { Left })
-            .style(move |theme| theme::style::switch_track(theme, locked));
-        let content = row![track, text(LABEL).size(13)].spacing(8).align_y(Center);
-        let switch = button(content)
-            .on_press(Message::ToggleLock)
-            .padding([4, 10])
-            .style(move |theme, status| theme::style::lock_switch(theme, status, locked));
+        let switch = theme::switch(LABEL, locked).on_press(Message::ToggleLock);
         tooltip(switch, hint(tip), tooltip::Position::Left).into()
     }
 

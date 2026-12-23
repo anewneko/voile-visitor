@@ -7,11 +7,13 @@ use iced_test::simulator::Simulator;
 use voile_core::library::{Library, LibraryId, Registry};
 
 use super::harness::{Files, Harness};
+use super::icons::{icons, mentions};
 use crate::browser::library::{Libraries, LibraryMessage, Status};
 use crate::browser::links::LinkMessage;
 use crate::browser::{Browser, Message};
 use crate::editor;
 use crate::render::DEFAULT_FONT;
+use crate::theme::Icon;
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
 
@@ -97,11 +99,15 @@ fn backlinks_list_the_documents_that_link_here() {
     files.write("books/d.md", "沒有連結\n");
     let mut harness = in_library(&files, &[target]);
     assert_eq!(backlink_paths(&harness), ["a/c.md×1", "b.md×2"]);
-    assert!(shows(&harness.browser, "▼ 反向連結（2）"));
+    assert!(shows(&harness.browser, "反向連結（2）"));
+    let open = icons(&harness.browser, Icon::ChevronDown).len();
+    let shut = icons(&harness.browser, Icon::ChevronRight).len();
     assert!(shows(&harness.browser, "丙"));
     send(&mut harness, LinkMessage::ToggleBacklinks);
     assert!(harness.browser.links.collapsed);
-    assert!(shows(&harness.browser, "▶ 反向連結（2）"));
+    assert!(shows(&harness.browser, "反向連結（2）"));
+    assert_eq!(icons(&harness.browser, Icon::ChevronDown).len(), open - 1);
+    assert_eq!(icons(&harness.browser, Icon::ChevronRight).len(), shut + 1);
     assert!(!shows(&harness.browser, "丙"));
     assert!(harness.browser.snapshot().backlinks_collapsed);
 }
@@ -121,7 +127,7 @@ fn a_document_nobody_links_to_says_so_and_outside_documents_show_nothing() {
             .shown_backlinks(harness.active().id)
             .is_none()
     );
-    assert!(!shows(&harness.browser, "▼ 反向連結"));
+    assert!(!mentions(&harness.browser, "反向連結"));
 }
 
 #[test]

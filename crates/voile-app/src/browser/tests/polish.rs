@@ -13,6 +13,7 @@ use crate::browser::organize::{Edit, OrganizeMessage, Start};
 use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::{Browser, Message};
 use crate::conflict::Choice;
+use crate::theme::Icon;
 
 const WINDOW: Size = Size::new(1000.0, 760.0);
 const TOTAL: &str = "總計更新";
@@ -54,7 +55,8 @@ fn the_split_confirmation_mentions_links_only_when_some_change() {
 
 enum Hover {
     Nothing,
-    Symbol(&'static str, usize),
+    Symbol(Icon, usize),
+    Label(&'static str),
     Input(usize),
 }
 
@@ -62,11 +64,14 @@ fn places(ui: &mut Simulator<'_, Message>, wanted: &Hover) -> Vec<Rectangle> {
     let mut found = Vec::new();
     let _ = ui.find(|candidate: Candidate<'_>| -> Option<Id> {
         match (candidate, wanted) {
+            (candidate, Hover::Symbol(icon, _)) if candidate.id() == Some(&icon.id()) => {
+                found.push(candidate.bounds());
+            }
             (
                 Candidate::Text {
                     content, bounds, ..
                 },
-                Hover::Symbol(label, _),
+                Hover::Label(label),
             ) if content == *label => found.push(bounds),
             (Candidate::TextInput { bounds, .. }, Hover::Input(_)) => found.push(bounds),
             _ => {}
@@ -85,6 +90,7 @@ fn snap(harness: &mut Harness, dir: &Path, name: &str, hover: &Hover) {
         let places = places(&mut ui, hover);
         let at: Option<Point> = match hover {
             Hover::Nothing => None,
+            Hover::Label(_) => Some(places[0].center()),
             Hover::Symbol(_, nth) | Hover::Input(nth) => Some(places[*nth].center()),
         };
         if let Some(at) = at {
@@ -115,9 +121,9 @@ fn polish_snapshots() {
     let mut harness = with_libraries(&files, &[path], &["書庫"]);
     let shot = |harness: &mut Harness, name: &str, hover: Hover| snap(harness, &dir, name, &hover);
 
-    shot(&mut harness, "tab-close", Hover::Symbol("×", 0));
-    shot(&mut harness, "tab-label", Hover::Symbol("書.md", 0));
-    shot(&mut harness, "tag-remove", Hover::Symbol("×", 1));
+    shot(&mut harness, "tab-close", Hover::Symbol(Icon::Close, 0));
+    shot(&mut harness, "tab-label", Hover::Label("書.md"));
+    shot(&mut harness, "tag-remove", Hover::Symbol(Icon::Close, 1));
 
     organize(&mut harness, OrganizeMessage::Start(Start::Split));
     shot(&mut harness, "split-name-focus", Hover::Input(2));
@@ -129,9 +135,13 @@ fn polish_snapshots() {
         OrganizeMessage::Edit(Edit::Add(files.path("書庫/目錄.md"))),
     );
     shot(&mut harness, "merge-filter-focus", Hover::Input(2));
-    shot(&mut harness, "merge-up", Hover::Symbol("↑", 1));
-    shot(&mut harness, "merge-down", Hover::Symbol("↓", 0));
-    shot(&mut harness, "merge-remove", Hover::Symbol("×", 3));
+    shot(&mut harness, "merge-up", Hover::Symbol(Icon::ArrowUp, 1));
+    shot(
+        &mut harness,
+        "merge-down",
+        Hover::Symbol(Icon::ArrowDown, 0),
+    );
+    shot(&mut harness, "merge-remove", Hover::Symbol(Icon::Close, 3));
     organize(
         &mut harness,
         OrganizeMessage::Start(Start::Move {
@@ -145,14 +155,26 @@ fn polish_snapshots() {
     harness.send(Message::Settings(SettingsMessage::Open(
         Section::Appearance,
     )));
-    shot(&mut harness, "settings-smaller", Hover::Symbol("－", 0));
-    shot(&mut harness, "settings-larger", Hover::Symbol("＋", 0));
-    shot(&mut harness, "dialog-close", Hover::Symbol("×", 2));
+    shot(
+        &mut harness,
+        "settings-smaller",
+        Hover::Symbol(Icon::Minus, 0),
+    );
+    shot(
+        &mut harness,
+        "settings-larger",
+        Hover::Symbol(Icon::Plus, 0),
+    );
+    shot(&mut harness, "dialog-close", Hover::Symbol(Icon::Close, 2));
 
     harness.send(Message::CloseDialog);
     harness.send(Message::Bookmarks(BookmarkMessage::Toggle));
     harness.send(Message::Bookmarks(BookmarkMessage::Open(Pane::Bookmarks)));
-    shot(&mut harness, "bookmark-remove", Hover::Symbol("×", 3));
+    shot(
+        &mut harness,
+        "bookmark-remove",
+        Hover::Symbol(Icon::Close, 3),
+    );
     harness.send(Message::CloseDialog);
 
     harness.type_at_start(1, "改");

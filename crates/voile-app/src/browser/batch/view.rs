@@ -1,6 +1,6 @@
 use std::fmt::Write as _;
 
-use iced::widget::{Column, Row, button, column, container, row, text, text_input};
+use iced::widget::{Column, Row, column, container, row, text, text_input};
 use iced::{Center, Element, Fill};
 
 use super::run::summary;
@@ -8,7 +8,7 @@ use super::{Action, Batch, BatchMessage, Outcome, Panel, Pending, batch, tags_in
 use crate::browser::search::SearchPage;
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
-use crate::theme;
+use crate::theme::{self, Kind, Shape};
 
 const NO_UNDO: &str = "這個操作會直接寫入檔案，無法用 Ctrl+Z 復原。";
 const TAG_HELP: &str = "多個標籤以空白、逗號或頓號分開；含空白的標籤用引號包住。";
@@ -109,10 +109,8 @@ fn tags_panel<'a>(state: &'a Batch, action: Action, input: &'a str) -> Element<'
         .size(14)
         .padding([6, 8])
         .style(theme::style::input);
-    let submit = button(text(format!("{}…", action.label())).size(13))
-        .on_press_maybe((!input.trim().is_empty()).then(|| batch(BatchMessage::Submit)))
-        .padding([5, 12])
-        .style(theme::style::primary_button);
+    let submit = theme::button(format!("{}…", action.label()), Shape::Small, Kind::Primary)
+        .on_press_maybe((!input.trim().is_empty()).then(|| batch(BatchMessage::Submit)));
     let mut panel = column![
         row![theme::focus_ring(field), submit, close_button()]
             .spacing(8)
@@ -141,14 +139,12 @@ fn existing_tags<'a>(state: &'a Batch, input: &str) -> Element<'a, Message> {
             .iter()
             .any(|known| voile_core::library::tag_key(known) == voile_core::library::tag_key(&tag));
         chips = chips.push(
-            button(text(format!("{tag}（{count}）")).size(12))
-                .on_press(batch(BatchMessage::ToggleTag(tag)))
-                .padding([3, 8])
-                .style(if picked {
-                    theme::style::selected_button
-                } else {
-                    theme::style::secondary_button
-                }),
+            theme::button(
+                format!("{tag}（{count}）"),
+                Shape::Chip,
+                Kind::chosen(picked),
+            )
+            .on_press(batch(BatchMessage::ToggleTag(tag))),
         );
     }
     chips.wrap().vertical_spacing(6).into()
@@ -166,10 +162,8 @@ fn confirm_card(pending: &Pending, running: bool) -> Element<'_, Message> {
             .style(faded_text),
         );
     }
-    let ok = button(text("確定").size(13))
-        .on_press_maybe((!running).then(|| batch(BatchMessage::Confirm)))
-        .padding([5, 16])
-        .style(theme::style::primary_button);
+    let ok = theme::button("確定", Shape::Small, Kind::Primary)
+        .on_press_maybe((!running).then(|| batch(BatchMessage::Confirm)));
     let back = small_button("取消", Some(batch(BatchMessage::Back)));
     card(lines.push(row![ok, back].spacing(8)))
 }
@@ -194,10 +188,8 @@ fn outcome_card<'a>(state: &'a Batch, outcome: &'a Outcome) -> Element<'a, Messa
 }
 
 pub(super) fn small_button(label: &str, message: Option<Message>) -> Element<'_, Message> {
-    button(text(label).size(13))
+    theme::button(label, Shape::Small, Kind::Secondary)
         .on_press_maybe(message)
-        .padding([4, 10])
-        .style(theme::style::secondary_button)
         .into()
 }
 

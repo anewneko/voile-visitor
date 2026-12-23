@@ -1,11 +1,11 @@
-use iced::widget::{Row, button, column, container, row, text, text_input, tooltip};
+use iced::widget::{Row, column, container, row, text, text_input, tooltip};
 use iced::{Center, Element, Fill};
 
 use super::{TagMessage, input_id};
 use crate::browser::tab::Tab;
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
-use crate::theme;
+use crate::theme::{self, Icon, IconShape, Kind, Shape};
 
 const SIZE: f32 = 13.0;
 const FILTER_HINT: &str = "用這個標籤搜尋書庫";
@@ -60,10 +60,8 @@ impl Browser {
         } else {
             ("歸檔", ARCHIVE_HINT)
         };
-        let archive = button(text(label).size(SIZE))
-            .on_press_maybe(when(TagMessage::ToggleArchived))
-            .padding([3, 10])
-            .style(theme::style::secondary_button);
+        let archive = theme::button(label, Shape::Small, Kind::Secondary)
+            .on_press_maybe(when(TagMessage::ToggleArchived));
         let bar = row![
             container(items.wrap().vertical_spacing(4)).width(Fill),
             tooltip(archive, hint(tip), tooltip::Position::Bottom),
@@ -82,10 +80,8 @@ impl Browser {
         for tag in &list.tags {
             let label = format!("{} {}", tag.name, tag.documents);
             tags = tags.push(
-                button(text(label).size(SIZE))
-                    .on_press(tagging(TagMessage::Filter(tag.name.clone())))
-                    .padding([3, 8])
-                    .style(theme::style::secondary_button),
+                theme::button(label, Shape::Chip, Kind::Secondary)
+                    .on_press(tagging(TagMessage::Filter(tag.name.clone()))),
             );
         }
         Some(
@@ -100,29 +96,21 @@ impl Browser {
 }
 
 fn chip<'a>(tag: String, filter: Option<Message>, remove: Option<Message>) -> Element<'a, Message> {
-    let name = button(text(tag).size(SIZE))
-        .on_press_maybe(filter)
-        .padding([2, 6])
-        .style(theme::style::text_button);
-    let close = button(text("×").size(SIZE))
-        .on_press_maybe(remove)
-        .padding([2, 4])
-        .style(theme::style::text_button);
+    let enabled = filter.is_some();
+    let name = theme::chip_name(tag).on_press_maybe(filter);
+    let close = theme::icon_button(Icon::Close, IconShape::Mini, Kind::Icon).on_press_maybe(remove);
     let close = tooltip(close, hint("移除這個標籤"), tooltip::Position::Bottom);
     let body = row![
         tooltip(name, hint(FILTER_HINT), tooltip::Position::Bottom),
         close
     ]
     .align_y(Center);
-    container(body)
-        .padding([0, 4])
-        .style(theme::style::tooltip)
-        .into()
+    theme::chip_frame(body, enabled)
 }
 
 pub(in crate::browser) fn badge(label: &str) -> Element<'_, Message> {
     container(text(label).size(12))
         .padding([2, 8])
-        .style(container::primary)
+        .style(theme::style::badge)
         .into()
 }

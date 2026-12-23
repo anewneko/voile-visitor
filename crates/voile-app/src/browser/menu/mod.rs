@@ -5,7 +5,7 @@ mod popup;
 #[cfg(test)]
 mod tests;
 
-use iced::widget::{button, text, tooltip};
+use iced::widget::tooltip;
 use iced::{Element, Task};
 
 use super::bookmarks::{BookmarkMessage, Pane};
@@ -14,9 +14,9 @@ use super::links::{LinkMessage, RelocateMessage};
 use super::search::SearchMessage;
 use super::settings::{Section, SettingsMessage};
 use super::split::SplitMessage;
-use super::view::{BAR_TEXT_SIZE, hint};
+use super::view::hint;
 use super::{Browser, Message};
-use crate::theme;
+use crate::theme::{self, Icon, IconShape, Kind};
 use keys::{Step, target};
 use list::{actions, panel};
 use popup::popup;
@@ -93,14 +93,16 @@ impl Browser {
     }
 
     pub(super) fn more_button(&self) -> Element<'_, Message> {
-        let more = button(text("⋯").size(BAR_TEXT_SIZE))
-            .on_press(Message::Menu(MenuMessage::Open))
-            .padding([5, 12])
-            .style(if self.menu {
-                theme::style::selected_button
+        let more = theme::icon_button(
+            Icon::More,
+            IconShape::Medium,
+            if self.menu {
+                Kind::Selected
             } else {
-                theme::style::secondary_button
-            });
+                Kind::Icon
+            },
+        )
+        .on_press(Message::Menu(MenuMessage::Open));
         let anchor = tooltip(more, hint("更多動作與設定"), tooltip::Position::Bottom);
         self.with_menu(
             anchor,
@@ -117,17 +119,20 @@ impl Browser {
             .is_some_and(|loaded| loaded.editor.is_modified() && loaded.prompt.is_none());
         let document = self.active_document().is_some();
         vec![
-            Entry::item("開啟檔案…", Some("Ctrl+O"), Some(pick(Message::OpenDialog))),
+            Entry::item("開啟檔案…", Some("Ctrl+O"), Some(pick(Message::OpenDialog)))
+                .with_icon(Icon::OpenFile),
             Entry::item(
                 "儲存",
                 Some("Ctrl+S"),
                 can_save.then(|| pick(Message::Save)),
-            ),
+            )
+            .with_icon(Icon::Save),
             Entry::item(
                 "重新載入",
                 Some("F5"),
                 document.then(|| pick(Message::Reload)),
-            ),
+            )
+            .with_icon(Icon::Reload),
             Entry::item(
                 "改名／移動…",
                 Some("F2"),
@@ -136,7 +141,8 @@ impl Browser {
                         RelocateMessage::Start,
                     )))
                 }),
-            ),
+            )
+            .with_icon(Icon::Rename),
         ]
         .into_iter()
         .chain(self.organize_entries(pick))
@@ -151,32 +157,37 @@ impl Browser {
                 Some("Ctrl+\\"),
                 self.active
                     .map(|_| pick(Message::Split(SplitMessage::Toggle))),
-            ),
+            )
+            .with_icon(Icon::Compare),
             Entry::Separator,
             Entry::item(
                 "書庫",
                 Some("Ctrl+Shift+L"),
                 Some(pick(Message::Library(LibraryMessage::Open))),
-            ),
+            )
+            .with_icon(Icon::Library),
             Entry::item(
                 "搜尋結果",
                 None,
                 Some(pick(Message::Search(SearchMessage::Show))),
-            ),
+            )
+            .with_icon(Icon::Search),
             Entry::item(
                 "書籤",
                 Some("Ctrl+Shift+O"),
                 Some(pick(Message::Bookmarks(BookmarkMessage::Open(
                     Pane::Bookmarks,
                 )))),
-            ),
+            )
+            .with_icon(Icon::Bookmarks),
             Entry::item(
                 "閱讀紀錄",
                 Some("Ctrl+H"),
                 Some(pick(Message::Bookmarks(BookmarkMessage::Open(
                     Pane::Visits,
                 )))),
-            ),
+            )
+            .with_icon(Icon::History),
             Entry::Separator,
             Entry::item(
                 "設定",
@@ -184,14 +195,16 @@ impl Browser {
                 Some(pick(Message::Settings(SettingsMessage::Open(
                     Section::Appearance,
                 )))),
-            ),
+            )
+            .with_icon(Icon::Settings),
             Entry::item(
                 "關於",
                 Some("F1"),
                 Some(pick(Message::Settings(SettingsMessage::Open(
                     Section::About,
                 )))),
-            ),
+            )
+            .with_icon(Icon::About),
         ])
         .collect()
     }

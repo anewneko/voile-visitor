@@ -2,6 +2,7 @@ use iced::{Event, Point, mouse};
 use iced_test::simulator::Simulator;
 
 use super::harness::{Files, Harness};
+use super::icons::{click_icon, icons};
 use super::search::settings;
 use crate::browser::bookmarks::{BookmarkMessage, Pane};
 use crate::browser::find::{self, FindMessage};
@@ -9,6 +10,7 @@ use crate::browser::menu::MenuMessage;
 use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::{Browser, Message};
+use crate::theme::Icon;
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
 
@@ -42,8 +44,14 @@ fn document(files: &Files) -> Harness {
 fn the_toolbar_keeps_only_the_frequent_controls() {
     let files = Files::new();
     let harness = document(&files);
-    for label in ["檔案樹", "←", "→", "☆", "⋯"] {
-        assert!(shows(&harness.browser, label), "{label}");
+    for icon in [
+        Icon::SidebarOpen,
+        Icon::Back,
+        Icon::Forward,
+        Icon::Bookmark,
+        Icon::More,
+    ] {
+        assert_eq!(icons(&harness.browser, icon).len(), 1, "{icon:?}");
     }
     for label in [
         "重新載入",
@@ -65,7 +73,7 @@ fn the_menu_lists_actions_with_keys_and_greys_out_what_cannot_run() {
     let files = Files::new();
     let mut harness = document(&files);
     assert_eq!(
-        clicked(&harness.browser, "⋯"),
+        click_icon(&harness.browser, Icon::More),
         [Message::Menu(MenuMessage::Open)]
     );
     harness.send(Message::Menu(MenuMessage::Open));

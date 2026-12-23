@@ -1,6 +1,6 @@
 use iced::widget::text::Wrapping;
-use iced::widget::{Column, button, column, container, scrollable, text};
-use iced::{Center, Element, Fill, Shrink, padding};
+use iced::widget::{Column, column, container, scrollable, space, text};
+use iced::{Center, Element, Fill, Shrink};
 
 use super::dropdown::dropdown;
 use super::query::Place;
@@ -8,9 +8,8 @@ use super::source::Candidate;
 use super::{CompletionMessage, LIST_HEIGHT, Listing, ROW_HEIGHT, Round, list_id};
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
-use crate::theme;
+use crate::theme::{self, Kind, Shape};
 
-const TEXT_SIZE: f32 = 14.0;
 const NOTE_SIZE: f32 = 13.0;
 const SIDE: f32 = 10.0;
 const INDENT: f32 = 16.0;
@@ -60,20 +59,16 @@ fn panel(round: &Round) -> Element<'_, Message> {
 }
 
 fn row(index: usize, candidate: &Candidate, current: bool) -> Element<'_, Message> {
-    let label = text(&candidate.label)
-        .size(TEXT_SIZE)
-        .wrapping(Wrapping::None);
-    let left = SIDE + INDENT * f32::from(candidate.depth);
-    button(container(label).height(Fill).align_y(Center).clip(true))
+    let label = theme::label(&candidate.label, Shape::Menu).wrapping(Wrapping::None);
+    let content = iced::widget::row![
+        space().width(INDENT * f32::from(candidate.depth)),
+        container(label).width(Fill).clip(true),
+    ]
+    .align_y(Center);
+    theme::shaped(content, Shape::Menu, Kind::row(current))
         .on_press(Message::Completion(CompletionMessage::Pick(index)))
         .width(Fill)
         .height(ROW_HEIGHT)
-        .padding(padding::left(left).right(SIDE))
-        .style(if current {
-            theme::style::selected_row
-        } else {
-            theme::style::text_button
-        })
         .into()
 }
 

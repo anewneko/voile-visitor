@@ -7,8 +7,8 @@ use iced::{Center, Element, Fill, Theme};
 use voile_core::watch::same_path;
 
 use super::tab::Tab;
-use super::{Browser, Message, artwork};
-use crate::theme;
+use super::{Browser, Message};
+use crate::theme::{self, Icon, glyph};
 
 const LABEL_SIZE: f32 = 13.0;
 const MARK_SPACING: f32 = 4.0;
@@ -37,10 +37,10 @@ impl Browser {
         };
         let mut parts = row![].spacing(MARK_SPACING).align_y(Center);
         if tab.is_modified() {
-            parts = parts.push(part("●".to_owned()));
+            parts = parts.push(glyph(Icon::Unsaved).tint(color));
         }
         if shows_lock(tab) {
-            parts = parts.push(container(artwork::lock(color)).id(LOCK_ID));
+            parts = parts.push(container(glyph(Icon::Lock).tint(color)).id(LOCK_ID));
         }
         container(parts.push(part(self.label(tab))))
             .width(Fill)

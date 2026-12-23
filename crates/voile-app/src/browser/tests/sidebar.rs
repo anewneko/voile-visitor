@@ -5,10 +5,12 @@ use iced_test::simulator::Simulator;
 use voile_core::library::Folder;
 
 use super::harness::{Files, Harness};
+use super::icons::click_icon;
 use super::search::{index, library_id, settings, with_libraries};
 use crate::browser::library::{LibraryMessage, Status};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::{Browser, Message};
+use crate::theme::Icon;
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
 
@@ -228,7 +230,10 @@ fn the_sidebar_can_be_hidden_and_comes_back_after_a_restart() {
     let session = files.path("config/session.json");
     let drafts = files.path("config/drafts");
     let mut first = Harness::with_stores(&[], &drafts, Some(&session));
-    assert!(clicked(&first.browser, "檔案樹").contains(&Message::Sidebar(SidebarMessage::Toggle)));
+    assert!(
+        click_icon(&first.browser, Icon::SidebarOpen)
+            .contains(&Message::Sidebar(SidebarMessage::Toggle))
+    );
     let notes = files.path("books/notes");
     let root = files.path("books");
     sidebar(&mut first, SidebarMessage::Expand(notes.clone()));

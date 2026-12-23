@@ -4,11 +4,13 @@ use iced_test::simulator::Simulator;
 use voile_core::preferences::{PreferenceStore, Preferences, RemoteImages};
 
 use super::harness::{Files, Harness};
+use super::icons::click_icon;
 use super::search::settings;
 use crate::browser::settings::{CacheSize, Section, SettingsMessage};
 use crate::browser::{Browser, Message};
 use crate::images::{DiskCache, sample_png};
 use crate::render::Picture;
+use crate::theme::Icon;
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
 const REMOTE: &str = "http://127.0.0.1:1/x.png";
@@ -61,7 +63,7 @@ fn appearance_switches_the_theme_and_the_zoom() {
     assert!(harness.browser.dark);
     assert!(harness.loaded().page.is_dark());
     assert_eq!(clicked(&harness.browser, "回到 100%"), []);
-    let larger = clicked(&harness.browser, "＋");
+    let larger = click_icon(&harness.browser, Icon::Plus);
     assert_eq!(larger.len(), 1);
     for message in larger {
         harness.send(message);

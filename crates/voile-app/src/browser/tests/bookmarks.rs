@@ -5,12 +5,14 @@ use iced_test::simulator::Simulator;
 use voile_core::bookmarks::BookmarkStore;
 
 use super::harness::{Files, Harness, long_document};
+use super::icons::icons;
 use super::search::settings;
 use crate::browser::bookmarks::{BookmarkMessage, Bookmarks, Pane, ago};
 use crate::browser::dialog::Dialog;
 use crate::browser::input::shortcut;
 use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::{Browser, Message};
+use crate::theme::Icon;
 
 fn send(harness: &mut Harness, message: BookmarkMessage) {
     harness.send(Message::Bookmarks(message));
@@ -78,7 +80,7 @@ fn the_star_bookmarks_the_section_at_the_top_and_removes_it_again() {
     let files = Files::new();
     let path = guide(&files);
     let mut harness = Harness::new(std::slice::from_ref(&path));
-    assert!(shows(&harness.browser, "☆"));
+    assert_eq!(icons(&harness.browser, Icon::Bookmark).len(), 1);
     let heading = harness.heading_block("設定");
     harness.scroll_to(heading + 1);
     send(&mut harness, BookmarkMessage::Toggle);
@@ -88,10 +90,10 @@ fn the_star_bookmarks_the_section_at_the_top_and_removes_it_again() {
         "{}",
         harness.status()
     );
-    assert!(shows(&harness.browser, "★"));
+    assert_eq!(icons(&harness.browser, Icon::BookmarkFilled).len(), 1);
     send(&mut harness, BookmarkMessage::Toggle);
     assert!(!harness.browser.bookmarks.list.contains(&path));
-    assert!(shows(&harness.browser, "☆"));
+    assert_eq!(icons(&harness.browser, Icon::Bookmark).len(), 1);
 }
 
 #[test]

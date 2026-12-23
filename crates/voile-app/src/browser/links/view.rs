@@ -1,4 +1,4 @@
-use iced::widget::{Column, button, column, container, mouse_area, row, rule, text};
+use iced::widget::{Column, column, container, mouse_area, row, rule, text};
 use iced::{Center, Element, Fill, mouse};
 use voile_core::graph::{Backlink, BrokenLink, BrokenReason};
 use voile_core::library::LibraryEntry;
@@ -7,7 +7,7 @@ use super::{LinkMessage, links};
 use crate::browser::tab::Tab;
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
-use crate::theme;
+use crate::theme::{self, Icon, Kind, Shape};
 
 const NO_BACKLINKS: &str = "沒有其他文件連到這裡。";
 const CHECKING: &str = "查詢中…";
@@ -29,11 +29,14 @@ impl Browser {
             Some(Ok(Some(list))) => format!("（{}）", list.len()),
             _ => String::new(),
         };
-        let marker = if self.links.collapsed { "▶" } else { "▼" };
-        let header = button(text(format!("{marker} 反向連結{count}")).size(15))
-            .on_press(links(LinkMessage::ToggleBacklinks))
-            .padding([4, 0])
-            .style(theme::style::text_button);
+        let marker = if self.links.collapsed {
+            Icon::ChevronRight
+        } else {
+            Icon::ChevronDown
+        };
+        let header =
+            theme::button_with(marker, format!("反向連結{count}"), Shape::Menu, Kind::Text)
+                .on_press(links(LinkMessage::ToggleBacklinks));
         let mut section = column![rule::horizontal(1), header].spacing(6);
         if !self.links.collapsed {
             section = section.push(match found {
@@ -58,18 +61,11 @@ impl Browser {
             None => "斷鏈（…）".to_owned(),
         };
         let expanded = self.links.expanded.contains(id);
-        let style = if expanded {
-            theme::style::selected_button
-        } else {
-            theme::style::secondary_button
-        };
-        button(text(label).size(14))
+        theme::button(label, Shape::Small, Kind::chosen(expanded))
             .on_press_maybe(
                 self.broken_result(id)
                     .map(|_| links(LinkMessage::ToggleBroken(id.clone()))),
             )
-            .padding([5, 10])
-            .style(style)
             .into()
     }
 
@@ -112,11 +108,9 @@ fn backlink_list(list: &[Backlink]) -> Element<'_, Message> {
             text(details).size(12).style(faded_text),
         ]
         .spacing(2);
-        button(label)
+        theme::shaped(label, Shape::Menu, Kind::Text)
             .on_press(links(LinkMessage::Backlink(index)))
             .width(Fill)
-            .padding([6, 8])
-            .style(theme::style::text_button)
             .into()
     });
     Column::with_children(rows).spacing(2).into()

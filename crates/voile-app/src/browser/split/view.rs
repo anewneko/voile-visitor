@@ -1,4 +1,4 @@
-use iced::widget::{button, column, container, row, text, tooltip};
+use iced::widget::{column, container, row, tooltip};
 use iced::{Center, Element, Fill};
 
 use super::divider::split_view;
@@ -6,7 +6,7 @@ use super::{Half, Split, SplitMessage, splitting};
 use crate::browser::tab::Tab;
 use crate::browser::view::hint;
 use crate::browser::{Browser, Message};
-use crate::theme;
+use crate::theme::{self, Icon, IconShape, Kind};
 
 const COLLAPSE_HINT: &str = "收起這一邊，分頁留著";
 
@@ -54,10 +54,8 @@ impl Browser {
             hint(tab.location()),
             tooltip::Position::Bottom,
         );
-        let collapse = button(text("×").size(14))
-            .on_press(splitting(SplitMessage::Collapse(tab.id)))
-            .padding([0, 6])
-            .style(theme::style::text_button);
+        let collapse = theme::icon_button(Icon::Close, IconShape::Mini, Kind::Icon)
+            .on_press(splitting(SplitMessage::Collapse(tab.id)));
         let collapse = tooltip(collapse, hint(COLLAPSE_HINT), tooltip::Position::Bottom);
         let accent = container(column![])
             .width(Fill)

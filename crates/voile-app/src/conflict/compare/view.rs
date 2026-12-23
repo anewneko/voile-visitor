@@ -1,14 +1,14 @@
 use iced::widget::text::{Span, Wrapping};
 use iced::widget::{
-    Column, button, column, container, opaque, rich_text, row, scrollable, space, span, text,
+    Column, column, container, opaque, rich_text, row, scrollable, space, span, text,
 };
 use iced::{Center, Element, Fill};
 use voile_core::diff::{Hunk, Merge, Same, Segment, Side, Version};
 
-use super::super::{Choice, backdrop, card_style};
+use super::super::{Choice, backdrop};
 use super::{Compare, style};
 use crate::render::{Zoom, ui_bold_font};
-use crate::theme;
+use crate::theme::{self, Icon, Kind, Shape};
 
 const CONTEXT: usize = 3;
 const GAP: f32 = 12.0;
@@ -42,7 +42,7 @@ pub(in crate::conflict) fn view<'a>(
         .padding(20)
         .width(Fill)
         .height(Fill)
-        .style(card_style);
+        .style(theme::style::card_dialog);
     opaque(
         container(dialog)
             .width(Fill)
@@ -93,14 +93,13 @@ fn toolbar(merge: &Merge, narrow: bool) -> Element<'_, Choice> {
 }
 
 fn action(label: &str, choice: Option<Choice>, primary: bool) -> Element<'_, Choice> {
-    button(text(label).size(TEXT_SIZE))
+    let kind = if primary {
+        Kind::Primary
+    } else {
+        Kind::Secondary
+    };
+    theme::button(label, Shape::Medium, kind)
         .on_press_maybe(choice)
-        .padding([6, 14])
-        .style(if primary {
-            theme::style::primary_button
-        } else {
-            theme::style::secondary_button
-        })
         .into()
 }
 
@@ -219,20 +218,17 @@ fn side(
             .style(style::faded(alpha))
             .into()
     };
-    let label = match (side, chosen) {
-        (Side::Mine, false) => "採用左邊",
-        (Side::Mine, true) => "✓ 已採用左邊",
-        (Side::Theirs, false) => "採用右邊",
-        (Side::Theirs, true) => "✓ 已採用右邊",
-    };
-    let pick = button(text(label).size(13))
-        .on_press(Choice::Pick(index, side))
-        .padding([4, 10])
-        .style(if chosen {
-            theme::style::primary_button
-        } else {
-            theme::style::secondary_button
-        });
+    let pick = match (side, chosen) {
+        (Side::Mine, false) => theme::button("採用左邊", Shape::Small, Kind::Secondary),
+        (Side::Theirs, false) => theme::button("採用右邊", Shape::Small, Kind::Secondary),
+        (Side::Mine, true) => {
+            theme::button_with(Icon::Check, "已採用左邊", Shape::Small, Kind::Selected)
+        }
+        (Side::Theirs, true) => {
+            theme::button_with(Icon::Check, "已採用右邊", Shape::Small, Kind::Selected)
+        }
+    }
+    .on_press(Choice::Pick(index, side));
     container(column![content, pick].spacing(8))
         .padding(10)
         .width(Fill)
