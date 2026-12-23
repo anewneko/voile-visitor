@@ -42,6 +42,7 @@ impl Browser {
                 .and_then(|(loaded, anchor)| find_anchor(&loaded.document, anchor));
             if let Some(block) = block {
                 tab.history.current_mut().position = Some(ScrollPosition { block, within: 0.0 });
+                tab.arrive_at_block(block);
             }
             let id = tab.id;
             if background {

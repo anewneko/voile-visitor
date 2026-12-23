@@ -281,7 +281,7 @@ fn locked_tabs_can_be_tagged_from_the_window() {
     open(&mut harness);
     click_row(&mut harness, "設計");
     assert_eq!(on_disk(&path), "---\ntags: [設計]\n---\n# 文件\n");
-    assert!(harness.active().locked);
+    assert!(harness.active().is_locked());
 }
 
 #[test]

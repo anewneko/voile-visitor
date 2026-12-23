@@ -139,7 +139,7 @@ fn locking_is_per_side() {
     let (mut harness, left, right) = split_open(&files, &["a.md", "b.md"]);
     harness.send(Message::ToggleLock);
     let tab = |id| harness.browser.tab(id).unwrap();
-    assert!(tab(right).locked && !tab(left).locked);
+    assert!(tab(right).is_locked() && !tab(left).is_locked());
 }
 
 #[test]

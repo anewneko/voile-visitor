@@ -1,3 +1,4 @@
+use iced::advanced::text::Renderer;
 use iced::widget::text_editor::{Content, Position};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -7,7 +8,7 @@ pub(crate) struct LineSpan {
     pub ending: usize,
 }
 
-pub(crate) fn lines(content: &Content) -> Vec<LineSpan> {
+pub(crate) fn lines<R: Renderer>(content: &Content<R>) -> Vec<LineSpan> {
     let mut start = 0;
     content
         .lines()
@@ -101,6 +102,16 @@ pub(crate) struct Diff {
     pub new_end: usize,
 }
 
+impl Diff {
+    pub(crate) fn follow(self, at: usize) -> usize {
+        if at >= self.old_end {
+            at - self.old_end + self.new_end
+        } else {
+            at.min(self.start)
+        }
+    }
+}
+
 pub(crate) fn diff(old: &str, new: &str) -> Diff {
     let mut prefix = old
         .bytes()
@@ -133,7 +144,7 @@ mod tests {
     use super::*;
 
     fn spans(text: &str) -> Vec<LineSpan> {
-        lines(&Content::with_text(text))
+        lines(&Content::<iced::Renderer>::with_text(text))
     }
 
     #[test]

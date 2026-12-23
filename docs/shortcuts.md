@@ -35,7 +35,7 @@
 | 粗體／斜體（編輯段落或標題時） | Ctrl+B／Ctrl+I |
 | 防窺 | Ctrl+Shift+P |
 | 整行縮排／取消縮排 | Tab／Shift+Tab |
-| 鎖定編輯 | Ctrl+E |
+| 在編輯和鎖定之間切換（原始文字時切到鎖定） | Ctrl+E |
 | 離開編輯、關閉選單或彈窗 | Esc |
 | 管理書庫 | Ctrl+Shift+L |
 | 改名／移動文件 | F2 |

@@ -65,7 +65,7 @@ impl Browser {
 }
 
 fn shows_lock(tab: &Tab) -> bool {
-    tab.locked && tab.is_document()
+    tab.is_locked()
 }
 
 fn folder_hint(path: &Path, namesakes: &[&Path]) -> Option<String> {

@@ -23,6 +23,7 @@ use voile_core::organize::{Insertion, OrganizeReport, Reorganization};
 use voile_core::watch::same_path;
 
 use super::dialog::Dialog;
+use super::mode::Mode;
 use super::{Browser, Message};
 use crate::render::PageLayout;
 use context::chosen_blocks;
@@ -35,6 +36,7 @@ const NO_DOCUMENT: &str = "沒有開啟的文件可以整理";
 const NOT_IN_LIBRARY: &str = "只有書庫內的文件可以搬移段落、拆分或合併（按「⋯」→「書庫」新增書庫）";
 const PROMPT_OPEN: &str = "請先處理分頁上的詢問卡片";
 const EDITING: &str = "請先離開編輯（按 Esc），再搬移、拆分或合併";
+const SOURCE: &str = "請先從原始文字切回編輯或鎖定，再搬移、拆分或合併";
 const NO_SELECTION: &str = "請先選取要搬移的段落";
 const NO_HEADINGS: &str = "這份文件沒有標題，無法拆分";
 const TOO_FEW: &str = "請至少選 2 份文件再合併";
@@ -158,6 +160,9 @@ impl Browser {
         if loaded.prompt.is_some() {
             return Err(PROMPT_OPEN);
         }
+        if tab.mode == Mode::Source {
+            return Err(SOURCE);
+        }
         if loaded.editor.is_editing() {
             return Err(EDITING);
         }
@@ -251,10 +256,13 @@ impl Browser {
             .tabs
             .iter()
             .filter(|tab| tab.is_document() && paths.iter().any(|path| same_path(path, tab.path())))
-            .filter_map(|tab| tab.content.loaded());
-        for loaded in open {
+            .filter_map(|tab| Some((tab.mode, tab.content.loaded()?)));
+        for (mode, loaded) in open {
             if loaded.prompt.is_some() {
                 return Some(PROMPT_OPEN);
+            }
+            if mode == Mode::Source {
+                return Some(SOURCE);
             }
             if loaded.editor.is_editing() {
                 return Some(EDITING);

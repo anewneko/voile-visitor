@@ -150,15 +150,30 @@ impl CursorPlace {
         })
     }
 
-    /// 在文件中找回游標的位元組偏移（落在字元邊界上）。區塊內容變了時放在區塊開頭；
-    /// 文件沒有區塊時為 `None`。
+    /// 在文件中找回游標的位元組偏移（落在字元邊界上）。游標在區塊後面的空行時放在區塊結尾，
+    /// 區塊內容變了時放在區塊開頭；文件沒有區塊時為 `None`。
     pub fn locate(&self, document: &Document) -> Option<usize> {
+        self.locate_within(document, false)
+    }
+
+    /// 和 [`locate`](Self::locate) 相同，但游標在區塊後面的空行時留在原來的那一行。
+    pub fn locate_exactly(&self, document: &Document) -> Option<usize> {
+        self.locate_within(document, true)
+    }
+
+    fn locate_within(&self, document: &Document, gap: bool) -> Option<usize> {
         let located = self.place.locate(document)?;
-        let range = document.blocks()[located.block].range();
+        let blocks = document.blocks();
+        let range = blocks[located.block].range();
         if !located.same {
             return Some(range.start);
         }
-        let mut offset = range.start.saturating_add(self.offset).min(range.end);
+        let limit = match blocks.get(located.block + 1) {
+            _ if !gap => range.end,
+            Some(next) => next.range().start,
+            None => document.source().len(),
+        };
+        let mut offset = range.start.saturating_add(self.offset).min(limit);
         while !document.source().is_char_boundary(offset) {
             offset -= 1;
         }

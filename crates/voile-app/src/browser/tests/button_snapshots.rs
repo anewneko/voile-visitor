@@ -29,13 +29,13 @@ use crate::theme::{self, Button, Icon, IconShape, Kind, Shape, button_style};
 
 const WINDOW: Size = Size::new(960.0, 660.0);
 
-struct Shot {
-    dark: bool,
-    scale: f32,
-    size: Size,
-    cursor: Option<Point>,
-    pressed: bool,
-    file: PathBuf,
+pub(super) struct Shot {
+    pub(super) dark: bool,
+    pub(super) scale: f32,
+    pub(super) size: Size,
+    pub(super) cursor: Option<Point>,
+    pub(super) pressed: bool,
+    pub(super) file: PathBuf,
 }
 
 #[expect(
@@ -43,7 +43,7 @@ struct Shot {
     clippy::cast_sign_loss,
     reason = "截圖尺寸是小的正數"
 )]
-fn draw<'a>(element: impl Into<Element<'a, Message>>, shot: &Shot) {
+pub(super) fn draw<'a>(element: impl Into<Element<'a, Message>>, shot: &Shot) {
     let mut renderer: Renderer =
         block_on(<Renderer as Headless>::new(DEFAULT_FONT, 16.0.into(), None)).expect("繪圖器");
     let mut ui = UserInterface::build(element, shot.size, Cache::default(), &mut renderer);
@@ -159,9 +159,11 @@ fn sheet<'a>() -> Element<'a, Message> {
             .on_press(Message::Back),
         theme::button_with(Icon::Plus, "加入", Shape::Small, Kind::Secondary)
             .on_press(Message::Back),
-        theme::switch("鎖定編輯", false).on_press(Message::Back),
-        theme::switch("鎖定編輯", true).on_press(Message::Back),
-        theme::switch("鎖定編輯", true),
+        theme::segments(
+            ["編輯", "鎖定", "原始文字"].map(|name| (name, Message::Back)),
+            1,
+            |_, part| part,
+        ),
         theme::removable_chip("筆記", true).on_press(Message::Back),
     ]
     .spacing(10)

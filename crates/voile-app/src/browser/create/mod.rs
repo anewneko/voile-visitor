@@ -9,10 +9,11 @@ use voile_core::watch::same_path;
 
 use super::dialog::Dialog;
 use super::library::Status;
+use super::mode::Mode;
 use super::tab::Tab;
 use super::tabs::absolute_path;
 use super::{Browser, Message};
-use crate::editor;
+use crate::editor::{self, EDITOR_ID};
 pub(super) use view::create_view;
 
 const SUGGESTED_NAME: &str = "未命名.md";
@@ -131,20 +132,20 @@ impl Browser {
         let opened = self
             .active_document()
             .filter(|tab| same_path(tab.path(), path))
-            .map(|tab| (tab.id, tab.locked, tab.content.loaded().is_some()));
-        let Some((id, locked, true)) = opened else {
+            .map(|tab| (tab.id, tab.mode, tab.content.loaded().is_some()));
+        let Some((id, mode, true)) = opened else {
             let reason = notice.map_or_else(String::new, |notice| format!("：{notice}"));
             self.status = Some(format!("{created}，但沒有開啟{reason}"));
             return Task::none();
         };
-        let task = if locked {
-            Task::none()
-        } else {
-            self.edit_from_end(id)
+        let task = match mode {
+            Mode::Edit => self.edit_from_end(id),
+            Mode::Locked => Task::none(),
+            Mode::Source => operation::focus(EDITOR_ID),
         };
         self.status = Some(match notice {
             Some(notice) => notice,
-            None if locked => format!("{created}。{LOCKED}"),
+            None if mode == Mode::Locked => format!("{created}。{LOCKED}"),
             None => created,
         });
         task

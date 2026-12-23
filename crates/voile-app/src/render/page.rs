@@ -114,6 +114,18 @@ impl Page {
         }
     }
 
+    pub(crate) fn theme(&self) -> &Theme {
+        &self.theme
+    }
+
+    pub(crate) fn scroll_id(&self) -> &Id {
+        &self.scroll_id
+    }
+
+    pub(crate) fn block_ids(&self) -> &[Id] {
+        &self.block_ids
+    }
+
     pub(crate) fn set_broken(&mut self, broken: HashSet<String>) {
         self.broken = broken;
     }

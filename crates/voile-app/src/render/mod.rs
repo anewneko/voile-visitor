@@ -24,7 +24,7 @@ pub(crate) use font::{
 pub(crate) use font::{Face, Spacing, Weighting, code_face, prose_accent, prose_face, segments};
 #[cfg(test)]
 pub(crate) use layout::BlockBounds;
-pub(crate) use layout::PageLayout;
+pub(crate) use layout::{Asked, PageLayout};
 pub(crate) use marks::MarkTarget;
 #[cfg(test)]
 pub(crate) use model::Node;
@@ -38,7 +38,7 @@ pub(crate) use select::{
 #[cfg(test)]
 pub(crate) use select::{PieceKey, Spot};
 pub(crate) use view::style::{
-    BLOCK_SPACING, Colors, LINE_HEIGHT, MAX_WIDTH, TEXT_SIZE, heading_size,
+    BLOCK_SPACING, CODE_SIZE, Colors, LINE_HEIGHT, MAX_WIDTH, TEXT_SIZE, heading_size,
 };
 pub(crate) use view::{
     HEADING_LINE_HEIGHT, heading_frame, page_padding, private_ends, text_span, with_footer,

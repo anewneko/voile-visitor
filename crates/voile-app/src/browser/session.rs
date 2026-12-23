@@ -1,16 +1,19 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use iced::widget::operation;
 use iced::{Point, Size, Task, window};
 use voile_core::session::{
     CursorPlace, Session, SessionStore, TabState, ViewPlace, WindowState, WindowTracker,
 };
 
+use super::mode::Mode;
 use super::screen;
 use super::split::{Layouts, Split};
 use super::tab::{Tab, TabId};
 use super::timer::after;
 use super::{Browser, Message};
+use crate::editor::EDITOR_ID;
 use crate::render::PageLayout;
 
 pub(crate) const DEFAULT_WINDOW: (f32, f32) = (1100.0, 850.0);
@@ -127,6 +130,7 @@ impl Browser {
         let other = self
             .split
             .map_or_else(Task::none, |split| self.restore_tab(split.other));
+        self.sync_source();
         Task::batch([focus, shown, other])
     }
 
@@ -143,10 +147,11 @@ impl Browser {
             let id = self.new_tab_id();
             let serial = self.new_serial();
             let mut tab = Tab::with_history(id, state.history, &theme, serial);
-            tab.locked = state.locked;
+            tab.mode = Mode::stored(state.locked, state.source);
+            let mode = tab.mode;
             self.tabs.push(tab);
             self.recover(id);
-            let cursor = state.cursor.as_ref().filter(|_| !state.locked);
+            let cursor = state.cursor.as_ref().filter(|_| mode != Mode::Locked);
             let resumed = self.relocate(id, state.view.as_ref(), cursor);
             if active == Some(index) {
                 focus = resumed;
@@ -169,7 +174,10 @@ impl Browser {
         cursor: Option<&CursorPlace>,
     ) -> Task<Message> {
         let Some(Tab {
-            history, content, ..
+            history,
+            content,
+            mode,
+            ..
         }) = self.tabs.iter_mut().find(|tab| tab.id == id)
         else {
             return Task::none();
@@ -182,8 +190,15 @@ impl Browser {
         }
         let offset = cursor
             .filter(|_| loaded.prompt.is_none())
-            .and_then(|cursor| cursor.locate(&loaded.document));
+            .and_then(|cursor| match mode {
+                Mode::Source => cursor.locate_exactly(&loaded.document),
+                _ => cursor.locate(&loaded.document),
+            });
         match offset {
+            Some(offset) if *mode == Mode::Source => {
+                loaded.editor.open_whole(&loaded.document, offset, true);
+                operation::focus(EDITOR_ID)
+            }
             Some(offset) => loaded
                 .editor
                 .resume(&loaded.document, &loaded.page, offset)
@@ -335,7 +350,8 @@ fn tab_state(tab: &Tab) -> TabState {
             .and_then(|(loaded, position)| ViewPlace::capture(&loaded.document, position)),
         cursor: loaded
             .and_then(|loaded| CursorPlace::capture(&loaded.document, loaded.editor.cursor()?)),
-        locked: tab.locked,
+        locked: tab.mode == Mode::Locked,
+        source: tab.mode == Mode::Source,
     }
 }
 

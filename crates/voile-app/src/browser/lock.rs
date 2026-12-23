@@ -1,56 +1,24 @@
-use iced::widget::tooltip;
-use iced::{Element, Task};
+use iced::Task;
 
-use super::tab::{Tab, TabId};
-use super::view::hint;
+use super::mode::Mode;
+use super::tab::TabId;
 use super::{Browser, Message};
 use crate::editor;
-use crate::theme;
 
 pub(super) const LOCKED: &str = "此分頁已鎖定編輯（Ctrl+E 解除）";
-const UNLOCKED: &str = "已解除鎖定，點區塊即可編輯";
-const LABEL: &str = "鎖定編輯";
+pub(super) const UNLOCKED: &str = "已解除鎖定，點區塊即可編輯";
 
 impl Browser {
     pub(super) fn toggle_lock(&mut self, id: TabId) -> Task<Message> {
-        let active = self.active == Some(id);
-        let Some(tab) = self
-            .tabs
-            .iter_mut()
-            .find(|tab| tab.id == id && tab.is_document())
-        else {
-            return Task::none();
-        };
-        tab.locked = !tab.locked;
-        let locked = tab.locked;
-        let task = match tab.content.loaded_mut().filter(|_| locked) {
-            Some(loaded) => {
-                let (task, _) = loaded.editor.update(
-                    &mut loaded.document,
-                    &mut loaded.page,
-                    editor::Message::Close,
-                );
-                task.map(Message::Editor)
-            }
-            None => Task::none(),
-        };
-        let title = tab.title();
-        self.status = Some(match (active, locked) {
-            (true, true) => LOCKED.to_owned(),
-            (true, false) => UNLOCKED.to_owned(),
-            (false, true) => format!("已鎖定分頁「{title}」的編輯"),
-            (false, false) => format!("已解除分頁「{title}」的鎖定"),
-        });
-        task
+        let locked = self.tab(id).is_some_and(|tab| tab.mode == Mode::Locked);
+        self.request_mode(id, if locked { Mode::Edit } else { Mode::Locked })
     }
 
     pub(super) fn refuses_edit(&mut self, id: TabId, message: &editor::Message) -> bool {
         if self.waits_for_twin(id, message) {
             return true;
         }
-        let locked = self
-            .tab(id)
-            .is_some_and(|tab| tab.locked && tab.is_document());
+        let locked = self.tab(id).is_some_and(super::tab::Tab::is_locked);
         if !locked || matches!(message, editor::Message::Close | editor::Message::Retext(_)) {
             return false;
         }
@@ -68,19 +36,7 @@ impl Browser {
         true
     }
 
-    pub(super) fn lock_switch(tab: &Tab) -> Element<'_, Message> {
-        let locked = tab.locked;
-        let tip = if locked {
-            "已鎖定：點區塊不會進入編輯。按一下或 Ctrl+E 解除鎖定"
-        } else {
-            "鎖定這個分頁，點區塊不會進入編輯（Ctrl+E）"
-        };
-        let switch = theme::switch(LABEL, locked).on_press(Message::ToggleLock);
-        tooltip(switch, hint(tip), tooltip::Position::Left).into()
-    }
-
     pub(super) fn active_locked(&self) -> bool {
-        self.active_tab()
-            .is_some_and(|tab| tab.locked && tab.is_document())
+        self.active_tab().is_some_and(super::tab::Tab::is_locked)
     }
 }

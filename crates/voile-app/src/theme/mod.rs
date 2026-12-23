@@ -5,10 +5,10 @@ mod focus;
 mod icon;
 mod paint;
 mod palette;
+mod segments;
 #[cfg(test)]
 mod spec;
 pub(crate) mod style;
-mod switch;
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -28,7 +28,7 @@ pub(crate) use contrast::contrast;
 pub(crate) use focus::focus_ring;
 pub(crate) use icon::{ICON_SIZE, Icon, glyph};
 pub(crate) use paint::{DISABLED_ALPHA, Kind, button_style};
-pub(crate) use switch::switch;
+pub(crate) use segments::segments;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Scheme {

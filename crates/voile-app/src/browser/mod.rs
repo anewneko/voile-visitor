@@ -19,6 +19,7 @@ mod lock;
 mod marking;
 mod menu;
 mod middle_click;
+pub(crate) mod mode;
 mod navigation;
 mod organize;
 mod outline;
@@ -196,6 +197,7 @@ pub(crate) enum Message {
     Search(search::SearchMessage),
     StatusExpired(u64),
     ToggleLock,
+    SetMode(mode::Mode),
     Links(links::LinkMessage),
     Tagging(tagging::TagMessage),
     Bookmarks(bookmarks::BookmarkMessage),

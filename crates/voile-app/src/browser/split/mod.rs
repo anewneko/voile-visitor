@@ -7,6 +7,7 @@ mod view;
 use iced::Task;
 use iced::widget::operation;
 
+use super::mode::Mode;
 use super::tab::{Restore, Tab, TabId};
 use super::zoom::anchor_of;
 use super::{Browser, Message};
@@ -57,6 +58,7 @@ pub(crate) enum Change {
     Close(Vec<TabId>),
     Refresh(TabId),
     Resize(f32),
+    Mode(TabId, Mode),
     Zoom,
 }
 
@@ -209,6 +211,10 @@ impl Browser {
                     None => Task::none(),
                 };
                 Task::batch([held, self.drop_tabs(&closing)])
+            }
+            Change::Mode(id, mode) => {
+                let seen = layouts.iter().find(|(tab, _)| *tab == id);
+                self.apply_mode(id, mode, seen.map(|(_, layout)| layout))
             }
             Change::Refresh(id) => self.refresh_twin(id, layouts),
             Change::Resize(ratio) => {

@@ -91,6 +91,13 @@ pub(crate) fn view<'a, M: Clone + 'a>(
         };
         return mouse_area(body).into();
     };
+    if let Body::Whole(whole) = &session.body {
+        let start = session.range.start;
+        let sheet = super::whole::view(whole, start, document, page, zoom, id);
+        return mouse_area(sheet.map(on_editor.clone()))
+            .on_press(on_editor(Message::Focus))
+            .into();
+    }
     let mut editor = Some(editor(session, document, page, zoom, id).map(on_editor.clone()));
     let body = match Placement::of(document, session.range) {
         Placement::Empty => frame(
@@ -153,14 +160,18 @@ fn empty_hint<'a>(locked: bool, zoom: Zoom) -> Element<'a, Message> {
 
 fn editor<'a>(
     session: &'a Session,
-    document: &Document,
-    page: &Page,
+    document: &'a Document,
+    page: &'a Page,
     zoom: Zoom,
     id: &'static str,
 ) -> Element<'a, Message> {
     let content = match &session.body {
         Body::Source(content) => content,
         Body::Inline(inline) => return inline_view(inline, session, document, page, zoom, id),
+        Body::Whole(whole) => {
+            let start = session.range.start;
+            return super::whole::view(whole, start, document, page, zoom, id);
+        }
     };
     let editor = iced::widget::text_editor(content)
         .id(id)
@@ -243,7 +254,7 @@ pub(super) fn bindings(key: KeyPress) -> Option<Binding<Message>> {
     Binding::from_key_press(key)
 }
 
-fn style(theme: &Theme, _status: Status) -> text_editor::Style {
+pub(super) fn style(theme: &Theme, _status: Status) -> text_editor::Style {
     let scheme = theme::scheme(theme);
     text_editor::Style {
         background: Color {

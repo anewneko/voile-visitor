@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::collections::HashMap;
 
 use iced::advanced::widget::operation::{Outcome, Scrollable};
@@ -14,6 +15,9 @@ pub(crate) struct BlockBounds {
     pub height: f32,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Asked(pub bool);
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct PageLayout {
     pub scroll_y: f32,
@@ -29,6 +33,13 @@ impl PageLayout {
             .min(self.blocks.len().checked_sub(1)?);
         let block = self.blocks[index];
         Some((index, self.scroll_y - block.top))
+    }
+
+    pub(crate) fn shows(&self, index: usize) -> bool {
+        self.blocks.get(index).is_some_and(|block| {
+            block.top < self.scroll_y + self.viewport_height
+                && block.top + block.height > self.scroll_y
+        })
     }
 
     pub(crate) fn offset_of(&self, index: usize, within: f32) -> Option<f32> {
@@ -159,6 +170,12 @@ impl Operation<PageLayout> for Measure {
     fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
         if let Some(&index) = id.and_then(|id| self.block_ids.get(id)) {
             self.found[index] = Some(bounds);
+        }
+    }
+
+    fn custom(&mut self, _id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Any) {
+        if let Some(asked) = state.downcast_mut::<Asked>() {
+            asked.0 = true;
         }
     }
 

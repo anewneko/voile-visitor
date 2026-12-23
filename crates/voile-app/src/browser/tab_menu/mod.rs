@@ -113,7 +113,7 @@ impl Browser {
                 enabled.then(|| tab_menu(TabMenuMessage::Pick(id, action))),
             )
         };
-        let lock = if tab.locked && tab.is_document() {
+        let lock = if tab.is_locked() {
             "解除鎖定"
         } else {
             "鎖定編輯"

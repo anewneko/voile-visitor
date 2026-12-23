@@ -7,6 +7,7 @@ use voile_core::draft::ContentHash;
 use voile_core::link::{History, HistoryEntry, find_anchor};
 
 use crate::browser::find::FindBar;
+use crate::browser::mode::Mode;
 use crate::conflict::Prompt;
 use crate::editor;
 use crate::render::Page;
@@ -21,7 +22,7 @@ pub(crate) struct Tab {
     pub(crate) history: History,
     pub(crate) content: Content,
     pub(crate) serial: u64,
-    pub(crate) locked: bool,
+    pub(crate) mode: Mode,
     pub(crate) find: FindBar,
 }
 
@@ -107,10 +108,19 @@ impl Content {
 }
 
 impl Loaded {
+    fn arrive_at<M: Send + 'static>(&self, block: usize, within: f32) -> Task<M> {
+        let shown = self.page.scroll_to_block(block, within);
+        if block > 0 {
+            return shown;
+        }
+        shown.chain(self.editor.reveal_arrival(&self.page).discard())
+    }
+
     pub(crate) fn replace_text(&mut self, text: String) {
         self.document.set_source(text);
         self.page.sync(&self.document);
         self.editor.sync_modified(&self.document);
+        self.editor.follow_source(&self.document);
     }
 }
 
@@ -126,7 +136,7 @@ impl Tab {
             history,
             content,
             serial,
-            locked: false,
+            mode: Mode::default(),
             find: FindBar::default(),
         }
     }
@@ -137,13 +147,17 @@ impl Tab {
             history: History::new(HistoryEntry::blank()),
             content: Content::Blank,
             serial,
-            locked: false,
+            mode: Mode::default(),
             find: FindBar::default(),
         }
     }
 
     pub(crate) fn is_document(&self) -> bool {
         !self.is_blank()
+    }
+
+    pub(crate) fn is_locked(&self) -> bool {
+        self.mode == Mode::Locked && self.is_document()
     }
 
     pub(crate) fn is_blank(&self) -> bool {
@@ -203,12 +217,12 @@ impl Tab {
         };
         let entry = self.history.current();
         if let Some(position) = entry.position {
-            return Restore::Scrolled(loaded.page.scroll_to_block(position.block, position.within));
+            return Restore::Scrolled(loaded.arrive_at(position.block, position.within));
         }
         match &entry.anchor {
             None => Restore::Scrolled(loaded.page.scroll_to_block(0, 0.0)),
             Some(anchor) => match find_anchor(&loaded.document, anchor) {
-                Some(block) => Restore::Scrolled(loaded.page.scroll_to_block(block, 0.0)),
+                Some(block) => Restore::Scrolled(loaded.arrive_at(block, 0.0)),
                 None => Restore::MissingAnchor(anchor.clone()),
             },
         }

@@ -11,11 +11,23 @@ impl State {
         };
         let removed = old[range.to_range()].to_owned();
         let inserted = inserted.to_owned();
-        self.session = None;
+        let whole = self.is_whole();
+        let selected = self.selected_offsets().filter(|_| whole);
+        if !whole {
+            self.session = None;
+        }
         self.history.seal();
         document
             .replace_range(range, &inserted)
             .expect("差異範圍以字元為單位計算，必在字元邊界");
+        let moved = |at: usize| {
+            if at < range.end {
+                at.min(range.start)
+            } else {
+                at - removed.len() + inserted.len()
+            }
+        };
+        let kept = selected.map(|(anchor, cursor)| (anchor.map(moved), moved(cursor)));
         self.history.record(Change {
             at: range.start,
             removed,
@@ -24,6 +36,9 @@ impl State {
             inserted,
             kind: Kind::Other,
         });
+        if let Some((anchor, cursor)) = kept {
+            self.refit(document, anchor, cursor);
+        }
         Step::changed()
     }
 }

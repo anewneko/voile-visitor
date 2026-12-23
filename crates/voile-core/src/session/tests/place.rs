@@ -195,6 +195,18 @@ fn cursors_between_blocks_belong_to_the_previous_block_and_are_clamped() {
     let place = CursorPlace::capture(&document, range.end + 1).unwrap();
     assert_eq!(place.place.block, index_of(&document, "甲段"));
     assert_eq!(place.locate(&document), Some(range.end));
+    assert_eq!(place.locate_exactly(&document), Some(range.end + 1));
+}
+
+#[test]
+fn cursors_on_trailing_blank_lines_come_back_to_the_same_line() {
+    let document = Document::new("甲\r\n\r\n乙\r\n\r\n");
+    let end = document.source().len();
+    let place = CursorPlace::capture(&document, end).unwrap();
+    assert_eq!(place.locate_exactly(&document), Some(end));
+    let shorter = Document::new("甲\r\n\r\n乙\r\n");
+    let place = place.locate_exactly(&shorter);
+    assert_eq!(place, Some(shorter.source().len()));
 }
 
 #[test]

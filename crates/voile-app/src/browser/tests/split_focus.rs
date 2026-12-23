@@ -29,7 +29,7 @@ fn typed(text: &str) -> Event {
     })
 }
 
-fn type_key(harness: &mut Harness, text: &str) {
+pub(super) fn type_key(harness: &mut Harness, text: &str) {
     harness.interact(&[typed(text)], mouse::Cursor::Unavailable);
 }
 
