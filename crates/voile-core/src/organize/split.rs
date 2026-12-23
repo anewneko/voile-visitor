@@ -9,7 +9,7 @@ use super::names::{file_name_for, unique_path};
 use super::refs::dangling;
 use super::{Operation, OrganizeError, Reorganization, Role, Warning};
 use crate::document::{Document, SourceRange};
-use crate::graph::{Written, same_path};
+use crate::graph::{Written, link_text, same_path};
 use crate::library::{Registry, path_key};
 use crate::link::anchors;
 
@@ -220,13 +220,6 @@ fn listing(origin: &Source, sections: &[SplitSection], paths: &[PathBuf], root: 
 }
 
 fn item(title: &str, dir: &Path, path: &Path, root: &Path) -> String {
-    let mut escaped = String::with_capacity(title.len());
-    for c in title.chars() {
-        if matches!(c, '[' | ']' | '\\') {
-            escaped.push('\\');
-        }
-        escaped.push(c);
-    }
     let dest = Written::parse("", Some(root)).retarget(dir, Some(root), path, false);
-    format!("- [{escaped}]({dest})")
+    format!("- [{}]({dest})", link_text(title))
 }

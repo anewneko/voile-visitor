@@ -26,6 +26,7 @@ use crate::document::{BlockKind, Document};
 use crate::library::{HeadingRecord, LibraryError, LinkRecord, join, relative_to};
 use crate::link::{anchors, slug};
 
+pub(crate) use compose::link_text;
 pub use compose::markdown_link;
 pub(crate) use dest::{Written, resolve, same_path};
 pub use extract::{Link, LinkKind, links};

@@ -3,6 +3,7 @@ use std::path::Path;
 use super::dest::fresh_dest;
 use crate::document::Document;
 use crate::library::Metadata;
+use crate::privacy::{CLOSE, OPEN};
 
 /// 產生指向 `path` 的 Markdown 連結：`[標題](路徑)`。
 ///
@@ -19,7 +20,7 @@ pub fn markdown_link(path: &Path, document: Option<&Document>, root: Option<&Pat
             |stem| stem.to_string_lossy().into_owned(),
         )
     });
-    format!("[{}]({})", escape_text(&title), fresh_dest(path, root))
+    format!("[{}]({})", link_text(&title), fresh_dest(path, root))
 }
 
 fn title_of(document: &Document) -> Option<String> {
@@ -38,16 +39,32 @@ fn title_of(document: &Document) -> Option<String> {
     (!words.is_empty()).then(|| words.join(" "))
 }
 
-fn escape_text(title: &str) -> String {
+/// 把標題的純文字寫成連結文字，跳脫會被當成 Markdown 語法的字元。
+///
+/// 標題含防窺 `>!…!<` 時，最外層的一對標記保留、中間的 `!<` 跳脫，所以連結文字裡仍是防窺。
+/// 純文字分不出中間的 `!<` 原本是不是跳脫，範圍和 [`crate::privacy::redact_plain`] 相同，寧可多遮。
+pub(crate) fn link_text(title: &str) -> String {
+    let private = title
+        .find(OPEN)
+        .zip(title.rfind(CLOSE))
+        .filter(|(open, close)| open + OPEN.len() < *close);
     let chars: Vec<char> = title.chars().collect();
     let mut out = String::with_capacity(title.len());
+    let mut at = 0;
     for (index, &c) in chars.iter().enumerate() {
+        let position = at;
+        at += c.len_utf8();
+        let closing = private.filter(|(open, close)| {
+            title[..at].ends_with(CLOSE) && (open + OPEN.len()..=close + 1).contains(&position)
+        });
         let before = index.checked_sub(1).and_then(|at| chars.get(at));
         let after = chars.get(index + 1);
         let inside_word = [before, after]
             .iter()
             .all(|near| near.is_some_and(|near| near.is_alphanumeric()));
         let special = match c {
+            _ if closing.is_some_and(|(_, close)| position == close + 1) => false,
+            _ if closing.is_some() => true,
             '\\' | '[' | ']' | '*' | '`' | '~' => true,
             '<' | '&' => after.is_some_and(|next| !next.is_whitespace()),
             '_' => !inside_word,

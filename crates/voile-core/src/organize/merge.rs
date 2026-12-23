@@ -8,7 +8,7 @@ use super::heading::relevel;
 use super::map::Destination;
 use super::{Operation, OrganizeError, Reorganization, Role, Warning};
 use crate::document::{BlockKind, LineEnding, SourceRange};
-use crate::graph::{Written, same_path};
+use crate::graph::{Written, link_text, same_path};
 use crate::library::{Metadata, Registry};
 use crate::tags;
 
@@ -219,19 +219,8 @@ fn redirect(sources: &[Source], index: usize, anchor: Option<&str>, root: &Path)
     let dir = source.path.parent().unwrap_or(Path::new(""));
     let written = Written::parse("", Some(root)).with_anchor(anchor);
     let dest = written.retarget(dir, Some(root), &first.path, false);
-    assembly.fresh(format!("本文已合併到 [{}]({dest}){eol}", escape(&title)));
+    assembly.fresh(format!("本文已合併到 [{}]({dest}){eol}", link_text(&title)));
     assembly
-}
-
-fn escape(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for c in text.chars() {
-        if matches!(c, '[' | ']' | '\\') {
-            escaped.push('\\');
-        }
-        escaped.push(c);
-    }
-    escaped
 }
 
 fn stem(path: &Path) -> String {
