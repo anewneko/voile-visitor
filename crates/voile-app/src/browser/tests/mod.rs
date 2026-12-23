@@ -33,6 +33,8 @@ mod menu_keys;
 mod menu_open;
 mod menu_snapshots;
 mod mode;
+mod mode_files;
+mod mode_places;
 mod mode_snapshots;
 mod navigation;
 mod new_tab;

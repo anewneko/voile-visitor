@@ -12,7 +12,6 @@ use voile_core::watch::{self, Depth, Reaction, WatchError, Watcher};
 use super::tab::{Loaded, TabId};
 use super::{Browser, Message};
 use crate::conflict::Prompt;
-use crate::editor;
 use crate::render::PageLayout;
 
 const RETRY_DELAY: Duration = Duration::from_millis(300);
@@ -207,7 +206,7 @@ pub(super) fn refresh(loaded: &mut Loaded, text: String) {
     loaded.base = ContentHash::of(&text);
     loaded.document.set_source(text);
     loaded.page.sync(&loaded.document);
-    loaded.editor = editor::State::new(&loaded.document);
+    loaded.editor.reloaded(&loaded.document);
 }
 
 #[expect(

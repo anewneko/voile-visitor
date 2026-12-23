@@ -13,22 +13,22 @@ use crate::browser::mode::Mode;
 use crate::browser::tab_menu::{TabAction, TabMenuMessage};
 use crate::editor;
 
-fn edit(harness: &mut Harness, message: editor::Message) {
+pub(super) fn edit(harness: &mut Harness, message: editor::Message) {
     harness.send(Message::Editor(message));
 }
 
-fn act(harness: &mut Harness, action: Action) {
+pub(super) fn act(harness: &mut Harness, action: Action) {
     edit(harness, editor::Message::Action(action));
 }
 
-fn insert(harness: &mut Harness, text: &str) {
+pub(super) fn insert(harness: &mut Harness, text: &str) {
     act(
         harness,
         Action::Edit(Edit::Paste(Arc::new(text.to_owned()))),
     );
 }
 
-fn shown_source(harness: &Harness) -> String {
+pub(super) fn shown_source(harness: &Harness) -> String {
     let editor = &harness.loaded().editor;
     assert!(editor.is_whole(), "應該顯示整份原文");
     editor.editing().expect("整份原文一直在編輯").1
@@ -95,7 +95,6 @@ fn modes_come_back_after_a_restart_and_new_tabs_start_editable() {
         first.send(Message::SetMode(mode));
     }
     act(&mut first, Action::Move(Motion::DocumentEnd));
-    act(&mut first, Action::Move(Motion::Left));
     first.send(Message::CloseRequested);
     drop(first);
     let second = Harness::with_stores(&[], &drafts, Some(&session));
@@ -103,7 +102,7 @@ fn modes_come_back_after_a_restart_and_new_tabs_start_editable() {
     assert_eq!(shown_source(&second), "# 標題\n\n段落\n");
     assert_eq!(
         second.loaded().editor.cursor(),
-        Some("# 標題\n\n段落".len())
+        Some("# 標題\n\n段落\n".len())
     );
 }
 

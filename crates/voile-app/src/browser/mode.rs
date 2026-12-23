@@ -1,5 +1,6 @@
 use iced::widget::{operation, tooltip};
 use iced::{Element, Task};
+use voile_core::link::find_anchor;
 
 use super::split::Change;
 use super::tab::{Loaded, Tab, TabId};
@@ -126,21 +127,58 @@ impl Browser {
                 continue;
             };
             let place = reading_offset(tab);
+            let arrived = heading_of(tab).is_some();
             if let Some(loaded) = tab.content.loaded_mut()
                 && !loaded.editor.is_whole()
             {
                 loaded.editor.open_whole(&loaded.document, place, false);
+                if arrived {
+                    loaded.editor.arrive(&loaded.document, place);
+                }
             }
         }
     }
 }
 
+impl Tab {
+    pub(super) fn arrive_at_block(&mut self, block: usize) {
+        if let Some(loaded) = self.content.loaded_mut()
+            && let Some(block) = loaded.document.blocks().get(block)
+        {
+            let at = block.range().start;
+            loaded.editor.arrive(&loaded.document, at);
+        }
+    }
+
+    pub(super) fn arrive_at_place(&mut self) {
+        let entry = self.history.current();
+        if entry.position.is_none() && entry.anchor.is_some() && heading_of(self).is_none() {
+            return;
+        }
+        let at = reading_offset(self);
+        if let Some(loaded) = self.content.loaded_mut() {
+            loaded.editor.arrive(&loaded.document, at);
+        }
+    }
+}
+
+fn heading_of(tab: &Tab) -> Option<usize> {
+    let entry = tab.history.current();
+    let anchor = entry.anchor.as_deref();
+    let anchor = anchor.filter(|_| entry.position.is_none())?;
+    find_anchor(&tab.content.loaded()?.document, anchor)
+}
+
 fn reading_offset(tab: &Tab) -> usize {
     let position = tab.history.current().position;
+    let block = match position {
+        Some(position) => Some(position.block).filter(|block| *block > 0),
+        None => heading_of(tab),
+    };
     tab.content
         .loaded()
-        .zip(position.filter(|position| position.block > 0))
-        .and_then(|(loaded, position)| loaded.document.blocks().get(position.block))
+        .zip(block)
+        .and_then(|(loaded, block)| loaded.document.blocks().get(block))
         .map_or(0, |block| block.range().start)
 }
 

@@ -29,6 +29,11 @@ use view::Placement;
 pub(crate) use view::view;
 pub(crate) use word::is_cjk;
 
+#[cfg(test)]
+pub(crate) fn line_count(text: &str) -> usize {
+    position::lines_of(text).len()
+}
+
 pub(crate) const EDITOR_ID: &str = "voile-block-editor";
 const OTHER_EDITOR_ID: &str = "voile-block-editor-other";
 

@@ -190,7 +190,10 @@ impl Browser {
         }
         let offset = cursor
             .filter(|_| loaded.prompt.is_none())
-            .and_then(|cursor| cursor.locate(&loaded.document));
+            .and_then(|cursor| match mode {
+                Mode::Source => cursor.locate_exactly(&loaded.document),
+                _ => cursor.locate(&loaded.document),
+            });
         match offset {
             Some(offset) if *mode == Mode::Source => {
                 loaded.editor.open_whole(&loaded.document, offset, true);

@@ -46,6 +46,7 @@ impl Browser {
         loaded.page.set_marks(terms, current);
         if let Some(MarkTarget { block, .. }) = current {
             tab.history.current_mut().position = Some(ScrollPosition { block, within: 0.0 });
+            tab.arrive_at_block(block);
         }
     }
 }

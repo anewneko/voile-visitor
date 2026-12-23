@@ -160,7 +160,9 @@ impl Browser {
             Go::Reload | Go::Activate(_) => false,
         };
         let same_page = moved && tab.path() == before && tab.content.loaded().is_some();
-        if !same_page {
+        if same_page {
+            tab.arrive_at_place();
+        } else {
             tab.reload(&theme, serial);
             self.recover(id);
         }
@@ -172,6 +174,7 @@ impl Browser {
         if self.shows_blank() {
             self.refresh_waiting_drafts();
         }
+        self.sync_source();
         let Some(tab) = self.active_tab_mut() else {
             self.address.clear();
             return Task::none();

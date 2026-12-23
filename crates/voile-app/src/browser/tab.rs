@@ -108,6 +108,14 @@ impl Content {
 }
 
 impl Loaded {
+    fn arrive_at<M: Send + 'static>(&self, block: usize, within: f32) -> Task<M> {
+        let shown = self.page.scroll_to_block(block, within);
+        if block > 0 {
+            return shown;
+        }
+        shown.chain(self.editor.reveal_arrival(&self.page).discard())
+    }
+
     pub(crate) fn replace_text(&mut self, text: String) {
         self.document.set_source(text);
         self.page.sync(&self.document);
@@ -209,12 +217,12 @@ impl Tab {
         };
         let entry = self.history.current();
         if let Some(position) = entry.position {
-            return Restore::Scrolled(loaded.page.scroll_to_block(position.block, position.within));
+            return Restore::Scrolled(loaded.arrive_at(position.block, position.within));
         }
         match &entry.anchor {
             None => Restore::Scrolled(loaded.page.scroll_to_block(0, 0.0)),
             Some(anchor) => match find_anchor(&loaded.document, anchor) {
-                Some(block) => Restore::Scrolled(loaded.page.scroll_to_block(block, 0.0)),
+                Some(block) => Restore::Scrolled(loaded.arrive_at(block, 0.0)),
                 None => Restore::MissingAnchor(anchor.clone()),
             },
         }

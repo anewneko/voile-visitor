@@ -10,6 +10,7 @@ use crate::editor::Message;
 use crate::render::{Asked, Page};
 
 const MARGIN: f32 = 24.0;
+const SLACK: f32 = 0.5;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Sight {
@@ -20,13 +21,11 @@ struct Sight {
 
 impl Sight {
     fn target(self) -> Option<f32> {
-        let above = self.caret.y - MARGIN;
-        let below = self.caret.y + self.caret.height + MARGIN;
-        if above < self.top {
-            let top = above.max(0.0);
-            (top < self.top).then_some(top)
-        } else if below > self.top + self.height {
-            Some(below - self.height)
+        let below = self.caret.y + self.caret.height;
+        if self.caret.y < self.top - SLACK {
+            Some((self.caret.y - MARGIN).max(0.0))
+        } else if below > self.top + self.height + SLACK {
+            Some(below + MARGIN - self.height)
         } else {
             None
         }

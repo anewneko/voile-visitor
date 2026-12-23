@@ -25,6 +25,7 @@ const CHUNK: usize = 16 * 1024;
 pub(super) struct Whole {
     pub(super) content: Content<Probe>,
     pub(super) touched: bool,
+    arrived: bool,
     caret: Id,
 }
 
@@ -35,6 +36,7 @@ impl Whole {
         Self {
             content,
             touched,
+            arrived: false,
             caret: Id::unique(),
         }
     }
@@ -80,10 +82,57 @@ impl State {
         cursor
     }
 
-    pub(crate) fn follow_source(&mut self, document: &Document) {
-        if let Some((anchor, cursor)) = self.selected_offsets().filter(|_| self.is_whole()) {
+    pub(crate) fn arrive(&mut self, document: &Document, at: usize) {
+        if self.is_whole() {
             self.history.seal();
-            self.refit(document, anchor, cursor);
+            self.refit(document, None, at);
+        }
+        if let Some(Session {
+            body: Body::Whole(whole),
+            ..
+        }) = &mut self.session
+        {
+            whole.touched = false;
+            whole.arrived = true;
+        }
+    }
+
+    pub(crate) fn follow_source(&mut self, document: &Document) {
+        let Some((session, (anchor, cursor))) = self
+            .session
+            .as_ref()
+            .filter(|session| matches!(session.body, Body::Whole(_)))
+            .zip(self.selected_offsets())
+        else {
+            return;
+        };
+        let (from, to) = (session.range.start, content_start(document));
+        let diff = position::diff(&session.text(), &document.source()[to..]);
+        let moved = |at: usize| to + diff.follow(at - from);
+        let (anchor, cursor) = (anchor.map(moved), moved(cursor));
+        self.history.seal();
+        self.refit(document, anchor, cursor);
+    }
+
+    pub(crate) fn reloaded(&mut self, document: &Document) {
+        let session = self
+            .session
+            .take()
+            .filter(|session| matches!(session.body, Body::Whole(_)));
+        *self = Self {
+            session,
+            ..Self::new(document)
+        };
+        self.follow_source(document);
+    }
+
+    pub(crate) fn reveal_arrival(&self, page: &Page) -> Task<Message> {
+        match &self.session {
+            Some(Session {
+                body: Body::Whole(whole),
+                ..
+            }) if whole.arrived => caret::reveal(page, &whole.caret),
+            _ => Task::none(),
         }
     }
 
@@ -155,6 +204,7 @@ impl State {
                 | Message::PageKey { .. }
                 | Message::Action(Action::Scroll { .. })
         );
+        whole.arrived &= !whole.touched;
         let step = match message {
             Message::Action(action) => self.act_whole(document, action),
             Message::DeleteWord { backward } => self.delete_word_in_whole(document, backward),

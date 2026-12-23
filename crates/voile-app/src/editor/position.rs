@@ -102,6 +102,16 @@ pub(crate) struct Diff {
     pub new_end: usize,
 }
 
+impl Diff {
+    pub(crate) fn follow(self, at: usize) -> usize {
+        if at >= self.old_end {
+            at - self.old_end + self.new_end
+        } else {
+            at.min(self.start)
+        }
+    }
+}
+
 pub(crate) fn diff(old: &str, new: &str) -> Diff {
     let mut prefix = old
         .bytes()
