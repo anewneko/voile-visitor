@@ -292,4 +292,16 @@ mod tests {
         let result = catalog(fixture.config(), &tagged).unwrap();
         assert!(result.books[1].archived);
     }
+
+    #[test]
+    fn titles_hide_private_content() {
+        let fixture = Fixture::new("catalog-private");
+        fixture.write(
+            "a.md",
+            "# 主機 >!內網!<
+",
+        );
+        let listed = catalog(fixture.config(), &CatalogParams::default()).unwrap();
+        assert_eq!(listed.books[0].title, "主機 >!（已遮蔽）!<");
+    }
 }

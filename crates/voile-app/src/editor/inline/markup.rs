@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use pulldown_cmark::{BrokenLink, CowStr, Event, Parser, Tag};
 use voile_core::document::BlockKind;
+use voile_core::privacy::{self, CLOSE_SENTINEL, OPEN_SENTINEL, PrivateSpan};
 
 use crate::render::{Context, markdown_options};
 
@@ -15,25 +16,17 @@ pub(crate) enum Kind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "行內樣式彼此獨立、可以任意疊加，不是狀態"
+)]
 pub(crate) struct Style {
     pub strong: bool,
     pub emphasis: bool,
     pub strikethrough: bool,
+    pub private: bool,
     pub kind: Kind,
     pub link: Option<usize>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Decoration {
-    Strong,
-    Emphasis,
-    Strikethrough,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Styled {
-    pub decoration: Decoration,
-    pub outer: Range<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,8 +46,8 @@ impl Run {
 pub(crate) struct Markup {
     pub runs: Vec<Run>,
     pub spans: Vec<Range<usize>>,
-    pub styled: Vec<Styled>,
     pub links: Vec<String>,
+    private: Vec<PrivateSpan>,
 }
 
 impl Markup {
@@ -65,21 +58,56 @@ impl Markup {
                 .map(|dest| (CowStr::from(dest.to_owned()), CowStr::from("")))
         };
         let options = markdown_options(BlockKind::Paragraph);
-        let parser = Parser::new_with_broken_link_callback(source, options, Some(callback));
+        let marked = privacy::mark_private(source);
+        let parser = Parser::new_with_broken_link_callback(&marked, options, Some(callback));
         let mut builder = Builder::default();
         for (event, range) in parser.into_offset_iter() {
-            builder.event(source, event, range);
+            if let Event::Text(text) = &event
+                && builder.verbatim.is_none()
+                && marked.get(range.clone()) == Some(text.as_ref())
+            {
+                builder.text(source, text, range.start);
+            } else {
+                builder.event(source, event, range);
+            }
         }
         builder.runs.sort_by_key(|run| run.source.start);
         let mut markup = Self {
             runs: builder.runs,
             spans: builder.spans,
-            styled: builder.styled,
             links: builder.links,
+            private: privacy::private_spans(source),
         };
+        markup.add_private();
         markup.add_escapes(source);
         markup.add_structure(source.len());
         markup
+    }
+
+    fn add_private(&mut self) {
+        for run in &mut self.runs {
+            run.style.private = is_private(&self.private, &run.source);
+        }
+        for private in &self.private {
+            let mut outer = private.outer().to_range();
+            let covered = |span: &Range<usize>| span.start <= outer.start && outer.end <= span.end;
+            if self.spans.iter().any(covered) {
+                continue;
+            }
+            self.spans.sort_by_key(|span| span.start);
+            self.spans.retain(|span| {
+                let apart = span.end <= outer.start || outer.end <= span.start;
+                if !apart {
+                    outer = outer.start.min(span.start)..outer.end.max(span.end);
+                }
+                apart
+            });
+            self.spans.push(outer);
+        }
+    }
+
+    pub(crate) fn is_private(&self, range: &Range<usize>) -> bool {
+        is_private(&self.private, range)
     }
 
     fn add_escapes(&mut self, source: &str) {
@@ -133,21 +161,12 @@ impl Markup {
             .iter()
             .find(|span| span.start <= at && at < span.end)
     }
-
-    pub(crate) fn outers(&self, decoration: Decoration) -> Vec<Range<usize>> {
-        self.styled
-            .iter()
-            .filter(|styled| styled.decoration == decoration)
-            .map(|styled| styled.outer.clone())
-            .collect()
-    }
 }
 
 #[derive(Default)]
 struct Builder {
     runs: Vec<Run>,
     spans: Vec<Range<usize>>,
-    styled: Vec<Styled>,
     links: Vec<String>,
     open: Vec<(Tag<'static>, Option<usize>)>,
     verbatim: Option<(usize, Range<usize>)>,
@@ -170,6 +189,19 @@ impl Builder {
 
     fn outermost(&self) -> bool {
         self.open.iter().all(|(open, _)| !is_inline(open))
+    }
+
+    fn text(&mut self, source: &str, marked: &str, start: usize) {
+        let mut next = start;
+        for part in marked.split_inclusive([OPEN_SENTINEL, CLOSE_SENTINEL]) {
+            let at = next;
+            next += part.len();
+            let shown = part.trim_end_matches([OPEN_SENTINEL, CLOSE_SENTINEL]);
+            if !shown.is_empty() {
+                let range = at..at + shown.len();
+                self.push(range.clone(), source[range].to_owned(), self.style());
+            }
+        }
     }
 
     fn event(&mut self, source: &str, event: Event<'_>, range: Range<usize>) {
@@ -213,18 +245,6 @@ impl Builder {
     fn start(&mut self, tag: Tag<'static>, range: Range<usize>) {
         if is_inline(&tag) && self.outermost() {
             self.spans.push(range.clone());
-        }
-        let decoration = match &tag {
-            Tag::Strong => Some(Decoration::Strong),
-            Tag::Emphasis => Some(Decoration::Emphasis),
-            Tag::Strikethrough => Some(Decoration::Strikethrough),
-            _ => None,
-        };
-        if let Some(decoration) = decoration {
-            self.styled.push(Styled {
-                decoration,
-                outer: range,
-            });
         }
         let link = if let Tag::Link { dest_url, .. } = &tag {
             self.links.push(dest_url.to_string());
@@ -271,6 +291,13 @@ impl Builder {
             style,
         });
     }
+}
+
+fn is_private(private: &[PrivateSpan], range: &Range<usize>) -> bool {
+    private.iter().any(|span| {
+        let content = span.content();
+        content.start <= range.start && range.end <= content.end
+    })
 }
 
 fn is_inline(tag: &Tag<'_>) -> bool {

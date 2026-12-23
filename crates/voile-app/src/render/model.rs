@@ -35,6 +35,8 @@ pub(crate) struct Run {
     pub link: Option<usize>,
     pub strikethrough: bool,
     pub highlight: Highlight,
+    pub private: bool,
+    pub source: Range<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

@@ -56,6 +56,13 @@ fn score_shard(
     Ok(reader
         .candidates(filter, shard)?
         .into_iter()
+        .map(|candidate| {
+            if filter.conceal {
+                rank::conceal(candidate)
+            } else {
+                candidate
+            }
+        })
         .filter_map(|candidate| rank::score(candidate, filter.terms))
         .collect())
 }

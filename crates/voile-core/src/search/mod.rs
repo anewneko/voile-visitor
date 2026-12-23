@@ -61,6 +61,17 @@ pub struct SearchResults {
 /// 每次呼叫各自開啟索引的唯讀連線，用完即關，不會妨礙書庫的掃描或移除。
 /// 沒有任何條件時回傳空的結果。
 pub fn search(registry: &Registry, query: &SearchQuery, limit: usize) -> SearchResults {
+    run(registry, query, limit, false)
+}
+
+/// 和 [`search`] 一樣，但防窺（[`crate::privacy`]）的內容不參與比對：先把每份文件的防窺內容換成
+/// [`crate::privacy::REDACTED`] 再比對、排序、產生片段與章節，標題也一樣遮蔽。給 MCP 使用，
+/// 無法用「搜某個詞有沒有結果」反推出防窺內容。結果的 [`SearchHit::first`] 是遮蔽後文字的位置。
+pub fn search_concealed(registry: &Registry, query: &SearchQuery, limit: usize) -> SearchResults {
+    run(registry, query, limit, true)
+}
+
+fn run(registry: &Registry, query: &SearchQuery, limit: usize, conceal: bool) -> SearchResults {
     let terms = query.terms();
     let mut results = SearchResults::default();
     if terms.is_empty() && query.tags.is_empty() {
@@ -70,6 +81,7 @@ pub fn search(registry: &Registry, query: &SearchQuery, limit: usize) -> SearchR
         terms: &terms,
         tags: &query.tags,
         include_archived: query.include_archived,
+        conceal,
     };
     let mut readers = Vec::new();
     let mut scored = Vec::new();

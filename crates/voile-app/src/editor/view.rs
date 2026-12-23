@@ -191,7 +191,7 @@ fn inline_view<'a>(
         .map(|link| page.broken().contains(link))
         .collect();
     let colors = page.colors();
-    let rule = colors.rule;
+    let rule = colors.rule();
     let look = Look {
         colors,
         zoom,

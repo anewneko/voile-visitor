@@ -54,6 +54,7 @@ impl Browser {
     pub(super) fn context_measured(&mut self, at: Point, y: f32, layout: Option<&PageLayout>) {
         let block = layout.and_then(|layout| block_at(layout, y));
         self.organizer.context = Some((at, block));
+        self.prepare_text_actions();
     }
 
     pub(in crate::browser) fn with_context_menu<'a>(
@@ -90,7 +91,11 @@ impl Browser {
             "搬移這個段落…"
         };
         let movable = able && chosen_blocks(selection, block).is_some();
-        vec![
+        let mut entries = self.text_entries();
+        if !entries.is_empty() {
+            entries.push(Entry::Separator);
+        }
+        entries.extend([
             Entry::item(
                 label,
                 None,
@@ -118,7 +123,8 @@ impl Browser {
                 None,
                 able.then(|| start(Start::Merge)),
             ),
-        ]
+        ]);
+        entries
     }
 
     pub(in crate::browser) fn organize_entries(

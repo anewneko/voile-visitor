@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use schemars::JsonSchema;
 use serde::Serialize;
 use voile_core::library::{IndexedDocument, LibraryEntry};
+use voile_core::privacy;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub(crate) struct Book {
@@ -12,7 +13,9 @@ pub(crate) struct Book {
     pub(crate) library: String,
     #[schemars(description = "相對於書庫根目錄的路徑，以 / 分隔")]
     pub(crate) relative: String,
-    #[schemars(description = "frontmatter 的 title、第一個一級標題，或不含副檔名的檔名")]
+    #[schemars(
+        description = "frontmatter 的 title、第一個一級標題，或不含副檔名的檔名（防窺 >!…!< 的內容已遮蔽）"
+    )]
     pub(crate) title: String,
     #[schemars(description = "frontmatter 的 tags")]
     pub(crate) tags: Vec<String>,
@@ -27,7 +30,7 @@ pub(crate) struct Book {
 impl Book {
     pub(crate) fn new(entry: &LibraryEntry, document: IndexedDocument) -> Self {
         Self {
-            title: document.display_title(),
+            title: privacy::redact_plain(&document.display_title()).into_owned(),
             path: document.path,
             library: entry.name(),
             relative: document.relative,

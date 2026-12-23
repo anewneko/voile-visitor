@@ -2,6 +2,7 @@ use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag};
 
 use super::block::BlockKind;
 use super::range::SourceRange;
+use crate::privacy;
 
 const BOM: &str = "\u{feff}";
 
@@ -23,7 +24,7 @@ impl ParsedBlock {
     }
 }
 
-fn markdown_options() -> Options {
+pub(crate) fn markdown_options() -> Options {
     Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
@@ -31,22 +32,31 @@ fn markdown_options() -> Options {
 }
 
 pub(super) fn parse_blocks(source: &str) -> Vec<ParsedBlock> {
-    let body_start = if source.starts_with(BOM) {
-        BOM.len()
-    } else {
-        0
-    };
+    let body_start = bom_len(source);
+    let content_start = content_start(source);
     let mut raw = Vec::new();
-    let mut content_start = body_start;
-    if let Some(length) = frontmatter_len(&source[body_start..]) {
-        content_start += length;
+    if content_start > body_start {
         raw.push(ParsedBlock::new(
             BlockKind::Frontmatter,
             SourceRange::new(body_start, content_start),
         ));
     }
-    collect_top_level(&source[content_start..], content_start, &mut raw);
+    let marked = privacy::mark_private(source);
+    collect_top_level(&marked[content_start..], content_start, &mut raw);
     finalize(source, body_start, raw)
+}
+
+fn bom_len(source: &str) -> usize {
+    if source.starts_with(BOM) {
+        BOM.len()
+    } else {
+        0
+    }
+}
+
+pub(crate) fn content_start(source: &str) -> usize {
+    let start = bom_len(source);
+    start + frontmatter_len(&source[start..]).unwrap_or(0)
 }
 
 fn frontmatter_len(body: &str) -> Option<usize> {
@@ -93,7 +103,7 @@ fn collect_top_level(text: &str, offset: usize, out: &mut Vec<ParsedBlock>) {
 
 fn append_heading_text(block: Option<&mut ParsedBlock>, fragment: &str) {
     if let Some(text) = block.and_then(|block| block.heading_text.as_mut()) {
-        text.push_str(fragment);
+        text.push_str(&privacy::restore_markers(fragment));
     }
 }
 

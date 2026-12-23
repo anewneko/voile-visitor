@@ -14,6 +14,7 @@ mod label;
 mod library;
 mod links;
 mod lock;
+mod marking;
 mod menu;
 mod middle_click;
 mod navigation;
@@ -144,6 +145,7 @@ pub(crate) struct Browser {
     zooming: zoom::Zooming,
     organizer: organize::Organizer,
     completion: completion::Completion,
+    marking: marking::Marking,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -203,6 +205,7 @@ pub(crate) enum Message {
     Zoom(zoom::ZoomMessage),
     Organize(organize::OrganizeMessage),
     Completion(completion::CompletionMessage),
+    Mark(marking::MarkMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -255,6 +258,7 @@ impl Browser {
             zooming: zoom::Zooming::default(),
             organizer: organize::Organizer::default(),
             completion: completion::Completion::default(),
+            marking: marking::Marking::default(),
         };
         let task = browser.start(paths, resume);
         browser.refresh_waiting_drafts();

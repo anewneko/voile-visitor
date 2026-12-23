@@ -53,7 +53,7 @@ fn heading<'a>(level: u8, runs: &'a [Run], look: Look<'a>) -> Element<'a, Messag
     )
     .width(Fill)
     .into();
-    heading_frame(title, level, look.zoom, look.colors.rule)
+    heading_frame(title, level, look.zoom, look.colors.rule())
 }
 
 pub(crate) fn heading_frame<'a, M: 'a>(
@@ -72,7 +72,7 @@ pub(crate) fn heading_frame<'a, M: 'a>(
 }
 
 fn separator(look: Look<'_>) -> Element<'static, Message> {
-    rule_line(look.colors.rule)
+    rule_line(look.colors.rule())
 }
 
 fn rule_line<'a, M: 'a>(color: Color) -> Element<'a, M> {

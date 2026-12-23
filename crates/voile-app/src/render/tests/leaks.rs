@@ -1,0 +1,135 @@
+use std::collections::BTreeSet;
+
+use voile_core::document::Document;
+use voile_core::library::Metadata;
+use voile_core::privacy::{redact, redact_plain};
+
+use super::page;
+use crate::render::model::{Node, Run};
+
+const PIECES: [&str; 34] = [
+    ">!",
+    ">!",
+    ">!",
+    ">!",
+    "!<",
+    "!<",
+    "!<",
+    "!<",
+    "`",
+    "`",
+    "``",
+    "\\",
+    "|",
+    " | ",
+    "\n",
+    "\n",
+    "\n\n",
+    "\n> ",
+    "\n- ",
+    "\n\n---\n",
+    "\n```\n",
+    "\n# ",
+    "\n    ",
+    "\r\n",
+    "**",
+    "*",
+    "~~",
+    "[",
+    "](b.md)",
+    "](b.md \"",
+    "\")",
+    "<b>",
+    "&#x91;",
+    "\u{92}",
+];
+const DOCUMENTS: u64 = 5_000;
+
+struct Dice(u64);
+
+impl Dice {
+    fn roll(&mut self, sides: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from((self.0 >> 33) % sides as u64).unwrap()
+    }
+}
+
+fn random_document(seed: u64) -> String {
+    let mut dice = Dice(seed);
+    let mut text = String::new();
+    if dice.roll(4) == 0 {
+        text.push_str("| a | b | c |\n|---|---|---|\n");
+    }
+    for word in 0..3 + dice.roll(14) {
+        for _ in 0..dice.roll(3) {
+            text.push_str(PIECES[dice.roll(PIECES.len())]);
+        }
+        text.extend(["w", &word.to_string(), "x"]);
+    }
+    text.push_str(PIECES[dice.roll(PIECES.len())]);
+    text
+}
+
+fn words(text: &str) -> BTreeSet<String> {
+    text.split('w')
+        .filter_map(|part| part.split_once('x'))
+        .filter(|(digits, _)| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+        .map(|(digits, _)| format!("w{digits}x"))
+        .collect()
+}
+
+fn private_words(nodes: &[Node], out: &mut BTreeSet<String>) {
+    let mut collect = |runs: &[Run]| {
+        for run in runs.iter().filter(|run| run.private) {
+            out.extend(words(&run.text));
+        }
+    };
+    for node in nodes {
+        match node {
+            Node::Heading { text, .. } | Node::Paragraph(text) => collect(text),
+            Node::Table(table) => {
+                for cell in table.header.iter().chain(table.rows.iter().flatten()) {
+                    collect(cell);
+                }
+            }
+            _ => {}
+        }
+    }
+    for node in nodes {
+        match node {
+            Node::Quote(body) | Node::Footnote { body, .. } => private_words(body, out),
+            Node::List { items, .. } => {
+                for item in items {
+                    private_words(&item.body, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn everything_shown_as_private_is_redacted_for_ai() {
+    let mut seen = 0;
+    for seed in 0..DOCUMENTS {
+        let text = random_document(seed);
+        let page = page(&text);
+        let redacted = words(&redact(&text));
+        let title = Metadata::parse(&text).title.unwrap_or_default();
+        let title_words = words(&redact_plain(&title));
+        let blocks = Document::new(text.as_str()).blocks().len();
+        for block in 0..blocks {
+            let mut private = BTreeSet::new();
+            private_words(page.nodes(block), &mut private);
+            seen += private.len();
+            for word in private {
+                assert!(!redacted.contains(&word), "{word} 外洩：{text:?}");
+                assert!(!title_words.contains(&word), "標題外洩 {word}：{text:?}");
+            }
+        }
+    }
+    assert!(seen > 1000, "隨機文件裡的防窺太少：{seen}");
+}

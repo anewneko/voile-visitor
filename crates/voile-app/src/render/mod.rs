@@ -26,6 +26,8 @@ pub(crate) use font::{Face, Spacing, Weighting, code_face, prose_accent, prose_f
 pub(crate) use layout::BlockBounds;
 pub(crate) use layout::PageLayout;
 pub(crate) use marks::MarkTarget;
+#[cfg(test)]
+pub(crate) use model::Node;
 pub(crate) use model::{Highlight, Mark, Run};
 pub(crate) use page::Page;
 pub(crate) use picture::Picture;
@@ -38,7 +40,9 @@ pub(crate) use select::{PieceKey, Spot};
 pub(crate) use view::style::{
     BLOCK_SPACING, Colors, LINE_HEIGHT, MAX_WIDTH, TEXT_SIZE, heading_size,
 };
-pub(crate) use view::{HEADING_LINE_HEIGHT, heading_frame, page_padding, text_span, with_footer};
+pub(crate) use view::{
+    HEADING_LINE_HEIGHT, heading_frame, page_padding, private_ends, text_span, with_footer,
+};
 pub(crate) use zoom::Zoom;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

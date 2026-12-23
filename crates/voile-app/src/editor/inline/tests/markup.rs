@@ -1,6 +1,7 @@
 use crate::editor::inline::display::Display;
-use crate::editor::inline::markup::{Decoration, Kind, Markup};
-use crate::render::Context;
+use crate::editor::inline::markup::{Kind, Markup};
+use crate::editor::inline::runs::pieces;
+use crate::render::{Context, Node, Page, Run};
 
 fn parse(source: &str) -> Markup {
     Markup::parse(source, &Context::default())
@@ -64,13 +65,101 @@ fn links_collect_destinations_including_references() {
 }
 
 #[test]
-fn strikethrough_and_emphasis_record_their_outer_ranges() {
+fn strikethrough_and_nested_emphasis_style_their_text() {
     let source = "~~刪~~ ***粗斜***";
     let markup = parse(source);
     assert_eq!(shown(source, None), "刪 粗斜");
     assert!(markup.runs.iter().any(|run| run.style.strikethrough));
-    assert_eq!(markup.outers(Decoration::Strikethrough), vec![0..7]);
-    let bold = markup.outers(Decoration::Strong);
-    let italic = markup.outers(Decoration::Emphasis);
-    assert_eq!(bold.len() + italic.len(), 2);
+    assert!(
+        markup
+            .runs
+            .iter()
+            .any(|run| run.style.strong && run.style.emphasis)
+    );
+}
+
+fn private_text(source: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for run in parse(source).runs {
+        if run.style.private {
+            found.push(run.shown);
+        }
+    }
+    found
+}
+
+#[test]
+fn privacy_markers_hide_until_touched_like_bold() {
+    let source = "帳號 >!pw!< 尾";
+    let open = source.find(">!").unwrap();
+    let close = source.find("!<").unwrap() + 2;
+    assert_eq!(shown(source, None), "帳號 pw 尾");
+    assert_eq!(shown(source, Some(open - 1)), "帳號 pw 尾");
+    for at in [open, open + 2, open + 3, close] {
+        assert_eq!(shown(source, Some(at)), source, "{at}");
+    }
+    assert_eq!(shown(source, Some(close + 1)), "帳號 pw 尾");
+    assert_eq!(private_text(source), ["pw"]);
+}
+
+#[test]
+fn a_heading_or_line_starting_with_the_marker_is_private() {
+    assert_eq!(shown(">!pw!<", None), "pw");
+    assert_eq!(shown("# >!a!<>!b!<", None), "ab");
+    assert_eq!(private_text("# >!a!<>!b!<"), ["a", "b"]);
+    assert_eq!(shown("`>!a!<` 和 >!b", None), ">!a!< 和 >!b");
+    assert_eq!(private_text("`>!a!<` 和 >!b"), Vec::<String>::new());
+}
+
+#[test]
+fn styles_inside_and_around_privacy_reveal_together() {
+    let inside = ">!a **b** `c`!< d **e**";
+    assert_eq!(shown(inside, None), "a b c d e");
+    assert_eq!(shown(inside, Some(2)), ">!a **b** `c`!< d e");
+    assert_eq!(private_text(inside), ["a ", "b", " ", "c"]);
+    let around = "x **a >!b!<** y";
+    assert_eq!(shown(around, Some(4)), around);
+    assert_eq!(shown(around, None), "x a b y");
+    let crossing = ">!a **b!< c** d";
+    assert_eq!(shown(crossing, None), "a b c d");
+    assert_eq!(shown(crossing, Some(0)), crossing);
+    assert_eq!(shown(crossing, Some(crossing.len() - 2)), crossing);
+}
+
+#[test]
+fn control_characters_in_the_text_stay_editable() {
+    let source = "a\u{91}b >!c!<";
+    let markup = parse(source);
+    assert!(markup.runs.iter().all(|run| run.is_verbatim(source)));
+    assert_eq!(private_text(source), ["c"]);
+}
+
+#[test]
+fn private_text_matches_the_rendered_page() {
+    for source in [
+        "帳號 >!pw *斜* `碼`!<，>!二!<。",
+        ">!a **b!< c** d",
+        "[>!連結!<](a.md) **粗 >!pw!<**",
+        "`>!` 是語法 >!a\\*b &amp; c!<",
+    ] {
+        let page = Page::new(
+            &voile_core::document::Document::new(source),
+            &crate::theme::theme(false),
+        );
+        let [Node::Paragraph(rendered)] = page.nodes(0) else {
+            panic!("應為段落");
+        };
+        let display = Display::build(source, &parse(source), None);
+        let edited = pieces(&display, false);
+        let letters = |runs: Vec<&Run>| -> Vec<(char, bool)> {
+            runs.into_iter()
+                .flat_map(|run| run.text.chars().map(|letter| (letter, run.private)))
+                .collect()
+        };
+        assert_eq!(
+            letters(edited.iter().map(|piece| &piece.run).collect()),
+            letters(rendered.iter().collect()),
+            "{source}"
+        );
+    }
 }

@@ -32,7 +32,7 @@ pub(crate) struct Page {
 pub(crate) struct RenderedBlock {
     pub(super) id: BlockId,
     pub(super) kind: BlockKind,
-    source: String,
+    pub(super) source: String,
     pub(super) parsed: Parsed,
     pub(super) marked: Option<Vec<Node>>,
     pub(super) hits: usize,

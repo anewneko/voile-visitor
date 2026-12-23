@@ -24,6 +24,7 @@ pub(crate) struct Filter<'a> {
     pub(crate) terms: &'a [String],
     pub(crate) tags: &'a [String],
     pub(crate) include_archived: bool,
+    pub(crate) conceal: bool,
 }
 
 type ShardDocument = (String, Option<String>, bool);
@@ -125,6 +126,7 @@ impl FulltextReader {
             terms,
             tags,
             include_archived,
+            ..
         } = *filter;
         if terms.is_empty() && tags.is_empty() {
             return Ok(Vec::new());

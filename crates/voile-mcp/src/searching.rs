@@ -2,7 +2,7 @@ use std::path::Path;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use voile_core::search::{SearchHit, SearchQuery, search};
+use voile_core::search::{SearchHit, SearchQuery, search_concealed};
 
 use crate::books::Book;
 use crate::libraries;
@@ -51,7 +51,7 @@ pub(crate) struct SeekHit {
     pub(crate) matches: usize,
     #[schemars(description = "第一個命中處所在的章節，由外到內的標題文字")]
     pub(crate) section: Vec<String>,
-    #[schemars(description = "第一個命中處附近的一段原文（換行合成空白）")]
+    #[schemars(description = "第一個命中處附近的一段原文（換行合成空白；防窺的內容已遮蔽）")]
     pub(crate) snippet: String,
 }
 
@@ -80,7 +80,7 @@ pub(crate) fn seek(config: &Path, params: &SeekParams) -> Result<SeekResults, St
     let mut problems = Vec::new();
     libraries::refresh(&registry, &query.scope, &mut problems);
     let limit = params.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
-    let results = search(&registry, &query, limit);
+    let results = search_concealed(&registry, &query, limit);
     for (entry, reason) in &results.problems {
         let problem = format!("書庫「{}」：{reason}", entry.name());
         if !problems.contains(&problem) {
@@ -220,5 +220,32 @@ mod tests {
             ..params("內容")
         };
         assert_eq!(seek(fixture.config(), &by_root).unwrap().total, 1);
+    }
+
+    #[test]
+    fn private_content_is_neither_matched_nor_shown() {
+        let fixture = Fixture::new("seek-private");
+        fixture.write(
+            "帳密.md",
+            "# 主機 >!內網!<
+
+帳號：admin 密碼：>!hunter2!<
+
+```
+token: >!t0ken!<
+```
+",
+        );
+        assert_eq!(seek(fixture.config(), &params("hunter2")).unwrap().total, 0);
+        assert_eq!(seek(fixture.config(), &params("內網")).unwrap().total, 0);
+        assert_eq!(seek(fixture.config(), &params("t0ken")).unwrap().total, 0);
+        let code = seek(fixture.config(), &params("token")).unwrap();
+        assert!(code.hits[0].snippet.contains("token: >!（已遮蔽）!<"));
+        let results = seek(fixture.config(), &params("admin")).unwrap();
+        let hit = &results.hits[0];
+        assert_eq!(hit.book.title, "主機 >!（已遮蔽）!<");
+        assert_eq!(hit.section, ["主機 >!（已遮蔽）!<"]);
+        assert!(hit.snippet.contains("密碼：>!（已遮蔽）!<"));
+        assert!(!hit.snippet.contains("hunter2"));
     }
 }

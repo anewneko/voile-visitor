@@ -4,7 +4,8 @@ use super::display::{Display, Part};
 use super::markup::{Kind, Style};
 use crate::render::{
     Colors, Face, HEADING_LINE_HEIGHT, Highlight, LINE_HEIGHT, Mark, Run, Spacing, TEXT_SIZE,
-    Weighting, Zoom, code_face, heading_size, prose_accent, prose_face, segments, text_span,
+    Weighting, Zoom, code_face, heading_size, private_ends, prose_accent, prose_face, segments,
+    text_span,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -52,7 +53,7 @@ pub(crate) fn pieces(display: &Display, heading: bool) -> Vec<Piece> {
         let composing = chunk.part == Part::Preedit;
         let mut push = |run: Run| pieces.push(Piece { run, composing });
         match (chunk.part, style.kind) {
-            (Part::Marker, _) => prose(text, weighting, Mark::Faded, Style::default(), &mut push),
+            (Part::Marker, _) => prose(text, weighting, Mark::Faded, style, &mut push),
             (Part::Preedit, _) => prose(text, weighting, Mark::Plain, Style::default(), &mut push),
             (_, Kind::Code) => code(text, weighting, style, &mut push),
             (_, Kind::Footnote) => {
@@ -68,12 +69,14 @@ pub(crate) fn pieces(display: &Display, heading: bool) -> Vec<Piece> {
 pub(crate) fn spans(pieces: &[Piece], look: &Look) -> Vec<Span<'static, usize>> {
     pieces
         .iter()
-        .map(|piece| {
+        .enumerate()
+        .map(|(index, piece)| {
+            let ends = private_ends(pieces, index, |piece| piece.run.private);
             let broken = piece
                 .run
                 .link
                 .is_some_and(|link| look.broken.get(link) == Some(&true));
-            text_span(&piece.run, &look.colors, look.zoom, broken)
+            text_span(&piece.run, &look.colors, look.zoom, broken, ends)
                 .underline(piece.composing)
                 .to_static()
         })
@@ -110,5 +113,7 @@ fn run(text: &str, face: Face, mark: Mark, style: Style) -> Run {
         link: style.link,
         strikethrough: style.strikethrough,
         highlight: Highlight::None,
+        private: style.private,
+        source: 0..0,
     }
 }

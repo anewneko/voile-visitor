@@ -1,17 +1,12 @@
 use std::ops::Range;
 
 use voile_core::document::LineEnding;
+use voile_core::markup::Marker;
 
 use super::display::{Bias, Display};
 use super::markup::Markup;
 use crate::editor::history::Change;
 use crate::render::Context;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Format {
-    Bold,
-    Italic,
-}
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Action {
@@ -50,7 +45,7 @@ pub(crate) enum Action {
     },
     Preedit(String, Option<Range<usize>>),
     Commit(String),
-    Format(Format),
+    Format(Marker),
     Escape,
     Indent {
         outdent: bool,
@@ -233,7 +228,7 @@ impl Inline {
                 self.preedit = None;
                 self.paste(&text)
             }
-            Action::Format(format) => self.format(format),
+            Action::Format(marker) => self.format(marker),
             Action::Escape | Action::Indent { .. } | Action::Scroll(_) => Effect::None,
         }
     }

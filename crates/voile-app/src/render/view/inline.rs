@@ -14,6 +14,7 @@ use crate::render::zoom::Zoom;
 const CODE_RADIUS: f32 = 4.0;
 const CODE_PADDING: f32 = 3.0;
 const FOOTNOTE_SIZE: f32 = 12.0;
+const PRIVATE_RADIUS: f32 = 3.0;
 
 pub(super) fn rich<'a>(
     runs: &'a [Run],
@@ -72,7 +73,8 @@ pub(super) fn code<'a>(
 
 fn spans<'a>(runs: &'a [Run], look: Look<'a>, line: f32) -> Vec<Span<'a, usize>> {
     runs.iter()
-        .map(|run| {
+        .enumerate()
+        .map(|(index, run)| {
             if let Mark::Image(index) = run.mark {
                 let shown = look.media().shown(index);
                 let figure =
@@ -87,9 +89,23 @@ fn spans<'a>(runs: &'a [Run], look: Look<'a>, line: f32) -> Vec<Span<'a, usize>>
                 };
             }
             let broken = run.link.is_some_and(|link| look.is_broken(link));
-            text_span(run, &look.colors, look.zoom, broken)
+            let ends = private_ends(runs, index, |run| run.private);
+            text_span(run, &look.colors, look.zoom, broken, ends)
         })
         .collect()
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Ends {
+    pub(crate) first: bool,
+    pub(crate) last: bool,
+}
+
+pub(crate) fn private_ends<T>(items: &[T], index: usize, private: impl Fn(&T) -> bool) -> Ends {
+    Ends {
+        first: index == 0 || items.get(index - 1).is_none_or(|item| !private(item)),
+        last: items.get(index + 1).is_none_or(|item| !private(item)),
+    }
 }
 
 pub(crate) fn text_span<'a>(
@@ -97,6 +113,7 @@ pub(crate) fn text_span<'a>(
     colors: &Colors,
     zoom: Zoom,
     broken: bool,
+    ends: Ends,
 ) -> Span<'a, usize> {
     let mut piece = span(run.text.as_str())
         .font(run.face.font())
@@ -125,6 +142,13 @@ pub(crate) fn text_span<'a>(
         let color = if broken { colors.broken } else { colors.link };
         piece = piece.color(color).underline(true).link(link);
     }
+    if run.private {
+        piece = piece.background(colors.private).border(code_border(
+            ends.first,
+            ends.last,
+            zoom.scale(PRIVATE_RADIUS),
+        ));
+    }
     highlighted(piece, run.highlight, colors)
 }
 
@@ -147,7 +171,7 @@ fn figure_style(look: Look<'_>) -> FigureStyle {
         scale: look.zoom.factor(),
         action: colors.link,
         text: colors.faded,
-        frame: colors.rule,
+        frame: colors.rule(),
         background: colors.code_background,
     }
 }

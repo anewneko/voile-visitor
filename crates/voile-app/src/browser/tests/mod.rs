@@ -20,6 +20,7 @@ mod library_tab;
 mod links;
 mod links_snapshots;
 mod lock;
+mod marking;
 mod navigation;
 mod new_tab;
 mod opening;
