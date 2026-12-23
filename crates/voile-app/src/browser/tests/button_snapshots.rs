@@ -43,7 +43,10 @@ pub(super) struct Shot {
     clippy::cast_sign_loss,
     reason = "截圖尺寸是小的正數"
 )]
-pub(super) fn draw<'a>(element: impl Into<Element<'a, Message>>, shot: &Shot) {
+pub(super) fn paint<'a>(
+    element: impl Into<Element<'a, Message>>,
+    shot: &Shot,
+) -> (Size<u32>, Vec<u8>) {
     let mut renderer: Renderer =
         block_on(<Renderer as Headless>::new(DEFAULT_FONT, 16.0.into(), None)).expect("繪圖器");
     let mut ui = UserInterface::build(element, shot.size, Cache::default(), &mut renderer);
@@ -80,6 +83,11 @@ pub(super) fn draw<'a>(element: impl Into<Element<'a, Message>>, shot: &Shot) {
         (shot.size.height * shot.scale).round() as u32,
     );
     let rgba = renderer.screenshot(pixels, shot.scale, scheme.window);
+    (pixels, rgba)
+}
+
+pub(super) fn draw<'a>(element: impl Into<Element<'a, Message>>, shot: &Shot) {
+    let (pixels, rgba) = paint(element, shot);
     let file = BufWriter::new(File::create(&shot.file).expect("可建立"));
     let mut encoder = png::Encoder::new(file, pixels.width, pixels.height);
     encoder.set_color(png::ColorType::Rgba);

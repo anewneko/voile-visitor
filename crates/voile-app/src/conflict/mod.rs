@@ -119,7 +119,7 @@ fn card_view<'a>(card: Card) -> Element<'a, Choice> {
         .enumerate()
         .map(|(index, (label, choice))| {
             let kind = match (index, choice) {
-                (_, Choice::Discard) => Kind::Danger,
+                (_, Choice::Discard | Choice::TakeFile) => Kind::Danger,
                 (0, choice) if choice != Choice::Cancel => Kind::Primary,
                 _ => Kind::Secondary,
             };
