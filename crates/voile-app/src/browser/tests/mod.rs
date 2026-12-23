@@ -57,6 +57,8 @@ mod split_tabs;
 mod status;
 mod tab_menu;
 mod tabs;
+mod tag_keys;
+mod tag_picker;
 mod tag_search;
 mod tag_snapshots;
 mod tagging;

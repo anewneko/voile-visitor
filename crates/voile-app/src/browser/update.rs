@@ -28,6 +28,7 @@ impl Browser {
         self.reveal_in_sidebar();
         self.sync_find();
         self.sync_completion();
+        self.sync_tag_picker();
         let pictured = self.sync_images();
         Task::batch([
             focused,
@@ -159,6 +160,7 @@ impl Browser {
                 self.sidebar.menu.close();
                 Task::none()
             }
+            Message::Escape if self.tagging.is_open() => self.escape_picker(),
             Message::Escape if self.menu => {
                 self.menu = false;
                 Task::none()
@@ -291,7 +293,7 @@ impl Operation<bool> for Typing {
                 return *id == Id::new(editor::EDITOR_ID);
             }
             *id == Browser::address_id()
-                || *id == tagging::input_id(true)
+                || *id == tagging::input_id()
                 || *id == find::input_id()
                 || *id == outline::input_id()
                 || super::batch::is_input(id)

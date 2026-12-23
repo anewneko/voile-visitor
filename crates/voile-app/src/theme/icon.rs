@@ -35,6 +35,7 @@ macro_rules! icons {
 
 icons! {
     About => "about",
+    Archive => "archive",
     ArrowDown => "arrow-down",
     ArrowUp => "arrow-up",
     Back => "back",
@@ -67,6 +68,7 @@ icons! {
     Sidebar => "sidebar",
     SidebarOpen => "sidebar-open",
     Split => "split",
+    Tag => "tag",
     Unsaved => "unsaved",
 }
 

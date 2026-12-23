@@ -1,16 +1,16 @@
-use iced::widget::{Row, column, container, row, text, text_input, tooltip};
+use iced::widget::{Id, Row, column, container, row, text, tooltip};
 use iced::{Center, Element, Fill};
 
-use super::{TagMessage, input_id};
+use super::TagMessage;
+use super::anchored::{Handlers, anchored};
+use super::panel::panel;
 use crate::browser::tab::Tab;
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
-use crate::theme::{self, Icon, IconShape, Kind, Shape};
+use crate::theme::{self, Icon, IconShape, Kind, Shape, glyph};
 
-const SIZE: f32 = 13.0;
+const ADD_HINT: &str = "新增標籤";
 const FILTER_HINT: &str = "用這個標籤搜尋書庫";
-const INPUT_HINT: &str =
-    "輸入標籤後按 Enter；可用逗號或空白一次新增多個，含空白的標籤用引號包起來（\"to read\"）";
 const ARCHIVE_HINT: &str =
     "在 frontmatter 加上 archived: true；歸檔的文件預設不出現在搜尋與標籤列表";
 const UNARCHIVE_HINT: &str = "拿掉 frontmatter 的 archived，讓文件回到搜尋與標籤列表";
@@ -20,18 +20,15 @@ fn tagging(message: TagMessage) -> Message {
 }
 
 impl Browser {
-    pub(in crate::browser) fn tag_bar<'a>(
-        &self,
-        tab: &'a Tab,
-        focused: bool,
-    ) -> Option<Element<'a, Message>> {
+    pub(in crate::browser) fn tag_bar(&self, tab: &Tab) -> Option<Element<'_, Message>> {
         let target = self.tag_target(tab)?;
+        let picking = self.tag_offer().filter(|(picker, _)| picker.tab == tab.id);
         let enabled = target.enabled;
         let when = |message: TagMessage| enabled.then_some(tagging(message));
         let mut items = Row::new()
             .spacing(6)
             .align_y(Center)
-            .push(text("標籤").size(SIZE).style(faded_text));
+            .push(glyph(Icon::Tag).tint(|theme| theme::scheme(theme).muted));
         if target.metadata.archived {
             items = items.push(badge("已歸檔"));
         }
@@ -42,25 +39,21 @@ impl Browser {
                 when(TagMessage::Remove(tag)),
             ));
         }
-        let input = text_input("新增標籤…", target.input)
-            .id(input_id(focused))
-            .on_input_maybe(enabled.then_some(|text| tagging(TagMessage::Input(text))))
-            .on_submit_maybe(when(TagMessage::Submit))
-            .size(SIZE)
-            .padding([3, 6])
-            .width(160)
-            .style(theme::style::input);
-        items = items.push(tooltip(
-            theme::focus_ring(input),
-            hint(INPUT_HINT),
-            tooltip::Position::Bottom,
-        ));
+        let kind = if picking.is_some() {
+            Kind::Selected
+        } else {
+            Kind::Icon
+        };
+        let add = theme::icon_button(Icon::Plus, IconShape::Small, kind)
+            .on_press_maybe(when(TagMessage::Open));
+        let add = tooltip(add, hint(ADD_HINT), tooltip::Position::Bottom);
+        items = items.push(container(add).id(add_id()));
         let (label, tip) = if target.metadata.archived {
             ("取消歸檔", UNARCHIVE_HINT)
         } else {
             ("歸檔", ARCHIVE_HINT)
         };
-        let archive = theme::button(label, Shape::Small, Kind::Secondary)
+        let archive = theme::button_with(Icon::Archive, label, Shape::Small, Kind::Secondary)
             .on_press_maybe(when(TagMessage::ToggleArchived));
         let bar = row![
             container(items.wrap().vertical_spacing(4)).width(Fill),
@@ -68,7 +61,16 @@ impl Browser {
         ]
         .spacing(8)
         .align_y(Center);
-        Some(container(bar).padding([2, 12]).width(Fill).into())
+        let bar = container(bar).padding([2, 12]).width(Fill);
+        let panel = picking.map(|(picker, offer)| panel(picker, offer));
+        let handlers = Handlers {
+            on_step: |forward| tagging(TagMessage::Step { forward }),
+            on_submit: tagging(TagMessage::Submit),
+            on_compose: |composing| tagging(TagMessage::Composing(composing)),
+            on_press: tagging(TagMessage::KeepTyping),
+            on_dismiss: tagging(TagMessage::Close),
+        };
+        Some(anchored(bar, panel, add_id(), handlers).into())
     }
 
     pub(in crate::browser) fn tag_cloud(&self) -> Option<Element<'_, Message>> {
@@ -93,6 +95,10 @@ impl Browser {
             .into(),
         )
     }
+}
+
+fn add_id() -> Id {
+    Id::new("tag-add")
 }
 
 fn chip<'a>(tag: String, filter: Option<Message>, remove: Option<Message>) -> Element<'a, Message> {

@@ -78,7 +78,7 @@ impl Browser {
 
     pub(super) fn reading<'a>(&'a self, tab: &'a Tab, focused: bool) -> Element<'a, Message> {
         let mut reading = column![];
-        let bars: Vec<_> = [self.tag_bar(tab, focused), self.image_bar_of(tab)]
+        let bars: Vec<_> = [self.tag_bar(tab), self.image_bar_of(tab)]
             .into_iter()
             .flatten()
             .collect();

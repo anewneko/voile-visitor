@@ -1,0 +1,98 @@
+use iced::widget::text::Wrapping;
+use iced::widget::{Column, column, container, row, scrollable, space, text, text_input};
+use iced::{Center, Element, Fill, Shrink};
+
+use super::offer::{Offer, Offered};
+use super::picker::{Choice, LIST_HEIGHT, Picker, ROW_HEIGHT, input_id, list_id};
+use super::{TagMessage, quoted};
+use crate::browser::Message;
+use crate::browser::view::faded_text;
+use crate::theme::{self, ICON_SIZE, Icon, Kind, Shape, glyph};
+
+const WIDTH: f32 = 260.0;
+const PADDING: f32 = 8.0;
+const INPUT_SIZE: f32 = 14.0;
+const NOTE_SIZE: f32 = 13.0;
+const EMPTY: &str = "還沒有任何標籤，輸入名稱後按 Enter 新增。";
+
+fn tagging(message: TagMessage) -> Message {
+    Message::Tagging(message)
+}
+
+pub(super) fn panel<'a>(picker: &'a Picker, offer: Offer) -> Element<'a, Message> {
+    let input = text_input("選擇或輸入標籤", &picker.input)
+        .id(input_id())
+        .on_input(|text| tagging(TagMessage::Input(text)))
+        .size(INPUT_SIZE)
+        .padding([5, 8])
+        .style(theme::style::input);
+    let mut body = column![theme::focus_ring(input)].spacing(PADDING);
+    let nothing = offer.rows.is_empty() && offer.fresh.is_empty();
+    if !offer.fresh.is_empty() {
+        body = body.push(fresh(
+            &offer.fresh,
+            Kind::row(picker.is_chosen(&Choice::Typed)),
+        ));
+    }
+    if nothing {
+        body = body.push(note());
+    } else if !offer.rows.is_empty() {
+        let rows = offer.rows.into_iter().map(|row| offered(picker, row));
+        let list = scrollable(Column::with_children(rows).width(Fill))
+            .id(list_id())
+            .on_scroll(|viewport| tagging(TagMessage::Scrolled(viewport.absolute_offset().y)))
+            .height(Shrink);
+        body = body.push(container(list).max_height(LIST_HEIGHT));
+    }
+    container(body)
+        .width(WIDTH)
+        .padding(PADDING)
+        .style(theme::style::menu)
+        .into()
+}
+
+fn fresh<'a>(tags: &[String], kind: Kind) -> Element<'a, Message> {
+    let label = theme::label(format!("新增{}", quoted(tags)), Shape::Menu)
+        .wrapping(Wrapping::WordOrGlyph)
+        .width(Fill);
+    let content = row![glyph(Icon::Plus), label]
+        .spacing(Shape::Menu.gap())
+        .align_y(Center);
+    theme::shaped(content, Shape::Menu, kind)
+        .on_press(tagging(TagMessage::Pick(Choice::Typed)))
+        .width(Fill)
+        .into()
+}
+
+fn offered<'a>(picker: &Picker, tag: Offered) -> Element<'a, Message> {
+    let mark: Element<'a, Message> = if tag.held {
+        glyph(Icon::Check).into()
+    } else {
+        space().width(ICON_SIZE).into()
+    };
+    let choice = Choice::Tag(tag.name.clone());
+    let kind = Kind::row(picker.is_chosen(&choice));
+    let name = theme::label(tag.name, Shape::Menu).wrapping(Wrapping::None);
+    let mut content = row![mark, container(name).width(Fill).clip(true)]
+        .spacing(Shape::Menu.gap())
+        .align_y(Center);
+    if let Some(documents) = tag.documents {
+        content = content.push(text(documents).size(NOTE_SIZE).style(faded_text));
+    }
+    theme::shaped(content, Shape::Menu, kind)
+        .on_press(tagging(TagMessage::Pick(choice)))
+        .width(Fill)
+        .height(ROW_HEIGHT)
+        .into()
+}
+
+fn note<'a>() -> Element<'a, Message> {
+    container(
+        text(EMPTY)
+            .size(NOTE_SIZE)
+            .wrapping(Wrapping::WordOrGlyph)
+            .style(faded_text),
+    )
+    .padding([4, 8])
+    .into()
+}

@@ -7,19 +7,17 @@ use crate::browser::tab::{Loaded, Tab};
 use crate::browser::{Browser, Message};
 use crate::editor;
 
-pub(in crate::browser) struct Target<'a> {
+pub(in crate::browser) struct Target {
     pub(in crate::browser) metadata: Metadata,
     pub(in crate::browser) enabled: bool,
-    pub(in crate::browser) input: &'a str,
 }
 
 impl Browser {
-    pub(in crate::browser) fn tag_target<'a>(&self, tab: &'a Tab) -> Option<Target<'a>> {
+    pub(in crate::browser) fn tag_target(&self, tab: &Tab) -> Option<Target> {
         let loaded = self.taggable(tab)?;
         Some(Target {
             metadata: Metadata::parse(loaded.document.source()),
             enabled: loaded.prompt.is_none(),
-            input: &tab.tag_input,
         })
     }
 
@@ -29,29 +27,20 @@ impl Browser {
         Some(loaded)
     }
 
-    pub(super) fn add_typed_tags(&mut self) -> Task<Message> {
-        let Some(tab) = self.active_tab().filter(|tab| self.taggable(tab).is_some()) else {
-            return Task::none();
-        };
-        let words = tags::split_tags(&tab.tag_input);
-        if words.is_empty() {
-            return Task::none();
-        }
-        if let Some(tab) = self.active_tab_mut() {
-            tab.tag_input.clear();
-        }
-        let names = quoted(&words);
+    pub(super) fn add_tags(&mut self, tags: &[String]) -> Task<Message> {
+        let names = quoted(tags);
         self.retag(
-            |source| tags::add(source, &words).map(|retagged| retagged.text),
+            |source| tags::add(source, tags).map(|retagged| retagged.text),
             &format!("已新增標籤{names}"),
             &format!("已經有標籤{names}"),
         )
     }
 
-    pub(super) fn remove_tag(&mut self, tag: String) -> Task<Message> {
-        let names = quoted(std::slice::from_ref(&tag));
+    pub(super) fn remove_tag(&mut self, tag: &str) -> Task<Message> {
+        let tag = [tag.to_owned()];
+        let names = quoted(&tag);
         self.retag(
-            |source| tags::remove(source, &[tag]).map(|retagged| retagged.text),
+            |source| tags::remove(source, &tag).map(|retagged| retagged.text),
             &format!("已移除標籤{names}"),
             &format!("沒有標籤{names}"),
         )
@@ -127,7 +116,7 @@ impl Browser {
     }
 }
 
-fn quoted(tags: &[String]) -> String {
+pub(super) fn quoted(tags: &[String]) -> String {
     tags.iter()
         .flat_map(|tag| ["「", tag.as_str(), "」"])
         .collect()
