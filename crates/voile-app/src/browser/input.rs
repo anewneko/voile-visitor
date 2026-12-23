@@ -13,6 +13,7 @@ use super::organize::{OrganizeMessage, Start};
 use super::session::SessionMessage;
 use super::settings::{Section, SettingsMessage};
 use super::sidebar::SidebarMessage;
+use super::split::SplitMessage;
 use super::zoom;
 
 pub(crate) fn to_message(
@@ -55,8 +56,11 @@ fn pressed(message: Message) -> Message {
 }
 
 fn latin(key: &Key, physical_key: Physical) -> Option<char> {
-    key.to_latin(physical_key)
-        .or_else(|| (physical_key == Physical::Code(Code::Comma)).then_some(','))
+    key.to_latin(physical_key).or(match physical_key {
+        Physical::Code(Code::Comma) => Some(','),
+        Physical::Code(Code::Backslash) => Some('\\'),
+        _ => None,
+    })
 }
 
 #[expect(
@@ -92,6 +96,9 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
             return Some(Message::Find(FindMessage::Step {
                 forward: !modifiers.shift(),
             }));
+        }
+        Key::Named(Named::F6) if modifiers.is_empty() => {
+            return Some(Message::Split(SplitMessage::Switch));
         }
         Key::Named(Named::F2) => {
             return Some(Message::Links(LinkMessage::Relocate(
@@ -143,6 +150,7 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
                 section: false,
             })))
         }
+        '\\' => Some(Message::Split(SplitMessage::Toggle)),
         ',' => Some(Message::Settings(SettingsMessage::Toggle(
             Section::Appearance,
         ))),

@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use iced::Task;
 use voile_core::preferences::host_of;
 
+use super::super::tab::TabId;
 use super::super::{Browser, Message};
 use crate::images::{self, ImageKey};
 use crate::render::Picture;
@@ -53,16 +54,13 @@ impl Browser {
         self.unblock(keys)
     }
 
-    pub(in crate::browser) fn blocked_hosts(&self) -> BTreeSet<String> {
-        let Some(active) = self.active else {
-            return BTreeSet::new();
-        };
+    pub(in crate::browser) fn blocked_hosts(&self, id: TabId) -> BTreeSet<String> {
         self.images
             .users
             .iter()
             .filter(|(key, users)| {
                 self.images.store.get(key) == Some(&Picture::Blocked)
-                    && users.iter().any(|(tab, _)| *tab == active)
+                    && users.iter().any(|(tab, _)| *tab == id)
             })
             .filter_map(|(key, _)| match key {
                 ImageKey::Remote(url) => host_of(url),

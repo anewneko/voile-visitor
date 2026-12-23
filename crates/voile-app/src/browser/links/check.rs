@@ -32,11 +32,16 @@ impl Subject {
 }
 
 impl Browser {
-    pub(super) fn check_active(&mut self) -> Task<Message> {
+    pub(super) fn check_shown(&mut self) -> Task<Message> {
+        let shown = self.shown_tabs();
+        Task::batch(shown.into_iter().map(|id| self.check_links(id)))
+    }
+
+    fn check_links(&mut self, id: TabId) -> Task<Message> {
         let Some(registry) = self.libraries.registry() else {
             return Task::none();
         };
-        let Some(tab) = self.active_document() else {
+        let Some(tab) = self.tab(id).filter(|tab| tab.is_document()) else {
             return Task::none();
         };
         let Some(loaded) = tab
@@ -46,16 +51,14 @@ impl Browser {
         else {
             return Task::none();
         };
-        let id = tab.id;
         if registry.library_of(tab.path()).is_none() {
             self.forget(id);
             return Task::none();
         }
         let revision = self.links.revision;
         let source = loaded.document.source();
-        if let Some(subject) = &self.links.subject
-            && subject.is(tab, revision, source)
-        {
+        let known = |subject: &Subject| subject.is(tab, revision, source);
+        if self.links.subjects.iter().any(known) {
             return Task::none();
         }
         let subject = Subject {
@@ -68,7 +71,11 @@ impl Browser {
         let registry = registry.clone();
         let path = subject.path.clone();
         let source = subject.source.clone();
-        self.links.subject = Some(subject);
+        let shown = self.shown_tabs();
+        self.links
+            .subjects
+            .retain(|subject| subject.tab != id && shown.contains(&subject.tab));
+        self.links.subjects.push(subject);
         let open: Vec<TabId> = self.tabs.iter().map(|tab| tab.id).collect();
         self.links.shown.retain(|id, _| open.contains(id));
         let serial = self.links.next_serial();

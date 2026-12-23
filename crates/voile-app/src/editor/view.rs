@@ -10,7 +10,7 @@ use super::body::{Body, Session};
 use super::click::click;
 use super::inline::{self, Look, inline_editor};
 use super::session::contained;
-use super::{EDITOR_ID, Message, PADDING_X, PADDING_Y, State};
+use super::{EDITOR_ID, Message, OTHER_EDITOR_ID, PADDING_X, PADDING_Y, State};
 use crate::render::{self, DEFAULT_FONT, LINE_HEIGHT, MAX_WIDTH, Page, TEXT_SIZE, Zoom};
 use crate::theme;
 
@@ -63,7 +63,9 @@ pub(crate) fn view<'a, M: Clone + 'a>(
     on_editor: impl Fn(Message) -> M + Clone + 'a,
     footer: Option<Element<'a, M>>,
     zoom: Zoom,
+    focused: bool,
 ) -> Element<'a, M> {
+    let id = if focused { EDITOR_ID } else { OTHER_EDITOR_ID };
     let open = on_editor.clone();
     let clickable = move |id, rendered| {
         let open = open.clone();
@@ -89,7 +91,7 @@ pub(crate) fn view<'a, M: Clone + 'a>(
         };
         return mouse_area(body).into();
     };
-    let mut editor = Some(editor(session, document, page, zoom).map(on_editor.clone()));
+    let mut editor = Some(editor(session, document, page, zoom, id).map(on_editor.clone()));
     let body = match Placement::of(document, session.range) {
         Placement::Empty => frame(
             editor.take().unwrap_or_else(|| space().into()),
@@ -154,13 +156,14 @@ fn editor<'a>(
     document: &Document,
     page: &Page,
     zoom: Zoom,
+    id: &'static str,
 ) -> Element<'a, Message> {
     let content = match &session.body {
         Body::Source(content) => content,
-        Body::Inline(inline) => return inline_view(inline, session, document, page, zoom),
+        Body::Inline(inline) => return inline_view(inline, session, document, page, zoom, id),
     };
     let editor = iced::widget::text_editor(content)
-        .id(EDITOR_ID)
+        .id(id)
         .on_action(Message::Action)
         .font(DEFAULT_FONT)
         .size(zoom.scale(TEXT_SIZE))
@@ -178,6 +181,7 @@ fn inline_view<'a>(
     document: &Document,
     page: &Page,
     zoom: Zoom,
+    id: &'static str,
 ) -> Element<'a, Message> {
     let heading = contained(document, session.range)
         .iter()
@@ -198,8 +202,9 @@ fn inline_view<'a>(
         heading,
         broken,
     };
-    let editor: Element<'a, Message> =
-        inline_editor(inline, look, session.pending, inline_message).into();
+    let editor: Element<'a, Message> = inline_editor(inline, look, session.pending, inline_message)
+        .id(id)
+        .into();
     let framed = match heading {
         Some(level) => render::heading_frame(editor, level, zoom, rule),
         None => editor,

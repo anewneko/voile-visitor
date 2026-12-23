@@ -53,6 +53,23 @@ pub(crate) enum Action {
     Scroll(f32),
 }
 
+impl Action {
+    pub(crate) fn is_edit(&self) -> bool {
+        matches!(
+            self,
+            Self::Insert(_)
+                | Self::Paste(_)
+                | Self::Backspace
+                | Self::Delete
+                | Self::DeleteWord { .. }
+                | Self::Preedit(..)
+                | Self::Commit(_)
+                | Self::Format(_)
+                | Self::Indent { .. }
+        )
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Leave {
     Left,

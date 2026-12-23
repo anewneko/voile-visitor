@@ -29,6 +29,12 @@ pub(crate) use view::view;
 pub(crate) use word::is_cjk;
 
 pub(crate) const EDITOR_ID: &str = "voile-block-editor";
+const OTHER_EDITOR_ID: &str = "voile-block-editor-other";
+
+pub(crate) fn other_id() -> iced::widget::Id {
+    iced::widget::Id::new(OTHER_EDITOR_ID)
+}
+
 const PADDING_X: f32 = 8.0;
 const PADDING_Y: f32 = 4.0;
 
@@ -62,6 +68,17 @@ pub(crate) enum Message {
     },
     Retext(String),
     TogglePrivate,
+}
+
+impl Message {
+    pub(crate) fn changes_text(&self) -> bool {
+        match self {
+            Self::Close | Self::ClickAt { .. } => false,
+            Self::Action(action) => action.is_edit(),
+            Self::Inline(action) => action.is_edit(),
+            _ => true,
+        }
+    }
 }
 
 pub(crate) struct State {

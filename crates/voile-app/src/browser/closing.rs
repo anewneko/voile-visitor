@@ -3,6 +3,7 @@ use iced::{Element, Task};
 use voile_core::watch::same_path;
 
 use super::dialog::{Dialog, DialogSize, frame};
+use super::split::Change;
 use super::tab::{Content, Tab, TabId};
 use super::view::faded_text;
 use super::{Browser, Message};
@@ -31,6 +32,13 @@ impl Browser {
     }
 
     pub(super) fn remove_tabs(&mut self, closing: &[TabId]) -> Task<Message> {
+        if self.surviving_half(closing).is_some() {
+            return self.reflow(Change::Close(closing.to_vec()));
+        }
+        self.drop_tabs(closing)
+    }
+
+    pub(super) fn drop_tabs(&mut self, closing: &[TabId]) -> Task<Message> {
         let stays = |tab: &Tab| !closing.contains(&tab.id);
         let next = self
             .active
@@ -44,6 +52,7 @@ impl Browser {
             return Task::none();
         }
         self.dragging = self.dragging.filter(|id| !closing.contains(id));
+        self.split = self.split.filter(|split| !closing.contains(&split.other));
         if self.active.is_some_and(|id| closing.contains(&id)) {
             let neighbour = self.tabs.get(next).or_else(|| self.tabs.last());
             self.active = neighbour.map(|tab| tab.id);
@@ -52,7 +61,7 @@ impl Browser {
             }
             return self.show_active(true);
         }
-        if self.active_is_blank() {
+        if self.shows_blank() {
             self.refresh_waiting_drafts();
         }
         Task::none()

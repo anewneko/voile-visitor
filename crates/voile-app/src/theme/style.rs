@@ -196,6 +196,10 @@ pub(crate) fn accent(theme: &Theme, active: bool) -> container::Style {
     }
 }
 
+pub(crate) fn faint_accent(theme: &Theme) -> container::Style {
+    container::Style::default().background(scheme(theme).border)
+}
+
 const FLOATING_ALPHA: f32 = 0.88;
 const PILL_RADIUS: f32 = 14.0;
 

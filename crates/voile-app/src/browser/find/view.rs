@@ -1,31 +1,42 @@
 use iced::widget::{button, container, opaque, row, text, text_input, tooltip};
-use iced::{Center, Element, Theme, border};
+use iced::{Center, Element, Fill, Theme, border};
 
-use super::{FindBar, FindMessage, input_id};
+use super::{FindBar, FindMessage, half_input_id};
 use crate::browser::Message;
 use crate::browser::view::{BAR_TEXT_SIZE, hint};
 use crate::theme;
 
 const INPUT_WIDTH: f32 = 220.0;
 const LABEL_WIDTH: f32 = 96.0;
+const FLUID_LABEL_WIDTH: f32 = 72.0;
+const FLUID_WIDTH: f32 = 404.0;
 
-pub(in crate::browser) fn panel(find: &FindBar) -> Element<'_, Message> {
+pub(in crate::browser) fn panel(
+    find: &FindBar,
+    focused: bool,
+    fluid: bool,
+) -> Element<'_, Message> {
     let input = text_input("在頁面中尋找", &find.query)
-        .id(input_id())
+        .id(half_input_id(focused))
         .on_input(|query| Message::Find(FindMessage::Changed(query)))
         .on_submit(Message::Find(FindMessage::Submitted))
         .size(BAR_TEXT_SIZE)
         .padding(5)
-        .width(INPUT_WIDTH)
+        .width(if fluid { Fill } else { INPUT_WIDTH.into() })
         .style(theme::style::input);
     let missing = find.total() == 0;
     let label = text(find.label().unwrap_or_default())
         .size(13)
         .style(move |theme: &Theme| label_style(theme, missing));
+    let label_width = if fluid {
+        FLUID_LABEL_WIDTH
+    } else {
+        LABEL_WIDTH
+    };
     let steps = (!missing).then_some(());
     let content = row![
         theme::focus_ring(input),
-        container(label).width(LABEL_WIDTH).center_x(LABEL_WIDTH),
+        container(label).center_x(label_width),
         action(
             "↑",
             "上一處（Shift+Enter、Shift+F3）",
@@ -41,7 +52,11 @@ pub(in crate::browser) fn panel(find: &FindBar) -> Element<'_, Message> {
     .spacing(4)
     .align_y(Center);
     let panel = container(content).padding([4, 6]).style(panel_style);
-    opaque(panel)
+    opaque(if fluid {
+        panel.max_width(FLUID_WIDTH)
+    } else {
+        panel
+    })
 }
 
 fn action<'a>(label: &'a str, tip: &'a str, message: Option<FindMessage>) -> Element<'a, Message> {

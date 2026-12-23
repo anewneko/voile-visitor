@@ -7,6 +7,7 @@ use voile_core::session::{
 };
 
 use super::screen;
+use super::split::{Layouts, Split};
 use super::tab::{Tab, TabId};
 use super::timer::after;
 use super::{Browser, Message};
@@ -22,11 +23,7 @@ pub(crate) enum SessionMessage {
     WindowResized(Size),
     WindowQueried(Option<(bool, Option<Point>)>),
     Due,
-    Captured {
-        tab: Option<TabId>,
-        layout: Option<PageLayout>,
-        exiting: bool,
-    },
+    Captured { layouts: Layouts, exiting: bool },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -115,14 +112,22 @@ impl SessionState {
 impl Browser {
     pub(super) fn start(&mut self, paths: &[PathBuf], resume: Resume) -> Task<Message> {
         let focus = self.restore_session(resume.previous);
-        if let Some(id) = self.place_paths(paths) {
-            self.active = Some(id);
+        match self.place_paths(paths) {
+            Some(id) if self.is_shown(id) && self.active != Some(id) => {
+                let _ = self.focus_other();
+            }
+            Some(id) => self.active = Some(id),
+            None => {}
         }
         if let Some(problem) = resume.problem {
             self.status = Some(problem);
         }
         self.session.pinned = self.active;
-        Task::batch([focus, self.show_active(true)])
+        let shown = self.show_active(true);
+        let other = self
+            .split
+            .map_or_else(Task::none, |split| self.restore_tab(split.other));
+        Task::batch([focus, shown, other])
     }
 
     fn restore_session(&mut self, previous: Session) -> Task<Message> {
@@ -131,6 +136,7 @@ impl Browser {
         self.links.collapsed = previous.backlinks_collapsed;
         self.sidebar = super::sidebar::Sidebar::restore(previous.sidebar.clone());
         let active = previous.active_index();
+        let split = previous.valid_split();
         let theme = self.theme();
         let mut focus = Task::none();
         for (index, state) in previous.tabs.into_iter().enumerate() {
@@ -148,6 +154,9 @@ impl Browser {
         }
         let shown = active.or((!self.tabs.is_empty()).then_some(0));
         self.active = shown.map(|index| self.tabs[index].id);
+        self.split = split
+            .zip(active)
+            .map(|(split, active)| Split::restored(split, active, |index| self.tabs[index].id));
         self.restore_search(previous.search);
         self.restore_outline(previous.outline);
         focus
@@ -214,12 +223,8 @@ impl Browser {
                 self.schedule_session()
             }
             SessionMessage::Due => self.session_due(),
-            SessionMessage::Captured {
-                tab,
-                layout,
-                exiting,
-            } => {
-                self.keep_session(tab, layout.as_ref());
+            SessionMessage::Captured { layouts, exiting } => {
+                self.keep_session(&layouts);
                 if exiting {
                     self.saving(&Message::CloseRequested)
                 } else {
@@ -256,42 +261,32 @@ impl Browser {
 
     fn reapply_pinned(&mut self) -> Task<Message> {
         match self.session.pinned {
-            Some(id) if self.active == Some(id) => self.show_active(false),
+            Some(id) if self.active == Some(id) => {
+                let shown = self.shown_tabs();
+                Task::batch(shown.into_iter().map(|id| self.refresh_shown(id)))
+            }
             _ => Task::none(),
         }
     }
 
     pub(super) fn capture_session(&self, exiting: bool) -> Task<Message> {
-        let tab = self
-            .active_tab()
-            .filter(|_| self.session.store.is_some())
-            .and_then(|tab| Some((tab.id, tab.content.loaded()?)));
-        let id = tab.map(|(id, _)| id);
-        let captured = move |layout| {
-            Message::Session(SessionMessage::Captured {
-                tab: id,
-                layout,
-                exiting,
-            })
-        };
-        match tab {
-            Some((_, loaded)) => loaded
-                .page
-                .measure()
-                .collect()
-                .map(move |layouts| captured(layouts.into_iter().next())),
-            None => Task::done(captured(None)),
+        let captured =
+            move |layouts| Message::Session(SessionMessage::Captured { layouts, exiting });
+        if self.session.store.is_some() {
+            self.measure_shown().map(captured)
+        } else {
+            Task::done(captured(Layouts::new()))
         }
     }
 
-    fn keep_session(&mut self, tab: Option<TabId>, layout: Option<&PageLayout>) {
+    fn keep_session(&mut self, layouts: &[(TabId, PageLayout)]) {
         if self.session.store.is_none() {
             return;
         }
-        if let Some(id) = tab
-            && self.session.pinned.is_none()
-        {
-            self.remember(id, layout);
+        if self.session.pinned.is_none() {
+            for (id, layout) in layouts {
+                self.remember(*id, Some(layout));
+            }
         }
         let bytes = SessionStore::encode(&self.snapshot());
         if bytes == self.session.written {
@@ -325,6 +320,7 @@ impl Browser {
             sidebar: self.sidebar.state(),
             outline: self.outline_state(),
             zoom: self.zooming.stored(),
+            split: self.split_state(),
         }
     }
 }

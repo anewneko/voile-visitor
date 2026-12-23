@@ -37,7 +37,6 @@ impl fmt::Display for TagOption {
 
 #[derive(Debug, Default)]
 pub(crate) struct Tagging {
-    input: String,
     list: Arc<TagList>,
     options: combo_box::State<TagOption>,
     serial: u64,
@@ -66,15 +65,21 @@ impl Tagging {
     }
 }
 
-pub(in crate::browser) fn input_id() -> Id {
-    Id::new("browser-tag-input")
+pub(in crate::browser) fn input_id(focused: bool) -> Id {
+    Id::new(if focused {
+        "browser-tag-input"
+    } else {
+        "browser-tag-input-other"
+    })
 }
 
 impl Browser {
     pub(super) fn tagging(&mut self, message: TagMessage) -> Task<Message> {
         match message {
             TagMessage::Input(text) => {
-                self.tagging.input = text;
+                if let Some(tab) = self.active_tab_mut() {
+                    tab.tag_input = text;
+                }
                 Task::none()
             }
             TagMessage::Submit => self.add_typed_tags(),

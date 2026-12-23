@@ -2,6 +2,7 @@ use iced::Task;
 use voile_core::library::Metadata;
 use voile_core::tags::{self, TagError};
 
+use crate::browser::split::HELD_BY_TWIN;
 use crate::browser::tab::{Loaded, Tab};
 use crate::browser::{Browser, Message};
 use crate::editor;
@@ -13,28 +14,32 @@ pub(in crate::browser) struct Target<'a> {
 }
 
 impl Browser {
-    pub(in crate::browser) fn tag_target(&self) -> Option<Target<'_>> {
-        let (_, loaded) = self.taggable()?;
+    pub(in crate::browser) fn tag_target<'a>(&self, tab: &'a Tab) -> Option<Target<'a>> {
+        let loaded = self.taggable(tab)?;
         Some(Target {
             metadata: Metadata::parse(loaded.document.source()),
             enabled: loaded.prompt.is_none(),
-            input: &self.tagging.input,
+            input: &tab.tag_input,
         })
     }
 
-    fn taggable(&self) -> Option<(&Tab, &Loaded)> {
-        let tab = self.active_document()?;
+    fn taggable<'a>(&self, tab: &'a Tab) -> Option<&'a Loaded> {
         let loaded = tab.content.loaded()?;
         self.libraries.registry()?.library_of(tab.path())?;
-        Some((tab, loaded))
+        Some(loaded)
     }
 
     pub(super) fn add_typed_tags(&mut self) -> Task<Message> {
-        let words = tags::split_tags(&self.tagging.input);
-        if words.is_empty() || self.taggable().is_none() {
+        let Some(tab) = self.active_tab().filter(|tab| self.taggable(tab).is_some()) else {
+            return Task::none();
+        };
+        let words = tags::split_tags(&tab.tag_input);
+        if words.is_empty() {
             return Task::none();
         }
-        self.tagging.input.clear();
+        if let Some(tab) = self.active_tab_mut() {
+            tab.tag_input.clear();
+        }
         let names = quoted(&words);
         self.retag(
             |source| tags::add(source, &words).map(|retagged| retagged.text),
@@ -53,7 +58,11 @@ impl Browser {
     }
 
     pub(super) fn toggle_archived(&mut self) -> Task<Message> {
-        let Some(archived) = self.tag_target().map(|target| target.metadata.archived) else {
+        let Some(archived) = self
+            .active_tab()
+            .and_then(|tab| self.tag_target(tab))
+            .map(|target| target.metadata.archived)
+        else {
             return Task::none();
         };
         let (done, unchanged) = if archived {
@@ -74,13 +83,20 @@ impl Browser {
         done: &str,
         unchanged: &str,
     ) -> Task<Message> {
-        let Some((tab, loaded)) = self.taggable() else {
+        let Some((tab, loaded)) = self
+            .active_tab()
+            .and_then(|tab| Some((tab, self.taggable(tab)?)))
+        else {
             return Task::none();
         };
         if loaded.prompt.is_some() {
             return Task::none();
         }
         let id = tab.id;
+        if self.is_held_by_twin(id) {
+            self.status = Some(HELD_BY_TWIN.to_owned());
+            return Task::none();
+        }
         let unsaved = loaded.editor.is_modified();
         let text = match change(loaded.document.source()) {
             Ok(Some(text)) => text,

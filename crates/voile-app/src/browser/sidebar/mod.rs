@@ -38,6 +38,7 @@ pub(crate) struct Sidebar {
     collapsed: HashSet<PathBuf>,
     serial: u64,
     revealed: Option<PathBuf>,
+    followed: Vec<PathBuf>,
     pending: bool,
     hovered: Option<PathBuf>,
 }
@@ -115,7 +116,12 @@ impl Sidebar {
         false
     }
 
-    fn follow(&mut self, document: PathBuf) {
+    fn follow(&mut self, document: PathBuf, shown: &[PathBuf]) {
+        self.followed.retain(|path| shown.contains(path));
+        if self.followed.contains(&document) {
+            return;
+        }
+        self.followed.push(document.clone());
         if self.revealed.as_ref() == Some(&document) {
             return;
         }
@@ -206,17 +212,19 @@ impl Browser {
     pub(super) fn reveal_in_sidebar(&mut self) {
         if let Some(tab) = self.active_document() {
             let document = tab.path().to_path_buf();
-            self.sidebar.follow(document);
+            let shown: Vec<PathBuf> = self
+                .shown_tabs()
+                .into_iter()
+                .filter_map(|id| self.tab(id))
+                .map(|tab| tab.path().to_path_buf())
+                .collect();
+            self.sidebar.follow(document, &shown);
         }
     }
 
     fn open_from_tree(&mut self, path: PathBuf, background: bool) -> Task<Message> {
         let background = background || self.modifiers.command();
-        let existing = self
-            .tabs
-            .iter()
-            .find(|tab| tab.is_document() && same_path(tab.path(), &path))
-            .map(|tab| tab.id);
+        let existing = self.find_open(&path);
         if background {
             if existing.is_none() {
                 let _ = self.insert_tab(HistoryEntry::new(path.clone(), None));

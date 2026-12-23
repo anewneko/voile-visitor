@@ -22,7 +22,7 @@ use voile_core::session::SessionStore;
 use crate::browser::input::to_message;
 use crate::browser::session::Resume;
 use crate::browser::sidebar::reveal::{RowPlace, current_row};
-use crate::browser::tab::{Content, Loaded, Tab};
+use crate::browser::tab::{Content, Loaded, Tab, TabId};
 use crate::browser::{Browser, Message};
 use crate::conflict::{Choice, Prompt};
 use crate::editor;
@@ -193,8 +193,11 @@ impl Harness {
     }
 
     pub(super) fn layout(&mut self) -> PageLayout {
-        let tab = self.browser.active_tab().expect("有目前分頁");
-        let loaded = tab.content.loaded().expect("目前分頁已載入文件");
+        self.layout_of(self.active().id)
+    }
+
+    pub(super) fn layout_of(&mut self, id: TabId) -> PageLayout {
+        let loaded = self.loaded_of(id);
         let mut measure = loaded.page.measure_operation();
         let mut ui = UserInterface::build(
             self.browser.view(),
@@ -250,6 +253,11 @@ impl Harness {
             } => Some(cursor),
             _ => None,
         }
+    }
+
+    pub(super) fn loaded_of(&self, id: TabId) -> &Loaded {
+        let tab = self.browser.tab(id).expect("有這個分頁");
+        tab.content.loaded().expect("已載入")
     }
 
     pub(super) fn loaded(&self) -> &Loaded {

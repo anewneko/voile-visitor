@@ -65,7 +65,7 @@ pub(crate) struct Bookmarks {
     filter: String,
     pub(crate) missing: HashSet<PathBuf>,
     confirm_clear: bool,
-    noted: Option<(TabId, PathBuf)>,
+    noted: Vec<(TabId, PathBuf)>,
     pub(crate) pane: Pane,
 }
 
@@ -122,26 +122,28 @@ impl Browser {
     }
 
     pub(super) fn track_reading(&mut self) {
-        let Some((id, path, visit)) = self.active_tab().and_then(|tab| {
-            let loaded = tab.content.loaded()?;
-            let noted = self.bookmarks.noted.as_ref();
-            if noted.is_some_and(|(id, path)| *id == tab.id && path == tab.path()) {
-                return None;
+        let mut noted = Vec::new();
+        let mut visits = Vec::new();
+        for tab in self.shown_tabs().into_iter().rev() {
+            let Some(tab) = self.tab(tab) else {
+                continue;
+            };
+            let Some(loaded) = tab.content.loaded() else {
+                continue;
+            };
+            let reading = (tab.id, tab.path().to_path_buf());
+            if !self.bookmarks.noted.contains(&reading) {
+                visits.push(Visit::new(reading.1.clone(), &loaded.document, now()));
             }
-            let path = tab.path().to_path_buf();
-            let visit = Visit::new(path.clone(), &loaded.document, now());
-            Some((tab.id, path, visit))
-        }) else {
-            if self
-                .active_tab()
-                .is_none_or(|tab| tab.content.loaded().is_none())
-            {
-                self.bookmarks.noted = None;
-            }
+            noted.push(reading);
+        }
+        self.bookmarks.noted = noted;
+        if visits.is_empty() {
             return;
-        };
-        self.bookmarks.noted = Some((id, path));
-        self.bookmarks.visits.record(visit);
+        }
+        for visit in visits {
+            self.bookmarks.visits.record(visit);
+        }
         self.save_visits();
     }
 
@@ -229,10 +231,10 @@ impl Browser {
         to: &std::path::Path,
     ) {
         let bookmarks = &mut self.bookmarks;
-        if let Some((_, noted)) = &mut bookmarks.noted
-            && voile_core::watch::same_path(noted, from)
-        {
-            *noted = to.to_path_buf();
+        for (_, noted) in &mut bookmarks.noted {
+            if voile_core::watch::same_path(noted, from) {
+                *noted = to.to_path_buf();
+            }
         }
         let listed = bookmarks.list.relocate(from, to);
         let visited = bookmarks.visits.relocate(from, to);

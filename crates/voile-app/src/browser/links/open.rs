@@ -3,7 +3,6 @@ use std::path::Path;
 use iced::Task;
 use voile_core::document::Document;
 use voile_core::link::{HistoryEntry, ScrollPosition};
-use voile_core::watch::same_path;
 
 use crate::browser::{Browser, Go, Message};
 
@@ -39,11 +38,8 @@ impl Browser {
         offset: usize,
         background: bool,
     ) -> Task<Message> {
-        let existing = self
-            .tabs
-            .iter_mut()
-            .find(|tab| tab.is_document() && same_path(tab.path(), path));
-        let id = match existing {
+        let existing = self.find_open(path);
+        let id = match existing.and_then(|id| self.tab_mut(id)) {
             Some(tab) => {
                 let position = match tab.content.loaded() {
                     Some(loaded) => block_at(&loaded.document, offset),
@@ -63,10 +59,7 @@ impl Browser {
             self.status = Some(format!("已在背景分頁開啟：{}", path.display()));
             return Task::none();
         }
-        if self.active == Some(id) {
-            return self.show_active(false);
-        }
-        self.activate(id)
+        self.reveal_tab(id)
     }
 }
 

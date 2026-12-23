@@ -162,7 +162,7 @@ impl Browser {
                 return if closing {
                     self.close(id)
                 } else {
-                    Task::none()
+                    self.update_twin(id)
                 };
             }
             Err(SaveError::Conflict { .. }) => Some(Prompt::SaveConflict { closing }),
@@ -261,11 +261,7 @@ impl Browser {
         if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
             tab.reload(&theme, serial);
         }
-        if self.active == Some(id) {
-            self.show_active(false)
-        } else {
-            Task::none()
-        }
+        self.refresh_shown(id)
     }
 
     fn escape(&mut self) -> Task<Message> {

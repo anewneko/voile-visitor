@@ -89,7 +89,11 @@ impl Browser {
     }
 
     pub(super) fn leave_then(&self, go: Go) -> Task<Message> {
-        let next = Task::done(Message::Go(go));
+        let go = Message::Go(go);
+        let next = Task::done(match self.active.filter(|_| self.split.is_some()) {
+            Some(id) => Message::On(id, Box::new(go)),
+            None => go,
+        });
         if let Some(tab) = self.active_tab()
             && let Some(loaded) = tab.content.loaded()
         {
@@ -116,7 +120,13 @@ impl Browser {
     pub(super) fn go(&mut self, go: Go) -> Task<Message> {
         self.status = None;
         if let Go::Activate(id) = go {
+            if self.split.is_some_and(|split| split.other == id) {
+                return self.switch_half();
+            }
             if self.tab_index(id).is_some() {
+                if self.active != Some(id) {
+                    self.previous = self.active;
+                }
                 self.active = Some(id);
                 return self.show_active(true);
             }
@@ -154,7 +164,7 @@ impl Browser {
 
     pub(super) fn show_active(&mut self, fresh_view: bool) -> Task<Message> {
         let serial = self.new_serial();
-        if self.active_is_blank() {
+        if self.shows_blank() {
             self.refresh_waiting_drafts();
         }
         let Some(tab) = self.active_tab_mut() else {
