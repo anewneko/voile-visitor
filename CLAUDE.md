@@ -111,7 +111,7 @@ cargo xtask style
 | 字級縮放倍率 | `Zoom`、`Zooming`、`ZoomMessage`、`Message::Zoom`、`Session.zoom` | app `render/zoom.rs`、`browser/zoom/`；渲染尺寸經 `Look::px` |
 | 品牌色表與主題 | `Scheme`（`DARK`、`LIGHT`）、`theme::scheme`、`theme::style::*` | app 模組 `theme/`；色值和 `assets/theme.json` 一致，新元件從這裡取色 |
 | 焦點外框 | `FocusRing`、`focus_ring` | app `theme/focus.rs`；輸入框、編輯區外面包一層 |
-| 彈出選單（「⋯」選單、右鍵選單） | `Popup`、`popup`、`Placement`（`BelowEnd`、`At`）、`Entry`（`item`、`Separator`）、`panel`、`MenuMessage` | app 模組 `browser/menu/`；`Popup` 是自製 overlay，開著時接走所有滑鼠事件 |
+| 彈出選單（「⋯」選單、右鍵選單） | `Popup`、`popup`、`Placement`（`BelowEnd`、`At`）、`Entry`（`item`、`Separator`）、`panel`（回傳 `Panel`）、`Browser::with_menu`、`Browser.highlight`、`MenuMessage`（`Key`、`Highlight`） | app 模組 `browser/menu/`；`Popup` 是自製 overlay，開著時接走所有滑鼠事件與選單的按鍵 |
 | 共用彈窗 | `Dialog`（`Settings`、`Library`、`Search`、`Bookmarks`、`Outline`、`Organize`、`CloseTabs`）、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Browser::is_showing`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個，`show_dialog` 直接取代目前的彈窗；彈窗狀態放在 `Dialog` 外面（`Searches.page`、`Bookmarks.pane`、`Browser.outline`） |
 | 分頁右鍵選單 | `TabMenu`、`TabAction`、`TabMenuMessage`、`with_tab_menu`、`tab_entries` | app 模組 `browser/tab_menu/`；沿用 `browser/menu/` 的 `popup`，滑鼠位置由 `pointer.rs` 取得 |
 | 左右對照（分割視窗） | `Split`（分割狀態）、`Half`（`Left`、`Right`）、`SplitMessage`、`Change`（會改變排版的動作）、`Layouts`（兩邊的量測）、`shown_tabs`、`is_shown`、`reflow`、`hold_places`、`enter_half`、`Message::On`、`TabAction::Beside`、`Browser.previous`（上一個看過的分頁） | app 模組 `browser/split/`；`Browser.active` 一直是焦點邊，`Message::On` 是指定分頁的訊息，會改變排版的動作走 `reflow` |
@@ -134,7 +134,7 @@ cargo xtask style
 | 批次增減標籤與歸檔 | `TagChange`、`apply_tags` | core 模組 `batch/`；單份規則沿用 `tags/` |
 | 批次取代文字 | `find_matches`、`replace_text`、`preview_replace`、`apply_replace`、`Preview`、`ReplacePreview`、`Excerpt`、`ReplaceError` | core 模組 `batch/`；比對原文、frontmatter 不取代 |
 | 搜尋彈窗的多選與批次列 | `Batch`、`BatchMessage`（`Merge` 開合併彈窗）、`BatchSelection`（`ordered` 依目前結果順序排）、`SelectedDocument`、`SearchMessage::Batch` | app 模組 `browser/batch/`；多選在 `search_page().batch.selection`，關掉彈窗也保留，可重用 |
-| 渲染畫面的選取與位置 | `Selection`、`Spot`、`PieceKey` | app 模組 `render/select/`；`Spot` 是「區塊序號＋片段序號＋片段內位元組偏移」 |
+| 渲染畫面的選取與位置 | `Selection`、`Spot`、`PieceKey`、`selection_lines` | app 模組 `render/select/`；`Spot` 是「區塊序號＋片段序號＋片段內位元組偏移」，`selection_lines`（`locate.rs`）是選取每一行在視窗中的位置 |
 | 可選取的渲染文字、頁面選取面 | `Piece`、`Surface` | `Piece` 取代 `rich_text`，渲染層的文字一律用它（`inline::rich`／`inline::code`） |
 | 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |
 | 全選整頁 | `Message::SelectAllKey`、`Page::whole_selection` | Ctrl+A；app 模組 `browser/selection.rs` |
@@ -168,7 +168,7 @@ cargo xtask style
 | 標題、節的範圍、拆分檔名 | `section`、`enclosing_heading`、`heading_levels`、`default_split_level`、`split_sections`、`default_split_paths`、`file_name_for`、`unique_path` | core `organize/heading.rs`、`split.rs`、`names.rs` |
 | 依錨點對照改寫歷史與書籤 | `History::remap`、`History::remap_staying`、`BookmarkList::remap` | `remap_staying` 給發動整理操作的分頁：目前這一頁的錨點被搬到別份文件時只清掉錨點、停在原文件 |
 | 整理彈窗（app） | `Organize`（`Dialog::Organize`）、`OrganizeMessage`、`Message::Organize`、`Start`（`MergeFrom` 是搜尋多選的合併入口）、`Edit`、`MoveForm`、`SplitForm`、`MergeForm`、`Browser::organize_entries` | app 模組 `browser/organize/`；`organize_entries` 是「⋯」選單的三個項目 |
-| 渲染畫面的右鍵選單 | `ContextArea`、`context_area`、`Browser::with_context_menu`、`Browser::context_entries`、`Organizer`（`context_open`、`close_context`）、`block_at`、`chosen_blocks` | app `browser/organize/area.rs`、`context.rs`；`block_at` 把右鍵的 y 換成滑鼠下的區塊，`chosen_blocks` 決定搬選取還是滑鼠下的區塊 |
+| 渲染畫面的右鍵選單 | `ContextArea`、`context_area`、`Browser::with_context_menu`、`Browser::context_entries`、`Organizer`（`context_open`、`close_context`）、`block_at`、`chosen_blocks`、`OrganizeMessage::ContextKey`、`Area`、`key_position` | app `browser/organize/area.rs`、`context.rs`、`place.rs`（用鍵盤開啟時的位置）；`block_at` 把右鍵的 y 換成滑鼠下的區塊，`chosen_blocks` 決定搬選取還是滑鼠下的區塊 |
 | 頁面目前的選取 | `Page::selection` | app `render/select/page.rs` |
 
 表中沒有的新概念，在工作日誌交接段提出，由協調者補進本表。

@@ -20,6 +20,9 @@
 | 加入或移除書籤 | Ctrl+D |
 | 書籤列表／閱讀紀錄 | Ctrl+Shift+O／Ctrl+H |
 | 檔案樹 | Ctrl+B |
+| 「⋯」選單（再按一次關閉） | F10 |
+| 頁面的右鍵選單 | 選單鍵或 Shift+F10 |
+| 在選單裡選擇 | ↑／↓、Home／End，Enter 或空白鍵執行 |
 | 設定／關於 | Ctrl+,／F1 |
 
 ## 編輯與書庫
@@ -32,7 +35,7 @@
 | 防窺 | Ctrl+Shift+P |
 | 整行縮排／取消縮排 | Tab／Shift+Tab |
 | 鎖定編輯 | Ctrl+E |
-| 離開編輯、關閉彈窗 | Esc |
+| 離開編輯、關閉選單或彈窗 | Esc |
 | 管理書庫 | Ctrl+Shift+L |
 | 改名／移動文件 | F2 |
 | 搬移選取的段落 | Ctrl+Shift+M |
