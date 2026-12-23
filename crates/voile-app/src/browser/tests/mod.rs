@@ -22,6 +22,8 @@ mod images;
 mod input;
 mod instance;
 mod library;
+mod library_menu;
+mod library_menu_snapshots;
 mod library_tab;
 mod links;
 mod links_snapshots;

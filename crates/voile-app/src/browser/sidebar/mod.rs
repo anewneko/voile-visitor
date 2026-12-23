@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use iced::Task;
-use voile_core::library::{Folder, LibraryId, document_tree, vanished_folders};
+use voile_core::library::{Folder, LibraryEntry, LibraryId, document_tree, vanished_folders};
 use voile_core::link::HistoryEntry;
 use voile_core::session::SidebarState;
 use voile_core::watch::same_path;
@@ -25,6 +25,7 @@ pub(crate) enum SidebarMessage {
     Toggle,
     Shelf(PathBuf),
     Expand(PathBuf),
+    CollapseAll(LibraryId),
     Open(PathBuf),
     OpenInBackground(PathBuf),
     Listed(u64, Arc<Shelves>, Vec<PathBuf>),
@@ -115,6 +116,17 @@ impl Sidebar {
         }
     }
 
+    fn collapse_all(&mut self, library: &LibraryEntry) {
+        self.expanded.retain(|folder| !library.contains(folder));
+        if self
+            .revealed
+            .as_ref()
+            .is_some_and(|document| library.contains(document))
+        {
+            self.pending = false;
+        }
+    }
+
     fn reveal(&mut self, document: &Path) -> bool {
         for tree in self.shelves.values().filter_map(|tree| tree.as_ref().ok()) {
             if let Some(chain) = folders_to(tree, document) {
@@ -182,6 +194,13 @@ impl Browser {
             }
             SidebarMessage::Expand(path) => {
                 self.sidebar.toggle_folder(path);
+                Task::none()
+            }
+            SidebarMessage::CollapseAll(id) => {
+                let registry = self.libraries.registry();
+                if let Some(library) = registry.and_then(|registry| registry.get(&id)) {
+                    self.sidebar.collapse_all(library);
+                }
                 Task::none()
             }
             SidebarMessage::Open(path) => self.open_from_tree(path, false),

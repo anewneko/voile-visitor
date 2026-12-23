@@ -1,16 +1,20 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use iced::{Element, Point, Task};
-use voile_core::library::LibraryId;
+use voile_core::library::{LibraryEntry, LibraryId};
 
 use super::SidebarMessage;
 use crate::browser::create::{CreateMessage, NewKind};
+use crate::browser::library::LibraryMessage;
 use crate::browser::menu::{Entry, Placement};
+use crate::browser::outline::OutlineMessage;
+use crate::browser::search::SearchMessage;
 use crate::browser::tab_menu::pointer::right_pointer;
 use crate::browser::{Browser, Message};
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum TreeTarget {
+    Blank,
     Shelf(LibraryId),
     Folder(PathBuf),
     Document(PathBuf),
@@ -59,8 +63,10 @@ impl Browser {
             }
             TreeMenuMessage::Close => self.sidebar.menu.close(),
             TreeMenuMessage::Pick(message) => {
-                self.sidebar.menu.close();
-                return self.dispatch(*message);
+                let target = self.sidebar.menu.target.take();
+                if target.is_none_or(|target| self.still_exists(&target)) {
+                    return self.dispatch(*message);
+                }
             }
         }
         Task::none()
@@ -74,32 +80,93 @@ impl Browser {
         let target = self.sidebar.menu.target.as_ref();
         self.with_menu(
             area,
-            target.and_then(|target| self.tree_entries(target)),
+            target
+                .filter(|target| self.still_exists(target))
+                .map(|target| self.tree_entries(target)),
             Placement::At(self.sidebar.menu.at),
             tree_menu(TreeMenuMessage::Close),
         )
     }
 
-    fn tree_entries(&self, target: &TreeTarget) -> Option<Vec<Entry<Message>>> {
-        let folder = self.folder_of(target)?;
-        let create = |label: &str, kind: NewKind| {
-            let ask = CreateMessage::Ask(kind, folder.clone());
-            Entry::item(label, None, Some(pick(Message::Create(ask))))
-        };
-        Some(vec![
-            create("新增檔案…", NewKind::Document),
-            create("新增資料夾…", NewKind::Folder),
-        ])
-    }
-
-    fn folder_of(&self, target: &TreeTarget) -> Option<PathBuf> {
+    fn still_exists(&self, target: &TreeTarget) -> bool {
         match target {
-            TreeTarget::Shelf(id) => {
-                let entry = self.libraries.registry()?.get(id)?;
-                Some(entry.root().to_path_buf())
-            }
-            TreeTarget::Folder(path) => Some(path.clone()),
-            TreeTarget::Document(path) => path.parent().map(PathBuf::from),
+            TreeTarget::Shelf(id) => self.shelf(id).is_some(),
+            TreeTarget::Blank | TreeTarget::Folder(_) | TreeTarget::Document(_) => true,
         }
     }
+
+    fn shelf(&self, id: &LibraryId) -> Option<&LibraryEntry> {
+        self.libraries.registry()?.get(id)
+    }
+
+    fn tree_entries(&self, target: &TreeTarget) -> Vec<Entry<Message>> {
+        match target {
+            TreeTarget::Blank => self.list_entries(),
+            TreeTarget::Shelf(id) => self
+                .shelf(id)
+                .map_or_else(Vec::new, |entry| self.shelf_entries(entry)),
+            TreeTarget::Folder(path) => create_entries(path),
+            TreeTarget::Document(path) => path.parent().map_or_else(Vec::new, create_entries),
+        }
+    }
+
+    fn shelf_entries(&self, entry: &LibraryEntry) -> Vec<Entry<Message>> {
+        let id = entry.id();
+        let listed = matches!(self.sidebar.tree(id), Some(Ok(_)));
+        let when_listed =
+            |label: &str, message| Entry::item(label, None, listed.then_some(message));
+        let mut entries = create_entries(entry.root());
+        entries.extend([
+            Entry::Separator,
+            item(
+                "在這個書庫搜尋…",
+                Message::Search(SearchMessage::ShowIn(id.clone())),
+            ),
+            when_listed(
+                "大綱",
+                pick(Message::Outline(OutlineMessage::Open(
+                    entry.root().to_path_buf(),
+                ))),
+            ),
+            when_listed(
+                "全部收合",
+                pick(Message::Sidebar(SidebarMessage::CollapseAll(id.clone()))),
+            ),
+            Entry::Separator,
+            item(
+                "重新掃描",
+                Message::Library(LibraryMessage::Rescan(id.clone())),
+            ),
+            item(
+                "移除書庫…",
+                Message::Library(LibraryMessage::AskRemove(id.clone())),
+            ),
+            Entry::Separator,
+        ]);
+        entries.extend(self.list_entries());
+        entries
+    }
+
+    fn list_entries(&self) -> Vec<Entry<Message>> {
+        let add = pick(Message::Library(LibraryMessage::Add));
+        vec![
+            Entry::item("新增書庫…", None, self.libraries.can_add().then_some(add)),
+            item("管理書庫…", Message::Library(LibraryMessage::Open)),
+        ]
+    }
+}
+
+fn item(label: &str, message: Message) -> Entry<Message> {
+    Entry::item(label, None, Some(pick(message)))
+}
+
+fn create_entries(folder: &Path) -> Vec<Entry<Message>> {
+    let create = |label, kind| {
+        let ask = CreateMessage::Ask(kind, folder.to_path_buf());
+        item(label, Message::Create(ask))
+    };
+    vec![
+        create("新增檔案…", NewKind::Document),
+        create("新增資料夾…", NewKind::Folder),
+    ]
 }
