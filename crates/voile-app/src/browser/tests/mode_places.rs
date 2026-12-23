@@ -14,6 +14,7 @@ use crate::browser::bookmarks::{BookmarkMessage, Pane};
 use crate::browser::mode::Mode;
 use crate::browser::organize::{OrganizeMessage, Start};
 use crate::browser::outline::OutlineMessage;
+use crate::browser::search::SearchMessage;
 use crate::browser::tagging::TagMessage;
 use crate::browser::{Browser, Go, Message};
 use crate::editor;
@@ -83,6 +84,26 @@ fn headings_reached_from_lists_and_links_take_the_cursor_along() {
         background: false,
     }));
     is_at_heading(&mut harness, "安裝");
+}
+
+#[test]
+fn a_search_hit_takes_the_cursor_to_its_block() {
+    let files = Files::new();
+    let source = guide().replace("後記 3：", "後記海苔：");
+    let path = files.write("books/guide.md", &source);
+    let mut harness = with_libraries(&files, std::slice::from_ref(&path), &["books"]);
+    harness.send(Message::SetMode(Mode::Source));
+    act(&mut harness, Action::Move(Motion::DocumentStart));
+    harness.send(Message::AddressChanged("海苔".to_owned()));
+    harness.send(Message::AddressSubmitted);
+    harness.send(Message::Search(SearchMessage::Pick {
+        index: 0,
+        background: false,
+    }));
+    assert_eq!(harness.loaded().editor.cursor(), None);
+    act(&mut harness, Action::Edit(Edit::Insert('新')));
+    let expected = source.replace("後記海苔", "新後記海苔");
+    assert_eq!(shown_source(&harness), expected);
 }
 
 #[test]
