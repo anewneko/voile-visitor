@@ -4,7 +4,7 @@ use iced::{Rectangle, Task};
 
 use super::Half;
 use crate::browser::tab::TabId;
-use crate::browser::{Browser, Message, find, tagging};
+use crate::browser::{Browser, Message, find};
 use crate::editor;
 use crate::render;
 
@@ -98,11 +98,8 @@ impl<T> Operation<T> for LeaveOther {
     }
 
     fn focusable(&mut self, id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Focusable) {
-        let left = id.is_some_and(|id| {
-            *id == editor::other_id()
-                || *id == find::half_input_id(false)
-                || *id == tagging::input_id(false)
-        });
+        let left =
+            id.is_some_and(|id| *id == editor::other_id() || *id == find::half_input_id(false));
         if left {
             state.unfocus();
         }

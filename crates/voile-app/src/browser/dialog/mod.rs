@@ -64,7 +64,11 @@ impl Browser {
         if self.dialog.is_some() && !toggles_dialog {
             return Task::none();
         }
-        if matches!(message, Message::Completion(_)) {
+        let typing = matches!(
+            message,
+            Message::CopyKey | Message::SelectAllKey | Message::UndoKey { .. } | Message::Zoom(_)
+        );
+        if matches!(message, Message::Completion(_)) || (typing && self.tagging.is_open()) {
             return self.dispatch(message);
         }
         let closes_own_menu = match message {

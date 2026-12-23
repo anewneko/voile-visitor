@@ -14,12 +14,16 @@ pub(crate) enum Placement {
 }
 
 #[derive(Default)]
-struct Composition {
+pub(crate) struct Composition {
     active: bool,
 }
 
 impl Composition {
-    fn track(&mut self, event: &Event) {
+    pub(crate) fn is_active(&self) -> bool {
+        self.active
+    }
+
+    pub(crate) fn track(&mut self, event: &Event) {
         if let Event::InputMethod(event) = event {
             self.active =
                 matches!(event, input_method::Event::Preedit(text, _) if !text.is_empty());

@@ -22,7 +22,7 @@ use list::{actions, panel};
 use popup::popup;
 
 pub(crate) use list::Entry;
-pub(crate) use popup::Placement;
+pub(crate) use popup::{Composition, Placement, place};
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum MenuMessage {
@@ -76,6 +76,7 @@ impl Browser {
         self.organizer.close_context();
         self.tab_menu.close();
         self.sidebar.menu.close();
+        self.tagging.close();
     }
 
     pub(super) fn is_asking(&self) -> bool {

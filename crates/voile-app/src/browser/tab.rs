@@ -23,7 +23,6 @@ pub(crate) struct Tab {
     pub(crate) serial: u64,
     pub(crate) locked: bool,
     pub(crate) find: FindBar,
-    pub(crate) tag_input: String,
 }
 
 pub(crate) enum Content {
@@ -129,7 +128,6 @@ impl Tab {
             serial,
             locked: false,
             find: FindBar::default(),
-            tag_input: String::new(),
         }
     }
 
@@ -141,7 +139,6 @@ impl Tab {
             serial,
             locked: false,
             find: FindBar::default(),
-            tag_input: String::new(),
         }
     }
 

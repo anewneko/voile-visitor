@@ -152,7 +152,8 @@ impl Browser {
             || self.menu
             || self.organizer.context_open()
             || self.tab_menu.is_open()
-            || self.sidebar.menu.is_open();
+            || self.sidebar.menu.is_open()
+            || self.tagging.is_open();
         let stale =
             |round: &mut Round| covered || round.shown != self.address || round.tab != self.active;
         if self.completion.round.as_mut().is_some_and(stale) {
