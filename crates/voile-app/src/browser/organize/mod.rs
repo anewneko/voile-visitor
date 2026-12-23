@@ -33,7 +33,7 @@ pub(crate) use form::Organize;
 
 const NO_DOCUMENT: &str = "沒有開啟的文件可以整理";
 const NOT_IN_LIBRARY: &str =
-    "只有書庫內的文件可以搬移段落、拆分或合併（按「⋯」→「書庫」登錄資料夾）";
+    "只有書庫內的文件可以搬移段落、拆分或合併（按「⋯」→「書庫」新增書庫）";
 const PROMPT_OPEN: &str = "請先處理分頁上的詢問卡片";
 const EDITING: &str = "請先離開編輯（按 Esc），再搬移、拆分或合併";
 const NO_SELECTION: &str = "請先選取要搬移的段落";

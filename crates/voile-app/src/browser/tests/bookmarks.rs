@@ -192,7 +192,7 @@ fn missing_documents_are_marked_and_can_be_removed_without_opening() {
     std::fs::remove_file(&path).unwrap();
     send(&mut harness, BookmarkMessage::Open(Pane::Bookmarks));
     assert!(harness.browser.bookmarks.missing.contains(&path));
-    assert!(shows(&harness.browser, "刪除失效的書籤（1 個）"));
+    assert!(shows(&harness.browser, "移除失效的書籤（1 個）"));
     pick(&mut harness, Pane::Bookmarks, &path);
     assert_eq!(harness.browser.dialog, Some(Dialog::Bookmarks));
     assert!(

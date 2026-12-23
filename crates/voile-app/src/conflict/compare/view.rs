@@ -13,9 +13,9 @@ use crate::theme;
 const CONTEXT: usize = 3;
 const GAP: f32 = 12.0;
 const TEXT_SIZE: f32 = 14.0;
-const HELP: &str = "左邊是我的版本（分頁裡未存的內容），右邊是檔案目前的版本。\
+const HELP: &str = "左邊是我的版本（含分頁裡未存的變更），右邊是檔案目前的版本。\
                     每段差異選一邊，全部選好後按「套用合併結果」：結果會放回分頁，可以再編輯，\
-                    確認後按 Ctrl+S 存檔。";
+                    確認後按 Ctrl+S 儲存。";
 
 pub(in crate::conflict) fn view<'a>(
     compare: &'a Compare,

@@ -103,7 +103,7 @@ impl Browser {
             .spacing(10);
         if missing > 0 {
             list = list.push(
-                button(text(format!("刪除失效的書籤（{missing} 個）")).size(13))
+                button(text(format!("移除失效的書籤（{missing} 個）")).size(13))
                     .on_press(bookmark(BookmarkMessage::RemoveMissing(Pane::Bookmarks)))
                     .padding([5, 12])
                     .style(theme::style::secondary_button),

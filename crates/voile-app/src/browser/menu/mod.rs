@@ -119,7 +119,7 @@ impl Browser {
         vec![
             Entry::item("開啟檔案…", Some("Ctrl+O"), Some(pick(Message::OpenDialog))),
             Entry::item(
-                "存檔",
+                "儲存",
                 Some("Ctrl+S"),
                 can_save.then(|| pick(Message::Save)),
             ),

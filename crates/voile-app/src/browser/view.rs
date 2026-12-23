@@ -132,7 +132,7 @@ impl Browser {
             Content::Missing { draft: true } => problem(
                 "找不到這份文件",
                 "檔案不存在，可能已被移動、改名或刪除。\n\n\
-                 這份文件有未存的草稿（上次沒存的編輯），沒有遺失。\
+                 這份文件有未存的草稿（上次未存的變更），沒有遺失。\
                  檔案回到原路徑時會自動載入並還原草稿；\
                  若檔案已刪除，可在原路徑建立同名的空白檔案，再選「使用我的草稿」。",
                 tab,
@@ -214,7 +214,7 @@ impl Browser {
         let list = scrollable(Column::with_children(entries).spacing(2)).height(Shrink);
         column![
             text("未存的草稿").size(18),
-            text("這些檔案有上次沒存的編輯，點一下開啟並還原。")
+            text("這些檔案有上次未存的變更，點一下開啟並還原。")
                 .size(13)
                 .style(faded_text),
             container(list).max_height(320.0),

@@ -29,7 +29,7 @@ impl Browser {
             Some(Ok(Some(list))) => format!("（{}）", list.len()),
             _ => String::new(),
         };
-        let marker = if self.links.collapsed { "▸" } else { "▾" };
+        let marker = if self.links.collapsed { "▶" } else { "▼" };
         let header = button(text(format!("{marker} 反向連結{count}")).size(15))
             .on_press(links(LinkMessage::ToggleBacklinks))
             .padding([4, 0])

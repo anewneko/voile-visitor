@@ -111,7 +111,7 @@ pub enum LibraryError {
     },
     /// 要登錄的根目錄和既有書庫重疊。
     #[error(
-        "{} 和已登錄的書庫「{}」（{}）重疊：{overlap}",
+        "{} 和已新增的書庫「{}」（{}）重疊：{overlap}",
         root.display(),
         existing.name(),
         existing.root().display()

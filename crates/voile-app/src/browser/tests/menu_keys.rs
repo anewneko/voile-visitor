@@ -170,7 +170,7 @@ fn the_highlight_follows_the_mouse_and_then_the_keyboard() {
     let mut harness = document(&files);
     press(&mut harness, Named::F10);
     let reload = middle_of(&harness, "重新載入");
-    let save = middle_of(&harness, "存檔");
+    let save = middle_of(&harness, "儲存");
     hover(&mut harness, reload);
     assert_eq!(harness.browser.highlight, Some(2));
     hover(&mut harness, save);

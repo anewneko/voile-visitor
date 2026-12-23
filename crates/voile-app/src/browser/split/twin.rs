@@ -8,7 +8,7 @@ use crate::editor;
 use crate::render::PageLayout;
 
 pub(in crate::browser) const HELD_BY_TWIN: &str =
-    "同一個檔案在另一邊有未存的修改，存檔後這一邊才能編輯";
+    "同一個檔案在另一邊有未存的變更，儲存後這一邊才能編輯";
 
 impl Browser {
     fn twin(&self, id: TabId) -> Option<&Tab> {

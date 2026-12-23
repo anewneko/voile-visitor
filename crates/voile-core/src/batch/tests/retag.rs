@@ -77,6 +77,6 @@ fn report_records_caller_skips() {
     report.skip("a.md".into(), SkipReason::Unsaved);
     assert_eq!(
         report.skipped[0].reason.to_string(),
-        "有未存的變更或草稿，請先存檔或捨棄"
+        "有未存的變更或草稿，請先儲存或捨棄"
     );
 }

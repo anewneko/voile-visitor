@@ -84,7 +84,7 @@ fn unsaved_tabs_ask_first_and_cancelling_closes_nothing() {
         assert_eq!(clicked(&harness.browser, "取消"), [Message::CloseDialog]);
         let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
         assert!(
-            ui.find("2 個分頁有未存的修改，草稿會保留，重開檔案時會還原。")
+            ui.find("2 個分頁有未存的變更，草稿會保留，重開檔案時會還原。")
                 .is_ok()
         );
         drop(ui);

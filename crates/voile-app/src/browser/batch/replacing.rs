@@ -94,7 +94,7 @@ fn preview_list<'a>(
     }
     for path in &result.held {
         notes.push(format!(
-            "{}：有未存的變更或草稿，不會取代（請先存檔或捨棄）",
+            "{}：有未存的變更或草稿，不會取代（請先儲存或捨棄）",
             name(state, path)
         ));
     }

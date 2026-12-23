@@ -19,7 +19,7 @@ use crate::browser::{Browser, Message};
 
 const WINDOW: Size = Size::new(1000.0, 700.0);
 const LONG_NAME: &str = "一個名稱非常非常長而且一定會被分頁寬度截斷的檔案.md";
-const NO_LIBRARY: &str = "還沒有書庫。登錄資料夾後，其中的文件會建立索引。";
+const NO_LIBRARY: &str = "還沒有書庫。新增書庫後，其中的文件會建立索引。";
 
 fn all(browser: &Browser, wanted: impl Fn(&Candidate<'_>) -> bool + Sync) -> Vec<Rectangle> {
     let mut found = Vec::new();

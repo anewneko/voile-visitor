@@ -26,7 +26,7 @@ fn edits_survive_closing_the_app_and_are_listed_on_the_welcome_page() {
         "# 標題\r\n\r\n未存的段落\r\n"
     );
     assert!(second.active().is_modified());
-    assert!(second.status().starts_with("已還原上次未存的編輯"));
+    assert!(second.status().starts_with("已還原上次未存的變更"));
     assert_eq!(second.prompt(), None);
     second.send(Message::Save);
     assert_eq!(

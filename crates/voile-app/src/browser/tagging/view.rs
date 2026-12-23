@@ -10,7 +10,7 @@ use crate::theme;
 const SIZE: f32 = 13.0;
 const FILTER_HINT: &str = "用這個標籤搜尋書庫";
 const INPUT_HINT: &str =
-    "輸入標籤後按 Enter；可用逗號或空白一次加多個，含空白的標籤用引號包起來（\"to read\"）";
+    "輸入標籤後按 Enter；可用逗號或空白一次新增多個，含空白的標籤用引號包起來（\"to read\"）";
 const ARCHIVE_HINT: &str =
     "在 frontmatter 加上 archived: true；歸檔的文件預設不出現在搜尋與標籤列表";
 const UNARCHIVE_HINT: &str = "拿掉 frontmatter 的 archived，讓文件回到搜尋與標籤列表";

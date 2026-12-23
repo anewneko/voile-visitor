@@ -172,10 +172,10 @@ impl Browser {
         match registry.add(root) {
             Ok(entry) => {
                 libraries.problem = None;
-                self.status = Some(format!("已加入書庫「{}」，開始掃描", entry.name()));
+                self.status = Some(format!("已新增書庫「{}」，開始掃描", entry.name()));
             }
             Err(error) => {
-                let message = format!("無法加入書庫：{error}");
+                let message = format!("無法新增書庫：{error}");
                 libraries.problem = Some(message.clone());
                 self.status = Some(message);
             }
@@ -240,7 +240,7 @@ impl Browser {
 }
 
 fn pick_folder() -> Task<Message> {
-    let dialog = rfd::AsyncFileDialog::new().set_title("選擇要加入書庫的資料夾");
+    let dialog = rfd::AsyncFileDialog::new().set_title("選擇要新增為書庫的資料夾");
     Task::perform(
         async move {
             dialog

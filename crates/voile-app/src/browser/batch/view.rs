@@ -81,7 +81,7 @@ fn action_row(state: &Batch) -> Element<'_, Message> {
         .spacing(6)
         .align_y(Center)
         .push(text("對已選的文件").size(13).style(faded_text))
-        .push(small_button("加標籤…", open(Action::AddTags)))
+        .push(small_button("新增標籤…", open(Action::AddTags)))
         .push(small_button("移除標籤…", open(Action::RemoveTags)))
         .push(small_button("歸檔", open(Action::Archive)))
         .push(small_button("取消歸檔", open(Action::Unarchive)))
@@ -98,7 +98,7 @@ fn action_row(state: &Batch) -> Element<'_, Message> {
 
 fn tags_panel<'a>(state: &'a Batch, action: Action, input: &'a str) -> Element<'a, Message> {
     let placeholder = if action == Action::AddTags {
-        "要加上的標籤，按 Enter"
+        "要新增的標籤，按 Enter"
     } else {
         "要移除的標籤，按 Enter"
     };
@@ -159,7 +159,7 @@ fn confirm_card(pending: &Pending, running: bool) -> Element<'_, Message> {
     if pending.held > 0 {
         lines = lines.push(
             text(format!(
-                "其中 {} 份有未存的變更或草稿，會跳過（請先存檔或捨棄）。",
+                "其中 {} 份有未存的變更或草稿，會跳過（請先儲存或捨棄）。",
                 pending.held
             ))
             .size(13)

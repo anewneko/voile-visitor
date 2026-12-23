@@ -68,8 +68,8 @@ impl Browser {
         let persisted = self.persist(id);
         self.status = Some(match (modified, persisted) {
             (_, Err(error)) => format!("已套用合併結果，但{error}"),
-            (true, Ok(())) => format!("已套用合併結果，確認後按 Ctrl+S 存檔：{}", path.display()),
-            (false, Ok(())) => format!("合併結果和檔案相同，不必存檔：{}", path.display()),
+            (true, Ok(())) => format!("已套用合併結果，確認後按 Ctrl+S 儲存：{}", path.display()),
+            (false, Ok(())) => format!("合併結果和檔案相同，不必儲存：{}", path.display()),
         });
         task.map(Message::Editor)
     }

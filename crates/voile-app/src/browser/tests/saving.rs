@@ -22,7 +22,7 @@ fn ctrl_s(harness: &mut Harness) {
 
 fn save_clicks(harness: &mut Harness) -> Vec<Message> {
     harness.send(Message::Menu(MenuMessage::Open));
-    let messages = clicks(harness, "存檔");
+    let messages = clicks(harness, "儲存");
     harness.send(Message::Menu(MenuMessage::Close));
     messages
 }
@@ -62,7 +62,7 @@ fn ctrl_s_writes_crlf_files_and_clears_the_marker_and_draft() {
     assert!(!harness.active().is_modified());
     assert_eq!(harness.browser.title(), "a.md — Voile Visitor");
     assert_eq!(harness.store().load(&path).unwrap(), None);
-    assert!(harness.status().starts_with("已存檔"));
+    assert!(harness.status().starts_with("已儲存"));
 }
 
 #[test]

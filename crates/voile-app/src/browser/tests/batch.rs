@@ -87,10 +87,10 @@ fn adds_tags_to_selected_documents_after_confirmation() {
     filter(&mut harness, "貓");
     send(&mut harness, BatchMessage::SelectAll);
     send(&mut harness, BatchMessage::Open(Action::AddTags));
-    assert!(shows(&harness.browser, "加標籤…"));
+    assert!(shows(&harness.browser, "新增標籤…"));
     send(&mut harness, BatchMessage::Input("讀書 狗".to_owned()));
     send(&mut harness, BatchMessage::Submit);
-    assert_eq!(question(&harness), "對 2 份文件加上標籤「讀書、狗」？");
+    assert_eq!(question(&harness), "對 2 份文件新增標籤「讀書、狗」？");
     assert!(shows(
         &harness.browser,
         "這個操作會直接寫入檔案，無法用 Ctrl+Z 復原。"
@@ -108,7 +108,7 @@ fn adds_tags_to_selected_documents_after_confirmation() {
         on_disk(&files, "books/b.md"),
         "---\ntags: [貓, 狗, 讀書]\n---\n# 乙\n\n貓與狗\n"
     );
-    assert_eq!(harness.status(), "加標籤：成功 2 份");
+    assert_eq!(harness.status(), "新增標籤：成功 2 份");
     let page = harness.browser.search_page();
     assert!(page.batch.outcome.is_some());
     assert_eq!(page.batch.panel, Panel::Closed);
@@ -148,7 +148,7 @@ fn archive_skips_documents_with_unsaved_changes() {
     assert_eq!(question(&harness), "將 2 份文件歸檔？");
     assert!(shows(
         &harness.browser,
-        "其中 1 份有未存的變更或草稿，會跳過（請先存檔或捨棄）。"
+        "其中 1 份有未存的變更或草稿，會跳過（請先儲存或捨棄）。"
     ));
     send(&mut harness, BatchMessage::Confirm);
     assert_eq!(
@@ -166,7 +166,7 @@ fn archive_skips_documents_with_unsaved_changes() {
     assert_eq!(report.skipped[0].reason, SkipReason::Unsaved);
     assert!(shows(
         &harness.browser,
-        "跳過 a.md：有未存的變更或草稿，請先存檔或捨棄"
+        "跳過 a.md：有未存的變更或草稿，請先儲存或捨棄"
     ));
 }
 

@@ -68,7 +68,7 @@ pub enum SkipReason {
 impl fmt::Display for SkipReason {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unsaved => formatter.write_str("有未存的變更或草稿，請先存檔或捨棄"),
+            Self::Unsaved => formatter.write_str("有未存的變更或草稿，請先儲存或捨棄"),
             Self::Changed => formatter.write_str("檔案在這之前被其他程式修改過"),
             Self::Missing => formatter.write_str("檔案已不存在"),
             Self::Failed(reason) => formatter.write_str(reason),

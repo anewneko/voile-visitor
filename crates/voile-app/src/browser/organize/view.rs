@@ -84,7 +84,7 @@ fn list<'a>(rows: Vec<Element<'a, Message>>) -> Element<'a, Message> {
 }
 
 fn filter_input(filter: &str) -> Element<'_, Message> {
-    text_input("篩選標題或路徑", filter)
+    text_input("篩選：標題或路徑…", filter)
         .on_input(|value| edit(Edit::Filter(value)))
         .size(TEXT_SIZE)
         .padding([5, 8])

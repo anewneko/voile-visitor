@@ -9,7 +9,7 @@ use super::ImageMessage;
 use crate::theme;
 
 const LOAD_HINT: &str =
-    "只載入這份文件的網路圖片；在關閉 app 之前，這份文件重新整理或再次開啟時也會自動載入";
+    "只載入這份文件的網路圖片；在關閉程式之前，這份文件重新載入或再次開啟時也會自動載入";
 
 impl Browser {
     #[cfg(test)]
