@@ -31,7 +31,7 @@ pub(super) const KEYS: &[(&str, &str)] = &[
     ("重新載入", "F5、Ctrl+R、「⋯」選單"),
     (
         "網址列",
-        "Ctrl+L（全選），輸入路徑後 Enter；輸入其他文字按 Enter 搜尋書庫；Tab／Shift+Tab 補完路徑或「#」後的章節，清單開著時 ↑／↓ 選擇",
+        "Ctrl+L（全選），輸入路徑後 Enter（資料夾會列出裡面的內容）；輸入其他文字按 Enter 搜尋書庫；Tab／Shift+Tab 補完路徑或「#」後的章節，清單開著時 ↑／↓ 選擇",
     ),
     ("存檔", "Ctrl+S、「⋯」選單"),
     (

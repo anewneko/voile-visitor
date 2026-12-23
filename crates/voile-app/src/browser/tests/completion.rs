@@ -15,7 +15,7 @@ use crate::editor;
 const WINDOW: (f32, f32) = (1000.0, 700.0);
 const NOWHERE: mouse::Cursor = mouse::Cursor::Unavailable;
 
-fn shelf() -> Files {
+pub(super) fn shelf() -> Files {
     let files = Files::new();
     files.write("books/now.md", "# 目前\n\n## 第一節\n\n### 細項\n");
     files.write("books/docs/inner.md", "# 內頁\n\n## 安裝\n");
@@ -26,17 +26,17 @@ fn shelf() -> Files {
     files
 }
 
-fn harness(files: &Files) -> Harness {
+pub(super) fn harness(files: &Files) -> Harness {
     let mut harness = Harness::new(&[files.path("books/now.md")]);
     harness.drive(operation::focus(Browser::address_id()));
     harness
 }
 
-fn write(harness: &mut Harness, text: &str) {
+pub(super) fn write(harness: &mut Harness, text: &str) {
     harness.send(Message::AddressChanged(text.to_owned()));
 }
 
-fn key(key: Key, text: Option<&str>, modifiers: Modifiers) -> Event {
+pub(super) fn key(key: Key, text: Option<&str>, modifiers: Modifiers) -> Event {
     Event::Keyboard(keyboard::Event::KeyPressed {
         modified_key: key.clone(),
         key,
@@ -48,11 +48,11 @@ fn key(key: Key, text: Option<&str>, modifiers: Modifiers) -> Event {
     })
 }
 
-fn press(harness: &mut Harness, named: Named, modifiers: Modifiers) {
+pub(super) fn press(harness: &mut Harness, named: Named, modifiers: Modifiers) {
     harness.interact(&[key(Key::Named(named), None, modifiers)], NOWHERE);
 }
 
-fn tab(harness: &mut Harness) -> String {
+pub(super) fn tab(harness: &mut Harness) -> String {
     press(harness, Named::Tab, Modifiers::empty());
     harness.browser.address.clone()
 }
@@ -62,12 +62,12 @@ fn back(harness: &mut Harness) -> String {
     harness.browser.address.clone()
 }
 
-fn shows(harness: &Harness, label: &str) -> bool {
+pub(super) fn shows(harness: &Harness, label: &str) -> bool {
     let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
     ui.find(label).is_ok()
 }
 
-fn center(harness: &Harness, label: &str) -> Point {
+pub(super) fn center(harness: &Harness, label: &str) -> Point {
     let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
     let found = ui.find(label);
     found
@@ -76,7 +76,7 @@ fn center(harness: &Harness, label: &str) -> Point {
         .center()
 }
 
-fn click(harness: &mut Harness, at: Point) {
+pub(super) fn click(harness: &mut Harness, at: Point) {
     let button = mouse::Button::Left;
     harness.interact(
         &[
@@ -88,7 +88,7 @@ fn click(harness: &mut Harness, at: Point) {
     );
 }
 
-fn is_open(harness: &Harness) -> bool {
+pub(super) fn is_open(harness: &Harness) -> bool {
     harness.browser.completion.is_open()
 }
 
