@@ -3,11 +3,14 @@ use iced_test::simulator::Simulator;
 
 use super::harness::{Files, Harness, double_click_elapsed, long_document};
 use super::search::settings;
+use crate::browser::find::{FindMessage, input_id};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::split::{Half, SplitMessage};
 use crate::browser::tab::TabId;
+use crate::browser::watching::Event as Watched;
 use crate::browser::zoom::ZoomMessage;
 use crate::browser::{Browser, Message};
+use crate::conflict::Choice;
 use crate::render::Selection;
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
@@ -257,6 +260,33 @@ fn dragging_the_divider_reflows_only_on_release() {
     );
     assert!(page_bounds(&harness, left, 0).width < before - 50.0);
     assert_eq!(focus(&harness), Some(Half::Right), "拖曳分隔線不換焦點");
+}
+
+#[test]
+fn everything_on_a_side_stays_inside_it() {
+    let files = Files::new();
+    let original = "# 甲\n\n段落\n";
+    let path = files.write("a.md", original);
+    let mut harness = Harness::new(&[path.clone(), files.write("b.md", "# 乙\n")]);
+    harness.type_at_start(1, "我的");
+    files.write("a.md", "# 甲\n\nAI 改的\n");
+    harness.send(Message::Watch(Watched::Changed(vec![path])));
+    harness.choose(Choice::Compare);
+    harness.send(split(SplitMessage::Toggle));
+    harness.send(Message::Find(FindMessage::Open));
+
+    let [left, right] = shown(&harness).unwrap();
+    let edge = page_bounds(&harness, right, 0).x;
+    let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
+    for action in ["全部採用右邊", "取消", "套用合併結果"] {
+        let bounds = ui.find(action).expect("找得到").bounds();
+        assert!(bounds.x + bounds.width < edge, "{action}：{bounds:?}");
+        assert!(bounds.height < 30.0, "{action} 沒有擠成多行：{bounds:?}");
+    }
+    let find = ui.find(input_id()).expect("找得到搜尋列").bounds();
+    assert!(find.x > edge - 40.0 && find.width > 60.0, "{find:?}");
+    assert!(find.x + find.width < WINDOW.0);
+    assert_ne!(left, right);
 }
 
 #[test]

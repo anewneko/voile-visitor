@@ -6,7 +6,7 @@ use iced_test::simulator::Simulator;
 
 use super::harness::{Files, Harness};
 use super::search::{settings, with_libraries};
-use super::split::{shown, split};
+use super::split::split;
 use crate::browser::Message;
 use crate::browser::find::FindMessage;
 use crate::browser::organize::OrganizeMessage;
@@ -79,10 +79,8 @@ fn split_snapshots() {
     snap(&mut harness, &dir, "compare", NORMAL);
     snap(&mut harness, &dir, "compare-small", SMALL);
 
-    let [left, _] = shown(&harness).unwrap();
-    harness.send(split(SplitMessage::Collapse(left)));
-    harness.send(Message::CloseTab(left));
-    harness.send(split(SplitMessage::Toggle));
+    harness.send(split(SplitMessage::Switch));
+    harness.send(Message::NewTab);
     snap(&mut harness, &dir, "blank", NORMAL);
     eprintln!("截圖：{}", dir.display());
 }

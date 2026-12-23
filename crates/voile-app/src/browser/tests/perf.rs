@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use super::harness::{Files, Harness};
 use crate::browser::Message;
 use crate::browser::session::SessionMessage;
+use crate::browser::split::SplitMessage;
 use crate::browser::zoom::ZoomMessage;
 
 const SHOWCASE: &str = include_str!("../../../tests/fixtures/showcase.md");
@@ -81,5 +82,33 @@ fn perf_zooming_a_long_document() {
         harness.send(Message::Zoom(ZoomMessage::Larger));
         let rebuild = average(10, || harness.rebuild());
         println!("{lines} 行：縮放一步（量測＋捲回原處＋重建）{step:?}，120% 重建畫面 {rebuild:?}");
+    }
+}
+
+#[test]
+#[ignore = "量測效能：cargo test --release -p voile-app perf -- --ignored --nocapture"]
+fn perf_resizing_two_long_documents() {
+    for times in [10, 100] {
+        let files = Files::new();
+        let paths = ["a.md", "b.md"].map(|name| files.write(name, &repeated(times)));
+        let mut harness = Harness::new(&paths);
+        harness.send(Message::Split(SplitMessage::Toggle));
+        harness.rebuild();
+        let lines = harness.loaded().document.source().lines().count();
+        let mut wide = false;
+        let step = average(10, || {
+            wide = !wide;
+            let ratio = if wide { 0.56 } else { 0.5 };
+            harness.send(Message::Split(SplitMessage::Resized(ratio)));
+            harness.rebuild();
+        });
+        let rebuild = average(10, || harness.rebuild());
+        let switch = average(10, || {
+            harness.send(Message::Split(SplitMessage::Switch));
+            harness.rebuild();
+        });
+        println!(
+            "兩份各 {lines} 行：改寬度（量測＋捲回原處＋重建）{step:?}，重建畫面 {rebuild:?}，換邊 {switch:?}"
+        );
     }
 }

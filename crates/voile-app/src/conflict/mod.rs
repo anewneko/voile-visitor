@@ -98,9 +98,14 @@ impl Prompt {
     }
 }
 
-pub(crate) fn view<'a>(prompt: &'a Prompt, name: &str, zoom: Zoom) -> Element<'a, Choice> {
+pub(crate) fn view<'a>(
+    prompt: &'a Prompt,
+    name: &str,
+    zoom: Zoom,
+    narrow: bool,
+) -> Element<'a, Choice> {
     if let Prompt::Compare(compare) = prompt {
-        return compare::view(compare, name, zoom);
+        return compare::view(compare, name, zoom, narrow);
     }
     prompt
         .card(name)

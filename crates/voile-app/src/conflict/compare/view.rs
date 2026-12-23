@@ -21,6 +21,7 @@ pub(in crate::conflict) fn view<'a>(
     compare: &'a Compare,
     name: &str,
     zoom: Zoom,
+    narrow: bool,
 ) -> Element<'a, Choice> {
     let merge = &compare.merge;
     let header = column![
@@ -30,7 +31,7 @@ pub(in crate::conflict) fn view<'a>(
     .spacing(6);
     let panel = column![
         header,
-        toolbar(merge),
+        toolbar(merge, narrow),
         headings(),
         scrollable(segments(merge, zoom).padding([0, 14]))
             .height(Fill)
@@ -51,7 +52,7 @@ pub(in crate::conflict) fn view<'a>(
     )
 }
 
-fn toolbar(merge: &Merge) -> Element<'_, Choice> {
+fn toolbar(merge: &Merge, narrow: bool) -> Element<'_, Choice> {
     let total = merge.diff().hunk_count();
     let progress = if total == 0 {
         "兩個版本的內容相同（可能只有換行格式不同）。".to_owned()
@@ -59,9 +60,7 @@ fn toolbar(merge: &Merge) -> Element<'_, Choice> {
         format!("共 {total} 段差異，已選 {} 段", merge.chosen())
     };
     let any = total > 0;
-    row![
-        text(progress).size(TEXT_SIZE),
-        space::horizontal(),
+    let actions = row![
         action(
             "全部採用左邊",
             any.then_some(Choice::PickAll(Side::Mine)),
@@ -80,8 +79,17 @@ fn toolbar(merge: &Merge) -> Element<'_, Choice> {
         ),
     ]
     .spacing(8)
-    .align_y(Center)
-    .into()
+    .align_y(Center);
+    let progress = text(progress).size(TEXT_SIZE);
+    if narrow {
+        return column![progress, actions.wrap().vertical_spacing(8)]
+            .spacing(8)
+            .into();
+    }
+    row![progress, space::horizontal(), actions]
+        .spacing(8)
+        .align_y(Center)
+        .into()
 }
 
 fn action(label: &str, choice: Option<Choice>, primary: bool) -> Element<'_, Choice> {

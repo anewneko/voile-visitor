@@ -8,7 +8,8 @@ use crate::theme;
 
 const INPUT_WIDTH: f32 = 220.0;
 const LABEL_WIDTH: f32 = 96.0;
-const FLUID_WIDTH: f32 = 428.0;
+const FLUID_LABEL_WIDTH: f32 = 72.0;
+const FLUID_WIDTH: f32 = 404.0;
 
 pub(in crate::browser) fn panel(
     find: &FindBar,
@@ -27,10 +28,15 @@ pub(in crate::browser) fn panel(
     let label = text(find.label().unwrap_or_default())
         .size(13)
         .style(move |theme: &Theme| label_style(theme, missing));
+    let label_width = if fluid {
+        FLUID_LABEL_WIDTH
+    } else {
+        LABEL_WIDTH
+    };
     let steps = (!missing).then_some(());
     let content = row![
         theme::focus_ring(input),
-        container(label).width(LABEL_WIDTH).center_x(LABEL_WIDTH),
+        container(label).center_x(label_width),
         action(
             "↑",
             "上一處（Shift+Enter、Shift+F3）",

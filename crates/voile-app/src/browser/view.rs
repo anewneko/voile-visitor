@@ -114,7 +114,7 @@ impl Browser {
                     let id = tab.id;
                     return layers
                         .push(
-                            conflict::view(prompt, &tab.title(), self.zoom_level())
+                            conflict::view(prompt, &tab.title(), self.zoom_level(), split)
                                 .map(move |choice| Message::Prompt(id, choice)),
                         )
                         .into();

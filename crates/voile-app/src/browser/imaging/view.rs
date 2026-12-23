@@ -44,7 +44,9 @@ impl Browser {
         let actions = actions.push(tooltip(load, hint(LOAD_HINT), tooltip::Position::Bottom));
         let note = container(note).width(Fill);
         let bar: Element<'_, Message> = if self.split.is_some() {
-            column![note, actions].spacing(4).into()
+            column![note, actions.wrap().vertical_spacing(4)]
+                .spacing(4)
+                .into()
         } else {
             row![note, actions].spacing(8).align_y(Center).into()
         };

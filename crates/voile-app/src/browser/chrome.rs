@@ -54,6 +54,7 @@ impl Browser {
 
     fn tab_view<'a>(&self, tab: &'a Tab) -> Element<'a, Message> {
         let active = self.active == Some(tab.id);
+        let shown = self.is_shown(tab.id);
         let label = text(self.marked_label(tab))
             .size(13)
             .wrapping(Wrapping::None);
@@ -67,10 +68,16 @@ impl Browser {
         let accent = container(column![])
             .width(Fill)
             .height(2)
-            .style(move |theme| theme::style::accent(theme, active));
+            .style(move |theme| {
+                if shown && !active {
+                    theme::style::faint_accent(theme)
+                } else {
+                    theme::style::accent(theme, active)
+                }
+            });
         let styled = container(column![accent, container(body).padding([4, 8])])
             .width(TAB_WIDTH)
-            .style(move |theme| theme::style::tab(theme, active));
+            .style(move |theme| theme::style::tab(theme, shown));
         let area = mouse_area(styled)
             .on_press(Message::TabPressed(tab.id))
             .on_middle_press(Message::CloseTab(tab.id))
