@@ -44,6 +44,7 @@ mod organize;
 mod outline;
 mod perf;
 mod polish;
+mod prompt_styles;
 mod reading_top;
 mod relocate;
 mod saving;
