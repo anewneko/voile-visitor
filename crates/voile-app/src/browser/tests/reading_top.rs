@@ -31,7 +31,7 @@ fn whatever_comes_first_keeps_a_gap_below_the_toolbar() {
     let tagged = files.write("books/a.md", REMOTE);
     let remote = files.write("外面/b.md", REMOTE);
     let plain = files.write("外面/c.md", "首段文字\n");
-    let cases = [(tagged, "歸檔"), (remote, NOTE), (plain, "鎖定編輯")];
+    let cases = [(tagged, "歸檔"), (remote, NOTE), (plain, "原始文字")];
     for (path, first) in cases {
         let harness = opened(&files, path);
         let gap = gap_below_toolbar(&harness.browser, first);

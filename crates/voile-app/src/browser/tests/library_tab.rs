@@ -214,7 +214,7 @@ fn document_actions_wait_while_the_library_dialog_is_open() {
     ] {
         harness.send(Message::Shortcut(Box::new(message)));
         assert_eq!(harness.active_path(), b);
-        assert!(!harness.active().locked);
+        assert!(!harness.active().is_locked());
     }
     assert_eq!(harness.browser.dialog, Some(Dialog::Library));
 }

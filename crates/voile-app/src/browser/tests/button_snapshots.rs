@@ -159,9 +159,11 @@ fn sheet<'a>() -> Element<'a, Message> {
             .on_press(Message::Back),
         theme::button_with(Icon::Plus, "加入", Shape::Small, Kind::Secondary)
             .on_press(Message::Back),
-        theme::switch("鎖定編輯", false).on_press(Message::Back),
-        theme::switch("鎖定編輯", true).on_press(Message::Back),
-        theme::switch("鎖定編輯", true),
+        theme::segments(
+            ["編輯", "鎖定", "原始文字"].map(|name| (name, Message::Back)),
+            1,
+            |_, part| part,
+        ),
         theme::removable_chip("筆記", true).on_press(Message::Back),
     ]
     .spacing(10)

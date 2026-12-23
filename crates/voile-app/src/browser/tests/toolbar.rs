@@ -7,6 +7,7 @@ use super::search::settings;
 use crate::browser::bookmarks::{BookmarkMessage, Pane};
 use crate::browser::find::{self, FindMessage};
 use crate::browser::menu::MenuMessage;
+use crate::browser::mode::Mode;
 use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::{Browser, Message};
@@ -176,7 +177,7 @@ fn a_dialog_blocks_shortcuts_except_escape_and_its_own_keys() {
     }
     assert_eq!(harness.browser.tabs.len(), 1);
     assert!(harness.browser.sidebar.is_shown());
-    assert!(!harness.active().locked);
+    assert!(!harness.active().is_locked());
     assert!(!harness.active().find.open);
     harness.send(toggle(Section::About));
     assert_eq!(
@@ -218,19 +219,22 @@ fn the_dialog_covers_the_window_and_closes_from_the_backdrop() {
 }
 
 #[test]
-fn the_lock_switch_floats_on_documents_below_the_find_bar() {
+fn the_mode_switch_floats_on_documents_below_the_find_bar() {
     let files = Files::new();
     let mut harness = document(&files);
-    assert_eq!(clicked(&harness.browser, "鎖定編輯"), [Message::ToggleLock]);
+    assert_eq!(
+        clicked(&harness.browser, "鎖定"),
+        [Message::SetMode(Mode::Locked)]
+    );
     harness.send(Message::Find(FindMessage::Open));
     let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
     let input = ui.find(find::input_id()).expect("找得到搜尋列").bounds();
-    let switch = ui.find("鎖定編輯").expect("找得到鎖定開關").bounds();
+    let switch = ui.find("原始文字").expect("找得到模式開關").bounds();
     assert!(switch.y > input.y + input.height, "{input:?} {switch:?}");
     drop(ui);
     harness.send(Message::NewTab);
-    assert!(!shows(&harness.browser, "鎖定編輯"));
+    assert!(!shows(&harness.browser, "原始文字"));
     let missing = files.path("不見了.md");
     harness.send(Message::FilesChosen(vec![missing]));
-    assert!(!shows(&harness.browser, "鎖定編輯"));
+    assert!(!shows(&harness.browser, "原始文字"));
 }

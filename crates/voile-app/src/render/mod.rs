@@ -24,7 +24,7 @@ pub(crate) use font::{
 pub(crate) use font::{Face, Spacing, Weighting, code_face, prose_accent, prose_face, segments};
 #[cfg(test)]
 pub(crate) use layout::BlockBounds;
-pub(crate) use layout::PageLayout;
+pub(crate) use layout::{Asked, PageLayout};
 pub(crate) use marks::MarkTarget;
 #[cfg(test)]
 pub(crate) use model::Node;

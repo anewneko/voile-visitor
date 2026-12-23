@@ -8,6 +8,8 @@ use iced_test::simulator::Simulator;
 use super::harness::{Files, Harness};
 use crate::browser::input::shortcut;
 use crate::browser::lock::LOCKED;
+use crate::browser::mode::Mode;
+use crate::browser::tab::Tab;
 use crate::browser::{Browser, Message};
 use crate::editor;
 use crate::render::{self, DEFAULT_FONT};
@@ -53,7 +55,7 @@ fn a_locked_tab_does_not_enter_editing_but_still_follows_links() {
     files.write("b.md", "# 乙\n");
     let mut harness = Harness::new(std::slice::from_ref(&a));
     harness.send(Message::ToggleLock);
-    assert!(harness.active().locked);
+    assert!(harness.active().is_locked());
     open_first_block(&mut harness);
     assert!(!editing(&harness));
     assert_eq!(harness.status(), LOCKED);
@@ -61,7 +63,7 @@ fn a_locked_tab_does_not_enter_editing_but_still_follows_links() {
         "b.md".to_owned(),
     )));
     assert!(harness.active_path().ends_with("b.md"));
-    assert!(harness.active().locked, "同一個分頁換頁後仍然鎖著");
+    assert!(harness.active().is_locked(), "同一個分頁換頁後仍然鎖著");
     harness.send(Message::ToggleLock);
     open_first_block(&mut harness);
     assert!(editing(&harness));
@@ -102,8 +104,8 @@ fn each_tab_is_locked_on_its_own_and_new_tabs_start_unlocked() {
     let mut harness = Harness::new(&[a]);
     harness.send(Message::ToggleLock);
     harness.send(Message::FilesChosen(vec![b]));
-    assert!(!harness.active().locked);
-    let locks: Vec<bool> = harness.browser.tabs.iter().map(|tab| tab.locked).collect();
+    assert!(!harness.active().is_locked());
+    let locks: Vec<bool> = harness.browser.tabs.iter().map(Tab::is_locked).collect();
     assert_eq!(locks, [true, false]);
     let labels: Vec<String> = harness
         .browser
@@ -126,7 +128,7 @@ fn locks_come_back_after_a_restart() {
     first.send(Message::CloseRequested);
     drop(first);
     let second = Harness::with_stores(&[], &drafts, Some(&session));
-    let locks: Vec<bool> = second.browser.tabs.iter().map(|tab| tab.locked).collect();
+    let locks: Vec<bool> = second.browser.tabs.iter().map(Tab::is_locked).collect();
     assert_eq!(locks, [true, false]);
 }
 
@@ -137,13 +139,16 @@ fn the_floating_switch_and_the_empty_document_hint_follow_the_lock() {
     let mut harness = Harness::new(&[empty]);
     let mut ui = Simulator::with_size(settings(), (1000.0, 700.0), harness.browser.view());
     assert!(ui.find("空白文件，點這裡開始輸入").is_ok());
-    let _ = ui.click("鎖定編輯").expect("找得到鎖定按鈕");
+    let _ = ui.click("鎖定").expect("找得到鎖定按鈕");
     let messages: Vec<Message> = ui.into_messages().collect();
-    assert!(messages.contains(&Message::ToggleLock), "{messages:?}");
+    assert!(
+        messages.contains(&Message::SetMode(Mode::Locked)),
+        "{messages:?}"
+    );
 
     harness.send(Message::ToggleLock);
     let mut ui = Simulator::with_size(settings(), (1000.0, 700.0), harness.browser.view());
-    assert!(ui.find("鎖定編輯").is_ok());
+    assert!(ui.find("鎖定").is_ok());
     assert!(harness.browser.active_locked());
     assert!(ui.find("空白文件。此分頁已鎖定編輯（Ctrl+E 解除）").is_ok());
     drop(ui);

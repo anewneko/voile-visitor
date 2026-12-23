@@ -1,22 +1,24 @@
 use iced::Point;
-use iced::widget::text_editor::{Content, Cursor, Position};
+use iced::advanced::text::Renderer;
+use iced::widget::text_editor::{Action, Content, Cursor, Motion, Position};
 use voile_core::document::{BlockKind, Document, SourceRange};
 
 use super::inline::Inline;
 use super::position::{self, LineSpan};
 use super::session;
+use super::whole::Whole;
 use crate::render::Context;
 
 pub(super) enum Body {
     Source(Content),
     Inline(Box<Inline>),
+    Whole(Whole),
 }
 
 pub(super) struct Session {
     pub range: SourceRange,
     pub body: Body,
     pub pending: Option<Point>,
-    pub whole: Option<super::whole::Whole>,
 }
 
 impl Session {
@@ -49,12 +51,11 @@ impl Session {
             range,
             body,
             pending: None,
-            whole: None,
         }
     }
 
     pub(super) fn is_source(&self) -> bool {
-        matches!(self.body, Body::Source(_))
+        !matches!(self.body, Body::Inline(_))
     }
 
     pub(super) fn offset(&self) -> usize {
@@ -63,6 +64,10 @@ impl Session {
                 position::offset_of(&position::lines(content), content.cursor().position)
             }
             Body::Inline(inline) => inline.cursor(),
+            Body::Whole(whole) => {
+                let content = &whole.content;
+                position::offset_of(&position::lines(content), content.cursor().position)
+            }
         }
     }
 
@@ -70,6 +75,7 @@ impl Session {
         match &self.body {
             Body::Source(content) => position::lines(content),
             Body::Inline(inline) => position::lines_of(inline.source()),
+            Body::Whole(whole) => position::lines(&whole.content),
         }
     }
 
@@ -77,6 +83,7 @@ impl Session {
         match &self.body {
             Body::Source(content) => content.text(),
             Body::Inline(inline) => inline.source().to_owned(),
+            Body::Whole(whole) => whole.content.text(),
         }
     }
 
@@ -84,6 +91,10 @@ impl Session {
         match &self.body {
             Body::Source(content) => {
                 let cursor = content.cursor();
+                (cursor.position, cursor.selection)
+            }
+            Body::Whole(whole) => {
+                let cursor = whole.content.cursor();
                 (cursor.position, cursor.selection)
             }
             Body::Inline(inline) => {
@@ -99,18 +110,9 @@ impl Session {
 
     pub(super) fn select(&mut self, anchor: Option<usize>, cursor: usize) {
         match &mut self.body {
-            Body::Source(content) => {
-                let lines = position::lines(content);
-                let position = position::position_at(&lines, cursor);
-                let selection = anchor
-                    .map(|at| position::position_at(&lines, at))
-                    .filter(|&at| at != position);
-                content.move_to(Cursor {
-                    position,
-                    selection,
-                });
-            }
+            Body::Source(content) => select(content, anchor, cursor),
             Body::Inline(inline) => inline.select(anchor, cursor),
+            Body::Whole(whole) => select(&mut whole.content, anchor, cursor),
         }
     }
 
@@ -138,8 +140,34 @@ impl Session {
                 let at = inline.cursor() as f32 / len;
                 (at, at)
             }
+            Body::Whole(_) => (0.0, 1.0),
         }
     }
+}
+
+pub(super) fn select<R: Renderer>(content: &mut Content<R>, anchor: Option<usize>, cursor: usize) {
+    let lines = position::lines(content);
+    let position = position::position_at(&lines, cursor);
+    let selection = anchor
+        .map(|at| position::position_at(&lines, at))
+        .filter(|&at| at != position);
+    match selection {
+        None => select_at(content, position),
+        selection => content.move_to(Cursor {
+            position,
+            selection,
+        }),
+    }
+}
+
+pub(super) fn select_at<R: Renderer>(content: &mut Content<R>, position: Position) {
+    if content.cursor().selection.is_some() {
+        content.perform(Action::Move(Motion::Left));
+    }
+    content.move_to(Cursor {
+        position,
+        selection: None,
+    });
 }
 
 pub(super) fn wants_inline(document: &Document, range: SourceRange) -> bool {

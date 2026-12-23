@@ -6,7 +6,7 @@ use super::search::{settings, with_libraries};
 use crate::browser::lock::LOCKED;
 use crate::browser::menu::MenuMessage;
 use crate::browser::sidebar::SidebarMessage;
-use crate::browser::tab::TabId;
+use crate::browser::tab::{Tab, TabId};
 use crate::browser::tab_menu::{TabAction, TabMenuMessage};
 use crate::browser::{Browser, Message};
 use crate::render;
@@ -189,14 +189,14 @@ fn close_and_lock_work_on_the_picked_tab_only() {
         panic!("應有兩個分頁")
     };
     pick(&mut harness, b, TabAction::ToggleLock);
-    let locked: Vec<bool> = harness.browser.tabs.iter().map(|tab| tab.locked).collect();
+    let locked: Vec<bool> = harness.browser.tabs.iter().map(Tab::is_locked).collect();
     assert_eq!(locked, [false, true]);
     assert_eq!(harness.browser.active, Some(a));
     assert_eq!(harness.status(), "已鎖定分頁「b.md」的編輯");
     open(&mut harness, b);
     assert!(shows(&harness.browser, "解除鎖定"));
     pick(&mut harness, b, TabAction::ToggleLock);
-    assert!(!harness.browser.tabs[1].locked);
+    assert!(!harness.browser.tabs[1].is_locked());
     pick(&mut harness, a, TabAction::ToggleLock);
     assert_eq!(harness.status(), LOCKED);
     pick(&mut harness, b, TabAction::Close);

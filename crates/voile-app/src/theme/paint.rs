@@ -12,8 +12,6 @@ pub(crate) enum Kind {
     Selected,
     SelectedRow,
     Icon,
-    LockOff,
-    LockOn,
 }
 
 impl Kind {
@@ -89,19 +87,7 @@ impl Paint {
             border: self.border.map(faded),
         }
     }
-
-    fn floating(self) -> Self {
-        Self {
-            background: self.background.map(|color| Color {
-                a: FLOATING_ALPHA,
-                ..color
-            }),
-            ..self
-        }
-    }
 }
-
-const FLOATING_ALPHA: f32 = 224.0 / 255.0;
 
 type Skin = [Paint; 3];
 
@@ -203,15 +189,14 @@ pub(super) fn paint(dark: bool, kind: Kind, status: Status) -> Paint {
     let skins = if dark { &DARK } else { &LIGHT };
     let [active, hovered, pressed] = match kind {
         Kind::Primary => skins.primary,
-        Kind::Secondary | Kind::LockOff => skins.secondary,
+        Kind::Secondary => skins.secondary,
         Kind::Text => skins.text,
         Kind::Danger => skins.danger,
-        Kind::Selected | Kind::LockOn => skins.selected,
+        Kind::Selected => skins.selected,
         Kind::SelectedRow => skins.selected_row,
         Kind::Icon => skins.icon,
     };
     match (status, kind, skins.primary_disabled) {
-        (Status::Active, Kind::LockOff, _) => active.floating(),
         (Status::Active, ..) => active,
         (Status::Hovered, ..) => hovered,
         (Status::Pressed, ..) => pressed,

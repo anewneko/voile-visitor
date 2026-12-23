@@ -149,6 +149,10 @@ impl State {
         cursor: usize,
         rebuild: bool,
     ) -> Step {
+        if self.is_whole() {
+            self.refit(document, None, cursor);
+            return Step::changed();
+        }
         let settled = session::settle(document, range, cursor);
         let Some(source) = self.session.as_ref().map(Session::is_source) else {
             return Step::changed();

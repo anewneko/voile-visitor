@@ -56,6 +56,7 @@ fn sample() -> Session {
         ),
         cursor: CursorPlace::capture(&document, 3),
         locked: true,
+        source: false,
     };
     let missing = TabState::new(History::new(HistoryEntry::new(
         PathBuf::from("/不存在.md"),
@@ -349,4 +350,25 @@ fn new_tabs_keep_their_place_and_history_through_the_file() {
     assert!(restored.tabs[2].history.can_go_forward());
     let text = fs::read_to_string(store.file()).unwrap();
     assert_eq!(text.matches("\"blank\": true").count(), 2, "{text}");
+}
+
+#[test]
+fn tabs_showing_their_source_are_remembered_and_older_files_still_open() {
+    let dir = TempDir::new();
+    let store = dir.store();
+    let mut session = Session {
+        tabs: vec![TabState::new(History::new(HistoryEntry::new(
+            PathBuf::from("/a.md"),
+            None,
+        )))],
+        ..Session::default()
+    };
+    store.save(&session).unwrap();
+    let text = fs::read_to_string(store.file()).unwrap();
+    assert!(!text.contains("\"source\""), "{text}");
+    assert!(!store.load().unwrap().unwrap().tabs[0].source);
+    session.tabs[0].source = true;
+    store.save(&session).unwrap();
+    let restored = store.load().unwrap().unwrap();
+    assert!(restored.tabs[0].source && !restored.tabs[0].locked);
 }

@@ -1,3 +1,4 @@
+use iced::advanced::text::Renderer;
 use iced::widget::text_editor::{Action, Content, Cursor, Motion, Position};
 use voile_core::document::SourceRange;
 
@@ -8,7 +9,7 @@ pub(super) fn word_at(source: &str, at: usize) -> Option<SourceRange> {
     (word.start < at && at < word.end).then(|| word.into())
 }
 
-pub(super) fn perform(content: &mut Content, action: Action) {
+pub(super) fn perform<R: Renderer>(content: &mut Content<R>, action: Action) {
     let (motion, select) = match action {
         Action::Move(motion @ (Motion::WordLeft | Motion::WordRight)) => (motion, false),
         Action::Select(motion @ (Motion::WordLeft | Motion::WordRight)) => (motion, true),

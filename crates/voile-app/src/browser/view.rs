@@ -8,6 +8,7 @@ use voile_core::link::History;
 use super::create::CreateMessage;
 use super::find;
 use super::middle_click::middle_click;
+use super::mode::Mode;
 use super::settings::{Section, SettingsMessage, TAGLINE};
 use super::tab::{Content, Tab};
 use super::{APP_NAME, Browser, JAPANESE_NAME, Message, artwork, zoom};
@@ -78,10 +79,13 @@ impl Browser {
 
     pub(super) fn reading<'a>(&'a self, tab: &'a Tab, focused: bool) -> Element<'a, Message> {
         let mut reading = column![];
-        let bars: Vec<_> = [self.tag_bar(tab), self.image_bar_of(tab)]
-            .into_iter()
-            .flatten()
-            .collect();
+        let bars: Vec<_> = [
+            self.tag_bar(tab),
+            self.image_bar_of(tab).filter(|_| tab.mode != Mode::Source),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         if !bars.is_empty() {
             reading = reading.push(Column::with_children(bars).padding(padding::top(BARS_TOP)));
         }
@@ -96,10 +100,11 @@ impl Browser {
                     &loaded.editor,
                     &loaded.document,
                     &loaded.page,
-                    tab.locked,
+                    tab.is_locked(),
                     Message::Page,
                     Message::Editor,
-                    self.backlinks_footer(tab),
+                    self.backlinks_footer(tab)
+                        .filter(|_| tab.mode != Mode::Source),
                     self.zoom_level(),
                     focused,
                 );
@@ -115,7 +120,7 @@ impl Browser {
                 if tab.find.open {
                     corner = corner.push(find::panel(&tab.find, focused, split));
                 }
-                let corner = corner.push(Self::lock_switch(tab));
+                let corner = corner.push(Self::mode_switch(tab));
                 let corner = container(corner)
                     .width(Fill)
                     .align_x(Right)

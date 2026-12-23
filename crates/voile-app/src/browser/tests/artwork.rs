@@ -12,6 +12,7 @@ use super::icons::icons;
 use super::search::{settings, with_libraries};
 use super::split::{split, split_open};
 use crate::browser::label::LOCK_ID;
+use crate::browser::mode::Mode;
 use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::split::SplitMessage;
@@ -296,7 +297,7 @@ fn artwork_snapshots() {
         .map(|tab| tab.id)
         .collect::<Vec<_>>()
     {
-        harness.browser.tab_mut(id).expect("分頁還在").locked = true;
+        harness.browser.tab_mut(id).expect("分頁還在").mode = Mode::Locked;
     }
     snap(&mut harness, &dir, "locks-split", WINDOW);
     harness.send(split(SplitMessage::Toggle));

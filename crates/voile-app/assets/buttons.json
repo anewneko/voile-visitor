@@ -19,10 +19,10 @@
     "settings": { "height": 30, "padding": [6, 12], "fontSize": 14, "lineHeight": 18, "gap": 8, "radius": [3, 10, 3, 3] }
   },
   "chip": { "height": 24, "padding": [4, 8], "fontSize": 13, "lineHeight": 16, "gap": 4, "radius": [2, 8, 2, 2], "borderWidth": 1, "removeButton": "mini" },
-  "lockSwitch": {
-    "height": 24, "padding": [4, 10], "fontSize": 13, "lineHeight": 16, "gap": 8, "radius": [2, 8, 2, 2],
-    "track": { "width": 30, "height": 16, "padding": 2, "radius": [2, 5, 2, 2] },
-    "knob": { "size": 12, "radius": [1, 4, 1, 1] }
+  "modeSwitch": {
+    "height": 24, "padding": [4, 10], "fontSize": 13, "lineHeight": 16, "radius": [2, 8, 2, 2], "dividerWidth": 1,
+    "underline": { "height": 2, "inset": [1, 6], "radius": 1 },
+    "frame": "secondary", "chosen": "selected", "other": "text"
   },
   "focusRing": { "width": 2, "gap": 2, "radiusOffset": 4, "dark": "#F3CF72", "light": "#74233D" },
   "disabledAlpha": 0.45,
@@ -76,18 +76,6 @@
         "hovered":  { "background": "#43344A", "text": "#FBF7EE", "border": "#A595AA" },
         "pressed":  { "background": "#1A1220", "text": "#FBF7EE", "border": "#CBBECD" },
         "disabled": { "background": "#2E243573", "text": "#FBF7EE73", "border": "#89798F73" }
-      },
-      "lockOff": {
-        "active":   { "background": "#2E2435E0", "text": "#FBF7EE", "border": "#89798F", "track": "#89798F", "knob": "#2E2435" },
-        "hovered":  { "background": "#43344A", "text": "#FBF7EE", "border": "#A595AA", "track": "#A595AA", "knob": "#2E2435" },
-        "pressed":  { "background": "#1A1220", "text": "#FBF7EE", "border": "#CBBECD", "track": "#89798F", "knob": "#2E2435" },
-        "disabled": { "background": "#2E243573", "text": "#FBF7EE73", "border": "#89798F73", "track": "#89798F73", "knob": "#2E2435" }
-      },
-      "lockOn": {
-        "active":   { "background": "#534057", "text": "#FBF7EE", "border": "#F3CF72", "track": "#F3CF72", "knob": "#241B2B" },
-        "hovered":  { "background": "#654F6A", "text": "#FBF7EE", "border": "#F3CF72", "track": "#F3CF72", "knob": "#241B2B" },
-        "pressed":  { "background": "#3D2D42", "text": "#FBF7EE", "border": "#F3CF72", "track": "#F3CF72", "knob": "#241B2B" },
-        "disabled": { "background": "#53405773", "text": "#FBF7EE73", "border": "#F3CF7273", "track": "#F3CF7273", "knob": "#241B2B" }
       }
     },
     "light": {
@@ -138,18 +126,6 @@
         "hovered":  { "background": "#E0D3D0", "text": "#241B2B", "border": "#75636F" },
         "pressed":  { "background": "#C9B3BA", "text": "#241B2B", "border": "#635064" },
         "disabled": { "background": "#FBF7EE73", "text": "#241B2B73", "border": "#8C7C8773" }
-      },
-      "lockOff": {
-        "active":   { "background": "#FBF7EEE0", "text": "#241B2B", "border": "#8C7C87", "track": "#8C7C87", "knob": "#FBF7EE" },
-        "hovered":  { "background": "#E0D3D0", "text": "#241B2B", "border": "#75636F", "track": "#75636F", "knob": "#FBF7EE" },
-        "pressed":  { "background": "#C9B3BA", "text": "#241B2B", "border": "#635064", "track": "#635064", "knob": "#FBF7EE" },
-        "disabled": { "background": "#FBF7EE73", "text": "#241B2B73", "border": "#8C7C8773", "track": "#8C7C8773", "knob": "#FBF7EE" }
-      },
-      "lockOn": {
-        "active":   { "background": "#E9D1D7", "text": "#422036", "border": "#74233D", "track": "#74233D", "knob": "#FBF7EE" },
-        "hovered":  { "background": "#DFBFC8", "text": "#422036", "border": "#74233D", "track": "#74233D", "knob": "#FBF7EE" },
-        "pressed":  { "background": "#CDA3B0", "text": "#422036", "border": "#74233D", "track": "#74233D", "knob": "#FBF7EE" },
-        "disabled": { "background": "#E9D1D773", "text": "#42203673", "border": "#74233D73", "track": "#74233D73", "knob": "#FBF7EE" }
       }
     }
   }

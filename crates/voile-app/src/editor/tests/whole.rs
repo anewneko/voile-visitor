@@ -4,7 +4,7 @@ use iced::widget::text_editor::{Action, Cursor, Edit, Motion, Position};
 use voile_core::document::Document;
 
 use super::Fixture;
-use crate::editor::{Message, Whole};
+use crate::editor::Message;
 
 struct Dice(u64);
 
@@ -26,8 +26,27 @@ const SOURCES: [&str; 6] = [
     "",
 ];
 
-fn step(dice: &mut Dice) -> Action {
-    match dice.roll(12) {
+fn in_step(fixture: &Fixture, bom: usize, what: &str) -> Result<(), String> {
+    let source = fixture.document.source();
+    let (range, text, _) = fixture.state.editing().expect("一直在編輯");
+    if (range.start, range.end) == (bom, source.len()) && text == source[bom..] {
+        Ok(())
+    } else {
+        Err(format!("{what} → 文件 {source:?}、編輯框 {text:?}"))
+    }
+}
+
+fn step(dice: &mut Dice) -> Message {
+    let backward = dice.roll(2) == 0;
+    match dice.roll(17) {
+        12 => return Message::DeleteWord { backward },
+        13 => return Message::Indent { outdent: backward },
+        14 => return Message::Undo,
+        15 => return Message::Redo,
+        16 => return Message::TogglePrivate,
+        _ => {}
+    }
+    Message::Action(match dice.roll(12) {
         0 => Action::Edit(Edit::Enter),
         1 => Action::Edit(Edit::Paste(Arc::new("貼\n上\r\n去".to_owned()))),
         2 | 3 => Action::Edit(Edit::Backspace),
@@ -38,39 +57,40 @@ fn step(dice: &mut Dice) -> Action {
         9 => Action::Move(Motion::Right),
         10 => Action::Move(Motion::DocumentStart),
         _ => Action::Edit(Edit::Insert('字')),
-    }
+    })
 }
 
 fn survives(source: &str, seed: u64) -> Result<(), String> {
     let mut fixture = Fixture::new(source);
     let mut dice = Dice(seed * 7919 + 1);
-    fixture.send(Message::OpenWhole(Whole {
-        at: 0,
-        ..Whole::default()
-    }));
+    fixture.state.open_whole(&fixture.document, 0, false);
     let bom = source.len() - source.trim_start_matches('\u{feff}').len();
     for index in 0..40 {
         let before = fixture.document.source().to_owned();
-        let action = step(&mut dice);
-        fixture.act(action.clone());
-        let after = fixture.document.source();
-        let (range, text, _) = fixture.state.editing().expect("一直在編輯");
-        if (range.start, range.end) != (bom, after.len()) || text != after[bom..] {
-            return Err(format!(
-                "種子 {seed} 第 {index} 步 {action:?}：{before:?} → 文件 {after:?}、編輯框 {text:?}"
-            ));
-        }
+        let message = step(&mut dice);
+        fixture.send(message.clone());
+        in_step(
+            &fixture,
+            bom,
+            &format!("種子 {seed} 第 {index} 步 {message:?}：{before:?}"),
+        )?;
+    }
+    let edited = fixture.document.source().to_owned();
+    let mut steps = 0;
+    while fixture.state.history.len() > 0 {
+        fixture.send(Message::Undo);
+        in_step(&fixture, bom, &format!("種子 {seed} 復原"))?;
+        steps += 1;
+    }
+    for _ in 0..steps {
+        fixture.send(Message::Redo);
+        in_step(&fixture, bom, &format!("種子 {seed} 重做"))?;
+    }
+    if fixture.document.source() != edited {
+        return Err(format!("種子 {seed} 重做後不同"));
     }
     while fixture.state.history.len() > 0 {
-        let change = fixture.state.history.undo().expect("還有紀錄");
-        let end = change.at + change.inserted.len();
-        fixture
-            .document
-            .replace_range(
-                voile_core::document::SourceRange::new(change.at, end),
-                &change.removed,
-            )
-            .map_err(|error| error.to_string())?;
+        fixture.send(Message::Undo);
     }
     if fixture.document.source() == source {
         Ok(())
@@ -83,7 +103,7 @@ fn survives(source: &str, seed: u64) -> Result<(), String> {
 }
 
 #[test]
-fn whole_prototype_keeps_the_document_and_the_editor_in_step() {
+fn random_edits_undo_and_redo_keep_the_document_and_the_editor_in_step() {
     let failures: Vec<String> = SOURCES
         .iter()
         .flat_map(|source| (1..200).filter_map(|seed| survives(source, seed).err()))
@@ -92,14 +112,11 @@ fn whole_prototype_keeps_the_document_and_the_editor_in_step() {
 }
 
 #[test]
-fn whole_prototype_leaves_other_line_endings_alone() {
+fn other_line_endings_are_left_alone() {
     let source = "\u{feff}甲\r\n乙\n丙\r\n\r\n丁\n戊";
     let mut fixture = Fixture::new(source);
     let at = source.find('丙').expect("找得到");
-    fixture.send(Message::OpenWhole(Whole {
-        at,
-        ..Whole::default()
-    }));
+    fixture.state.open_whole(&fixture.document, at, false);
     fixture.act(Action::Edit(Edit::Insert('新')));
     fixture.act(Action::Edit(Edit::Enter));
     let ending = Document::new(source)

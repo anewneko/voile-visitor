@@ -23,6 +23,7 @@ impl Browser {
         let (message, focused) = self.enter_half(message);
         self.before_images(&message);
         let task = self.route(message);
+        self.sync_source();
         let checked = self.sync_links();
         self.track_reading();
         self.reveal_in_sidebar();
@@ -187,6 +188,9 @@ impl Browser {
             Message::ToggleLock => self
                 .active
                 .map_or_else(Task::none, |id| self.toggle_lock(id)),
+            Message::SetMode(mode) => self
+                .active
+                .map_or_else(Task::none, |id| self.request_mode(id, mode)),
             Message::Links(message) => self.links(message),
             Message::Tagging(message) => self.tagging(message),
             Message::Bookmarks(message) => self.bookmarking(message),

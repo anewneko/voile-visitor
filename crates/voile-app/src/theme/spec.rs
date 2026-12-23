@@ -6,7 +6,7 @@ use super::button::{IconShape, Shape};
 use super::contrast::contrast;
 use super::icon::{ICON_SIZE, Icon};
 use super::paint::{DISABLED_ALPHA, Kind, Paint, paint};
-use super::switch::{KNOB, KNOB_RADIUS, TRACK, TRACK_PADDING, TRACK_RADIUS, colors};
+use super::segments;
 use super::{DARK, LIGHT};
 
 const SPEC: &str = include_str!("../../assets/buttons.json");
@@ -93,14 +93,31 @@ fn sizes_match_the_button_spec() {
         assert_eq!(numbers(&expected["radius"]), radius, "{name}");
         assert_eq!(numbers(&expected["size"]), [ICON_SIZE + 2.0 * padding]);
     }
-    let [track, knob] = [&spec["lockSwitch"]["track"], &spec["lockSwitch"]["knob"]];
-    assert_eq!(numbers(&track["width"]), [TRACK[0]]);
-    assert_eq!(numbers(&track["height"]), [TRACK[1]]);
-    assert_eq!(TRACK[1], KNOB + 2.0 * TRACK_PADDING);
-    assert_eq!(numbers(&track["padding"]), [TRACK_PADDING]);
-    assert_eq!(numbers(&track["radius"]), TRACK_RADIUS);
-    assert_eq!(numbers(&knob["size"]), [KNOB]);
-    assert_eq!(numbers(&knob["radius"]), KNOB_RADIUS);
+    let spec = &spec["modeSwitch"];
+    let underline = &spec["underline"];
+    assert_eq!(numbers(&spec["height"]), [segments::HEIGHT]);
+    assert_eq!(numbers(&spec["padding"]), segments::PADDING.map(f32::from));
+    assert_eq!(numbers(&spec["radius"]), segments::RADIUS);
+    assert_eq!(numbers(&spec["dividerWidth"]), [segments::DIVIDER]);
+    assert_eq!(numbers(&underline["height"]), [segments::UNDERLINE]);
+    assert_eq!(
+        numbers(&underline["inset"]),
+        segments::UNDERLINE_INSET.map(f32::from)
+    );
+    assert_eq!(numbers(&underline["radius"]), [segments::UNDERLINE_RADIUS]);
+    for (name, kind) in [
+        ("frame", segments::FRAME),
+        ("chosen", segments::CHOSEN),
+        ("other", segments::OTHER),
+    ] {
+        let expected = match spec[name].as_str() {
+            Some("secondary") => Kind::Secondary,
+            Some("selected") => Kind::Selected,
+            Some("text") => Kind::Text,
+            other => panic!("沒有這種樣式：{other:?}"),
+        };
+        assert_eq!(kind, expected, "{name}");
+    }
 }
 
 #[test]
@@ -116,8 +133,6 @@ fn colors_match_the_button_spec_in_every_state() {
             ("selected", Kind::Selected),
             ("selectedRow", Kind::SelectedRow),
             ("icon", Kind::Icon),
-            ("lockOff", Kind::LockOff),
-            ("lockOn", Kind::LockOn),
         ] {
             for (state, status) in STATES {
                 let expected = &spec["themes"][theme][name][state];
@@ -130,11 +145,6 @@ fn colors_match_the_button_spec_in_every_state() {
                 assert_same(background, color(&expected["background"]), &what);
                 assert_same(Some(text), color(&expected["text"]), &what);
                 assert_same(border, color(&expected["border"]), &what);
-                if let Some(track) = color(&expected["track"]) {
-                    let shown = colors(dark, kind == Kind::LockOn, status);
-                    assert_same(Some(shown.0), Some(track), &what);
-                    assert_same(Some(shown.1), color(&expected["knob"]), &what);
-                }
             }
         }
     }

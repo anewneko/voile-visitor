@@ -164,7 +164,7 @@ fn locked_tabs_can_still_be_tagged_and_archived() {
     add(&mut harness, "乙");
     tag(&mut harness, TagMessage::ToggleArchived);
     assert_eq!(on_disk(&path), "---\ntags: [甲, 乙]\n---\n# 文件\n");
-    assert!(harness.active().locked);
+    assert!(harness.active().is_locked());
 }
 
 #[test]

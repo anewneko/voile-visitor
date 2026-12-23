@@ -128,6 +128,9 @@ pub struct TabState {
     /// 是否鎖定編輯；舊檔沒有這個欄位時為未鎖定，未鎖定時不寫出。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
+    /// 是否顯示原始文字；舊檔沒有這個欄位時為否，也不寫出。和 `locked` 同時成立時以鎖定為準。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub source: bool,
 }
 
 impl TabState {
@@ -138,6 +141,7 @@ impl TabState {
             view: None,
             cursor: None,
             locked: false,
+            source: false,
         }
     }
 }

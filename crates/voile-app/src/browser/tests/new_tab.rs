@@ -185,7 +185,7 @@ fn reload_save_and_lock_do_nothing_and_closing_does_not_ask() {
     for message in [Message::Reload, Message::Save, Message::ToggleLock] {
         harness.send(message);
         assert!(harness.active().is_blank());
-        assert!(!harness.active().locked);
+        assert!(!harness.active().is_locked());
     }
     harness.send(Message::CloseActiveTab);
     assert!(!ids(&harness).contains(&blank));
@@ -202,7 +202,7 @@ fn a_locked_document_left_for_the_welcome_page_is_locked_again_on_return() {
     harness.send(Message::Back);
     assert!(harness.active().is_blank());
     assert_eq!(harness.browser.marked_label(harness.active()), "新分頁");
-    assert!(!shows(&harness.browser, "鎖定編輯"));
+    assert!(!shows(&harness.browser, "原始文字"));
     harness.send(Message::ToggleLock);
     harness.send(Message::Forward);
     assert_eq!(harness.active_path(), a);

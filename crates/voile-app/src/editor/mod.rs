@@ -27,9 +27,6 @@ use history::History;
 use view::Placement;
 
 pub(crate) use view::view;
-pub(crate) use whole::Whole;
-#[cfg(test)]
-pub(crate) use whole::WholeFace;
 pub(crate) use word::is_cjk;
 
 pub(crate) const EDITOR_ID: &str = "voile-block-editor";
@@ -72,14 +69,26 @@ pub(crate) enum Message {
     },
     Retext(String),
     TogglePrivate,
-    #[cfg_attr(not(test), expect(dead_code, reason = "原型：只有測試與量測會用"))]
-    OpenWhole(Whole),
+    PageKey {
+        down: bool,
+        select: bool,
+    },
+    MoveRows {
+        rows: u16,
+        down: bool,
+        select: bool,
+    },
+    Focus,
 }
 
 impl Message {
     pub(crate) fn changes_text(&self) -> bool {
         match self {
-            Self::Close | Self::ClickAt { .. } | Self::OpenWhole(_) => false,
+            Self::Close
+            | Self::ClickAt { .. }
+            | Self::PageKey { .. }
+            | Self::MoveRows { .. }
+            | Self::Focus => false,
             Self::Action(action) => action.is_edit(),
             Self::Inline(action) => action.is_edit(),
             _ => true,
@@ -148,6 +157,9 @@ impl State {
 
     pub(crate) fn cursor(&self) -> Option<usize> {
         let session = self.session.as_ref()?;
+        if matches!(&session.body, Body::Whole(whole) if !whole.touched) {
+            return None;
+        }
         Some(session.range.start + session.offset())
     }
 
@@ -182,13 +194,6 @@ impl State {
         self.session.as_ref().and_then(|session| session.pending)
     }
 
-    #[cfg(test)]
-    pub(crate) fn is_whole(&self) -> bool {
-        self.session
-            .as_ref()
-            .is_some_and(|session| session.whole.is_some())
-    }
-
     pub(crate) fn is_inline(&self) -> bool {
         self.session
             .as_ref()
@@ -208,8 +213,8 @@ impl State {
         message: Message,
     ) -> (Task<Message>, bool) {
         self.refresh_context(page);
-        if let Some(outcome) = self.whole(document, page, &message) {
-            return outcome;
+        if self.is_whole() {
+            return self.update_whole(document, page, message);
         }
         let before = self.placement(document);
         let step = match message {
@@ -237,7 +242,7 @@ impl State {
             Message::ToggleTask { block, at } => self.toggle_task(document, block, at),
             Message::Retext(text) => self.retext(document, &text),
             Message::TogglePrivate => self.toggle_private(document, page),
-            Message::OpenWhole(_) => Step::default(),
+            Message::PageKey { .. } | Message::MoveRows { .. } | Message::Focus => Step::default(),
         };
         if step.changed {
             page.sync(document);
@@ -338,8 +343,12 @@ impl State {
         document
             .replace_range(replaced, new)
             .expect("復原記錄的範圍來自先前的修改，必在字元邊界");
-        let range = session::settle(document, around(document, cursor), cursor);
-        self.session = Some(self.session_at(document, range, Some(cursor), false));
+        if self.is_whole() {
+            self.refit(document, None, cursor);
+        } else {
+            let range = session::settle(document, around(document, cursor), cursor);
+            self.session = Some(self.session_at(document, range, Some(cursor), false));
+        }
         Step {
             changed: true,
             reveal: true,
