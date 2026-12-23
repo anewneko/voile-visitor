@@ -8,11 +8,11 @@ use crate::browser::menu::{Composition, Placement, place};
 const GAP: f32 = 4.0;
 
 pub(super) struct Handlers<M> {
-    pub(super) on_step: fn(bool) -> M,
-    pub(super) on_submit: M,
-    pub(super) on_compose: fn(bool) -> M,
-    pub(super) on_press: M,
-    pub(super) on_dismiss: M,
+    pub(super) step: fn(bool) -> M,
+    pub(super) submit: M,
+    pub(super) compose: fn(bool) -> M,
+    pub(super) press: M,
+    pub(super) dismiss: M,
 }
 
 pub(super) struct Anchored<'a, M> {
@@ -250,12 +250,12 @@ impl<M: Clone> Floating<'_, '_, M> {
         }
         match named {
             Named::ArrowDown if modifiers.is_empty() => {
-                shell.publish((self.handlers.on_step)(true));
+                shell.publish((self.handlers.step)(true));
             }
             Named::ArrowUp if modifiers.is_empty() => {
-                shell.publish((self.handlers.on_step)(false));
+                shell.publish((self.handlers.step)(false));
             }
-            Named::Enter if !repeat => shell.publish(self.handlers.on_submit.clone()),
+            Named::Enter if !repeat => shell.publish(self.handlers.submit.clone()),
             _ => {}
         }
         true
@@ -323,7 +323,7 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Floating<'_, '_, M> {
         self.composition.track(event);
         let composing = self.composition.is_active();
         if composing != was_composing {
-            shell.publish((self.handlers.on_compose)(composing));
+            shell.publish((self.handlers.compose)(composing));
         }
         if let Event::Keyboard(keyboard::Event::KeyPressed {
             key,
@@ -348,9 +348,9 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Floating<'_, '_, M> {
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(_)) => {
                 let message = if cursor.is_over(panel.bounds()) {
-                    &self.handlers.on_press
+                    &self.handlers.press
                 } else {
-                    &self.handlers.on_dismiss
+                    &self.handlers.dismiss
                 };
                 shell.publish(message.clone());
                 shell.capture_event();

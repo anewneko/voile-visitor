@@ -109,11 +109,7 @@ fn the_plus_opens_a_window_that_takes_no_room() {
 #[test]
 fn a_plus_near_the_right_edge_keeps_the_window_inside() {
     let files = Files::new();
-    let tags = "一二三四五六七八九十"[..]
-        .chars()
-        .cycle()
-        .take(36)
-        .collect::<String>();
+    let tags = "甲".repeat(17) + ", " + &"乙".repeat(17);
     let (mut harness, _) = shelf(&files, &format!("---\ntags: [{tags}]\n---\n# 文件\n"));
     let plus = plus(&harness.browser);
     assert!(plus.x > WINDOW.width - PANEL_WIDTH, "{plus:?}");
@@ -353,4 +349,16 @@ fn a_long_list_scrolls_to_the_chosen_tag() {
     let top = Point::new(field.center_x(), field.y + field.height + 8.0 + 14.0);
     click(&mut harness, top);
     assert!(source(&harness).contains("tags: [設計, Rust]"));
+}
+
+#[test]
+fn a_long_tag_keeps_its_remove_button_in_a_narrow_half() {
+    let files = Files::new();
+    let long = "很長的標籤".repeat(10);
+    let (mut harness, _) = shelf(&files, &format!("---\ntags: [{long}]\n---\n# 文件\n"));
+    harness.send(Message::FilesChosen(vec![files.path("books/b.md")]));
+    harness.send(split(SplitMessage::Toggle));
+    let closes = icons(&harness.browser, Icon::Close);
+    assert!(closes.len() >= 7, "{closes:?}");
+    assert!(closes.iter().all(|close| close.width > 15.0), "{closes:?}");
 }

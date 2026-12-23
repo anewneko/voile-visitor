@@ -13,37 +13,44 @@ const WIDTH: f32 = 260.0;
 const PADDING: f32 = 8.0;
 const INPUT_SIZE: f32 = 14.0;
 const NOTE_SIZE: f32 = 13.0;
+const SCROLLBAR_GAP: f32 = 2.0;
 const EMPTY: &str = "還沒有任何標籤，輸入名稱後按 Enter 新增。";
 
 fn tagging(message: TagMessage) -> Message {
     Message::Tagging(message)
 }
 
-pub(super) fn panel<'a>(picker: &'a Picker, offer: Offer) -> Element<'a, Message> {
+pub(super) fn panel(picker: &Picker, offer: Offer) -> Element<'_, Message> {
     let input = text_input("選擇或輸入標籤", &picker.input)
         .id(input_id())
         .on_input(|text| tagging(TagMessage::Input(text)))
         .size(INPUT_SIZE)
         .padding([5, 8])
         .style(theme::style::input);
-    let mut body = column![theme::focus_ring(input)].spacing(PADDING);
-    let nothing = offer.rows.is_empty() && offer.fresh.is_empty();
+    let body = column![theme::focus_ring(input)].spacing(PADDING);
+    if offer.rows.is_empty() && offer.fresh.is_empty() {
+        return framed(body.push(note()));
+    }
+    let mut choices = column![];
     if !offer.fresh.is_empty() {
-        body = body.push(fresh(
+        choices = choices.push(fresh(
             &offer.fresh,
             Kind::row(picker.is_chosen(&Choice::Typed)),
         ));
     }
-    if nothing {
-        body = body.push(note());
-    } else if !offer.rows.is_empty() {
+    if !offer.rows.is_empty() {
         let rows = offer.rows.into_iter().map(|row| offered(picker, row));
         let list = scrollable(Column::with_children(rows).width(Fill))
             .id(list_id())
             .on_scroll(|viewport| tagging(TagMessage::Scrolled(viewport.absolute_offset().y)))
+            .spacing(SCROLLBAR_GAP)
             .height(Shrink);
-        body = body.push(container(list).max_height(LIST_HEIGHT));
+        choices = choices.push(container(list).max_height(LIST_HEIGHT));
     }
+    framed(body.push(choices))
+}
+
+fn framed(body: Column<'_, Message>) -> Element<'_, Message> {
     container(body)
         .width(WIDTH)
         .padding(PADDING)

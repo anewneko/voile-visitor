@@ -109,7 +109,7 @@ mod tests {
         assert_eq!(held, [true, false, false, false, true]);
         assert_eq!(offer.rows[0].documents, Some(3));
         assert_eq!(offer.rows[4].documents, None);
-        assert!(offer.fresh.is_empty());
+        assert_eq!(offer.fresh, [""; 0]);
     }
 
     #[test]
@@ -120,7 +120,7 @@ mod tests {
         let whole = offer("#rUST");
         assert_eq!(names(&whole), ["Rust", "rust/iced"]);
         assert_eq!(whole.typed, ["Rust"]);
-        assert!(whole.fresh.is_empty());
+        assert_eq!(whole.fresh, [""; 0]);
     }
 
     #[test]

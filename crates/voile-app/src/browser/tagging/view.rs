@@ -9,6 +9,7 @@ use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
 use crate::theme::{self, Icon, IconShape, Kind, Shape, glyph};
 
+const LONGEST_NAME: f32 = 240.0;
 const ADD_HINT: &str = "新增標籤";
 const FILTER_HINT: &str = "用這個標籤搜尋書庫";
 const ARCHIVE_HINT: &str =
@@ -59,16 +60,15 @@ impl Browser {
             container(items.wrap().vertical_spacing(4)).width(Fill),
             tooltip(archive, hint(tip), tooltip::Position::Bottom),
         ]
-        .spacing(8)
-        .align_y(Center);
+        .spacing(8);
         let bar = container(bar).padding([2, 12]).width(Fill);
         let panel = picking.map(|(picker, offer)| panel(picker, offer));
         let handlers = Handlers {
-            on_step: |forward| tagging(TagMessage::Step { forward }),
-            on_submit: tagging(TagMessage::Submit),
-            on_compose: |composing| tagging(TagMessage::Composing(composing)),
-            on_press: tagging(TagMessage::KeepTyping),
-            on_dismiss: tagging(TagMessage::Close),
+            step: |forward| tagging(TagMessage::Step { forward }),
+            submit: tagging(TagMessage::Submit),
+            compose: |composing| tagging(TagMessage::Composing(composing)),
+            press: tagging(TagMessage::KeepTyping),
+            dismiss: tagging(TagMessage::Close),
         };
         Some(anchored(bar, panel, add_id(), handlers).into())
     }
@@ -107,7 +107,8 @@ fn chip<'a>(tag: String, filter: Option<Message>, remove: Option<Message>) -> El
     let close = theme::icon_button(Icon::Close, IconShape::Mini, Kind::Icon).on_press_maybe(remove);
     let close = tooltip(close, hint("移除這個標籤"), tooltip::Position::Bottom);
     let body = row![
-        tooltip(name, hint(FILTER_HINT), tooltip::Position::Bottom),
+        container(tooltip(name, hint(FILTER_HINT), tooltip::Position::Bottom))
+            .max_width(LONGEST_NAME),
         close
     ]
     .align_y(Center);
