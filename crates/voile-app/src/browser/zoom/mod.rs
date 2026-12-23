@@ -5,6 +5,8 @@ use iced::widget::{button, text, tooltip};
 use iced::{Element, Task};
 use voile_core::link::History;
 
+use super::split::Change;
+use super::tab::TabId;
 use super::view::hint;
 use super::{Browser, Message};
 use crate::render::{PageLayout, Zoom};
@@ -21,7 +23,6 @@ pub(crate) enum ZoomMessage {
     Larger,
     Smaller,
     Reset,
-    Measured(Option<(usize, f32)>),
 }
 
 #[derive(Debug, Default)]
@@ -49,7 +50,6 @@ impl Browser {
             ZoomMessage::Larger => self.request_zoom(Zoom::larger),
             ZoomMessage::Smaller => self.request_zoom(Zoom::smaller),
             ZoomMessage::Reset => self.request_zoom(|_| Zoom::DEFAULT),
-            ZoomMessage::Measured(anchor) => self.apply_zoom(anchor),
         }
     }
 
@@ -68,16 +68,13 @@ impl Browser {
         if waiting {
             return Task::none();
         }
-        let Some(loaded) = self.active_tab().and_then(|tab| tab.content.loaded()) else {
-            return self.apply_zoom(None);
-        };
-        loaded.page.measure().collect().map(|layouts| {
-            let anchor = layouts.first().and_then(anchor_of);
-            Message::Zoom(ZoomMessage::Measured(anchor))
-        })
+        if !self.shows_document() {
+            return self.apply_zoom(&[]);
+        }
+        self.reflow(Change::Zoom)
     }
 
-    fn apply_zoom(&mut self, anchor: Option<(usize, f32)>) -> Task<Message> {
+    pub(super) fn apply_zoom(&mut self, layouts: &[(TabId, PageLayout)]) -> Task<Message> {
         let Some(target) = self.zooming.target.take() else {
             return Task::none();
         };
@@ -88,14 +85,7 @@ impl Browser {
                 tab.history = history;
             }
         }
-        let Some((block, fraction)) = anchor else {
-            return Task::none();
-        };
-        self.active_tab()
-            .and_then(|tab| tab.content.loaded())
-            .map_or_else(Task::none, |loaded| {
-                loaded.page.scroll_within_block(block, fraction)
-            })
+        self.hold_places(layouts)
     }
 
     pub(super) fn zoom_indicator(&self) -> Option<Element<'_, Message>> {
@@ -111,7 +101,7 @@ impl Browser {
     }
 }
 
-fn anchor_of(layout: &PageLayout) -> Option<(usize, f32)> {
+pub(super) fn anchor_of(layout: &PageLayout) -> Option<(usize, f32)> {
     let (block, within) = layout.top_block()?;
     let height = layout.blocks.get(block)?.height;
     let fraction = if height > 0.0 { within / height } else { 0.0 };

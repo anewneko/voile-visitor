@@ -2,7 +2,6 @@ use iced::Task;
 use voile_core::document::SourceRange;
 use voile_core::link::{HistoryEntry, ScrollPosition};
 use voile_core::search::find_terms;
-use voile_core::watch::same_path;
 
 use crate::browser::tab::TabId;
 use crate::browser::{Browser, Message};
@@ -21,11 +20,7 @@ impl Browser {
         let path = hit.document.path.clone();
         let first = hit.first;
         let terms = page.terms();
-        let existing = self
-            .tabs
-            .iter()
-            .find(|tab| tab.is_document() && same_path(tab.path(), &path))
-            .map(|tab| tab.id);
+        let existing = self.find_open(&path);
         let id = existing.unwrap_or_else(|| self.insert_tab(HistoryEntry::new(path.clone(), None)));
         self.focus_hit(id, &terms, first);
         if background {
@@ -33,10 +28,7 @@ impl Browser {
             return Task::none();
         }
         self.dialog = None;
-        if self.active == Some(id) {
-            return self.show_active(false);
-        }
-        self.activate(id)
+        self.reveal_tab(id)
     }
 
     fn focus_hit(&mut self, id: TabId, terms: &[String], first: Option<SourceRange>) {

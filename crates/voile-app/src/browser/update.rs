@@ -10,6 +10,7 @@ use super::outline::{self, OutlineMessage};
 use super::search::SearchMessage;
 use super::settings::SettingsMessage;
 use super::sidebar::SidebarMessage;
+use super::tab::TabId;
 use super::tagging::{self, TagMessage};
 use super::{Browser, Go, Message};
 use crate::editor;
@@ -18,6 +19,7 @@ use crate::render;
 impl Browser {
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
         let before = self.status.clone();
+        let (message, focused) = self.enter_half(message);
         self.before_images(&message);
         let task = self.route(message);
         let checked = self.sync_links();
@@ -27,6 +29,7 @@ impl Browser {
         self.sync_completion();
         let pictured = self.sync_images();
         Task::batch([
+            focused,
             task,
             checked,
             pictured,
@@ -191,14 +194,22 @@ impl Browser {
             Message::Zoom(message) => self.zoom(message),
             Message::Organize(message) => self.organize(message),
             Message::Completion(message) => self.completing(message),
+            Message::Split(message) => self.splitting(message),
+            Message::On(id, message) => self.on_tab(id, *message),
         }
     }
 
     pub(super) fn edit(&mut self, message: editor::Message) -> Task<Message> {
-        if self.refuses_edit(&message) {
+        self.active
+            .map_or_else(Task::none, |id| self.edit_in(id, message))
+    }
+
+    pub(super) fn edit_in(&mut self, id: TabId, message: editor::Message) -> Task<Message> {
+        if self.refuses_edit(id, &message) {
             return Task::none();
         }
-        let Some(tab) = self.active_tab_mut() else {
+        let wrap = self.editor_message(id);
+        let Some(tab) = self.tab_mut(id) else {
             return Task::none();
         };
         let Some(loaded) = tab
@@ -220,7 +231,7 @@ impl Browser {
             .editor
             .update(&mut loaded.document, &mut loaded.page, message);
         loaded.draft_dirty |= changed;
-        let task = task.map(Message::Editor);
+        let task = task.map(wrap);
         if changed {
             Task::batch([task, self.schedule_draft()])
         } else {

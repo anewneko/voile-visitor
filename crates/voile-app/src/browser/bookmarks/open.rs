@@ -2,7 +2,6 @@ use std::path::Path;
 
 use iced::Task;
 use voile_core::link::{HistoryEntry, ScrollPosition, find_anchor};
-use voile_core::watch::same_path;
 
 use super::Pane;
 use crate::browser::{Browser, Go, Message};
@@ -34,11 +33,8 @@ impl Browser {
         anchor: Option<String>,
         background: bool,
     ) -> Task<Message> {
-        let existing = self
-            .tabs
-            .iter_mut()
-            .find(|tab| tab.is_document() && same_path(tab.path(), path));
-        if let Some(tab) = existing {
+        let existing = self.find_open(path);
+        if let Some(tab) = existing.and_then(|id| self.tab_mut(id)) {
             let block = tab
                 .content
                 .loaded()
@@ -53,10 +49,7 @@ impl Browser {
                 return Task::none();
             }
             self.dialog = None;
-            if self.active == Some(id) {
-                return self.show_active(false);
-            }
-            return self.activate(id);
+            return self.reveal_tab(id);
         }
         let entry = HistoryEntry::new(path.to_path_buf(), anchor);
         if background {

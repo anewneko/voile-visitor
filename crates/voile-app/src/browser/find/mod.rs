@@ -125,7 +125,7 @@ pub(crate) fn input_id() -> Id {
     half_input_id(true)
 }
 
-fn half_input_id(focused: bool) -> Id {
+pub(in crate::browser) fn half_input_id(focused: bool) -> Id {
     Id::new(if focused {
         "browser-find"
     } else {

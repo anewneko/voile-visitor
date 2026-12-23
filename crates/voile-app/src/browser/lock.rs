@@ -46,10 +46,11 @@ impl Browser {
         task
     }
 
-    pub(super) fn refuses_edit(&mut self, message: &editor::Message) -> bool {
-        if !self.active_locked()
-            || matches!(message, editor::Message::Close | editor::Message::Retext(_))
-        {
+    pub(super) fn refuses_edit(&mut self, id: TabId, message: &editor::Message) -> bool {
+        let locked = self
+            .tab(id)
+            .is_some_and(|tab| tab.locked && tab.is_document());
+        if !locked || matches!(message, editor::Message::Close | editor::Message::Retext(_)) {
             return false;
         }
         if matches!(

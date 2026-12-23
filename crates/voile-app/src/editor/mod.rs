@@ -30,6 +30,11 @@ pub(crate) use word::is_cjk;
 
 pub(crate) const EDITOR_ID: &str = "voile-block-editor";
 const OTHER_EDITOR_ID: &str = "voile-block-editor-other";
+
+pub(crate) fn other_id() -> iced::widget::Id {
+    iced::widget::Id::new(OTHER_EDITOR_ID)
+}
+
 const PADDING_X: f32 = 8.0;
 const PADDING_Y: f32 = 4.0;
 

@@ -18,11 +18,7 @@ const BARS_TOP: f32 = 8.0;
 
 impl Browser {
     pub(crate) fn view(&self) -> Element<'_, Message> {
-        let reading = match self.active_tab() {
-            Some(tab) => self.reading(tab, true),
-            None => column![self.welcome()].into(),
-        };
-        let reading = container(reading)
+        let reading = container(self.reading_area())
             .width(Fill)
             .height(Fill)
             .style(theme::style::reading);
@@ -69,7 +65,7 @@ impl Browser {
         container(bar).padding([6, 8]).width(Fill).into()
     }
 
-    fn reading<'a>(&'a self, tab: &'a Tab, focused: bool) -> Element<'a, Message> {
+    pub(super) fn reading<'a>(&'a self, tab: &'a Tab, focused: bool) -> Element<'a, Message> {
         let mut reading = column![];
         let bars: Vec<_> = [self.tag_bar(tab, focused), self.image_bar_of(tab)]
             .into_iter()
@@ -159,7 +155,7 @@ pub(super) fn hint<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Messag
 }
 
 impl Browser {
-    fn welcome(&self) -> Element<'_, Message> {
+    pub(super) fn welcome(&self) -> Element<'_, Message> {
         let mut body = column![
             column![
                 text(APP_NAME).size(34).font(render::heading_font()),

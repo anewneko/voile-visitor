@@ -27,6 +27,7 @@ mod selection;
 mod session;
 mod settings;
 mod sidebar;
+mod split;
 mod status;
 mod tab;
 mod tab_menu;
@@ -113,6 +114,8 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
 pub(crate) struct Browser {
     tabs: Vec<Tab>,
     active: Option<TabId>,
+    split: Option<split::Split>,
+    previous: Option<TabId>,
     next_id: u64,
     next_serial: u64,
     address: String,
@@ -206,6 +209,8 @@ pub(crate) enum Message {
     Organize(organize::OrganizeMessage),
     Completion(completion::CompletionMessage),
     Mark(marking::MarkMessage),
+    Split(split::SplitMessage),
+    On(TabId, Box<Message>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -232,6 +237,8 @@ impl Browser {
             exit_blocked: false,
             tabs: Vec::new(),
             active: None,
+            split: None,
+            previous: None,
             next_id: 0,
             next_serial: 0,
             address: String::new(),

@@ -1,6 +1,6 @@
 use iced::{Task, clipboard};
 
-use super::tab::Loaded;
+use super::tab::{Loaded, TabId};
 use super::update::unless_typing;
 use super::{Browser, Message};
 use crate::editor;
@@ -8,7 +8,13 @@ use crate::render::{self, Selection};
 
 impl Browser {
     pub(super) fn select(&mut self, selection: Option<Selection>) -> Task<Message> {
-        let Some(loaded) = self.active_loaded_mut() else {
+        self.active
+            .map_or_else(Task::none, |id| self.select_in(id, selection))
+    }
+
+    pub(super) fn select_in(&mut self, id: TabId, selection: Option<Selection>) -> Task<Message> {
+        let wrap = self.editor_message(id);
+        let Some(loaded) = self.tab_mut(id).and_then(|tab| tab.content.loaded_mut()) else {
             return Task::none();
         };
         loaded.page.set_selection(selection);
@@ -20,7 +26,7 @@ impl Browser {
             &mut loaded.page,
             editor::Message::Close,
         );
-        task.map(Message::Editor)
+        task.map(wrap)
     }
 
     pub(super) fn select_all_key(&mut self) -> Task<Message> {

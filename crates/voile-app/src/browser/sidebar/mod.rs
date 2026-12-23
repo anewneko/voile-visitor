@@ -212,11 +212,7 @@ impl Browser {
 
     fn open_from_tree(&mut self, path: PathBuf, background: bool) -> Task<Message> {
         let background = background || self.modifiers.command();
-        let existing = self
-            .tabs
-            .iter()
-            .find(|tab| tab.is_document() && same_path(tab.path(), &path))
-            .map(|tab| tab.id);
+        let existing = self.find_open(&path);
         if background {
             if existing.is_none() {
                 let _ = self.insert_tab(HistoryEntry::new(path.clone(), None));

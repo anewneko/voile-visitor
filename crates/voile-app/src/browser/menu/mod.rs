@@ -12,6 +12,7 @@ use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
 use super::search::SearchMessage;
 use super::settings::{Section, SettingsMessage};
+use super::split::SplitMessage;
 use super::view::{BAR_TEXT_SIZE, hint};
 use super::{Browser, Message};
 use crate::theme;
@@ -99,6 +100,17 @@ impl Browser {
         .into_iter()
         .chain(self.organize_entries(pick))
         .chain([
+            Entry::Separator,
+            Entry::item(
+                if self.split.is_some() {
+                    "結束左右對照"
+                } else {
+                    "左右對照"
+                },
+                Some("Ctrl+\\"),
+                self.active
+                    .map(|_| pick(Message::Split(SplitMessage::Toggle))),
+            ),
             Entry::Separator,
             Entry::item(
                 "書庫",

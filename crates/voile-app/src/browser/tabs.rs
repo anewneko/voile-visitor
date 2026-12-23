@@ -106,9 +106,33 @@ impl Browser {
     pub(super) fn activate(&mut self, id: TabId) -> Task<Message> {
         if self.active == Some(id) {
             Task::none()
+        } else if self.is_shown(id) {
+            self.switch_half()
         } else {
             self.leave_then(Go::Activate(id))
         }
+    }
+
+    pub(super) fn reveal_tab(&mut self, id: TabId) -> Task<Message> {
+        if !self.is_shown(id) {
+            return self.activate(id);
+        }
+        let focused = if self.active == Some(id) {
+            Task::none()
+        } else {
+            self.switch_half()
+        };
+        Task::batch([focused, self.show_active(false)])
+    }
+
+    pub(super) fn find_open(&self, path: &Path) -> Option<TabId> {
+        let opened = |tab: &&Tab| tab.is_document() && same_path(tab.path(), path);
+        let shown = self.split_tabs().into_iter().flatten();
+        shown
+            .filter_map(|id| self.tab(id))
+            .find(opened)
+            .or_else(|| self.tabs.iter().find(opened))
+            .map(|tab| tab.id)
     }
 
     pub(super) fn cycle(&mut self, forward: bool) -> Task<Message> {
@@ -116,12 +140,12 @@ impl Browser {
         let Some(index) = self.active.and_then(|id| self.tab_index(id)) else {
             return Task::none();
         };
-        let next = if forward {
-            (index + 1) % count
-        } else {
-            (index + count - 1) % count
-        };
-        self.activate(self.tabs[next].id)
+        let other = self.split.map(|split| split.other);
+        let next = (1..count)
+            .map(|step| if forward { step } else { count - step })
+            .map(|step| self.tabs[(index + step) % count].id)
+            .find(|id| Some(*id) != other);
+        next.map_or_else(Task::none, |id| self.activate(id))
     }
 
     pub(super) fn drag_over(&mut self, id: TabId) {
