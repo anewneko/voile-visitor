@@ -18,6 +18,8 @@ const BARS_TOP: f32 = 8.0;
 const WELCOME_PADDING: f32 = 24.0;
 const LOGO_CLEARANCE: f32 = 14.0;
 pub(super) const LOGO_ID: &str = "welcome-logo";
+pub(super) const WELCOME_ID: &str = "welcome";
+pub(super) const WELCOME_PAGE_ID: &str = "welcome-page";
 
 impl Browser {
     pub(crate) fn view(&self) -> Element<'_, Message> {
@@ -190,7 +192,11 @@ impl Browser {
             .padding([4, 10])
             .style(theme::style::text_button);
         body = body.push(about);
-        container(body).center(Fill).padding(WELCOME_PADDING).into()
+        let page = container(body).center_x(Fill).padding(WELCOME_PADDING);
+        container(scrollable(page).height(Shrink).id(WELCOME_PAGE_ID))
+            .id(WELCOME_ID)
+            .center_y(Fill)
+            .into()
     }
 
     fn draft_list(&self) -> Element<'_, Message> {

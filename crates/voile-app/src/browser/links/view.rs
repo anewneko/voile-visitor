@@ -59,7 +59,7 @@ impl Browser {
         };
         let expanded = self.links.expanded.contains(id);
         let style = if expanded {
-            theme::style::primary_button
+            theme::style::selected_button
         } else {
             theme::style::secondary_button
         };

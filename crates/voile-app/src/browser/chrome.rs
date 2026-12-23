@@ -11,6 +11,7 @@ use crate::render;
 use crate::theme;
 
 const TAB_WIDTH: f32 = 200.0;
+const TAB_PADDING: f32 = 4.0;
 const STATUS_SIZE: f32 = 13.0;
 const BOM: char = '\u{feff}';
 
@@ -59,9 +60,14 @@ impl Browser {
             .on_press(Message::CloseTab(tab.id))
             .padding([0, 4])
             .style(theme::style::text_button);
-        let body = row![self.label_view(tab, shown), close]
-            .spacing(4)
-            .align_y(Center);
+        let label = tooltip(
+            self.label_view(tab, shown),
+            hint(tab.location()),
+            tooltip::Position::Bottom,
+        )
+        .gap(TAB_PADDING);
+        let close = tooltip(close, hint("關閉分頁"), tooltip::Position::Bottom).gap(TAB_PADDING);
+        let body = row![label, close].spacing(4).align_y(Center);
         let accent = container(column![])
             .width(Fill)
             .height(2)
@@ -72,15 +78,15 @@ impl Browser {
                     theme::style::accent(theme, active)
                 }
             });
-        let styled = container(column![accent, container(body).padding([4, 8])])
+        let styled = container(column![accent, container(body).padding([TAB_PADDING, 8.0])])
             .width(TAB_WIDTH)
             .style(move |theme| theme::style::tab(theme, shown));
-        let area = mouse_area(styled)
+        mouse_area(styled)
             .on_press(Message::TabPressed(tab.id))
             .on_middle_press(Message::CloseTab(tab.id))
             .on_right_press(Message::TabMenu(TabMenuMessage::Open(tab.id)))
-            .on_enter(Message::TabHovered(tab.id));
-        tooltip(area, hint(tab.location()), tooltip::Position::Bottom).into()
+            .on_enter(Message::TabHovered(tab.id))
+            .into()
     }
 
     pub(super) fn status_bar(&self) -> Element<'_, Message> {

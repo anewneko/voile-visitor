@@ -2,12 +2,12 @@ use iced::widget::text::{Span, Wrapping};
 use iced::widget::{
     Column, button, column, container, opaque, rich_text, row, scrollable, space, span, text,
 };
-use iced::{Center, Element, Fill, Font};
+use iced::{Center, Element, Fill};
 use voile_core::diff::{Hunk, Merge, Same, Segment, Side, Version};
 
 use super::super::{Choice, backdrop, card_style};
 use super::{Compare, style};
-use crate::render::Zoom;
+use crate::render::{Zoom, ui_bold_font};
 use crate::theme;
 
 const CONTEXT: usize = 3;
@@ -106,13 +106,10 @@ fn action(label: &str, choice: Option<Choice>, primary: bool) -> Element<'_, Cho
 
 fn headings<'a>() -> Element<'a, Choice> {
     let heading = |label: &'a str, side: Side| {
-        container(text(label).size(TEXT_SIZE).font(Font {
-            weight: iced::font::Weight::Bold,
-            ..Font::DEFAULT
-        }))
-        .padding([4, 10])
-        .width(Fill)
-        .style(style::heading(side))
+        container(text(label).size(TEXT_SIZE).font(ui_bold_font()))
+            .padding([4, 10])
+            .width(Fill)
+            .style(style::heading(side))
     };
     row![
         heading("我的版本（左）", Side::Mine),

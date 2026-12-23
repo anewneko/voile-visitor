@@ -108,6 +108,7 @@ fn chip<'a>(tag: String, filter: Option<Message>, remove: Option<Message>) -> El
         .on_press_maybe(remove)
         .padding([2, 4])
         .style(theme::style::text_button);
+    let close = tooltip(close, hint("移除這個標籤"), tooltip::Position::Bottom);
     let body = row![
         tooltip(name, hint(FILTER_HINT), tooltip::Position::Bottom),
         close
