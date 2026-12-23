@@ -1,13 +1,13 @@
-use std::fmt::Write;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use iced::Task;
 use voile_core::draft::ContentHash;
-use voile_core::graph::{MovePlan, MoveReport, execute, plan_move};
+use voile_core::graph::{MovePlan, MoveReport, plan_move};
 use voile_core::watch::same_path;
 
+use super::moving::{MOVING, Relocation, touched};
 use super::{LinkMessage, links};
 use crate::browser::search::in_background;
 use crate::browser::tab::TabId;
@@ -19,7 +19,7 @@ const NO_DOCUMENT: &str = "沒有開啟的文件可以改名或移動";
 const NOT_LOADED: &str = "這一頁沒有載入文件，無法改名或移動";
 const PROMPT_OPEN: &str = "請先處理分頁上的詢問卡片，再改名或移動";
 const NOT_IN_LIBRARY: &str = "只有書庫內的文件可以改名或移動（在「⋯」選單的「書庫」新增書庫）";
-const NO_WORKER: &str = "無法啟動背景工作";
+pub(super) const NO_WORKER: &str = "無法啟動背景工作";
 const MARKDOWN: [&str; 2] = ["md", "markdown"];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -31,10 +31,10 @@ pub(crate) enum RelocateMessage {
         to: Option<PathBuf>,
     },
     Planned(TabId, Arc<Result<MovePlan, String>>),
-    Done(Arc<MovePlan>, Arc<Result<MoveReport, String>>),
+    Done(Arc<Relocation>, Arc<Result<MoveReport, String>>),
 }
 
-fn relocating(message: RelocateMessage) -> Message {
+pub(super) fn relocating(message: RelocateMessage) -> Message {
     links(LinkMessage::Relocate(message))
 }
 
@@ -56,8 +56,10 @@ impl Browser {
                 Task::none()
             }
             RelocateMessage::Done(plan, report) => {
-                self.moved(&plan, &report);
-                Task::none()
+                self.resting = None;
+                let task = self.moved(&plan, &report);
+                self.renamed(&plan, &report);
+                task
             }
         }
     }
@@ -85,7 +87,7 @@ impl Browser {
                 return Task::none();
             }
         };
-        if let Some(problem) = self.unsaved(std::slice::from_ref(&from)) {
+        if let Some(problem) = self.unsaved(std::slice::from_ref(&from), MOVING) {
             self.status = Some(problem);
             return Task::none();
         }
@@ -129,10 +131,7 @@ impl Browser {
     }
 
     fn ask_to_move(&mut self, id: TabId, plan: &MovePlan) {
-        let paths: Vec<PathBuf> = std::iter::once(plan.from.clone())
-            .chain(plan.others.iter().map(|edit| edit.path.clone()))
-            .collect();
-        if let Some(problem) = self.unsaved(&paths) {
+        if let Some(problem) = self.unsaved(&touched(plan), MOVING) {
             self.status = Some(problem);
             return;
         }
@@ -150,75 +149,13 @@ impl Browser {
     }
 
     pub(in crate::browser) fn confirm_move(&mut self, plan: MovePlan) -> Task<Message> {
-        let paths: Vec<PathBuf> = std::iter::once(plan.from.clone())
-            .chain(plan.others.iter().map(|edit| edit.path.clone()))
-            .collect();
-        if let Some(problem) = self.unsaved(&paths) {
-            self.status = Some(problem);
-            return Task::none();
-        }
-        let Some(registry) = self.libraries.registry().cloned() else {
-            return Task::none();
-        };
-        let plan = Arc::new(plan);
-        let running = Arc::clone(&plan);
-        Task::perform(
-            in_background(move || execute(&registry, &running).map_err(|e| e.to_string())),
-            move |report| {
-                let report = report.unwrap_or_else(|| Err(NO_WORKER.to_owned()));
-                relocating(RelocateMessage::Done(Arc::clone(&plan), Arc::new(report)))
-            },
-        )
-    }
-
-    fn unsaved(&self, paths: &[PathBuf]) -> Option<String> {
-        for path in paths {
-            let modified = self
-                .tabs
-                .iter()
-                .find(|tab| tab.is_document() && same_path(tab.path(), path) && tab.is_modified());
-            if let Some(tab) = modified {
-                return Some(format!(
-                    "「{}」有未存的變更，請先儲存或捨棄後再改名／移動",
-                    tab.title()
-                ));
-            }
-            let drafted = self
-                .drafts
-                .as_ref()
-                .is_some_and(|store| matches!(store.load(path), Ok(Some(_))));
-            if drafted {
-                return Some(format!(
-                    "{} 有未存的草稿，請先開啟並儲存或捨棄後再改名／移動",
-                    path.display()
-                ));
+        match self.carry_out(Relocation::Document(Box::new(plan))) {
+            Ok(task) => task,
+            Err(problem) => {
+                self.status = Some(problem);
+                Task::none()
             }
         }
-        None
-    }
-
-    fn moved(&mut self, plan: &MovePlan, report: &Result<MoveReport, String>) {
-        let report = match report {
-            Ok(report) => report,
-            Err(error) => {
-                self.status = Some(format!("無法改名／移動：{error}"));
-                return;
-            }
-        };
-        let ids: Vec<TabId> = self
-            .tabs
-            .iter()
-            .filter(|tab| tab.is_document() && same_path(tab.path(), &plan.from))
-            .map(|tab| tab.id)
-            .collect();
-        for id in ids {
-            self.follow_move(id, &plan.to);
-        }
-        self.relocate_histories(&plan.from, &plan.to, false);
-        if let Some(tab) = self.active_tab() {
-            self.address = tab.address();
-        }
-        self.status = Some(summary(plan, report));
     }
 
     pub(super) fn follow_move(&mut self, id: TabId, to: &Path) {
@@ -243,33 +180,4 @@ impl Browser {
             }
         }
     }
-}
-
-fn summary(plan: &MovePlan, report: &MoveReport) -> String {
-    let name = plan
-        .library
-        .relative(&plan.to)
-        .unwrap_or_else(|| plan.to.display().to_string());
-    let links: usize = report.updated.iter().map(|(_, count)| count).sum();
-    let mut message = format!(
-        "已移到 {name}，更新了 {} 份文件中的 {links} 個連結",
-        report.updated.len()
-    );
-    if !report.skipped.is_empty() {
-        let skipped: Vec<String> = report
-            .skipped
-            .iter()
-            .map(|(path, _)| path.display().to_string())
-            .collect();
-        let _ = write!(
-            message,
-            "；{} 份文件在移動途中被其他程式修改，沒有更新：{}",
-            skipped.len(),
-            skipped.join("、")
-        );
-    }
-    if let Some(problem) = &report.index_problem {
-        let _ = write!(message, "；書庫索引稍後才會更新（{problem}）");
-    }
-    message
 }

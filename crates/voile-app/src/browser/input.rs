@@ -61,6 +61,7 @@ fn opens_once(message: &Message) -> bool {
         Message::Menu(MenuMessage::Key)
             | Message::Organize(OrganizeMessage::ContextKey)
             | Message::Create(CreateMessage::Choose)
+            | Message::Sidebar(SidebarMessage::DeleteKey)
     )
 }
 
@@ -126,6 +127,9 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
             return Some(Message::Links(LinkMessage::Relocate(
                 RelocateMessage::Start,
             )));
+        }
+        Key::Named(Named::Delete) if modifiers.is_empty() => {
+            return Some(Message::Sidebar(SidebarMessage::DeleteKey));
         }
         Key::Named(Named::Escape) => return Some(Message::Escape),
         Key::Named(Named::Tab) if modifiers.command() => {

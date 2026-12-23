@@ -6,6 +6,7 @@ mod closing;
 mod comparing;
 mod completion;
 mod create;
+mod delete;
 mod dialog;
 mod find;
 mod icon;
@@ -23,6 +24,7 @@ pub(crate) mod mode;
 mod navigation;
 mod organize;
 mod outline;
+mod rename;
 mod saving;
 mod screen;
 mod search;
@@ -50,6 +52,7 @@ use std::time::{Duration, Instant};
 
 use iced::widget::Id;
 use iced::{Subscription, Task, Theme, keyboard, window};
+use voile_core::delete::{Recycle, RecycleError, recycle};
 use voile_core::draft::DraftStore;
 use voile_core::link::HistoryEntry;
 use voile_core::preferences::{PreferenceStore, Preferences};
@@ -85,6 +88,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
             browser.libraries = library::Libraries::load();
             browser.load_bookmarks();
             browser.load_preferences();
+            browser.recycle = recycle;
             if !fonts_loaded {
                 browser.status = Some(FONT_FALLBACK.to_owned());
             }
@@ -153,6 +157,8 @@ pub(crate) struct Browser {
     organizer: organize::Organizer,
     completion: completion::Completion,
     marking: marking::Marking,
+    recycle: Recycle,
+    resting: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -214,6 +220,8 @@ pub(crate) enum Message {
     Organize(organize::OrganizeMessage),
     Completion(completion::CompletionMessage),
     Create(create::CreateMessage),
+    Rename(rename::RenameMessage),
+    Delete(delete::DeleteMessage),
     Mark(marking::MarkMessage),
     Split(split::SplitMessage),
     On(TabId, Box<Message>),
@@ -273,6 +281,8 @@ impl Browser {
             organizer: organize::Organizer::default(),
             completion: completion::Completion::default(),
             marking: marking::Marking::default(),
+            recycle: |_| Err(RecycleError::Unsupported),
+            resting: None,
         };
         let task = browser.start(paths, resume);
         browser.refresh_waiting_drafts();

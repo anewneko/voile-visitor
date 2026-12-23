@@ -1,11 +1,14 @@
 use std::path::Path;
 
 use iced::widget::text::Wrapping;
-use iced::widget::{Column, column, container, mouse_area, row, scrollable, space, text, tooltip};
+use iced::widget::{
+    Button, Column, column, container, mouse_area, row, scrollable, space, text, tooltip,
+};
 use iced::{Center, Element, Fill, Font, padding};
 use voile_core::library::{Folder, LibraryEntry};
 use voile_core::watch::same_path;
 
+use super::chosen::{TreeItem, choosable};
 use super::context::{TreeMenuMessage, TreeTarget};
 use super::reveal::{current_id, goal_id, tree_id};
 use super::{SIDEBAR_WIDTH, SidebarMessage};
@@ -17,6 +20,7 @@ use crate::render;
 use crate::theme::{self, ICON_SIZE, Icon, IconShape, Kind, Shape, glyph};
 
 const SIZE: f32 = 13.0;
+const CHOSEN_WIDTH: f32 = 1.5;
 const INDENT: f32 = 14.0;
 const CARET_GAP: f32 = 4.0;
 const EDGE: f32 = 4.0;
@@ -90,7 +94,7 @@ impl Browser {
     ) -> Column<'a, Message> {
         let open = self.sidebar.is_shelf_open(entry.root());
         let toggle = SidebarMessage::Shelf(entry.root().to_path_buf());
-        let root = folder_row(entry.name(), toggle, open, 0, true);
+        let root = folder_row(entry.name(), toggle, open, 0, true, false);
         let root = self.outline_entry(root, entry.root());
         let rows = rows.push(with_context(root, TreeTarget::Shelf(entry.id().clone())));
         if !open {
@@ -125,9 +129,11 @@ impl Browser {
         for child in &folder.folders {
             let open = self.sidebar.is_folder_open(&child.path);
             let toggle = SidebarMessage::Expand(child.path.clone());
-            let item = folder_row(child.name.clone(), toggle, open, depth, false);
+            let chosen = self.sidebar.is_chosen(&child.path);
+            let item = folder_row(child.name.clone(), toggle, open, depth, false, chosen);
             let item = self.outline_entry(item, &child.path);
             let item = with_context(item, TreeTarget::Folder(child.path.clone()));
+            let item = choosable(item, TreeItem::Folder(child.path.clone()));
             rows = rows.push(if self.sidebar.is_goal(&child.path) {
                 container(item).id(goal_id()).into()
             } else {
@@ -145,6 +151,7 @@ impl Browser {
                 &document.path,
                 depth,
                 selected,
+                self.sidebar.is_chosen(&document.path),
             ));
         }
         rows
@@ -192,12 +199,24 @@ fn tree_row<'a>(
     .into()
 }
 
+fn tree_button(content: Element<'_, Message>, kind: Kind, chosen: bool) -> Button<'_, Message> {
+    theme::shaped(content, Shape::Tree, kind).style(move |theme, status| {
+        let mut style = theme::button_style(theme, kind, status, Shape::Tree.radius());
+        if chosen {
+            style.border.color = theme::scheme(theme).focus;
+            style.border.width = CHOSEN_WIDTH;
+        }
+        style
+    })
+}
+
 fn folder_row<'a>(
     name: String,
     toggle: SidebarMessage,
     open: bool,
     depth: u16,
     root: bool,
+    chosen: bool,
 ) -> Element<'a, Message> {
     let caret = if open {
         Icon::ChevronDown
@@ -210,7 +229,7 @@ fn folder_row<'a>(
         (false, false) => (Icon::Folder, render::ui_font()),
     };
     let content = tree_row(Some(caret), icon, name, font, depth);
-    theme::shaped(content, Shape::Tree, Kind::Text)
+    tree_button(content, Kind::Text, chosen)
         .on_press(sidebar(toggle))
         .width(Fill)
         .into()
@@ -221,6 +240,7 @@ fn document_row<'a>(
     path: &Path,
     depth: u16,
     selected: bool,
+    chosen: bool,
 ) -> Element<'a, Message> {
     let font = if selected {
         render::ui_bold_font()
@@ -228,7 +248,7 @@ fn document_row<'a>(
         render::ui_font()
     };
     let content = tree_row(None, Icon::Document, name, font, depth);
-    let item = theme::shaped(content, Shape::Tree, Kind::row(selected))
+    let item = tree_button(content, Kind::row(selected), chosen)
         .on_press(sidebar(SidebarMessage::Open(path.to_path_buf())))
         .width(Fill);
     let area = mouse_area(item)
@@ -236,10 +256,11 @@ fn document_row<'a>(
             path.to_path_buf(),
         )))
         .on_right_press(open_menu(TreeTarget::Document(path.to_path_buf())));
+    let area = choosable(area, TreeItem::Document(path.to_path_buf()));
     if selected {
         container(area).id(current_id()).into()
     } else {
-        area.into()
+        area
     }
 }
 

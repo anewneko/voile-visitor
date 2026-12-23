@@ -27,6 +27,7 @@ impl Browser {
         let checked = self.sync_links();
         self.track_reading();
         self.reveal_in_sidebar();
+        self.sync_chosen();
         self.sync_find();
         self.sync_completion();
         self.sync_tag_picker();
@@ -207,6 +208,8 @@ impl Browser {
             Message::Organize(message) => self.organize(message),
             Message::Completion(message) => self.completing(message),
             Message::Create(message) => self.creating(message),
+            Message::Rename(message) => self.renaming(message),
+            Message::Delete(message) => self.deleting(message),
             Message::Split(message) => self.splitting(message),
             Message::On(id, message) => self.on_tab(id, *message),
         }
@@ -279,6 +282,26 @@ pub(super) fn unless_editor_focused(
         editor: true,
     })
     .then(move |typing| if typing { Task::none() } else { task() })
+}
+
+pub(super) fn when_focused(task: impl Fn(bool) -> Task<Message> + Send + 'static) -> Task<Message> {
+    widget::operate(AnyFocus(false)).then(task)
+}
+
+struct AnyFocus(bool);
+
+impl Operation<bool> for AnyFocus {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<bool>)) {
+        operate(self);
+    }
+
+    fn focusable(&mut self, _id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Focusable) {
+        self.0 |= state.is_focused();
+    }
+
+    fn finish(&self) -> Outcome<bool> {
+        Outcome::Some(self.0)
+    }
 }
 
 struct Typing {

@@ -17,6 +17,7 @@ use iced_test::futures::futures::executor::block_on;
 use iced_test::runtime::Action;
 use iced_test::runtime::task::into_stream;
 use iced_test::runtime::user_interface::{Cache, State, UserInterface};
+use voile_core::delete::RecycleError;
 use voile_core::draft::DraftStore;
 use voile_core::session::SessionStore;
 
@@ -83,6 +84,14 @@ pub(super) fn long_document(title: &str, headings: &[&str]) -> String {
     source
 }
 
+pub(super) fn set_aside(path: &Path) -> Result<PathBuf, RecycleError> {
+    let mut name = path.file_name().expect("有名稱").to_owned();
+    name.push(".recycled");
+    let bin = path.with_file_name(name);
+    fs::rename(path, &bin).map_err(|error| RecycleError::Failed(error.to_string()))?;
+    Ok(bin)
+}
+
 pub(super) struct Harness {
     pub(super) browser: Browser,
     renderer: iced::Renderer,
@@ -109,6 +118,7 @@ impl Harness {
         browser.draft_delay = Duration::ZERO;
         browser.session.delay = Duration::ZERO;
         browser.status_timer.delay = None;
+        browser.recycle = set_aside;
         let renderer = block_on(iced::Renderer::new(DEFAULT_FONT, Pixels(16.0), None))
             .expect("可建立無視窗渲染器");
         let mut harness = Self {

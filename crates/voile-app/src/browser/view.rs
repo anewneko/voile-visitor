@@ -42,7 +42,7 @@ impl Browser {
         if let Some(dialog) = self.dialog_view() {
             layers = layers.push(dialog);
         }
-        layers.into()
+        self.with_tree_focus(layers)
     }
 
     fn toolbar(&self) -> Element<'_, Message> {

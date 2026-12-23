@@ -6,9 +6,11 @@ use voile_core::library::LibraryEntry;
 
 use super::bookmarks::BookmarkMessage;
 use super::create::{CreateForm, create_view};
+use super::delete::{DeleteForm, delete_view};
 use super::library::{LibraryMessage, remove_view};
 use super::menu::MenuMessage;
 use super::organize::OrganizeMessage;
+use super::rename::{RenameForm, rename_view};
 use super::settings::{Settings, SettingsMessage};
 use super::sidebar::SidebarMessage;
 use super::tab::TabId;
@@ -33,6 +35,8 @@ pub(crate) enum Dialog {
     Organize(Box<super::organize::Organize>),
     CloseTabs(Vec<TabId>),
     Create(CreateForm),
+    Rename(RenameForm),
+    Delete(DeleteForm),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,6 +67,9 @@ impl Browser {
         );
         if self.dialog.is_some() && !toggles_dialog {
             return Task::none();
+        }
+        if let Some(task) = self.tree_key(&message) {
+            return task;
         }
         let typing = matches!(
             message,
@@ -125,6 +132,8 @@ impl Browser {
             Dialog::Organize(organize) => Self::organize_view(organize),
             Dialog::CloseTabs(closing) => self.close_tabs_view(closing),
             Dialog::Create(form) => create_view(form),
+            Dialog::Rename(form) => rename_view(form),
+            Dialog::Delete(form) => delete_view(form),
         })
     }
 }

@@ -263,6 +263,7 @@ impl Browser {
             .filter_map(ImageKey::local)
             .filter_map(Path::parent)
             .map(Path::to_path_buf)
+            .filter(|folder| !self.is_resting(folder))
             .collect();
         Subscription::batch(
             folders

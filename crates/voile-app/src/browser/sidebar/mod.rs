@@ -1,5 +1,7 @@
+pub(in crate::browser) mod chosen;
 pub(in crate::browser) mod context;
 pub(in crate::browser) mod created;
+mod press;
 pub(in crate::browser) mod reveal;
 mod view;
 
@@ -15,6 +17,7 @@ use voile_core::watch::same_path;
 
 use super::search::in_background;
 use super::{Browser, Go, Message};
+use chosen::{Chosen, TreeItem};
 use context::{TreeMenu, TreeMenuMessage};
 use created::Created;
 
@@ -32,6 +35,9 @@ pub(crate) enum SidebarMessage {
     Vanished,
     Menu(TreeMenuMessage),
     Hover(PathBuf, bool),
+    Choose(TreeItem),
+    Unchoose,
+    DeleteKey,
     Reveal(PathBuf),
 }
 
@@ -49,6 +55,7 @@ pub(crate) struct Sidebar {
     pending: bool,
     hovered: Option<PathBuf>,
     created: Created,
+    chosen: Chosen,
     pub(in crate::browser) menu: TreeMenu,
 }
 
@@ -156,8 +163,29 @@ impl Sidebar {
         self.revealed = Some(document.to_path_buf());
     }
 
+    pub(in crate::browser) fn relocate(&mut self, place: impl Fn(&Path) -> Option<PathBuf>) {
+        let follow = |path: &mut PathBuf| {
+            if let Some(to) = place(path) {
+                *path = to;
+            }
+        };
+        for folders in [&mut self.expanded, &mut self.collapsed] {
+            *folders = std::mem::take(folders)
+                .into_iter()
+                .map(|path| place(&path).unwrap_or(path))
+                .collect();
+        }
+        self.revealed.iter_mut().for_each(follow);
+        self.followed.iter_mut().for_each(follow);
+        self.created.relocate(follow);
+    }
+
     fn list(&mut self, shelves: Arc<Shelves>) {
         self.shelves = shelves;
+        let gone = self.chosen().is_some_and(|item| !self.holds(item));
+        if gone {
+            self.unchoose();
+        }
         if self.pending
             && let Some(document) = self.revealed.clone()
         {
@@ -186,6 +214,7 @@ impl Browser {
         match message {
             SidebarMessage::Toggle => {
                 self.sidebar.hidden = !self.sidebar.hidden;
+                self.sidebar.unchoose();
                 Task::none()
             }
             SidebarMessage::Shelf(root) => {
@@ -218,6 +247,12 @@ impl Browser {
                 self.sidebar.list(shelves);
                 self.show_created_folder()
             }
+            SidebarMessage::Choose(item) => self.choose_item(item),
+            SidebarMessage::Unchoose => {
+                self.sidebar.unchoose();
+                Task::none()
+            }
+            SidebarMessage::DeleteKey => Task::none(),
             SidebarMessage::Vanished => self.refresh_tree(),
             SidebarMessage::Menu(message) => self.tree_menu(message),
         }
@@ -274,6 +309,7 @@ impl Browser {
             self.status = Some(format!("已在背景分頁開啟：{}", path.display()));
             return Task::none();
         }
+        self.sidebar.opens(&path);
         self.open_here(path)
     }
 

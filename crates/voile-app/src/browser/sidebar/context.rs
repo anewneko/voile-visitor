@@ -4,10 +4,13 @@ use iced::{Element, Point, Task};
 use voile_core::library::{LibraryEntry, LibraryId};
 
 use super::SidebarMessage;
+use super::chosen::TreeItem;
 use crate::browser::create::{CreateMessage, NewKind};
+use crate::browser::delete::DeleteMessage;
 use crate::browser::library::LibraryMessage;
 use crate::browser::menu::{Entry, Placement};
 use crate::browser::outline::OutlineMessage;
+use crate::browser::rename::RenameMessage;
 use crate::browser::search::SearchMessage;
 use crate::browser::tab_menu::pointer::right_pointer;
 use crate::browser::{Browser, Message};
@@ -39,6 +42,14 @@ impl TreeMenu {
         self.target.is_some()
     }
 
+    pub(super) fn item(&self) -> Option<TreeItem> {
+        match self.target.as_ref()? {
+            TreeTarget::Folder(path) => Some(TreeItem::Folder(path.clone())),
+            TreeTarget::Document(path) => Some(TreeItem::Document(path.clone())),
+            TreeTarget::Blank | TreeTarget::Shelf(_) => None,
+        }
+    }
+
     pub(crate) fn close(&mut self) {
         self.target = None;
     }
@@ -61,7 +72,10 @@ impl Browser {
                 self.highlight = None;
                 self.sidebar.menu.target = Some(target);
             }
-            TreeMenuMessage::Close => self.sidebar.menu.close(),
+            TreeMenuMessage::Close => {
+                self.sidebar.menu.close();
+                self.sidebar.unchoose();
+            }
             TreeMenuMessage::Pick(message) => {
                 let target = self.sidebar.menu.target.take();
                 if target.is_none_or(|target| self.still_exists(&target)) {
@@ -105,8 +119,13 @@ impl Browser {
             TreeTarget::Shelf(id) => self
                 .shelf(id)
                 .map_or_else(Vec::new, |entry| self.shelf_entries(entry)),
-            TreeTarget::Folder(path) => create_entries(path),
-            TreeTarget::Document(path) => path.parent().map_or_else(Vec::new, create_entries),
+            TreeTarget::Folder(path) => {
+                item_entries(create_entries(path), &TreeItem::Folder(path.clone()))
+            }
+            TreeTarget::Document(path) => item_entries(
+                path.parent().map_or_else(Vec::new, create_entries),
+                &TreeItem::Document(path.clone()),
+            ),
         }
     }
 
@@ -158,6 +177,17 @@ impl Browser {
 
 fn item(label: &str, message: Message) -> Entry<Message> {
     Entry::item(label, None, Some(pick(message)))
+}
+
+fn item_entries(mut entries: Vec<Entry<Message>>, item: &TreeItem) -> Vec<Entry<Message>> {
+    let rename = Message::Rename(RenameMessage::Ask(item.clone()));
+    let delete = Message::Delete(DeleteMessage::Ask(item.clone()));
+    entries.extend([
+        Entry::Separator,
+        Entry::item("重新命名…", Some("F2"), Some(pick(rename))),
+        Entry::item("刪除…", Some("Delete"), Some(pick(delete))),
+    ]);
+    entries
 }
 
 fn create_entries(folder: &Path) -> Vec<Entry<Message>> {
