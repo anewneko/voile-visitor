@@ -109,7 +109,12 @@ cargo xtask style
 | 品牌色表與主題 | `Scheme`（`DARK`、`LIGHT`）、`theme::scheme`、`theme::style::*` | app 模組 `theme/`；色值和 `assets/theme.json` 一致，新元件從這裡取色 |
 | 焦點外框 | `FocusRing`、`focus_ring` | app `theme/focus.rs`；輸入框、編輯區外面包一層 |
 | 彈出選單（「⋯」選單、右鍵選單） | `Popup`、`popup`、`Placement`（`BelowEnd`、`At`）、`Entry`（`item`、`Separator`）、`panel`、`MenuMessage` | app 模組 `browser/menu/`；`Popup` 是自製 overlay，開著時接走所有滑鼠事件 |
-| 共用彈窗 | `Dialog`（`Settings`、`Library`、`Search`、`Bookmarks`、`Outline`、`Organize`）、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Browser::is_showing`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個，`show_dialog` 直接取代目前的彈窗；彈窗狀態放在 `Dialog` 外面（`Searches.page`、`Bookmarks.pane`、`Browser.outline`） |
+| 共用彈窗 | `Dialog`（`Settings`、`Library`、`Search`、`Bookmarks`、`Outline`、`Organize`、`CloseTabs`）、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Browser::is_showing`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個，`show_dialog` 直接取代目前的彈窗；彈窗狀態放在 `Dialog` 外面（`Searches.page`、`Bookmarks.pane`、`Browser.outline`） |
+| 分頁右鍵選單 | `TabMenu`、`TabAction`、`TabMenuMessage`、`with_tab_menu`、`tab_entries` | app 模組 `browser/tab_menu/`；沿用 `browser/menu/` 的 `popup`，滑鼠位置由 `pointer.rs` 取得 |
+| 關閉分頁 | `remove_tabs`、`request_close_tabs`、`close_keeping_drafts`、`Tab::holds_unsaved`、`Dialog::CloseTabs`、`Message::CloseTabs` | app `browser/closing.rs`；`remove_tabs` 只移除，一次關多個時走 `request_close_tabs` |
+| 指向文件的 Markdown 連結 | `markdown_link` | core `graph/compose.rs`；分頁右鍵選單的「複製成 Markdown 連結」用 |
+| 在檔案樹中顯示 | `SidebarMessage::Reveal`、`reveal_document` | app `browser/sidebar/reveal.rs`；展開並捲到該檔 |
+| 網址列 Tab 補完 | `Completion`、`Round`（一輪補完）、`Query`、`Place`、`Candidate`、`Section`、`CompletionMessage`、`Dropdown`、`with_completion`、`sync_completion`、`address_base` | app 模組 `browser/completion/`；`Dropdown` 是開著時仍能打字的疊層清單；`address_base` 在 `navigation.rs`，和 Enter 共用 |
 | 鍵盤來源的訊息 | `Message::Shortcut`、`Browser::shortcut` | `input::to_message` 把鍵盤與滑鼠側鍵訊息包成 `Message::Shortcut`；`Browser::shortcut`（`browser/dialog/mod.rs`）在彈窗開著時只放行 Esc 與開關設定的鍵 |
 | 設定彈窗 | `Settings`、`Section`、`SettingsMessage`、`CacheSize` | app 模組 `browser/settings/`；關於在 `settings/about.rs`，快捷鍵一覽 `KEYS` 在 `settings/keys.rs` |
 | 偏好設定 | `Preferences`、`RemoteImages`、`PreferenceStore`、`PreferenceError` | core 模組 `preferences/`；`PreferenceStore` 讀寫 `preferences.json`（網路圖片的載入方式與信任網域）。主題、字級倍率在 `session.json` |
