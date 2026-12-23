@@ -45,6 +45,7 @@ mod outline;
 mod perf;
 mod polish;
 mod reading_top;
+mod readme_images;
 mod relocate;
 mod saving;
 mod search;
