@@ -1,10 +1,12 @@
-use std::fs;
+use std::time::{Duration, Instant};
+use std::{fs, thread};
 
 use iced::keyboard::{Key, Modifiers};
-use iced::{Event, Point, Settings, mouse};
+use iced::{Event, Point, Settings, mouse, window};
 use iced_test::simulator::{self, Simulator};
 
 use super::harness::{Files, Harness, double_click_elapsed};
+use super::split::block_bounds;
 use crate::browser::Message;
 use crate::browser::input::shortcut;
 use crate::browser::lock::LOCKED;
@@ -215,4 +217,33 @@ fn a_locked_tab_can_still_select_text() {
     harness.send(Message::CopyKey);
     harness.send(Message::Page(render::Message::Select(None)));
     assert_eq!(harness.browser.selected_text(), None);
+}
+
+#[test]
+fn a_slow_double_click_in_a_locked_tab_still_selects_a_word() {
+    let files = Files::new();
+    let a = files.write("a.md", "今天很開心，hello world\n");
+    let mut harness = Harness::new(std::slice::from_ref(&a));
+    harness.send(Message::ToggleLock);
+    let id = harness.active().id;
+    let block = block_bounds(&mut harness, id, 0);
+    let cursor = mouse::Cursor::Available(Point::new(block.x + 20.0, block.y + 10.0));
+    let click = [
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+        Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+    ];
+
+    harness.interact(&click, cursor);
+    thread::sleep(Duration::from_millis(220));
+    let settled = Event::Window(window::Event::RedrawRequested(Instant::now()));
+    harness.interact(&[settled], cursor);
+    assert_eq!(harness.status(), LOCKED);
+    assert_eq!(harness.browser.selected_text(), None);
+
+    harness.interact(&click, cursor);
+    assert_eq!(
+        harness.browser.selected_text().as_deref(),
+        Some("今天很開心")
+    );
+    assert!(!editing(&harness));
 }
