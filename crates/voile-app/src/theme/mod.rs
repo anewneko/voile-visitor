@@ -17,6 +17,8 @@ use std::sync::LazyLock;
 
 use iced::{Color, Theme, color};
 
+#[cfg(test)]
+pub(crate) use button::Button;
 pub(crate) use button::{
     IconShape, Shape, button, button_with, chip_frame, chip_name, icon_button, label,
     removable_chip, shaped,

@@ -80,7 +80,7 @@ fn the_star_bookmarks_the_section_at_the_top_and_removes_it_again() {
     let files = Files::new();
     let path = guide(&files);
     let mut harness = Harness::new(std::slice::from_ref(&path));
-    assert!(!icons(&harness.browser, Icon::Bookmark).is_empty());
+    assert_eq!(icons(&harness.browser, Icon::Bookmark).len(), 1);
     let heading = harness.heading_block("設定");
     harness.scroll_to(heading + 1);
     send(&mut harness, BookmarkMessage::Toggle);
@@ -90,10 +90,10 @@ fn the_star_bookmarks_the_section_at_the_top_and_removes_it_again() {
         "{}",
         harness.status()
     );
-    assert!(!icons(&harness.browser, Icon::BookmarkFilled).is_empty());
+    assert_eq!(icons(&harness.browser, Icon::BookmarkFilled).len(), 1);
     send(&mut harness, BookmarkMessage::Toggle);
     assert!(!harness.browser.bookmarks.list.contains(&path));
-    assert!(!icons(&harness.browser, Icon::Bookmark).is_empty());
+    assert_eq!(icons(&harness.browser, Icon::Bookmark).len(), 1);
 }
 
 #[test]

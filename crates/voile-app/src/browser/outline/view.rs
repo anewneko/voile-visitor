@@ -3,13 +3,14 @@ use std::path::Path;
 use iced::widget::text::Wrapping;
 use iced::widget::{
     Column, checkbox, column, container, mouse_area, row, scrollable, space, text, text_input,
+    tooltip,
 };
 use iced::{Center, Element, Fill, padding};
 use voile_core::library::{OutlineDocument, OutlineMatch, filter_outline};
 use voile_core::session::OutlineNode;
 
 use super::{Listing, OutlineMessage, OutlinePage, input_id, outlined};
-use crate::browser::view::faded_text;
+use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
 use crate::render;
 use crate::theme::{self, Icon, IconShape, Kind, Shape};
@@ -189,14 +190,14 @@ fn caret<'a>(page: &OutlinePage, node: OutlineNode, expandable: bool) -> Element
     if !expandable || !page.filter.trim().is_empty() {
         return slot.into();
     }
-    let icon = if page.is_collapsed(&node) {
-        Icon::ChevronRight
+    let (icon, tip) = if page.is_collapsed(&node) {
+        (Icon::ChevronRight, "展開")
     } else {
-        Icon::ChevronDown
+        (Icon::ChevronDown, "收合")
     };
-    theme::icon_button(icon, IconShape::Mini, Kind::Icon)
-        .on_press(outlined(OutlineMessage::Toggle(node)))
-        .into()
+    let toggle = theme::icon_button(icon, IconShape::Mini, Kind::Icon)
+        .on_press(outlined(OutlineMessage::Toggle(node)));
+    tooltip(toggle, hint(tip), tooltip::Position::Bottom).into()
 }
 
 fn entry<'a>(

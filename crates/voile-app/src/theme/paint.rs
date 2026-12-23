@@ -119,6 +119,7 @@ struct Skins {
 const PAPER: u32 = 0xfb_f7_ee;
 const INK: u32 = 0x24_1b_2b;
 const PLUM: u32 = 0x42_20_36;
+const MAUVE: u32 = 0x0063_5064;
 
 const DARK: Skins = Skins {
     primary: [
@@ -169,12 +170,12 @@ const LIGHT: Skins = Skins {
     secondary: [
         Paint::framed(PAPER, INK, 0x8c_7c_87),
         Paint::framed(0xe0_d3_d0, INK, 0x75_63_6f),
-        Paint::framed(0xc9_b3_ba, INK, 0x63_50_64),
+        Paint::framed(0xc9_b3_ba, INK, MAUVE),
     ],
     text: [
         Paint::bare(INK),
         Paint::flat(0xe0_d3_d0, INK),
-        Paint::framed(0xc9_b3_ba, INK, 0x63_50_64),
+        Paint::framed(0xc9_b3_ba, INK, MAUVE),
     ],
     danger: [
         Paint::framed(PAPER, 0xa3_26_1e, 0xa3_26_1e),
@@ -189,12 +190,12 @@ const LIGHT: Skins = Skins {
     selected_row: [
         Paint::flat(0xe9_d1_d7, PLUM),
         Paint::flat(0xdf_bf_c8, PLUM),
-        Paint::framed(0xcd_a3_b0, PLUM, 0x63_50_64),
+        Paint::framed(0xcd_a3_b0, PLUM, MAUVE),
     ],
     icon: [
-        Paint::bare(0x63_50_64),
+        Paint::bare(MAUVE),
         Paint::flat(0xe0_d3_d0, INK),
-        Paint::framed(0xc9_b3_ba, INK, 0x63_50_64),
+        Paint::framed(0xc9_b3_ba, INK, MAUVE),
     ],
 };
 
