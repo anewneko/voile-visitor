@@ -114,6 +114,9 @@ cargo xtask style
 | 彈出選單（「⋯」選單、右鍵選單） | `Popup`、`popup`、`Placement`（`BelowEnd`、`At`）、`Entry`（`item`、`Separator`）、`panel`、`MenuMessage` | app 模組 `browser/menu/`；`Popup` 是自製 overlay，開著時接走所有滑鼠事件 |
 | 共用彈窗 | `Dialog`（`Settings`、`Library`、`Search`、`Bookmarks`、`Outline`、`Organize`、`CloseTabs`）、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Browser::is_showing`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個，`show_dialog` 直接取代目前的彈窗；彈窗狀態放在 `Dialog` 外面（`Searches.page`、`Bookmarks.pane`、`Browser.outline`） |
 | 分頁右鍵選單 | `TabMenu`、`TabAction`、`TabMenuMessage`、`with_tab_menu`、`tab_entries` | app 模組 `browser/tab_menu/`；沿用 `browser/menu/` 的 `popup`，滑鼠位置由 `pointer.rs` 取得 |
+| 左右對照（分割視窗） | `Split`（分割狀態）、`Half`（`Left`、`Right`）、`SplitMessage`、`Change`（會改變排版的動作）、`Layouts`（兩邊的量測）、`shown_tabs`、`is_shown`、`reflow`、`hold_places`、`enter_half`、`Message::On`、`TabAction::Beside`、`Browser.previous`（上一個看過的分頁） | app 模組 `browser/split/`；`Browser.active` 一直是焦點邊，`Message::On` 是指定分頁的訊息，會改變排版的動作走 `reflow` |
+| 同一個檔案並排時的保護 | `twin`、`is_held_by_twin`、`waits_for_twin`、`update_twin`、`HELD_BY_TWIN` | app `browser/split/twin.rs`；一邊有未存修改時擋下另一邊的修改 |
+| 左右對照的瀏覽狀態 | `SplitState`、`Session.split`、`Session::valid_split` | core `session/split.rs`；讀取一律用 `valid_split` |
 | 關閉分頁 | `remove_tabs`、`request_close_tabs`、`close_keeping_drafts`、`Tab::holds_unsaved`、`Dialog::CloseTabs`、`Message::CloseTabs` | app `browser/closing.rs`；`remove_tabs` 只移除，一次關多個時走 `request_close_tabs` |
 | 指向文件的 Markdown 連結 | `markdown_link`、`link_text` | core `graph/compose.rs`；`markdown_link` 給分頁右鍵選單的「複製成 Markdown 連結」；標題寫成連結文字一律用 `link_text`（跳脫並保持防窺） |
 | 在檔案樹中顯示 | `SidebarMessage::Reveal`、`reveal_document` | app `browser/sidebar/reveal.rs`；展開並捲到該檔 |
