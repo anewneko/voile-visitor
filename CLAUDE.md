@@ -82,15 +82,17 @@ cargo xtask style
 | 檔案內容雜湊 | `ContentHash` | SHA-256，用來偵測外部修改 |
 | 分頁上的詢問／衝突卡片 | `Prompt`、`Choice` | 模組 `conflict/` |
 | 瀏覽狀態（延續上次瀏覽） | `Session`、`SessionStore` | 模組 `session/`；與「開發 session」無關。`SessionStore` 讀寫 `session.json` |
-| 閱讀位置（內容定位） | `Place`、`ViewPlace`、`CursorPlace` | 章節錨點＋區塊序號＋區塊內容雜湊，檔案被改後仍能找回 |
+| 閱讀位置（內容定位） | `Place`、`ViewPlace`、`CursorPlace`、`CursorPlace::locate_exactly` | 章節錨點＋區塊序號＋區塊內容雜湊，檔案被改後仍能找回；`locate_exactly` 給原始文字用，保留檔尾空行的位置 |
 | 視窗狀態 | `WindowState`、`WindowTracker` | |
 | 檔案監看、外部修改的判斷結果 | `Watcher`、`Reaction` | 模組 `watch/` |
 | 單一執行個體的鎖 | `InstanceLock` | 模組 `instance/`；之後啟動的執行個體用 `hand_over` 把檔案交給它 |
 | 經由連結到達的頁 | `HistoryEntry::linked`、`is_openable` | 只有連結到達的頁才檢查副檔名 |
-| 分頁鎖定編輯 | `locked`（`Tab`、`TabState` 的欄位）、`Message::ToggleLock`、`Browser::lock_switch` | app 模組 `browser/lock.rs`；`lock_switch` 是文件頁面右上角的浮動開關 |
+| 分頁模式（編輯、鎖定、原始文字） | `Mode`（`Edit`、`Locked`、`Source`）、`Tab.mode`、`Tab::is_locked`、`TabState` 的 `locked`／`source`、`Message::SetMode`、`Message::ToggleLock`、`request_mode`、`sync_source`、`Browser::mode_switch` | app 模組 `browser/mode.rs`、`browser/lock.rs`；`mode_switch` 是文件頁面右上角的三段浮動開關 |
+| 原始文字的編輯框 | `Whole`、`Sheet`、`Probe`、`refit`、`open_whole`、`close_whole`、`follow_source`、`reloaded` | app 模組 `editor/whole/`；`Probe` 讀出折行結果，`Sheet` 以渲染頁的區塊 id 回報位置 |
+| 到達某一節時移動游標 | `State::arrive`、`Tab::arrive_at_block`、`Tab::arrive_at_place` | 只在原始文字移動游標，不算使用者點過或打過字 |
 | 狀態列訊息的自動清除 | `StatusTimer` | app 模組 `browser/status.rs` |
 | 整行縮排 | `editor::Message::Indent` | app 模組 `editor/indent.rs` |
-| 行內所見即所得（段落與標題） | `InlineEditor`（元件）、`Inline`（狀態）、`Markup`（行內標記解析）、`Display`、`Chunk`、`Bias`（顯示字串與原文位置對照）、`Effect`（行內動作的結果：`Moved`／`Edited`／`Leave`）、`Leave`（離開區塊：跨到相鄰區塊或合併）、`Body`（編輯 session 的本體：`Source`／`Inline`）、`adapt`（`text_editor` 動作轉成行內動作） | app 模組 `editor/inline/`、`editor/body.rs`（WP I-a）；Ctrl+B 分流用 `browser/update.rs` 的 `unless_editor_focused` |
+| 行內所見即所得（段落與標題） | `InlineEditor`（元件）、`Inline`（狀態）、`Markup`（行內標記解析）、`Display`、`Chunk`、`Bias`（顯示字串與原文位置對照）、`Effect`（行內動作的結果：`Moved`／`Edited`／`Leave`）、`Leave`（離開區塊：跨到相鄰區塊或合併）、`Body`（編輯 session 的本體：`Source`／`Inline`／`Whole`）、`adapt`（`text_editor` 動作轉成行內動作） | app 模組 `editor/inline/`、`editor/body.rs`（WP I-a）；Ctrl+B 分流用 `browser/update.rs` 的 `unless_editor_focused` |
 | 防窺標記 `>!…!<` | `PrivateSpan`、`private_spans`、`mark_private`、`toggle_private`、`redact`、`in_headings`、`restore_plain`、`REDACTED`、`search_concealed` | core 模組 `privacy/`，`search_concealed` 在 core `search/`；渲染與 MCP 共用同一套判斷；標題裡的不算防窺 |
 | 行內標記的編輯 | `TextEdit`、`apply_edits`、`Style`、`toggle_style`、`Marker`、`Toggled`、`toggle_marker` | core 模組 `markup/`；粗體、斜體、防窺共用 |
 | 文字右鍵選單 | `MarkMessage`、`TextActions`、`Browser::text_entries`、`Page::selection_sources`、`Run.source`、`Run.private`、`Ends`、`private_ends` | app 模組 `browser/marking/`；`selection_sources` 把選取換回原文範圍，`Ends` 是防窺底色的圓角（`render/view/inline.rs`） |
@@ -104,7 +106,7 @@ cargo xtask style
 | 文字標示（檢索命中與頁內搜尋共用） | `Highlight`、`Marks`、`MarkTarget`、`Page::set_marks`、`Page::mark_targets`、`Page::set_current_mark`、`Page::marked_terms` | app 模組 `render/marks.rs` |
 | 標誌 | `artwork::logo` | app 模組 `browser/artwork.rs`；素材是 `assets/logo-*.svg` |
 | 介面圖示 | `Icon`、`glyph` | app `theme/icon.rs`；素材在 `assets/icons/`，一律 16 px，顏色跟著外層的文字色，要指定時用 `tint` |
-| 按鈕 | `Kind`、`Shape`、`IconShape`、`theme::button`、`button_with`、`icon_button`、`shaped`、`theme::switch` | app `theme/button.rs`、`switch.rs`；數值和 `assets/buttons.json` 一致，畫面不自己寫內距、字級、樣式 |
+| 按鈕 | `Kind`、`Shape`、`IconShape`、`theme::button`、`button_with`、`icon_button`、`shaped`、`theme::segments` | app `theme/button.rs`、`segments.rs`（三段開關）；數值和 `assets/buttons.json` 一致，畫面不自己寫內距、字級、樣式 |
 | 分頁標題 | `label_view`、`marked_label` | app 模組 `browser/label.rs`；`label_view` 給分頁與對照標示列（鎖是圖示），`marked_label` 只給視窗標題（鎖是 🔒 文字） |
 | 頁內搜尋列 | `FindBar`、`FindMessage`、`Message::Find`、`Tab::find` | app 模組 `browser/find/`；`update` 處理完每個訊息後呼叫 `sync_find` |
 | 頁面內容版本 | `Page::revision` | 每次 `sync` 換一個全域唯一的號碼，用來偵測內容變動 |
