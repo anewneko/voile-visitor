@@ -47,7 +47,7 @@ cargo xtask style
 
 | 指令 | 內容 |
 |------|------|
-| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定；`showcase-150` 是 150% 字級）；標籤列與搜尋彈窗的截圖（`tag_snapshots`）固定輸出到 `%TEMP%\voile-wpc-snapshots\`；衝突比對畫面的截圖（`compare_snapshots`）固定輸出到 `%TEMP%\voile-wph-snapshots\`；檔案樹側欄、頁內搜尋列、鎖定開關、「⋯」選單與設定彈窗各節的深淺主題截圖（`brand_snapshots`）固定輸出到 `%TEMP%\voile-wpk-snapshots\`；閱讀區上方間距（`reading_top_snapshots`）、分頁右鍵選單與關閉確認（`tab_menu_snapshots`）的截圖固定輸出到 `%TEMP%\voile-wpv-snapshots\`；圖片與各種佔位的截圖（`image_snapshots`）輸出到 `%TEMP%\voile-snapshots\images\`；左右對照（`split_snapshots`）的截圖固定輸出到 `%TEMP%\voile-wpg4-snapshots\`；防窺在閱讀與編輯中的截圖（`report_private_snapshots`）輸出到 `%TEMP%\voile-snapshots\private\`；鎖定標記與歡迎頁（`artwork_snapshots`）的截圖固定輸出到 `%TEMP%\voile-wpaa-snapshots\` |
+| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定；`showcase-150` 是 150% 字級）；標籤列與搜尋彈窗的截圖（`tag_snapshots`）固定輸出到 `%TEMP%\voile-wpc-snapshots\`；整理彈窗、提示文字等細部外觀的截圖（`polish_snapshots`）固定輸出到 `%TEMP%\voile-wpac-snapshots\`；衝突比對畫面的截圖（`compare_snapshots`）固定輸出到 `%TEMP%\voile-wph-snapshots\`；檔案樹側欄、頁內搜尋列、鎖定開關、「⋯」選單與設定彈窗各節的深淺主題截圖（`brand_snapshots`）固定輸出到 `%TEMP%\voile-wpk-snapshots\`；閱讀區上方間距（`reading_top_snapshots`）、分頁右鍵選單與關閉確認（`tab_menu_snapshots`）的截圖固定輸出到 `%TEMP%\voile-wpv-snapshots\`；圖片與各種佔位的截圖（`image_snapshots`）輸出到 `%TEMP%\voile-snapshots\images\`；左右對照（`split_snapshots`）的截圖固定輸出到 `%TEMP%\voile-wpg4-snapshots\`；防窺在閱讀與編輯中的截圖（`report_private_snapshots`）輸出到 `%TEMP%\voile-snapshots\private\`；鎖定標記與歡迎頁（`artwork_snapshots`）的截圖固定輸出到 `%TEMP%\voile-wpaa-snapshots\` |
 | `cargo test --release -p voile-app perf -- --ignored --nocapture` | 開頁、重建畫面、拖曳選取、字級縮放、左右對照改寬度、載入內建字型、行內編輯長段落打字（`inline_perf`）的效能 |
 | `cargo test --release -p voile-core library_perf -- --ignored --nocapture` | 書庫掃描的效能 |
 | `cargo test --release -p voile-core search_perf -- --ignored --nocapture` | 全文搜尋的效能 |
@@ -58,7 +58,7 @@ cargo xtask style
 
 ```
 crates/
-├─ voile-core/   所有規則：文件模型、連結、草稿、瀏覽狀態、偏好設定、檔案監看、書庫、檢索、標籤、連結關係、書籤與閱讀紀錄、差異比對、段落搬移／拆分／合併、防窺與行內標記的編輯
+├─ voile-core/   所有規則：文件模型、連結、草稿、瀏覽狀態、偏好設定、檔案監看、書庫、搜尋、標籤、連結關係、書籤與閱讀紀錄、差異比對、段落搬移／拆分／合併、防窺與行內標記的編輯
 ├─ voile-app/    GUI（iced），執行檔 vwv；assets/ 放程式用的素材：品牌色表 theme.json、圖示與標誌、內建字型與字型授權
 └─ voile-mcp/    MCP server，執行檔 vwv-mcp
 packaging/       Windows 安裝程式（Inno Setup 腳本、繁體中文翻譯檔）
@@ -75,7 +75,7 @@ assets/          README 用的圖片
 - **MCP 不提供改寫內容的工具**。AI 直接編輯 md 檔，app 透過檔案監看反映變動。
 - **圖片在背景載入**。渲染層（`render/`）只負責排版與繪製：圖片在模型裡是一段固定的佔位字元（`render/picture.rs` 的 `PLACEHOLDER`），用透明等寬字撐出圖片的寬高，排版後在那個位置畫圖（`render/select/figure.rs`），所以行內、表格、連結、選取、換行都沿用文字的處理。讀檔、下載、解碼在 `images/`（4 條背景執行緒、磁碟快取 `image-cache\`），由 `browser/imaging/` 依分頁內容同步、送出請求並在載入後保持閱讀位置；網路圖片預設只讀快取，使用者允許（點圖、載入全部、設定裡的一律載入或信任網域）後才連網（`images::Fetch`）；信任網域的比對規則在 core 的 `preferences/`。wgpu 的圖集放不下超過 2048 像素的貼圖，解碼時會縮小。
 - **選單與彈窗都疊在主視窗上。**「⋯」選單用自製的彈出元件（`browser/menu/popup.rs`，`Widget::overlay`）：選單畫在所有內容之上，開著時接走所有滑鼠事件，點選單外只會關閉選單，不會傳到頁面（不和選取、單擊延後衝突）；可以貼著某個元件或在任意位置開啟，項目可以變灰。三個選單共用 `Browser::with_menu` 與同一個高亮 `Browser.highlight`；疊層也接走方向鍵、Home／End、Enter、空白鍵與 Esc，組字中除外。設定、書庫、搜尋結果、書籤／閱讀紀錄、跨文件大綱都是彈窗，用共用的 `browser/dialog/`（變暗的背景、×、點背景關閉，中、大兩種尺寸），同時只開一個（`Browser::dialog`）；分頁（`tab.rs` 的 `Content`）只放文件與新分頁。`Dialog` 變體只標示開著哪一個，關掉後要保留的狀態放在外面：搜尋條件、結果、捲動位置與批次多選在 `Searches.page`，書籤／閱讀紀錄顯示哪個清單在 `Bookmarks.pane`，大綱在 `Browser.outline`；搜尋條件與大綱設定另外寫進 `session.json`（core 的 `SearchDialogState`、`OutlineDialogState`），重開時不會自動打開彈窗。搜尋結果、大綱、斷鏈清單只在對應的彈窗開著時才重新查詢。鍵盤與滑鼠側鍵產生的訊息一律包成 `Message::Shortcut`，彈窗開著時只放行 Esc 與開關彈窗的鍵；彈窗裡的按鈕直接送一般訊息，所以不受影響。偏好設定（網路圖片政策、信任網域）存在設定目錄的 `preferences.json`；主題與字級倍率屬於瀏覽狀態，仍在 `session.json`。
-- **關閉分頁都經過 `browser/closing.rs`。**`remove_tabs` 只負責移除（決定接著顯示哪個分頁、清掉拖曳狀態、更新歡迎頁的草稿清單），單一分頁的 `close` 也用它。一次關多個分頁用 `request_close_tabs`：有未存修改時先開確認彈窗（`Dialog::CloseTabs`），確認後 `close_keeping_drafts` 先把所有草稿寫好才移除，任何一份寫不進去或同一個檔案有兩個版本時就整個不關。分頁右鍵選單在 `browser/tab_menu/`，沿用 `browser/menu/` 的彈出元件；分頁列可以橫向捲動，捲動區裡的游標座標含捲動量，所以滑鼠位置由包在分頁列最外層的 `pointer.rs` 取得。
+- **關閉分頁都經過 `browser/closing.rs`。**`remove_tabs` 只負責移除（決定接著顯示哪個分頁、清掉拖曳狀態、更新歡迎頁的草稿清單），單一分頁的 `close` 也用它。一次關多個分頁用 `request_close_tabs`：有未存的變更時先開確認彈窗（`Dialog::CloseTabs`），確認後 `close_keeping_drafts` 先把所有草稿寫好才移除，任何一份寫不進去或同一個檔案有兩個版本時就整個不關。分頁右鍵選單在 `browser/tab_menu/`，沿用 `browser/menu/` 的彈出元件；分頁列可以橫向捲動，捲動區裡的游標座標含捲動量，所以滑鼠位置由包在分頁列最外層的 `pointer.rs` 取得。
 - **左右對照在 `browser/split/`。**`Browser.active` 一直是有焦點那一邊的分頁，`Browser.split` 只多記另一邊是哪個分頁、焦點在左或右、寬度比例，所以工具列、快捷鍵等「作用在目前分頁」的程式不必知道有沒有分割；要處理畫面上每一份文件的地方用 `shown_tabs`。每一邊送出的訊息包成 `Message::On(分頁, 訊息)`，`enter_half` 決定要先把焦點移過去，還是就地套用（選取、編輯結果）。分割元件 `divider.rs` 在把滑鼠按下轉交給兩邊之前先送出換焦點的訊息，另一邊因為「點在外面」而送出的取消選取才會被略過。iced 的 `focus` 會讓所有同 id 的元件都取得鍵盤，所以只有有焦點的那一邊用標準的輸入框 id，另一邊用別的 id。會改變排版寬度的動作（開始、結束、改寬度、縮放）都走 `reflow`：先量兩邊的位置，改完再各自捲回。
 - **網址列的 Tab 補完在 `browser/completion/`。**`query.rs` 把網址列的文字拆成「保留的前段」與「要比對的最後一段」，`source.rs` 在背景讀資料夾或標題（最多等 5 秒；標題依序取自已開的分頁、書庫索引、檔案），`mod.rs` 的 `Round` 是一輪補完：讀一次、之後的 Tab 只換選到的那一筆。按 Enter 時路徑是資料夾的話，`submit_address` 改叫 `enter_folder`，開一輪還沒選任何一筆的補完（`position` 是 `None`）。每輪有序號，文字、分頁一變這一輪就結束，晚到的結果對不上序號就丟掉。Tab 從 `input.rs` 進來，先查網址列有沒有焦點。候選清單是 `dropdown.rs` 的疊層，和選單的 `popup` 不同：只佔自己那一塊，清單以外的滑鼠事件照常往下傳，鍵盤只接走 ↑／↓ 與 Esc，所以開著時仍能在網址列打字。截圖測試：`cargo test -p voile-app completion_snapshots -- --ignored --nocapture`。
 - **搬移段落、拆分、合併先規劃再寫入**。core 的 `organize/` 把每份新內容組成一串片段（`Assembly`／`Segment`），每個片段記得它來自哪份舊文件的哪段原始文字（或是新寫的清單、轉址、補上的標題）；組好後依「片段內第 k 個標題 ↔ 舊範圍內第 k 個標題」配對出每個舊錨點的新位置（`AnchorMap`），重複標題的 `-1` 後綴因此由重新計算自然得出。連結依它所在片段的舊文件解讀、查對照表後寫回，其他文件從索引的反向連結找出、用同一套規則改寫；分頁歷史與書籤用 `History::remap`、`BookmarkList::remap` 跟著。規劃結果（`Reorganization`）先給使用者確認，執行時先比對所有會改動檔案的雜湊、任一不符整個取消，再依序寫入新內容、來源，最後才刪檔。GUI 的入口在 `browser/organize/`：頁面外包一層 `ContextArea` 接右鍵，用 `Page::measure()` 換算滑鼠下的區塊，選單沿用 `browser/menu/` 的彈出元件（`Placement::At`）。搜尋彈窗的「合併…」送 `Start::MergeFrom`（已選的路徑依結果順序排好，第一份是合併目標），不綁定發動的分頁（`Organize.tab` 為 `None`），所以每個分頁都照 `History::remap` 跟著。
@@ -89,7 +89,7 @@ assets/          README 用的圖片
 |------|------|
 | GUI | [iced](https://github.com/iced-rs/iced) `=0.14.0`（鎖定版本，里程碑之間才升級） |
 | Markdown 解析 | `pulldown-cmark` |
-| 書庫索引、全文檢索 | `rusqlite`（bundled SQLite，FTS5 trigram 分詞） |
+| 書庫索引、全文搜尋 | `rusqlite`（bundled SQLite，FTS5 trigram 分詞） |
 | frontmatter | `yaml-rust2` |
 | 檔案監看 | `notify` |
 | MCP | `rmcp`（官方 Rust SDK）、`tokio`、`schemars` |

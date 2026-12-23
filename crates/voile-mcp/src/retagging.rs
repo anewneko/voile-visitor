@@ -33,9 +33,9 @@ pub(crate) struct TagParams {
 pub(crate) struct Retagged {
     #[schemars(description = "改寫後的文件資訊（tags 是文件現在的所有標籤）")]
     pub(crate) book: Book,
-    #[schemars(description = "實際加上（tag_book）或移除（untag_book）的標籤")]
+    #[schemars(description = "實際新增（tag_book）或移除（untag_book）的標籤")]
     pub(crate) changed: Vec<String>,
-    #[schemars(description = "沒有變動的標籤：要加的本來就有，或要移除的本來就沒有")]
+    #[schemars(description = "沒有變動的標籤：要新增的本來就有，或要移除的本來就沒有")]
     pub(crate) unchanged: Vec<String>,
     #[schemars(description = "是否改寫了檔案；沒有任何變動時為 false")]
     pub(crate) written: bool,

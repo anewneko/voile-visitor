@@ -11,15 +11,18 @@ use super::harness::{Files, Harness};
 use super::search::{settings, with_libraries};
 use super::split::{split, split_open};
 use crate::browser::label::LOCK_ID;
+use crate::browser::settings::{Section, SettingsMessage};
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::split::SplitMessage;
 use crate::browser::tab_menu::TabMenuMessage;
-use crate::browser::view::LOGO_ID;
+use crate::browser::view::{LOGO_ID, WELCOME_ID, WELCOME_PAGE_ID};
 use crate::browser::{Browser, Message};
 
 const WINDOW: Size = Size::new(1000.0, 700.0);
 const LONG_NAME: &str = "一個名稱非常非常長而且一定會被分頁寬度截斷的檔案.md";
-const NO_LIBRARY: &str = "還沒有書庫。登錄資料夾後，其中的文件會建立索引。";
+const MANAGE: &str = "管理書庫…";
+const ABOUT: &str = "關於 Voile Visitor（F1）";
+const NO_LIBRARY: &str = "還沒有書庫。新增書庫後，其中的文件會建立索引。";
 
 fn all(browser: &Browser, wanted: impl Fn(&Candidate<'_>) -> bool + Sync) -> Vec<Rectangle> {
     let mut found = Vec::new();
@@ -161,6 +164,86 @@ fn the_draft_list_and_the_library_summary_share_a_left_edge() {
     assert_close(drafts.x, library.x);
 }
 
+fn welcome_size(ui: &mut Simulator<'_, Message>) -> (Rectangle, Rectangle) {
+    let id = Id::new(WELCOME_PAGE_ID);
+    ui.find(move |candidate: Candidate<'_>| match candidate {
+        Candidate::Scrollable {
+            id: Some(found),
+            bounds,
+            content_bounds,
+            ..
+        } if *found == id => Some((bounds, content_bounds)),
+        _ => None,
+    })
+    .expect("找得到歡迎頁")
+}
+
+fn text_of(ui: &mut Simulator<'_, Message>, label: &'static str) -> (Rectangle, Option<Rectangle>) {
+    ui.find(move |candidate: Candidate<'_>| match candidate {
+        Candidate::Text {
+            content,
+            bounds,
+            visible_bounds,
+            ..
+        } if content == label => Some((bounds, visible_bounds)),
+        _ => None,
+    })
+    .unwrap_or_else(|_| panic!("找得到「{label}」"))
+}
+
+fn scroll_to_end(ui: &mut Simulator<'_, Message>) {
+    let (shown, _) = welcome_size(ui);
+    ui.point_at(Point::new(shown.x + 4.0, shown.center_y()));
+    let _ = ui.simulate([Event::Mouse(mouse::Event::WheelScrolled {
+        delta: mouse::ScrollDelta::Pixels { x: 0.0, y: -5000.0 },
+    })]);
+}
+
+#[test]
+fn a_roomy_welcome_page_is_centred_and_does_not_scroll() {
+    let files = Files::new();
+    let mut harness = with_draft(&files, Harness::new(&[]));
+    harness.send(Message::Sidebar(SidebarMessage::Toggle));
+    for width in [1000.0, 700.0] {
+        let size = Size::new(width, 900.0);
+        let mut ui = Simulator::with_size(settings(), size, harness.browser.view());
+        let (shown, content) = welcome_size(&mut ui);
+        assert_close(shown.height, content.height);
+        assert_close(shown.width, width);
+        let area = ui.find(Id::new(WELCOME_ID)).expect("找得到歡迎頁").bounds();
+        assert!(area.height > shown.height);
+        assert_close(shown.center_y(), area.center_y());
+    }
+}
+
+#[test]
+fn a_cramped_welcome_page_scrolls_down_to_the_about_button() {
+    let files = Files::new();
+    let harness = with_draft(&files, Harness::new(&[]));
+    let mut roomy = Simulator::with_size(
+        settings(),
+        Size::new(1000.0, 1000.0),
+        harness.browser.view(),
+    );
+    let sizes = [MANAGE, ABOUT].map(|label| text_of(&mut roomy, label).0.size());
+    for size in [Size::new(520.0, 760.0), Size::new(520.0, 400.0)] {
+        let mut ui = Simulator::with_size(settings(), size, harness.browser.view());
+        let (shown, content) = welcome_size(&mut ui);
+        assert!(content.height > shown.height, "{size:?} 放不下才要捲動");
+        for (label, expected) in [MANAGE, ABOUT].into_iter().zip(sizes) {
+            assert_eq!(text_of(&mut ui, label).0.size(), expected, "{label}");
+        }
+        scroll_to_end(&mut ui);
+        let (about, visible) = text_of(&mut ui, ABOUT);
+        let visible = visible.expect("看得到關於");
+        assert_close(visible.height, about.height);
+        assert_close(visible.width, about.width);
+        let _ = ui.click(ABOUT).expect("按得到關於");
+        let about = Message::Settings(SettingsMessage::Open(Section::About));
+        assert!(ui.into_messages().any(|message| message == about));
+    }
+}
+
 fn with_draft(files: &Files, mut harness: Harness) -> Harness {
     for name in ["筆記/讀書筆記.md", "筆記/十二月.md"] {
         let path = files.write(name, "# 舊\n");
@@ -174,11 +257,22 @@ fn with_draft(files: &Files, mut harness: Harness) -> Harness {
 }
 
 fn snap(harness: &mut Harness, dir: &Path, name: &str, size: Size) {
+    snap_after(harness, dir, name, size, |_| {});
+}
+
+fn snap_after(
+    harness: &mut Harness,
+    dir: &Path,
+    name: &str,
+    size: Size,
+    prepare: fn(&mut Simulator<'_, Message>),
+) {
     for dark in [false, true] {
         if harness.browser.dark != dark {
             harness.send(Message::ToggleTheme);
         }
         let mut ui = Simulator::with_size(settings(), size, harness.browser.view());
+        prepare(&mut ui);
         let snapshot = ui.snapshot(&harness.browser.theme()).expect("可截圖");
         let theme = if dark { "dark" } else { "light" };
         let file = dir.join(format!("{name}-{theme}.png"));
@@ -220,11 +314,14 @@ fn artwork_snapshots() {
     let harness = with_libraries(&files, &[], &["書庫"]);
     let mut harness = with_draft(&files, harness);
     snap(&mut harness, &dir, "welcome-drafts", WINDOW);
-    snap(
+    let narrow = Size::new(520.0, 760.0);
+    snap(&mut harness, &dir, "welcome-drafts-narrow", narrow);
+    snap_after(
         &mut harness,
         &dir,
-        "welcome-drafts-narrow",
-        Size::new(520.0, 760.0),
+        "welcome-drafts-narrow-end",
+        narrow,
+        scroll_to_end,
     );
     eprintln!("截圖：{}", dir.display());
 }

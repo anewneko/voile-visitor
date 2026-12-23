@@ -18,7 +18,7 @@ use crate::conflict::Prompt;
 const NO_DOCUMENT: &str = "沒有開啟的文件可以改名或移動";
 const NOT_LOADED: &str = "這一頁沒有載入文件，無法改名或移動";
 const PROMPT_OPEN: &str = "請先處理分頁上的詢問卡片，再改名或移動";
-const NOT_IN_LIBRARY: &str = "只有書庫內的文件可以改名或移動（在「⋯」選單的「書庫」登錄資料夾）";
+const NOT_IN_LIBRARY: &str = "只有書庫內的文件可以改名或移動（在「⋯」選單的「書庫」新增書庫）";
 const NO_WORKER: &str = "無法啟動背景工作";
 const MARKDOWN: [&str; 2] = ["md", "markdown"];
 
@@ -179,7 +179,7 @@ impl Browser {
                 .find(|tab| tab.is_document() && same_path(tab.path(), path) && tab.is_modified());
             if let Some(tab) = modified {
                 return Some(format!(
-                    "「{}」有未存的變更，請先存檔或捨棄後再改名／移動",
+                    "「{}」有未存的變更，請先儲存或捨棄後再改名／移動",
                     tab.title()
                 ));
             }
@@ -189,7 +189,7 @@ impl Browser {
                 .is_some_and(|store| matches!(store.load(path), Ok(Some(_))));
             if drafted {
                 return Some(format!(
-                    "{} 有未存的草稿，請先開啟並存檔或捨棄後再改名／移動",
+                    "{} 有未存的草稿，請先開啟並儲存或捨棄後再改名／移動",
                     path.display()
                 ));
             }

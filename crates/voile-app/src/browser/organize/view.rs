@@ -1,5 +1,5 @@
 use iced::widget::{
-    Column, Space, button, checkbox, column, container, row, scrollable, text, text_input,
+    Column, Space, button, checkbox, column, container, row, scrollable, text, text_input, tooltip,
 };
 use iced::{Element, Fill};
 use voile_core::organize::Insertion;
@@ -8,7 +8,7 @@ use super::confirm_view::confirm;
 use super::form::{Kind, Listed, MergeForm, MoveForm, Organize, SplitForm, Step, filtered};
 use super::{Edit, OrganizeMessage, organizing};
 use crate::browser::dialog::{DialogSize, frame};
-use crate::browser::view::faded_text;
+use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
 use crate::theme;
 
@@ -83,13 +83,26 @@ fn list<'a>(rows: Vec<Element<'a, Message>>) -> Element<'a, Message> {
         .into()
 }
 
-fn filter_input(filter: &str) -> Element<'_, Message> {
-    text_input("篩選標題或路徑", filter)
-        .on_input(|value| edit(Edit::Filter(value)))
+fn input<'a>(
+    placeholder: &str,
+    value: &str,
+    change: impl Fn(String) -> Edit + 'a,
+) -> Element<'a, Message> {
+    let input = text_input(placeholder, value)
+        .on_input(move |value| edit(change(value)))
         .size(TEXT_SIZE)
         .padding([5, 8])
-        .style(theme::style::input)
-        .into()
+        .style(theme::style::input);
+    theme::focus_ring(input).into()
+}
+
+fn filter_input(filter: &str) -> Element<'_, Message> {
+    input("篩選：標題或路徑…", filter, Edit::Filter)
+}
+
+fn symbol<'a>(label: &'a str, tip: &'a str, change: Option<Edit>) -> Element<'a, Message> {
+    let button = action(label, change.map(edit), false);
+    tooltip(button, hint(tip), tooltip::Position::Bottom).into()
 }
 
 impl Browser {
@@ -178,13 +191,7 @@ fn move_view<'a>(form: &'a MoveForm, source: &'a std::path::Path) -> Element<'a,
     .spacing(6);
     if form.new_file {
         target = target.push(label("新文件的路徑（相對於書庫根目錄）"));
-        target = target.push(
-            text_input("資料夾/檔名.md", &form.new_path)
-                .on_input(|value| edit(Edit::NewPath(value)))
-                .size(TEXT_SIZE)
-                .padding([5, 8])
-                .style(theme::style::input),
-        );
+        target = target.push(input("資料夾/檔名.md", &form.new_path, Edit::NewPath));
     } else {
         let source_skip = |path: &std::path::Path| path == source;
         let rows = filtered(&form.documents, &form.filter, source_skip)
@@ -251,11 +258,7 @@ fn split_view(form: &SplitForm) -> Element<'_, Message> {
         |(index, (title, name))| {
             row![
                 container(label(title.as_str())).width(220),
-                text_input("檔名", name)
-                    .on_input(move |value| edit(Edit::Name(index, value)))
-                    .size(TEXT_SIZE)
-                    .padding([5, 8])
-                    .style(theme::style::input),
+                input("檔名", name, move |value| Edit::Name(index, value)),
                 label(".md"),
             ]
             .spacing(8)
@@ -293,20 +296,20 @@ fn merge_view(form: &MergeForm) -> Element<'_, Message> {
                 listed.relative
             )))
             .width(Fill),
-            action(
+            symbol(
                 "↑",
-                (index > 0).then(|| edit(Edit::Shift(index, true))),
-                false
+                "往上移",
+                (index > 0).then_some(Edit::Shift(index, true))
             ),
-            action(
+            symbol(
                 "↓",
-                (index + 1 < form.order.len()).then(|| edit(Edit::Shift(index, false))),
-                false
+                "往下移",
+                (index + 1 < form.order.len()).then_some(Edit::Shift(index, false))
             ),
-            action(
+            symbol(
                 "×",
-                (form.order.len() > 1).then(|| edit(Edit::Remove(index))),
-                false
+                "不合併這份文件",
+                (form.order.len() > 1).then_some(Edit::Remove(index))
             ),
         ]
         .spacing(4)

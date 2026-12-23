@@ -40,7 +40,7 @@ impl Pending {
         let count = self.paths.len();
         match &self.work {
             Work::Tags(TagChange::Add(tags)) => {
-                format!("對 {count} 份文件加上標籤「{}」？", tags.join("、"))
+                format!("對 {count} 份文件新增標籤「{}」？", tags.join("、"))
             }
             Work::Tags(TagChange::Remove(tags)) => {
                 format!("從 {count} 份文件移除標籤「{}」？", tags.join("、"))

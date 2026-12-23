@@ -13,9 +13,9 @@ use crate::retagging::{self, Change, Retagged, TagParams};
 use crate::searching::{self, SeekParams, SeekResults};
 use crate::tagging::{self, ListTagsParams, TagList};
 
-const INSTRUCTIONS: &str = "ヴワルビジター（voile-visitor）的書庫：使用者登錄的 Markdown 資料夾。\
-可以用 seek 全文檢索、catalog 依書庫／資料夾／標籤列出文件、list_tags 看有哪些標籤、read_book 讀全文，\
-用 tag_book／untag_book 為文件加上或移除標籤（frontmatter 的 tags），\
+const INSTRUCTIONS: &str = "ヴワルビジター（voile-visitor）的書庫：使用者新增的 Markdown 資料夾。\
+可以用 seek 全文搜尋、catalog 依書庫／資料夾／標籤列出文件、list_tags 看有哪些標籤、read_book 讀全文，\
+用 tag_book／untag_book 為文件新增或移除標籤（frontmatter 的 tags），\
 用 move_book 移動或改名文件（連到它的連結一起更新），用 archive_book／unarchive_book 歸檔或取消歸檔。\
 預設查全部書庫，用 library 參數（書庫名稱或根目錄）限定一個。回傳的 path 是絕對路徑。\
 這個 server 不提供寫入內容的工具：要修改文件內容時，直接編輯 path 指向的 md 檔，voile-visitor 會自動反映。\
@@ -39,7 +39,7 @@ impl Server {
 
     #[tool(
         name = "seek",
-        description = "在書庫中全文檢索 Markdown 文件（中文單字、兩字詞也找得到，比對的是原文，但不比對防窺 >!…!< 的內容）。\
+        description = "在書庫中全文搜尋 Markdown 文件（中文單字、兩字詞也找得到，比對的是原文，但不比對防窺 >!…!< 的內容）。\
 回傳依相關度排序的文件：路徑、標題、標籤、命中次數、所在章節、命中處的片段。"
     )]
     async fn search(
@@ -102,9 +102,9 @@ impl Server {
 
     #[tool(
         name = "tag_book",
-        description = "為書庫中的一份文件加上標籤（寫進 frontmatter 的 tags；已有的略過）。\
+        description = "為書庫中的一份文件新增標籤（寫進 frontmatter 的 tags；已有的略過）。\
 只改 frontmatter 的 tags 那幾行，沒有 frontmatter 時在開頭新增，沿用原本的清單寫法。\
-回傳文件現在的所有標籤、實際加上的、本來就有的。"
+回傳文件現在的所有標籤、實際新增的、本來就有的。"
     )]
     async fn add_tags(
         &self,

@@ -47,7 +47,7 @@ fn enabled(browser: &Browser, id: TabId) -> Vec<TabAction> {
     let labels = [
         ("關閉分頁", TabAction::Close),
         ("關閉其他分頁", TabAction::CloseOthers),
-        ("關閉已存檔的分頁", TabAction::CloseSaved),
+        ("關閉已儲存的分頁", TabAction::CloseSaved),
         ("加入書籤", TabAction::ToggleBookmark),
         ("複製成 Markdown 連結", TabAction::CopyLink),
         ("在檔案總管中顯示", TabAction::ShowInExplorer),

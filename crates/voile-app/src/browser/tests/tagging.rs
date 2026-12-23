@@ -73,7 +73,7 @@ fn tags_are_written_at_once_when_nothing_is_unsaved() {
     assert!(!harness.active().is_modified());
     assert_eq!(
         harness.status(),
-        "已加上標籤「rust」「筆記」「待辦」並寫入檔案"
+        "已新增標籤「rust」「筆記」「待辦」並寫入檔案"
     );
     assert_eq!(harness.loaded().base, ContentHash::of(tagged));
     harness.send(Message::Watch(Event::Changed(vec![path.clone()])));
@@ -117,7 +117,7 @@ fn with_unsaved_changes_only_the_tab_text_changes() {
         "---\ntags: [草稿中]\n---\n# 文件\n\n改本文\n"
     );
     assert!(harness.active().is_modified());
-    assert_eq!(harness.status(), "已加上標籤「草稿中」，存檔後才會寫入檔案");
+    assert_eq!(harness.status(), "已新增標籤「草稿中」，儲存後才會寫入檔案");
     assert!(harness.loaded().editor.cursor().is_none());
     let draft = harness.store().load(&path).unwrap().expect("有草稿");
     assert!(draft.text.contains("tags: [草稿中]"));
@@ -207,7 +207,7 @@ fn quoted_tags_keep_their_spaces() {
     );
     assert_eq!(
         harness.status(),
-        "已加上標籤「讀書」「to read」「科幻 小說」並寫入檔案"
+        "已新增標籤「讀書」「to read」「科幻 小說」並寫入檔案"
     );
 }
 

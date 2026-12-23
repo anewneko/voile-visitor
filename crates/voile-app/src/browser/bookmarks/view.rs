@@ -103,7 +103,7 @@ impl Browser {
             .spacing(10);
         if missing > 0 {
             list = list.push(
-                button(text(format!("刪除失效的書籤（{missing} 個）")).size(13))
+                button(text(format!("移除失效的書籤（{missing} 個）")).size(13))
                     .on_press(bookmark(BookmarkMessage::RemoveMissing(Pane::Bookmarks)))
                     .padding([5, 12])
                     .style(theme::style::secondary_button),
@@ -198,6 +198,13 @@ fn pane_button<'a>(pane: Pane, current: Pane) -> Element<'a, Message> {
         .into()
 }
 
+fn remove_hint(pane: Pane) -> &'static str {
+    match pane {
+        Pane::Bookmarks => "移除這個書籤",
+        Pane::Visits => "刪除這筆紀錄",
+    }
+}
+
 fn entry<'a>(
     pane: Pane,
     path: &Path,
@@ -235,7 +242,7 @@ fn entry<'a>(
         }))
         .padding([4, 10])
         .style(theme::style::text_button);
-    let remove = tooltip(remove, hint("刪除這一項"), tooltip::Position::Left);
+    let remove = tooltip(remove, hint(remove_hint(pane)), tooltip::Position::Left);
     row![card, remove].spacing(4).align_y(Center).into()
 }
 

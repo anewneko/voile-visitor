@@ -56,7 +56,7 @@ impl Prompt {
                 detail: "關閉前要怎麼處理？".to_owned(),
                 note: Some("保留草稿：下次開啟這個檔案時還原。捨棄：未存的變更會消失。".to_owned()),
                 choices: vec![
-                    ("存檔", Choice::Save),
+                    ("儲存", Choice::Save),
                     ("保留草稿", Choice::KeepDraft),
                     ("捨棄", Choice::Discard),
                     ("取消", Choice::Cancel),
@@ -83,7 +83,7 @@ impl Prompt {
                 ],
             },
             Self::DraftConflict { .. } => Card {
-                title: "上次未存的編輯與檔案不符".to_owned(),
+                title: "上次未存的變更與檔案不符".to_owned(),
                 detail: format!("「{name}」在你上次編輯後被其他程式修改過。"),
                 note: Some("目前顯示的是檔案現在的內容，選擇之前不能編輯。".to_owned()),
                 choices: vec![

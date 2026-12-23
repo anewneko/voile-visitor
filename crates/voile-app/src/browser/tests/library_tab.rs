@@ -189,7 +189,7 @@ fn overlapping_folders_are_explained_on_the_page() {
     harness.send(library(LibraryMessage::Open));
     harness.send(library(LibraryMessage::Chosen(Some(files.path("books")))));
     let problem = harness.browser.libraries.problem().unwrap().to_owned();
-    assert!(problem.contains("已登錄的書庫「inner」"), "{problem}");
+    assert!(problem.contains("已新增的書庫「inner」"), "{problem}");
     assert!(shows(&harness.browser, &problem));
 }
 
@@ -272,7 +272,7 @@ fn the_welcome_page_summarises_libraries_and_offers_to_manage_them() {
     let mut harness = with_registry(&files, &[]);
     assert!(shows(
         &harness.browser,
-        "還沒有書庫。登錄資料夾後，其中的文件會建立索引。"
+        "還沒有書庫。新增書庫後，其中的文件會建立索引。"
     ));
     let id = add(&mut harness, files.path("books"));
     let ready = Status::Ready {

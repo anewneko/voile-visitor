@@ -166,7 +166,7 @@ fn unsaved_edits_hold_the_same_file_on_the_other_side_until_saved() {
     harness.send(split(SplitMessage::Switch));
     harness.send(Message::Save);
     assert!(
-        harness.status().starts_with("已存檔"),
+        harness.status().starts_with("已儲存"),
         "{}",
         harness.status()
     );

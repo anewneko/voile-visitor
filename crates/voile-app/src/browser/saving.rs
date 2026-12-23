@@ -104,7 +104,7 @@ impl Browser {
         match draft.recovery(loaded.document.source()) {
             Recovery::Restore => {
                 loaded.replace_text(draft.text);
-                self.status = Some(format!("已還原上次未存的編輯：{}", path.display()));
+                self.status = Some(format!("已還原上次未存的變更：{}", path.display()));
             }
             Recovery::Conflict => loaded.prompt = Some(Prompt::DraftConflict { draft: draft.text }),
             Recovery::Obsolete => {
@@ -168,7 +168,7 @@ impl Browser {
             Err(SaveError::Conflict { .. }) => Some(Prompt::SaveConflict { closing }),
             Err(SaveError::Missing { .. }) => Some(Prompt::SaveMissing { closing }),
             Err(error) => {
-                self.status = Some(format!("存檔失敗：{error}"));
+                self.status = Some(format!("儲存失敗：{error}"));
                 None
             }
         };
@@ -187,8 +187,8 @@ impl Browser {
         loaded.draft_dirty = false;
         loaded.prompt = None;
         self.status = Some(match self.remove_draft(&path, id) {
-            Ok(()) => format!("已存檔：{}", path.display()),
-            Err(error) => format!("已存檔，但{error}"),
+            Ok(()) => format!("已儲存：{}", path.display()),
+            Err(error) => format!("已儲存，但{error}"),
         });
     }
 
@@ -300,7 +300,7 @@ impl Browser {
         }
         self.exit_blocked = true;
         self.status = Some(format!(
-            "{}。再關閉一次會直接結束，未存的編輯將遺失。",
+            "{}。再關閉一次會直接結束，未存的變更將遺失。",
             self.status.as_deref().unwrap_or("無法寫入草稿")
         ));
         Task::none()

@@ -18,7 +18,7 @@ const NO_WORKER: &str = "無法啟動背景工作";
 impl Action {
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::AddTags => "加標籤",
+            Self::AddTags => "新增標籤",
             Self::RemoveTags => "移除標籤",
             Self::Archive => "歸檔",
             Self::Unarchive => "取消歸檔",

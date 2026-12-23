@@ -96,7 +96,7 @@ pub enum Overlap {
 impl fmt::Display for Overlap {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::Same => "已經登錄過",
+            Self::Same => "已經新增過",
             Self::Inside => "在它裡面",
             Self::Contains => "包含了它",
         })

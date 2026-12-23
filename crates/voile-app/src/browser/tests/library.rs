@@ -38,7 +38,7 @@ fn choosing_a_folder_registers_a_library() {
     harness.send(library(LibraryMessage::Chosen(Some(files.path("books")))));
     let id = only_id(&harness);
     assert_eq!(harness.browser.libraries.status(&id), &Status::Opening);
-    assert!(harness.status().starts_with("已加入書庫「books」"));
+    assert!(harness.status().starts_with("已新增書庫「books」"));
     let reloaded = Registry::load(&files.path("config")).unwrap();
     assert_eq!(reloaded.entries().len(), 1);
     harness.send(library(LibraryMessage::Chosen(None)));
@@ -56,8 +56,8 @@ fn overlapping_folders_are_refused_with_the_reason() {
     harness.send(library(LibraryMessage::Chosen(Some(files.path("books")))));
     assert_eq!(harness.browser.libraries.entries().len(), 1);
     let problem = harness.browser.libraries.problem().unwrap().to_owned();
-    assert!(problem.contains("已登錄的書庫「inner」"), "{problem}");
-    assert!(harness.status().starts_with("無法加入書庫"));
+    assert!(problem.contains("已新增的書庫「inner」"), "{problem}");
+    assert!(harness.status().starts_with("無法新增書庫"));
 }
 
 #[test]

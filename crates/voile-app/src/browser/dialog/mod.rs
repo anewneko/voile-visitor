@@ -1,6 +1,6 @@
 use iced::advanced::widget::operate;
 use iced::advanced::widget::operation::focusable;
-use iced::widget::{button, center, column, container, mouse_area, opaque, row, text};
+use iced::widget::{button, center, column, container, mouse_area, opaque, row, text, tooltip};
 use iced::{Center, Element, Fill, Length, Shrink, Task};
 
 use super::bookmarks::BookmarkMessage;
@@ -11,6 +11,7 @@ use super::settings::{Settings, SettingsMessage};
 use super::sidebar::SidebarMessage;
 use super::tab::TabId;
 use super::update::unless_editor_focused;
+use super::view::hint;
 use super::{Browser, Message};
 use crate::theme;
 
@@ -129,6 +130,7 @@ pub(crate) fn frame<'a>(
         .on_press(Message::CloseDialog)
         .padding([0, 8])
         .style(theme::style::text_button);
+    let close = tooltip(close, hint("關閉（Esc）"), tooltip::Position::Bottom);
     let header = row![text(title).size(TITLE_SIZE).width(Fill), close].align_y(Center);
     let divider = container(column![])
         .width(Fill)

@@ -3,7 +3,7 @@ use std::path::Path;
 use voile_core::library::{Library, LibraryEntry, Registry, Scope};
 
 const NO_LIBRARY: &str =
-    "還沒有登錄任何書庫。請在 voile-visitor 的書庫分頁（工具列「書庫」）按「新增書庫…」選資料夾。";
+    "還沒有新增任何書庫。請在 voile-visitor 按「⋯」→「書庫」→「新增書庫…」選資料夾。";
 
 pub(crate) fn load(config: &Path) -> Result<Registry, String> {
     let registry = Registry::load(config).map_err(|error| error.to_string())?;
@@ -39,7 +39,7 @@ pub(crate) fn find<'a>(registry: &'a Registry, wanted: &str) -> Result<&'a Libra
     match named.as_slice() {
         [entry] => Ok(entry),
         [] => Err(format!(
-            "找不到書庫「{wanted}」。已登錄的書庫：{}",
+            "找不到書庫「{wanted}」。已新增的書庫：{}",
             describe(entries.iter())
         )),
         _ => Err(format!(

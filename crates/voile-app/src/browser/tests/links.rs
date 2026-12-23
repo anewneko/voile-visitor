@@ -97,11 +97,11 @@ fn backlinks_list_the_documents_that_link_here() {
     files.write("books/d.md", "沒有連結\n");
     let mut harness = in_library(&files, &[target]);
     assert_eq!(backlink_paths(&harness), ["a/c.md×1", "b.md×2"]);
-    assert!(shows(&harness.browser, "▾ 反向連結（2）"));
+    assert!(shows(&harness.browser, "▼ 反向連結（2）"));
     assert!(shows(&harness.browser, "丙"));
     send(&mut harness, LinkMessage::ToggleBacklinks);
     assert!(harness.browser.links.collapsed);
-    assert!(shows(&harness.browser, "▸ 反向連結（2）"));
+    assert!(shows(&harness.browser, "▶ 反向連結（2）"));
     assert!(!shows(&harness.browser, "丙"));
     assert!(harness.browser.snapshot().backlinks_collapsed);
 }
@@ -121,7 +121,7 @@ fn a_document_nobody_links_to_says_so_and_outside_documents_show_nothing() {
             .shown_backlinks(harness.active().id)
             .is_none()
     );
-    assert!(!shows(&harness.browser, "▾ 反向連結"));
+    assert!(!shows(&harness.browser, "▼ 反向連結"));
 }
 
 #[test]

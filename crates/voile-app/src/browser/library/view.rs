@@ -8,10 +8,10 @@ use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
 use crate::theme;
 
-const INTRO: &str = "登錄資料夾後，會掃描其中所有的 Markdown 文件（.md、.markdown）並建立索引，\
-                     供檢索、標籤等功能使用。不會搬動或改寫原檔；資料夾內的變動會自動反映。";
+const INTRO: &str = "新增書庫後，會掃描資料夾中所有的 Markdown 文件（.md、.markdown）並建立索引，\
+                     供搜尋、標籤等功能使用。不會搬動或改寫原檔；資料夾內的變動會自動反映。";
 const RULES: &str = "以「.」開頭的檔案與資料夾、node_modules 不收錄；不跟進捷徑（符號連結）。\
-                     彼此包含的資料夾不能同時登錄。";
+                     彼此包含的資料夾不能同時新增為書庫。";
 const EMPTY: &str = "還沒有書庫。按「新增書庫…」選一個資料夾。";
 const RESCAN_HINT: &str = "清空這個書庫的索引後重新讀取所有文件（索引有問題時也用這個修復）";
 const REMOVE_HINT: &str = "從書庫清單移除並刪除索引；資料夾內的檔案不受影響";
@@ -114,7 +114,7 @@ impl Browser {
         let mut body = column![text("書庫").size(18)].spacing(8).max_width(640);
         if entries.is_empty() {
             body = body.push(
-                text("還沒有書庫。登錄資料夾後，其中的文件會建立索引。")
+                text("還沒有書庫。新增書庫後，其中的文件會建立索引。")
                     .size(13)
                     .style(faded_text),
             );

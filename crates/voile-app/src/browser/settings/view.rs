@@ -1,9 +1,9 @@
-use iced::widget::{Column, button, column, container, row, scrollable, text};
+use iced::widget::{Column, button, column, container, row, scrollable, text, tooltip};
 use iced::{Center, Element, Fill};
 
 use super::{Section, Settings, SettingsMessage, about, keys};
 use crate::browser::dialog::{DialogSize, frame};
-use crate::browser::view::faded_text;
+use crate::browser::view::{faded_text, hint};
 use crate::browser::zoom::ZoomMessage;
 use crate::browser::{Browser, Message};
 use crate::render::Zoom;
@@ -80,12 +80,14 @@ impl Browser {
                 .padding([5, 12])
                 .style(theme::style::secondary_button)
         };
+        let smaller = step("－", ZoomMessage::Smaller, zoom.smaller() != zoom);
+        let larger = step("＋", ZoomMessage::Larger, zoom.larger() != zoom);
         let zoom_row = row![
-            step("－", ZoomMessage::Smaller, zoom.smaller() != zoom),
+            tooltip(smaller, hint("縮小（Ctrl+－）"), tooltip::Position::Bottom),
             container(text(zoom.label()).size(TEXT_SIZE))
                 .width(64)
                 .center_x(64),
-            step("＋", ZoomMessage::Larger, zoom.larger() != zoom),
+            tooltip(larger, hint("放大（Ctrl+＝）"), tooltip::Position::Bottom),
             step("回到 100%", ZoomMessage::Reset, !zoom.is_default()),
         ]
         .spacing(8)

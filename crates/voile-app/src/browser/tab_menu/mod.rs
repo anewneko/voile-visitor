@@ -135,7 +135,7 @@ impl Browser {
                 TabAction::CloseOthers,
             ),
             entry(
-                "關閉已存檔的分頁",
+                "關閉已儲存的分頁",
                 None,
                 !self.saved_tabs().is_empty(),
                 TabAction::CloseSaved,

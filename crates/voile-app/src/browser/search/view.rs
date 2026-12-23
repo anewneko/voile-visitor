@@ -106,7 +106,7 @@ impl Browser {
                     .style(theme::style::primary_button),
             );
         }
-        let add = combo_box(self.tagging.options(), "加標籤…", None, |option| {
+        let add = combo_box(self.tagging.options(), "新增標籤…", None, |option| {
             search(SearchMessage::AddTag(option.name))
         })
         .size(13.0)

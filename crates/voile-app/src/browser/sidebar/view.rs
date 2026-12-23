@@ -20,7 +20,7 @@ const INDENT: f32 = 14.0;
 const CARET_SIZE: f32 = 9.0;
 const CARET_WIDTH: f32 = 14.0;
 const TOGGLE_HINT: &str = "顯示或隱藏書庫檔案樹（Ctrl+B）";
-const EMPTY: &str = "還沒有書庫。加入資料夾後，這裡會列出其中的 Markdown 文件。";
+const EMPTY: &str = "還沒有書庫。新增書庫後，這裡會列出其中的 Markdown 文件。";
 
 fn sidebar(message: SidebarMessage) -> Message {
     Message::Sidebar(message)

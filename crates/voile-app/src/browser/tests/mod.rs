@@ -32,6 +32,7 @@ mod opening;
 mod organize;
 mod outline;
 mod perf;
+mod polish;
 mod reading_top;
 mod relocate;
 mod saving;

@@ -43,7 +43,7 @@ impl Browser {
         let names = quoted(&words);
         self.retag(
             |source| tags::add(source, &words).map(|retagged| retagged.text),
-            &format!("已加上標籤{names}"),
+            &format!("已新增標籤{names}"),
             &format!("已經有標籤{names}"),
         )
     }
@@ -111,7 +111,7 @@ impl Browser {
         };
         let edited = self.edit(editor::Message::Retext(text));
         if unsaved {
-            self.status = Some(format!("{done}，存檔後才會寫入檔案"));
+            self.status = Some(format!("{done}，儲存後才會寫入檔案"));
             return edited;
         }
         let saved = self.save(id, false);

@@ -22,7 +22,7 @@ impl Browser {
     pub(super) fn held(&self, paths: &[PathBuf]) -> Option<String> {
         let path = paths.iter().find(|path| self.holds_changes(path))?;
         Some(format!(
-            "{} 有未存的變更或草稿，請先存檔或捨棄後再操作",
+            "{} 有未存的變更或草稿，請先儲存或捨棄後再操作",
             path.display()
         ))
     }

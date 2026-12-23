@@ -26,7 +26,7 @@ claude mcp add --scope user voile-visitor -- "%LOCALAPPDATA%\Programs\voile-visi
 | `read_book` | 讀一份文件的全文 |
 | `catalog` | 依書庫、資料夾、標籤列出文件 |
 | `list_tags` | 列出所有標籤和各自的文件數 |
-| `tag_book`、`untag_book` | 加上、移除標籤 |
+| `tag_book`、`untag_book` | 新增、移除標籤 |
 | `move_book` | 移動或改名文件，並更新連到它的連結 |
 | `archive_book`、`unarchive_book` | 歸檔、取消歸檔 |
 

@@ -47,7 +47,7 @@ fn the_toolbar_keeps_only_the_frequent_controls() {
     }
     for label in [
         "重新載入",
-        "存檔",
+        "儲存",
         "改名／移動…",
         "開啟檔案…",
         "閱讀紀錄",
@@ -82,7 +82,7 @@ fn the_menu_lists_actions_with_keys_and_greys_out_what_cannot_run() {
     ] {
         assert!(shows(&harness.browser, label), "{label}");
     }
-    assert_eq!(clicked(&harness.browser, "存檔"), []);
+    assert_eq!(clicked(&harness.browser, "儲存"), []);
     assert_eq!(clicked(&harness.browser, "改名／移動…"), []);
     assert_eq!(
         clicked(&harness.browser, "重新載入"),
@@ -97,7 +97,7 @@ fn the_menu_lists_actions_with_keys_and_greys_out_what_cannot_run() {
     harness.send(Message::Menu(MenuMessage::Close));
     harness.type_at_start(1, "改");
     harness.send(Message::Menu(MenuMessage::Open));
-    assert_eq!(clicked(&harness.browser, "存檔"), [picked(Message::Save)]);
+    assert_eq!(clicked(&harness.browser, "儲存"), [picked(Message::Save)]);
 }
 
 #[test]

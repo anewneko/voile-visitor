@@ -100,7 +100,7 @@ fn keeping_mine_overwrites_the_file_and_the_resulting_event_is_ignored() {
     assert_eq!(fs::read_to_string(&path).unwrap(), "我的段落\n");
     changed(&mut harness, &path);
     assert_eq!(harness.prompt(), None);
-    assert!(harness.status().starts_with("已存檔"));
+    assert!(harness.status().starts_with("已儲存"));
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn our_own_save_does_not_reload() {
     assert!(harness.loaded().editor.editing().is_some());
     changed(&mut harness, &path);
     assert!(harness.loaded().editor.editing().is_some());
-    assert!(harness.status().starts_with("已存檔"));
+    assert!(harness.status().starts_with("已儲存"));
     assert_eq!(harness.prompt(), None);
 }
 

@@ -127,7 +127,7 @@ impl Browser {
             return false;
         };
         self.status = Some(format!(
-            "沒有關閉任何分頁：「{name}」開在多個分頁、內容不同，草稿只能保留一份。請先存檔或個別關閉"
+            "沒有關閉任何分頁：「{name}」開在多個分頁、內容不同，草稿只能保留一份。請先儲存或個別關閉"
         ));
         true
     }
@@ -167,7 +167,7 @@ impl Browser {
         let body = column![
             text(format!("要關閉 {} 個分頁嗎？", closing.len())).size(TEXT_SIZE),
             text(format!(
-                "{unsaved} 個分頁有未存的修改，草稿會保留，重開檔案時會還原。"
+                "{unsaved} 個分頁有未存的變更，草稿會保留，重開檔案時會還原。"
             ))
             .size(TEXT_SIZE)
             .style(faded_text),

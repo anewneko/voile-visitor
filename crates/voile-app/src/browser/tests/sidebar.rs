@@ -214,7 +214,7 @@ fn without_libraries_the_sidebar_offers_to_add_one() {
     let harness = with_libraries(&files, &[], &[]);
     assert!(shows(
         &harness.browser,
-        "還沒有書庫。加入資料夾後，這裡會列出其中的 Markdown 文件。"
+        "還沒有書庫。新增書庫後，這裡會列出其中的 Markdown 文件。"
     ));
     assert_eq!(
         clicked(&harness.browser, "新增書庫…"),

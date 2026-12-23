@@ -121,12 +121,11 @@ fn only_vector(kind: usvg::ImageKind) -> Option<usvg::ImageKind> {
 
 fn vector_images() -> usvg::ImageHrefResolver<'static> {
     let data = usvg::ImageHrefResolver::default_data_resolver();
-    let string = usvg::ImageHrefResolver::default_string_resolver();
     usvg::ImageHrefResolver {
         resolve_data: Box::new(move |mime, bytes, options| {
             data(mime, bytes, options).and_then(only_vector)
         }),
-        resolve_string: Box::new(move |href, options| string(href, options).and_then(only_vector)),
+        resolve_string: Box::new(|_, _| None),
     }
 }
 
@@ -171,8 +170,16 @@ fn svg(bytes: &[u8]) -> Result<Picture, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::{Handle, MAX_TEXTURE, check_dimensions, decode, shrink};
     use crate::render::Picture;
+
+    const RED_BOX: &str = r#"<rect width="4" height="4" fill="red"/>"#;
+    const BLUE_BOX: &str = r#"<rect width="4" height="4" fill="blue"/>"#;
+    const RED: [u8; 4] = [255, 0, 0, 255];
+    const BLUE: [u8; 4] = [0, 0, 255, 255];
+    const CLEAR: [u8; 4] = [0; 4];
 
     fn png(width: u32, height: u32) -> Vec<u8> {
         let mut bytes = Vec::new();
@@ -225,24 +232,70 @@ mod tests {
         assert!(matches!(decode(b"<svg"), Picture::Failed(_)));
     }
 
+    fn svg_of(content: &str) -> String {
+        format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">{content}</svg>"#)
+    }
+
+    fn colors(content: &str) -> HashSet<[u8; 4]> {
+        match decode(svg_of(content).as_bytes()) {
+            Picture::Ready {
+                handle: Handle::Rgba { pixels, .. },
+                ..
+            } => pixels.as_chunks::<4>().0.iter().copied().collect(),
+            other => panic!("應能解碼：{other:?}"),
+        }
+    }
+
+    fn image(href: &str) -> String {
+        format!(r#"<image width="4" height="4" href="{href}"/>"#)
+    }
+
+    fn inline_svg(content: &str) -> String {
+        let escaped = svg_of(content)
+            .replace('<', "%3c")
+            .replace('>', "%3e")
+            .replace('"', "%22");
+        image(&format!("data:image/svg+xml,{escaped}"))
+    }
+
+    fn with_outside_svg(name: &str, check: impl FnOnce(&str)) {
+        let path = std::env::temp_dir().join(format!("voile-{name}-{}.svg", std::process::id()));
+        std::fs::write(&path, svg_of(BLUE_BOX)).unwrap();
+        check(&path.display().to_string());
+        std::fs::remove_file(&path).unwrap();
+    }
+
     #[test]
     fn raster_images_inside_svg_are_left_out_because_they_bypass_the_size_limits() {
         let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
-        let image = format!(r#"<image width="4" height="4" href="data:image/png;base64,{png}"/>"#);
-        let rect = r#"<rect width="4" height="4" fill="red"/>"#;
-        let drawn = |content: &str| {
-            let svg = format!(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">{content}</svg>"#
+        assert_eq!(colors(RED_BOX), HashSet::from([RED]));
+        assert_eq!(
+            colors(&image(&format!("data:image/png;base64,{png}"))),
+            HashSet::from([CLEAR])
+        );
+    }
+
+    #[test]
+    fn svg_never_reads_the_files_it_points_to() {
+        with_outside_svg("outside", |path| {
+            let filter = format!(
+                r#"<filter id="f" x="0" y="0" width="1" height="1"><feImage href="{path}"/></filter><rect width="4" height="4" filter="url(#f)"/>"#
             );
-            match decode(svg.as_bytes()) {
-                Picture::Ready {
-                    handle: Handle::Rgba { pixels, .. },
-                    ..
-                } => pixels.iter().any(|&value| value != 0),
-                other => panic!("應能解碼：{other:?}"),
+            for outside in [filter, image(path), image(&path.replace('\\', "/"))] {
+                let drawn = colors(&outside);
+                assert!(!drawn.contains(&BLUE), "讀了外部檔案：{outside}");
             }
-        };
-        assert!(drawn(rect));
-        assert!(!drawn(&image));
+            let below = colors(&format!("{RED_BOX}{}", image(path)));
+            assert_eq!(below, HashSet::from([RED]), "其餘部分照常顯示");
+        });
+    }
+
+    #[test]
+    fn inline_svg_is_drawn_but_cannot_read_files_either() {
+        assert_eq!(colors(&inline_svg(BLUE_BOX)), HashSet::from([BLUE]));
+        with_outside_svg("nested", |path| {
+            let nested = inline_svg(&format!("{RED_BOX}{}", image(path)));
+            assert_eq!(colors(&nested), HashSet::from([RED]));
+        });
     }
 }

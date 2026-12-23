@@ -67,11 +67,13 @@ pub(super) fn confirm<'a>(
     let mut body = column![
         heading("會改動這些檔案"),
         Column::with_children(rows).spacing(4),
-        label(format!(
-            "總計更新 {document_total} 份文件中的 {link_total} 個連結。"
-        )),
     ]
     .spacing(10);
+    if link_total > 0 {
+        body = body.push(label(format!(
+            "總計更新 {document_total} 份文件中的 {link_total} 個連結。"
+        )));
+    }
     if !notes.is_empty() {
         body = body
             .push(heading("請注意"))
