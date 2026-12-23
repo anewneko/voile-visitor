@@ -129,12 +129,7 @@ impl Browser {
             }
             LibraryMessage::Chosen(None) => Task::none(),
             LibraryMessage::Rescan(id) => {
-                let libraries = &mut self.libraries;
-                libraries.next_generation += 1;
-                libraries
-                    .jobs
-                    .insert(id.clone(), (libraries.next_generation, true));
-                libraries.status.insert(id, Status::Opening);
+                self.rescan_library(id);
                 Task::none()
             }
             LibraryMessage::AskRemove(id) => self.ask_to_remove(&id),
@@ -190,6 +185,19 @@ impl Browser {
                 self.status = Some(message);
             }
         }
+    }
+
+    fn rescan_library(&mut self, id: LibraryId) {
+        let libraries = &mut self.libraries;
+        let Some(entry) = libraries.registry.as_ref().and_then(|r| r.get(&id)) else {
+            return;
+        };
+        self.status = Some(format!("開始重新掃描書庫「{}」", entry.name()));
+        libraries.next_generation += 1;
+        libraries
+            .jobs
+            .insert(id.clone(), (libraries.next_generation, true));
+        libraries.status.insert(id, Status::Opening);
     }
 
     fn remove_library(&mut self, id: &LibraryId) -> Task<Message> {

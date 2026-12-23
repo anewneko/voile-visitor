@@ -183,6 +183,10 @@ fn rescanning_restarts_only_the_chosen_library() {
     for library in LIBRARIES {
         let (files, mut harness) = shelves();
         choose(&mut harness, &files, library, "重新掃描");
+        assert!(shows(
+            &harness.browser,
+            &format!("開始重新掃描書庫「{library}」")
+        ));
         let jobs = harness.browser.libraries.jobs();
         let rebuilt: Vec<String> = jobs
             .iter()
