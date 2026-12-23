@@ -25,7 +25,7 @@ fn shoot(harness: &mut Harness, dir: &Path, name: &str, size: Size, dark: bool) 
         dark,
         scale: 1.5,
         size,
-        cursor: Some(Point::new(size.width - 60.0, 100.0)),
+        cursor: Some(Point::new(size.width - 40.0, size.height - 60.0)),
         pressed: false,
         file: dir.join(format!("{name}-{theme}.png")),
     };

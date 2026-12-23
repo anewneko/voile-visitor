@@ -34,6 +34,7 @@ mod menu_open;
 mod menu_snapshots;
 mod mode;
 mod mode_files;
+mod mode_perf;
 mod mode_places;
 mod mode_snapshots;
 mod navigation;
