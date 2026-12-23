@@ -91,7 +91,7 @@ cargo xtask style
 | 狀態列訊息的自動清除 | `StatusTimer` | app 模組 `browser/status.rs` |
 | 整行縮排 | `editor::Message::Indent` | app 模組 `editor/indent.rs` |
 | 行內所見即所得（段落與標題） | `InlineEditor`（元件）、`Inline`（狀態）、`Markup`（行內標記解析）、`Display`、`Chunk`、`Bias`（顯示字串與原文位置對照）、`Effect`（行內動作的結果：`Moved`／`Edited`／`Leave`）、`Leave`（離開區塊：跨到相鄰區塊或合併）、`Body`（編輯 session 的本體：`Source`／`Inline`）、`adapt`（`text_editor` 動作轉成行內動作） | app 模組 `editor/inline/`、`editor/body.rs`（WP I-a）；Ctrl+B 分流用 `browser/update.rs` 的 `unless_editor_focused` |
-| 防窺標記 `>!…!<` | `PrivateSpan`、`private_spans`、`mark_private`、`toggle_private`、`redact`（原文）、`redact_plain`（已去掉標記的標題）、`REDACTED`、`search_concealed` | core 模組 `privacy/`，`search_concealed` 在 core `search/`；渲染與 MCP 共用同一套判斷 |
+| 防窺標記 `>!…!<` | `PrivateSpan`、`private_spans`、`mark_private`、`toggle_private`、`redact`、`in_headings`、`restore_plain`、`REDACTED`、`search_concealed` | core 模組 `privacy/`，`search_concealed` 在 core `search/`；渲染與 MCP 共用同一套判斷；標題裡的不算防窺 |
 | 行內標記的編輯 | `TextEdit`、`apply_edits`、`Style`、`toggle_style`、`Marker`、`Toggled`、`toggle_marker` | core 模組 `markup/`；粗體、斜體、防窺共用 |
 | 文字右鍵選單 | `MarkMessage`、`TextActions`、`Browser::text_entries`、`Page::selection_sources`、`Run.source`、`Run.private`、`Ends`、`private_ends` | app 模組 `browser/marking/`；`selection_sources` 把選取換回原文範圍，`Ends` 是防窺底色的圓角（`render/view/inline.rs`） |
 | 書庫 | `Library`、`LibraryEntry`、`LibraryId`、`Registry` | core 模組 `library/`；`Registry` 是登錄清單 `libraries.json`，`LibraryId` 是根目錄路徑的 SHA-256 |
@@ -125,7 +125,7 @@ cargo xtask style
 | 同一個檔案並排時的保護 | `twin`、`is_held_by_twin`、`waits_for_twin`、`update_twin`、`HELD_BY_TWIN` | app `browser/split/twin.rs`；一邊有未存修改時擋下另一邊的修改 |
 | 左右對照的瀏覽狀態 | `SplitState`、`Session.split`、`Session::valid_split` | core `session/split.rs`；讀取一律用 `valid_split` |
 | 關閉分頁 | `remove_tabs`、`request_close_tabs`、`close_keeping_drafts`、`Tab::holds_unsaved`、`Dialog::CloseTabs`、`Message::CloseTabs` | app `browser/closing.rs`；`remove_tabs` 只移除，一次關多個時走 `request_close_tabs` |
-| 指向文件的 Markdown 連結 | `markdown_link`、`link_text` | core `graph/compose.rs`；`markdown_link` 給分頁右鍵選單的「複製成 Markdown 連結」；標題寫成連結文字一律用 `link_text`（跳脫並保持防窺） |
+| 指向文件的 Markdown 連結 | `markdown_link`、`link_text` | core `graph/compose.rs`；`markdown_link` 給分頁右鍵選單的「複製成 Markdown 連結」；標題寫成連結文字一律用 `link_text`（跳脫，標題裡的 `>!…!<` 照原文） |
 | 在檔案樹中顯示 | `SidebarMessage::Reveal`、`reveal_document` | app `browser/sidebar/reveal.rs`；展開並捲到該檔 |
 | 網址列 Tab 補完 | `Completion`、`Round`（一輪補完）、`Query`、`Place`、`Candidate`、`Section`、`CompletionMessage`、`Dropdown`、`with_completion`、`sync_completion`、`enter_folder`、`address_base` | app 模組 `browser/completion/`；`Dropdown` 是開著時仍能打字的疊層清單；`address_base` 在 `navigation.rs`，和 Enter 共用；`enter_folder` 是在資料夾上按 Enter，開一輪不預選的補完 |
 | 鍵盤來源的訊息 | `Message::Shortcut`、`Browser::shortcut` | `input::to_message` 把鍵盤與滑鼠側鍵訊息包成 `Message::Shortcut`；`Browser::shortcut`（`browser/dialog/mod.rs`）在彈窗開著時只放行 Esc 與開關設定的鍵 |
