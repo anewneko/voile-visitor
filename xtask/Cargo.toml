@@ -5,6 +5,8 @@ edition.workspace = true
 publish = false
 
 [dependencies]
+serde_json.workspace = true
+two-face.workspace = true
 
 [lints]
 workspace = true

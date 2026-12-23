@@ -12,7 +12,8 @@
 | `crates/voile-app` | bin `vwv` | iced GUI |
 | `crates/voile-mcp` | bin `vwv-mcp` | MCP server（stdio） |
 | `xtask` | bin | 開發用工具（`cargo xtask style`、`cargo xtask dist`），不隨產品發布 |
-| `packaging/` | — | Inno Setup 安裝程式腳本與翻譯檔 |
+| `packaging/` | — | Inno Setup 安裝程式腳本、翻譯檔與標準授權條文 |
+| `.github/` | — | 推送 `v*` 標籤時產生安裝程式並建立 release 草稿 |
 
 MCP 獨立成執行檔，是因為 GUI 在 release 版使用 `windows_subsystem = "windows"`，沒有主控台可供 stdio 使用。
 

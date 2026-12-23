@@ -5,6 +5,7 @@
 )]
 
 mod dist;
+mod licenses;
 
 use std::fs;
 use std::io;

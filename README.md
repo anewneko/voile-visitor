@@ -73,7 +73,9 @@ Windows 上的 Markdown 瀏覽器與編輯器。像逛網頁一樣讀你的筆�
 
 ## 安裝
 
-目前沒有預先建置的安裝程式，請照 [DEVELOPMENT.md](DEVELOPMENT.md#產生安裝程式) 自己產生，再執行它。安裝不需要系統管理員權限。
+到 [Releases](https://github.com/anewneko/voile-visitor/releases/latest) 下載 `voile-visitor-<版本>-setup.exe`，再執行它。安裝不需要系統管理員權限，只支援 64 位元的 Windows。
+
+安裝程式沒有數位簽章，Windows 可能會跳出「已保護您的電腦」。確定是從上面的網址下載的，就按「其他資訊」→「仍要執行」。也可以照 [DEVELOPMENT.md](DEVELOPMENT.md#產生安裝程式) 自己產生安裝程式。
 
 裝好後：
 

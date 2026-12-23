@@ -1,5 +1,5 @@
 ﻿; ヴワルビジター的 Windows 安裝程式（Inno Setup 6）。
-; 由 `cargo xtask dist` 編譯：先建置 release 版，再以 ISCC 傳入 AppVersion 與 OutputDir。
+; 由 `cargo xtask dist` 編譯：先建置 release 版，再以 ISCC 傳入 AppVersion、OutputDir 與 Notices（第三方授權檔）。
 ; 裝在使用者自己的 %LOCALAPPDATA%\Programs，不需要系統管理員權限。
 ; 草稿與瀏覽狀態在 %APPDATA%\voile-visitor\，不是安裝的檔案，解除安裝時保留。
 
@@ -8,6 +8,9 @@
 #endif
 #ifndef OutputDir
   #define OutputDir "..\target\dist"
+#endif
+#ifndef Notices
+  #define Notices "..\target\dist\THIRD-PARTY-LICENSES.txt"
 #endif
 
 #define AppName "ヴワルビジター"
@@ -60,6 +63,9 @@ Name: "openwith"; Description: "{cm:OpenWithTask}"; GroupDescription: "{cm:Addit
 Source: "{#RepoRoot}\target\release\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#RepoRoot}\target\release\{#McpExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#RepoRoot}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "{#Notices}"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#RepoRoot}\crates\voile-app\assets\fonts\OFL-Noto.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#RepoRoot}\crates\voile-app\assets\fonts\LICENSE-DejaVu.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

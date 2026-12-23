@@ -1,0 +1,30 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: 產生安裝程式
+        run: cargo xtask dist
+
+      - name: 建立 release 草稿
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $setup = "target/dist/voile-visitor-$version-setup.exe"
+          if (-not (Test-Path $setup)) {
+            Write-Error "標籤 $env:GITHUB_REF_NAME 和 Cargo.toml 的版本不一致，找不到 $setup"
+            exit 1
+          }
+          gh release create $env:GITHUB_REF_NAME $setup --draft --verify-tag --title "Voile Visitor $version" --generate-notes

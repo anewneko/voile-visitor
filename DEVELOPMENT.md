@@ -30,6 +30,18 @@ cargo xtask dist
 
 會先建置 release 版，再輸出 `target\dist\voile-visitor-<版本>-setup.exe`。安裝程式的腳本和繁體中文翻譯檔在 `packaging/`。
 
+第三方套件的授權聲明會一併產生（`target\dist\THIRD-PARTY-LICENSES.txt`），和字型授權一起裝到 `licenses\`。套件沒有附授權檔時改用 `packaging/licenses/` 的標準條文；沒有對應的條文就會停下來，補上條文再重跑。
+
+## 發布
+
+推送 `v` 開頭的標籤後，GitHub Actions（`.github/workflows/release.yml`）會產生安裝程式，建立一份附上安裝檔的 release 草稿：
+
+1. 改 `Cargo.toml` 的 `[workspace.package] version`，執行 `cargo build` 更新 `Cargo.lock`，跑完下面的檢查後提交。
+2. 推送 master，再建立並推送同版本的標籤，例如 `git tag v0.1.1`、`git push github v0.1.1`。標籤和版本不一致時不會建立草稿。
+3. 到 GitHub 的 Releases 下載草稿裡的安裝檔試裝，沒問題再按「Publish release」。
+
+Actions 不會跑測試，推送標籤前要先在本機跑過。
+
 ## 測試與檢查
 
 交付前這四項都要通過：
@@ -63,8 +75,9 @@ crates/
 ├─ voile-core/   所有規則：文件模型、連結、草稿、瀏覽狀態、偏好設定、檔案監看、書庫、搜尋、標籤、連結關係、書籤與閱讀紀錄、差異比對、段落搬移／拆分／合併、防窺與行內標記的編輯
 ├─ voile-app/    GUI（iced），執行檔 vwv；assets/ 放程式用的素材：品牌色表 theme.json、按鈕規格 buttons.json、介面圖示 icons/、標誌、內建字型與字型授權
 └─ voile-mcp/    MCP server，執行檔 vwv-mcp
-packaging/       Windows 安裝程式（Inno Setup 腳本、繁體中文翻譯檔）
-xtask/           開發用工具（風格檢查、產生安裝程式），不隨產品發布
+packaging/       Windows 安裝程式（Inno Setup 腳本、繁體中文翻譯檔、標準授權條文）
+.github/         發布用的 GitHub Actions
+xtask/           開發用工具（風格檢查、產生安裝程式與第三方授權聲明），不隨產品發布
 docs/            給使用者的詳細說明（README 只放大略介紹）
 assets/          README 用的圖片
 ```

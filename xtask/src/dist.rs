@@ -3,7 +3,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+use crate::licenses::third_party_notices;
+
 const SCRIPT: &str = "packaging/voile-visitor.iss";
+const NOTICES: &str = "THIRD-PARTY-LICENSES.txt";
 const ISCC: &str = "ISCC.exe";
 const INNO_DIR: &str = "Inno Setup 6";
 const INSTALL_HINT: &str = "winget install --id JRSoftware.InnoSetup -e --scope user";
@@ -23,6 +26,17 @@ pub(crate) fn run(root: &Path) -> ExitCode {
     };
 
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let output = root.join("target").join("dist");
+    let notices = output.join(NOTICES);
+    let written = third_party_notices(root, &cargo).and_then(|text| {
+        fs::create_dir_all(&output)
+            .and_then(|()| fs::write(&notices, text))
+            .map_err(|err| format!("無法寫入 {}：{err}", notices.display()))
+    });
+    if let Err(message) = written {
+        return fail(&message);
+    }
+
     let built = Command::new(cargo)
         .current_dir(root)
         .args([
@@ -40,12 +54,12 @@ pub(crate) fn run(root: &Path) -> ExitCode {
         Err(err) => return fail(&format!("無法執行 cargo：{err}")),
     }
 
-    let output = root.join("target").join("dist");
     let compiled = Command::new(&iscc)
         .current_dir(root)
         .arg("/Q")
         .arg(format!("/DAppVersion={version}"))
         .arg(format!("/DOutputDir={}", output.display()))
+        .arg(format!("/DNotices={}", notices.display()))
         .arg(root.join(SCRIPT))
         .status();
     match compiled {
