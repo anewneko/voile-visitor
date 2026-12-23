@@ -95,7 +95,7 @@ cargo xtask style
 | 行內所見即所得（段落與標題） | `InlineEditor`（元件）、`Inline`（狀態）、`Markup`（行內標記解析）、`Display`、`Chunk`、`Bias`（顯示字串與原文位置對照）、`Effect`（行內動作的結果：`Moved`／`Edited`／`Leave`）、`Leave`（離開區塊：跨到相鄰區塊或合併）、`Body`（編輯 session 的本體：`Source`／`Inline`／`Whole`）、`adapt`（`text_editor` 動作轉成行內動作） | app 模組 `editor/inline/`、`editor/body.rs`（WP I-a）；Ctrl+B 分流用 `browser/update.rs` 的 `unless_editor_focused` |
 | 防窺標記 `>!…!<` | `PrivateSpan`、`private_spans`、`mark_private`、`toggle_private`、`redact`、`in_headings`、`restore_plain`、`REDACTED`、`search_concealed` | core 模組 `privacy/`，`search_concealed` 在 core `search/`；渲染與 MCP 共用同一套判斷；標題裡的不算防窺 |
 | 行內標記的編輯 | `TextEdit`、`apply_edits`、`Style`、`toggle_style`、`Marker`、`Toggled`、`toggle_marker` | core 模組 `markup/`；粗體、斜體、防窺共用 |
-| 文字右鍵選單 | `MarkMessage`、`TextActions`、`Browser::text_entries`、`Page::selection_sources`、`Run.source`、`Run.private`、`Ends`、`private_ends` | app 模組 `browser/marking/`；`selection_sources` 把選取換回原文範圍，`Ends` 是防窺底色的圓角（`render/view/inline.rs`） |
+| 文字右鍵選單 | `MarkMessage`、`TextActions`、`Browser::text_entries`、`Page::selection_sources`、`Run.source`、`Run.private`、`Ends`、`private_ends`；編輯框用 `EditCommand`、`MarkMessage::InEditor`、`Browser::editor_entries`、`State::has_selection`、`State::selected_text` | app 模組 `browser/marking/`，編輯框的剪下、複製、貼上、全選在 `marking/command.rs`；`selection_sources` 把選取換回原文範圍，`Ends` 是防窺底色的圓角（`render/view/inline.rs`） |
 | 書庫 | `Library`、`LibraryEntry`、`LibraryId`、`Registry` | core 模組 `library/`；`Registry` 是登錄清單 `libraries.json`，`LibraryId` 是根目錄路徑的 SHA-256 |
 | 索引中的文件 | `IndexedDocument` | |
 | 書庫範圍 | `Scope`（`All`、`One`） | 查詢全部或單一書庫 |
@@ -118,10 +118,15 @@ cargo xtask style
 | 品牌色表與主題 | `Scheme`（`DARK`、`LIGHT`）、`theme::scheme`、`theme::style::*` | app 模組 `theme/`；色值和 `assets/theme.json` 一致，新元件從這裡取色 |
 | 焦點外框 | `FocusRing`、`focus_ring` | app `theme/focus.rs`；輸入框、編輯區外面包一層 |
 | 彈出選單（「⋯」選單、右鍵選單） | `Popup`、`popup`、`Placement`（`BelowEnd`、`At`）、`Entry`（`item`、`Separator`）、`panel`（回傳 `Panel`）、`Browser::with_menu`、`Browser.highlight`、`MenuMessage`（`Key`、`Highlight`） | app 模組 `browser/menu/`；`Popup` 是自製 overlay，開著時接走所有滑鼠事件與選單的按鍵 |
-| 共用彈窗 | `Dialog`（`Settings`、`Library`、`Search`、`Bookmarks`、`Outline`、`Organize`、`CloseTabs`、`Create`、`RemoveLibrary`）、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Browser::is_showing`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個，`show_dialog` 直接取代目前的彈窗；彈窗狀態放在 `Dialog` 外面（`Searches.page`、`Bookmarks.pane`、`Browser.outline`） |
+| 共用彈窗 | `Dialog`（`Settings`、`Library`、`Search`、`Bookmarks`、`Outline`、`Organize`、`CloseTabs`、`Create`、`Rename`、`Delete`、`RemoveLibrary`）、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Browser::is_showing`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個，`show_dialog` 直接取代目前的彈窗；彈窗狀態放在 `Dialog` 外面（`Searches.page`、`Bookmarks.pane`、`Browser.outline`） |
 | 檔案樹右鍵選單 | `TreeMenu`、`TreeTarget`、`TreeMenuMessage`、`with_tree_menu`、`tree_entries` | app `browser/sidebar/context.rs`；`TreeTarget` 是被右鍵的項目（`Blank` 是空白處）；所有選單由 `close_menus`（`browser/menu/`）一起關 |
 | 新增檔案與資料夾 | `create_document`、`create_document_at`、`create_folder`、`document_name`、`folder_name`、`CreateError`、`NameError`；`CreateMessage`、`CreateForm`、`NewKind`、`Dialog::Create` | core 模組 `create/`、app 模組 `browser/create/`；名稱只檢查、不改寫 |
 | 程式裡新增的資料夾 | `SidebarState.created`、`Folder::add_folders`、`vanished_folders`；`Created`、`watch_created`、`folder_created` | core `session/`、`library/tree.rs`；app `browser/sidebar/created.rs`；讓空資料夾出現在檔案樹 |
+| 檔案樹作用中的項目 | `TreeItem`、`Chosen`、`Sidebar::chosen`、`Presses`、`tree_key`、`key_target` | app `browser/sidebar/chosen.rs`、`press.rs`；F2、Delete 的對象，新的選單或疊層要在 `key_target` 排除 |
+| 重新命名（檔案樹） | `renamed_document`、`renamed_folder`；`RenameMessage`、`RenameForm`、`Stage`、`Dialog::Rename` | core 模組 `create/`、app 模組 `browser/rename/` |
+| 資料夾改名 | `FolderPlan`、`plan_rename_folder`、`rename_folder`；`Relocation`、`carry_out` | core `graph/folder.rs`；app `browser/links/moving.rs`，`Relocation` 是文件或資料夾的改名計畫 |
+| 刪除文件與資料夾 | `plan_delete`、`delete`、`DeletePlan`、`Contents`、`DeleteError`、`Recycle`、`RecycleError`、`recycle`；`DeleteMessage`、`DeleteForm`、`Dialog::Delete` | core 模組 `delete/`、app 模組 `browser/delete/`；一律進資源回收筒，測試用替身 |
+| 執行期間暫停監看的資料夾 | `Browser.resting`、`is_resting` | app `browser/watching.rs`；資料夾改名、刪除時用 |
 | 分頁右鍵選單 | `TabMenu`、`TabAction`、`TabMenuMessage`、`with_tab_menu`、`tab_entries` | app 模組 `browser/tab_menu/`；沿用 `browser/menu/` 的 `popup`，滑鼠位置由 `pointer.rs` 取得 |
 | 左右對照（分割視窗） | `Split`（分割狀態）、`Half`（`Left`、`Right`）、`SplitMessage`、`Change`（會改變排版的動作）、`Layouts`（兩邊的量測）、`shown_tabs`、`is_shown`、`reflow`、`hold_places`、`enter_half`、`Message::On`、`TabAction::Beside`、`Browser.previous`（上一個看過的分頁） | app 模組 `browser/split/`；`Browser.active` 一直是焦點邊，`Message::On` 是指定分頁的訊息，會改變排版的動作走 `reflow` |
 | 同一個檔案並排時的保護 | `twin`、`is_held_by_twin`、`waits_for_twin`、`update_twin`、`HELD_BY_TWIN` | app `browser/split/twin.rs`；一邊有未存修改時擋下另一邊的修改 |
@@ -177,7 +182,7 @@ cargo xtask style
 | 標題、節的範圍、拆分檔名 | `section`、`enclosing_heading`、`heading_levels`、`default_split_level`、`split_sections`、`default_split_paths`、`file_name_for`、`unique_path` | core `organize/heading.rs`、`split.rs`、`names.rs` |
 | 依錨點對照改寫歷史與書籤 | `History::remap`、`History::remap_staying`、`BookmarkList::remap` | `remap_staying` 給發動整理操作的分頁：目前這一頁的錨點被搬到別份文件時只清掉錨點、停在原文件 |
 | 整理彈窗（app） | `Organize`（`Dialog::Organize`）、`OrganizeMessage`、`Message::Organize`、`Start`（`MergeFrom` 是搜尋多選的合併入口）、`Edit`、`MoveForm`、`SplitForm`、`MergeForm`、`Browser::organize_entries` | app 模組 `browser/organize/`；`organize_entries` 是「⋯」選單的三個項目 |
-| 渲染畫面的右鍵選單 | `ContextArea`、`context_area`、`Browser::with_context_menu`、`Browser::context_entries`、`Organizer`（`context_open`、`close_context`）、`block_at`、`chosen_blocks`、`OrganizeMessage::ContextKey`、`Area`、`key_position` | app `browser/organize/area.rs`、`context.rs`、`place.rs`（用鍵盤開啟時的位置）；`block_at` 把右鍵的 y 換成滑鼠下的區塊，`chosen_blocks` 決定搬選取還是滑鼠下的區塊 |
+| 渲染畫面的右鍵選單 | `ContextArea`、`context_area`、`Browser::with_context_menu`、`Browser::context_entries`、`Organizer`（`context_open`、`close_context`）、`block_at`、`chosen_blocks`、`OrganizeMessage::ContextKey`、`Area`、`key_position`、`Organizer.on_editor`、`editor_covers` | app `browser/organize/area.rs`、`context.rs`、`place.rs`（用鍵盤開啟時的位置）；`block_at` 把右鍵的 y 換成滑鼠下的區塊，`chosen_blocks` 決定搬選取還是滑鼠下的區塊 |
 | 頁面目前的選取 | `Page::selection` | app `render/select/page.rs` |
 
 表中沒有的新概念，在工作日誌交接段提出，由協調者補進本表。
