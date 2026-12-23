@@ -1,6 +1,7 @@
 use iced::Task;
 use iced::widget::Id;
 use iced::widget::operation::{self, AbsoluteOffset};
+use voile_core::library::LibraryId;
 use voile_core::session::SearchDialogState;
 
 use super::SearchPage;
@@ -10,6 +11,10 @@ use crate::browser::{Browser, Message};
 
 pub(in crate::browser) fn results_id() -> Id {
     Id::new("search-results")
+}
+
+pub(super) fn input_id() -> Id {
+    Id::new("search-input")
 }
 
 impl Browser {
@@ -29,6 +34,19 @@ impl Browser {
         let shown = self.show_dialog(Dialog::Search);
         let searched = self.run_search();
         Task::batch([shown, searched, scroll_results(scroll)])
+    }
+
+    pub(super) fn show_search_in(&mut self, id: &LibraryId) -> Task<Message> {
+        let registry = self.libraries.registry();
+        let Some(library) = registry.and_then(|registry| registry.get(id)) else {
+            return Task::none();
+        };
+        let root = library.root().to_path_buf();
+        let page = self.search_page_mut();
+        page.library = Some(root);
+        page.scroll = 0.0;
+        self.show_search_dialog()
+            .chain(operation::focus(input_id()))
     }
 
     pub(in crate::browser) fn search_state(&self) -> Option<SearchDialogState> {

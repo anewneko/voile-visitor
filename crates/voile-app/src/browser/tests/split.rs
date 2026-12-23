@@ -85,6 +85,7 @@ pub(super) fn click(harness: &mut Harness, at: Point) {
         mouse::Event::ButtonReleased(mouse::Button::Left),
     );
     harness.interact(&[double_click_elapsed()], cursor);
+    harness.interact(&[double_click_elapsed()], cursor);
 }
 
 pub(super) fn select_all(harness: &mut Harness, id: TabId) -> Selection {

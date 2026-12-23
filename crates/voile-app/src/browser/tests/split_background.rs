@@ -11,7 +11,6 @@ use crate::browser::Message;
 use crate::browser::find::FindMessage;
 use crate::browser::split::{HELD_BY_TWIN, SplitMessage};
 use crate::browser::tab::TabId;
-use crate::browser::tagging::TagMessage;
 use crate::browser::watching::Event;
 use crate::render;
 
@@ -135,16 +134,12 @@ fn searching_one_side_leaves_the_other_alone() {
 }
 
 #[test]
-fn locking_and_tag_typing_are_per_side() {
+fn locking_is_per_side() {
     let files = Files::new();
     let (mut harness, left, right) = split_open(&files, &["a.md", "b.md"]);
     harness.send(Message::ToggleLock);
-    let typed = Message::Tagging(TagMessage::Input("設計".to_owned()));
-    harness.send(Message::On(left, Box::new(typed)));
     let tab = |id| harness.browser.tab(id).unwrap();
     assert!(tab(right).locked && !tab(left).locked);
-    assert_eq!(tab(left).tag_input, "設計");
-    assert_eq!(tab(right).tag_input, "");
 }
 
 #[test]

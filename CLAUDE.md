@@ -98,9 +98,9 @@ cargo xtask style
 | 索引中的文件 | `IndexedDocument` | |
 | 書庫範圍 | `Scope`（`All`、`One`） | 查詢全部或單一書庫 |
 | frontmatter 中繼資料 | `Metadata` | `title`、`tags`、`archived` |
-| 書庫彈窗 | `Dialog::Library`、`LibraryMessage`、`open_library_dialog` | app 模組 `browser/library/`，彈窗在 `library/dialog.rs`；Ctrl+Shift+L 開關 |
+| 書庫彈窗 | `Dialog::Library`、`LibraryMessage`、`open_library_dialog`；`Dialog::RemoveLibrary`、`LibraryMessage::AskRemove`、`remove_view` | app 模組 `browser/library/`，彈窗在 `library/dialog.rs`，移除的確認彈窗在 `library/removal.rs`；Ctrl+Shift+L 開關 |
 | 檢索 | `SearchQuery`、`SearchHit`、`SearchResults`、`Snippet` | core 模組 `search/` |
-| 搜尋彈窗 | `Dialog::Search`、`Searches.page`、`SearchPage`、`SearchMessage`（`Show` 回到上次的結果、`Scrolled` 記捲動位置）、`results_id`、`open_search_dialog`、`SearchDialogState`、`Session.search_dialog` | app 模組 `browser/search/`，彈窗在 `search/dialog.rs`，`search_page()` 回傳 `&SearchPage`；`SearchDialogState` 在 core `session/`，serde alias 讀舊鍵 `search` |
+| 搜尋彈窗 | `Dialog::Search`、`Searches.page`、`SearchPage`、`SearchMessage`（`Show` 回到上次的結果、`ShowIn` 把範圍設為指定的書庫再開、`Scrolled` 記捲動位置）、`results_id`、`open_search_dialog`、`SearchDialogState`、`Session.search_dialog` | app 模組 `browser/search/`，彈窗在 `search/dialog.rs`，`search_page()` 回傳 `&SearchPage`；`SearchDialogState` 在 core `session/`，serde alias 讀舊鍵 `search` |
 | 文字標示（檢索命中與頁內搜尋共用） | `Highlight`、`Marks`、`MarkTarget`、`Page::set_marks`、`Page::mark_targets`、`Page::set_current_mark`、`Page::marked_terms` | app 模組 `render/marks.rs` |
 | 標誌 | `artwork::logo` | app 模組 `browser/artwork.rs`；素材是 `assets/logo-*.svg` |
 | 介面圖示 | `Icon`、`glyph` | app `theme/icon.rs`；素材在 `assets/icons/`，一律 16 px，顏色跟著外層的文字色，要指定時用 `tint` |
@@ -116,8 +116,8 @@ cargo xtask style
 | 品牌色表與主題 | `Scheme`（`DARK`、`LIGHT`）、`theme::scheme`、`theme::style::*` | app 模組 `theme/`；色值和 `assets/theme.json` 一致，新元件從這裡取色 |
 | 焦點外框 | `FocusRing`、`focus_ring` | app `theme/focus.rs`；輸入框、編輯區外面包一層 |
 | 彈出選單（「⋯」選單、右鍵選單） | `Popup`、`popup`、`Placement`（`BelowEnd`、`At`）、`Entry`（`item`、`Separator`）、`panel`（回傳 `Panel`）、`Browser::with_menu`、`Browser.highlight`、`MenuMessage`（`Key`、`Highlight`） | app 模組 `browser/menu/`；`Popup` 是自製 overlay，開著時接走所有滑鼠事件與選單的按鍵 |
-| 共用彈窗 | `Dialog`（`Settings`、`Library`、`Search`、`Bookmarks`、`Outline`、`Organize`、`CloseTabs`、`Create`）、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Browser::is_showing`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個，`show_dialog` 直接取代目前的彈窗；彈窗狀態放在 `Dialog` 外面（`Searches.page`、`Bookmarks.pane`、`Browser.outline`） |
-| 檔案樹右鍵選單 | `TreeMenu`、`TreeTarget`、`TreeMenuMessage`、`with_tree_menu`、`tree_entries` | app `browser/sidebar/context.rs`；`TreeTarget` 是被右鍵的項目；所有選單由 `close_menus`（`browser/menu/`）一起關 |
+| 共用彈窗 | `Dialog`（`Settings`、`Library`、`Search`、`Bookmarks`、`Outline`、`Organize`、`CloseTabs`、`Create`、`RemoveLibrary`）、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Browser::is_showing`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個，`show_dialog` 直接取代目前的彈窗；彈窗狀態放在 `Dialog` 外面（`Searches.page`、`Bookmarks.pane`、`Browser.outline`） |
+| 檔案樹右鍵選單 | `TreeMenu`、`TreeTarget`、`TreeMenuMessage`、`with_tree_menu`、`tree_entries` | app `browser/sidebar/context.rs`；`TreeTarget` 是被右鍵的項目（`Blank` 是空白處）；所有選單由 `close_menus`（`browser/menu/`）一起關 |
 | 新增檔案與資料夾 | `create_document`、`create_document_at`、`create_folder`、`document_name`、`folder_name`、`CreateError`、`NameError`；`CreateMessage`、`CreateForm`、`NewKind`、`Dialog::Create` | core 模組 `create/`、app 模組 `browser/create/`；名稱只檢查、不改寫 |
 | 程式裡新增的資料夾 | `SidebarState.created`、`Folder::add_folders`、`vanished_folders`；`Created`、`watch_created`、`folder_created` | core `session/`、`library/tree.rs`；app `browser/sidebar/created.rs`；讓空資料夾出現在檔案樹 |
 | 分頁右鍵選單 | `TabMenu`、`TabAction`、`TabMenuMessage`、`with_tab_menu`、`tab_entries` | app 模組 `browser/tab_menu/`；沿用 `browser/menu/` 的 `popup`，滑鼠位置由 `pointer.rs` 取得 |
@@ -133,7 +133,7 @@ cargo xtask style
 | 偏好設定 | `Preferences`、`RemoteImages`、`PreferenceStore`、`PreferenceError` | core 模組 `preferences/`；`PreferenceStore` 讀寫 `preferences.json`（網路圖片的載入方式與信任網域）。主題、字級倍率在 `session.json` |
 | 信任網域的主機名稱 | `host_of`、`normalize_host`、`HostError` | core `preferences/host.rs`；信任一個網域也含子網域 |
 | 書庫檔案樹 | `Folder`、`TreeDocument`、`document_tree` | core `library/tree.rs`；讀索引，不掃磁碟 |
-| 檔案樹側欄 | `Sidebar`、`SidebarMessage`（`Shelf` 收合書庫根目錄、`Expand` 展開資料夾）、`SidebarState`；`Sidebar::follow`（目前文件換成另一份時展開）、`Sidebar::list`（收到檔案樹，補展開待展開的文件）、`pending`（待展開）、`Sidebar::reveal`（展開到某份文件） | app 模組 `browser/sidebar/`；`SidebarState` 在 core `session/` |
+| 檔案樹側欄 | `Sidebar`、`SidebarMessage`（`Shelf` 收合書庫根目錄、`Expand` 展開資料夾、`CollapseAll` 收起一個書庫的所有資料夾）、`SidebarState`；`Sidebar::follow`（目前文件換成另一份時展開）、`Sidebar::list`（收到檔案樹，補展開待展開的文件）、`pending`（待展開）、`Sidebar::reveal`（展開到某份文件） | app 模組 `browser/sidebar/`；`SidebarState` 在 core `session/` |
 | 跨文件大綱（core） | `OutlineDocument`、`OutlineHeading`、`OutlineMatch`、`outline`、`filter_outline` | core `library/outline.rs`；讀索引 `anchors` 表（含層級、文字），不讀磁碟 |
 | 大綱彈窗 | `Dialog::Outline`、`Browser.outline`、`OutlinePage`、`OutlineMessage`、`Listing`、`open_outline_dialog`、`OutlineDialogState`、`Session.outline_dialog`、`OutlineNode` | app 模組 `browser/outline/`，彈窗在 `outline/dialog.rs`；`OutlineDialogState` 在 core `session/`，serde alias 讀舊鍵 `outline`；檔案樹入口 `outline_entry`、`SidebarMessage::Hover` |
 | 開到錨點（書籤、大綱共用） | `open_at_anchor` | app `browser/bookmarks/open.rs` |
@@ -145,7 +145,7 @@ cargo xtask style
 | 可選取的渲染文字、頁面選取面 | `Piece`、`Surface` | `Piece` 取代 `rich_text`，渲染層的文字一律用它（`inline::rich`／`inline::code`） |
 | 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |
 | 全選整頁 | `Message::SelectAllKey`、`Page::whole_selection` | Ctrl+A；app 模組 `browser/selection.rs` |
-| 選取面的手勢狀態 | `Gesture`、`Drag`、`Pending` | app 模組 `render/select/gesture.rs`；`Pending` 是等雙擊間隔的單擊 |
+| 選取面的手勢狀態 | `Gesture`、`Drag`、`Pending` | app 模組 `render/select/gesture.rs`；`Pending` 是等 `CLICK_DELAY`（200 ms）的單擊 |
 | 表格元件與欄寬量測 | `Grid`、`Extent`、`Piece::extent` | app `render/view/grid/`、`render/select/geometry.rs` |
 | 核取框 | `Document::toggled_task_mark`、`render::Message::ToggleTask`、`editor::Message::ToggleTask`、`ListItem::marker` | 切換規則在 core `document/task.rs`；`ListItem::marker` 是核取框在區塊原文中的位元組偏移，由 app 的渲染解析提供 |
 | 標籤增減的結果、錯誤 | `Retagged`、`TagError` | core 模組 `tags/` |
@@ -153,7 +153,7 @@ cargo xtask style
 | 標籤列表 | `Tag`、`TagList`、`list_tags` | core 模組 `tags/`；`Tag` 是標籤名稱與文件數 |
 | 標籤輸入的切分 | `split_tags` | core `tags/input.rs`；`"…"`、`「…」` 包住的是一個可以含空白的標籤 |
 | 歸檔 | `archived`（`Metadata`、`IndexedDocument` 的欄位）、`set_archived`、`set_archived_in_file`、`include_archived`、`Library::archived_count` | frontmatter `archived: true` |
-| 文件標籤列的 app 狀態與訊息 | `Tagging`、`TagMessage` | app 模組 `browser/tagging/` |
+| 文件標籤列的 app 狀態與訊息 | `Tagging`、`TagMessage`；「+」的小視窗 `Picker`、`Choice`、`Offer`、`Offered`、`Anchored`、`sync_tag_picker` | app 模組 `browser/tagging/`；`Offer` 是清單要列的內容，`Anchored` 是記住打開位置的疊層元件 |
 | 以新全文替換分頁文字（一個復原步驟） | `editor::Message::Retext` | app 模組 `editor/retext.rs` |
 | 書籤 | `Bookmark`、`BookmarkList`、`BookmarkStore`、`BookmarkError` | core 模組 `bookmarks/` |
 | 閱讀紀錄 | `Visit`、`VisitLog`、`VISIT_LIMIT` | core 模組 `bookmarks/` |

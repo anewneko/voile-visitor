@@ -19,9 +19,11 @@ pub(super) fn tag(harness: &mut Harness, message: TagMessage) {
     harness.send(Message::Tagging(message));
 }
 
-fn add(harness: &mut Harness, text: &str) {
+pub(super) fn add(harness: &mut Harness, text: &str) {
+    tag(harness, TagMessage::Open);
     tag(harness, TagMessage::Input(text.to_owned()));
     tag(harness, TagMessage::Submit);
+    tag(harness, TagMessage::Close);
 }
 
 pub(super) fn shows(browser: &Browser, label: &str) -> bool {
@@ -37,11 +39,11 @@ pub(super) fn clicked(browser: &Browser, label: &str) -> Vec<Message> {
     ui.into_messages().collect()
 }
 
-fn on_disk(path: &Path) -> String {
+pub(super) fn on_disk(path: &Path) -> String {
     fs::read_to_string(path).unwrap()
 }
 
-fn source(harness: &Harness) -> &str {
+pub(super) fn source(harness: &Harness) -> &str {
     harness.loaded().document.source()
 }
 
@@ -58,7 +60,7 @@ fn the_tag_bar_appears_only_for_documents_in_a_library() {
     harness.send(Message::Library(
         crate::browser::library::LibraryMessage::Open,
     ));
-    assert!(!shows(&harness.browser, "新增標籤…"));
+    assert!(!shows(&harness.browser, "歸檔"));
 }
 
 #[test]
@@ -81,7 +83,7 @@ fn tags_are_written_at_once_when_nothing_is_unsaved() {
     assert!(!harness.status().contains("外部修改"));
 
     add(&mut harness, "RUST");
-    assert_eq!(harness.status(), "已經有標籤「RUST」");
+    assert_eq!(harness.status(), "已經有標籤「rust」");
     tag(&mut harness, TagMessage::Remove("筆記".to_owned()));
     assert_eq!(
         on_disk(&path),

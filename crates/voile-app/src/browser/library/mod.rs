@@ -1,4 +1,5 @@
 mod dialog;
+mod removal;
 mod view;
 mod worker;
 
@@ -9,8 +10,10 @@ use std::time::Duration;
 use iced::{Subscription, Task};
 use voile_core::library::{LibraryEntry, LibraryId, Registry};
 
+use super::dialog::Dialog;
 use super::timer::after;
 use super::{Browser, Message};
+pub(super) use removal::remove_view;
 pub(crate) use worker::{Job, Status, watch_library};
 
 const DISCARD_DELAY: Duration = Duration::from_secs(1);
@@ -21,6 +24,7 @@ pub(crate) enum LibraryMessage {
     Add,
     Chosen(Option<PathBuf>),
     Rescan(LibraryId),
+    AskRemove(LibraryId),
     Remove(LibraryId),
     Discard(LibraryEntry),
     Worker(LibraryId, Status),
@@ -125,15 +129,16 @@ impl Browser {
             }
             LibraryMessage::Chosen(None) => Task::none(),
             LibraryMessage::Rescan(id) => {
-                let libraries = &mut self.libraries;
-                libraries.next_generation += 1;
-                libraries
-                    .jobs
-                    .insert(id.clone(), (libraries.next_generation, true));
-                libraries.status.insert(id, Status::Opening);
+                self.rescan_library(id);
                 Task::none()
             }
-            LibraryMessage::Remove(id) => self.remove_library(&id),
+            LibraryMessage::AskRemove(id) => self.ask_to_remove(&id),
+            LibraryMessage::Remove(id) => {
+                if matches!(self.dialog, Some(Dialog::RemoveLibrary(_))) {
+                    self.dialog = None;
+                }
+                self.remove_library(&id)
+            }
             LibraryMessage::Discard(entry) => {
                 if let Some(registry) = &self.libraries.registry
                     && registry.get(entry.id()).is_none()
@@ -180,6 +185,19 @@ impl Browser {
                 self.status = Some(message);
             }
         }
+    }
+
+    fn rescan_library(&mut self, id: LibraryId) {
+        let libraries = &mut self.libraries;
+        let Some(entry) = libraries.registry.as_ref().and_then(|r| r.get(&id)) else {
+            return;
+        };
+        self.status = Some(format!("開始重新掃描書庫「{}」", entry.name()));
+        libraries.next_generation += 1;
+        libraries
+            .jobs
+            .insert(id.clone(), (libraries.next_generation, true));
+        libraries.status.insert(id, Status::Opening);
     }
 
     fn remove_library(&mut self, id: &LibraryId) -> Task<Message> {

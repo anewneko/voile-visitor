@@ -60,8 +60,9 @@ impl Browser {
         let panel = column![container(header).padding([0, 6]), body]
             .spacing(8)
             .padding(padding::top(12).left(8).bottom(8));
+        let panel = container(panel).width(SIDEBAR_WIDTH).height(Fill);
         row![
-            self.with_tree_menu(container(panel).width(SIDEBAR_WIDTH).height(Fill)),
+            self.with_tree_menu(with_context(panel, TreeTarget::Blank)),
             container(column![])
                 .width(1)
                 .height(Fill)
@@ -154,8 +155,11 @@ fn open_menu(target: TreeTarget) -> Message {
     sidebar(SidebarMessage::Menu(TreeMenuMessage::Open(target)))
 }
 
-fn with_context(row: Element<'_, Message>, target: TreeTarget) -> Element<'_, Message> {
-    mouse_area(row).on_right_press(open_menu(target)).into()
+fn with_context<'a>(
+    area: impl Into<Element<'a, Message>>,
+    target: TreeTarget,
+) -> Element<'a, Message> {
+    mouse_area(area).on_right_press(open_menu(target)).into()
 }
 
 fn indent(depth: u16) -> f32 {
