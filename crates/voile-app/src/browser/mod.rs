@@ -1,3 +1,4 @@
+mod artwork;
 mod batch;
 mod bookmarks;
 mod chrome;

@@ -115,9 +115,25 @@ fn fonts() -> Arc<usvg::fontdb::Database> {
         .clone()
 }
 
+fn only_vector(kind: usvg::ImageKind) -> Option<usvg::ImageKind> {
+    matches!(kind, usvg::ImageKind::SVG(_)).then_some(kind)
+}
+
+fn vector_images() -> usvg::ImageHrefResolver<'static> {
+    let data = usvg::ImageHrefResolver::default_data_resolver();
+    let string = usvg::ImageHrefResolver::default_string_resolver();
+    usvg::ImageHrefResolver {
+        resolve_data: Box::new(move |mime, bytes, options| {
+            data(mime, bytes, options).and_then(only_vector)
+        }),
+        resolve_string: Box::new(move |href, options| string(href, options).and_then(only_vector)),
+    }
+}
+
 fn svg(bytes: &[u8]) -> Result<Picture, String> {
     let options = usvg::Options {
         fontdb: fonts(),
+        image_href_resolver: vector_images(),
         ..usvg::Options::default()
     };
     let tree = usvg::Tree::from_data(bytes, &options).map_err(|error| match error {
@@ -155,7 +171,7 @@ fn svg(bytes: &[u8]) -> Result<Picture, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_TEXTURE, check_dimensions, decode, shrink};
+    use super::{Handle, MAX_TEXTURE, check_dimensions, decode, shrink};
     use crate::render::Picture;
 
     fn png(width: u32, height: u32) -> Vec<u8> {
@@ -207,5 +223,26 @@ mod tests {
 <svg xmlns="http://www.w3.org/2000/svg" width="40" height="10"><rect width="40" height="10" fill="red"/></svg>"#;
         assert_eq!(size_of(&decode(svg)), (40.0, 10.0));
         assert!(matches!(decode(b"<svg"), Picture::Failed(_)));
+    }
+
+    #[test]
+    fn raster_images_inside_svg_are_left_out_because_they_bypass_the_size_limits() {
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
+        let image = format!(r#"<image width="4" height="4" href="data:image/png;base64,{png}"/>"#);
+        let rect = r#"<rect width="4" height="4" fill="red"/>"#;
+        let drawn = |content: &str| {
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">{content}</svg>"#
+            );
+            match decode(svg.as_bytes()) {
+                Picture::Ready {
+                    handle: Handle::Rgba { pixels, .. },
+                    ..
+                } => pixels.iter().any(|&value| value != 0),
+                other => panic!("應能解碼：{other:?}"),
+            }
+        };
+        assert!(drawn(rect));
+        assert!(!drawn(&image));
     }
 }

@@ -55,14 +55,11 @@ impl Browser {
     fn tab_view<'a>(&self, tab: &'a Tab) -> Element<'a, Message> {
         let active = self.active == Some(tab.id);
         let shown = self.is_shown(tab.id);
-        let label = text(self.marked_label(tab))
-            .size(13)
-            .wrapping(Wrapping::None);
         let close = button(text("×").size(14))
             .on_press(Message::CloseTab(tab.id))
             .padding([0, 4])
             .style(theme::style::text_button);
-        let body = row![container(label).width(Fill).clip(true), close]
+        let body = row![self.label_view(tab, shown), close]
             .spacing(4)
             .align_y(Center);
         let accent = container(column![])
