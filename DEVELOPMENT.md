@@ -47,7 +47,7 @@ cargo xtask style
 
 | 指令 | 內容 |
 |------|------|
-| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定；`showcase-150` 是 150% 字級）；標籤列與搜尋彈窗的截圖（`tag_snapshots`）固定輸出到 `%TEMP%\voile-wpc-snapshots\`；衝突比對畫面的截圖（`compare_snapshots`）固定輸出到 `%TEMP%\voile-wph-snapshots\`；檔案樹側欄、頁內搜尋列、鎖定開關、「⋯」選單與設定彈窗各節的深淺主題截圖（`brand_snapshots`）固定輸出到 `%TEMP%\voile-wpk-snapshots\`；閱讀區上方間距（`reading_top_snapshots`）、分頁右鍵選單與關閉確認（`tab_menu_snapshots`）的截圖固定輸出到 `%TEMP%\voile-wpv-snapshots\`；圖片與各種佔位的截圖（`image_snapshots`）輸出到 `%TEMP%\voile-snapshots\images\`；左右對照（`split_snapshots`）的截圖固定輸出到 `%TEMP%\voile-wpg4-snapshots\`；防窺在閱讀與編輯中的截圖（`report_private_snapshots`）輸出到 `%TEMP%\voile-snapshots\private\` |
+| `cargo test -p voile-app snapshot -- --ignored --nocapture` | 畫面截圖，輸出到 `%TEMP%\voile-snapshots\`（可用 `VOILE_SNAPSHOT_DIR` 指定；`showcase-150` 是 150% 字級）；標籤列與搜尋彈窗的截圖（`tag_snapshots`）固定輸出到 `%TEMP%\voile-wpc-snapshots\`；衝突比對畫面的截圖（`compare_snapshots`）固定輸出到 `%TEMP%\voile-wph-snapshots\`；檔案樹側欄、頁內搜尋列、鎖定開關、「⋯」選單與設定彈窗各節的深淺主題截圖（`brand_snapshots`）固定輸出到 `%TEMP%\voile-wpk-snapshots\`；閱讀區上方間距（`reading_top_snapshots`）、分頁右鍵選單與關閉確認（`tab_menu_snapshots`）的截圖固定輸出到 `%TEMP%\voile-wpv-snapshots\`；圖片與各種佔位的截圖（`image_snapshots`）輸出到 `%TEMP%\voile-snapshots\images\`；左右對照（`split_snapshots`）的截圖固定輸出到 `%TEMP%\voile-wpg4-snapshots\`；防窺在閱讀與編輯中的截圖（`report_private_snapshots`）輸出到 `%TEMP%\voile-snapshots\private\`；鎖定標記與歡迎頁（`artwork_snapshots`）的截圖固定輸出到 `%TEMP%\voile-wpaa-snapshots\` |
 | `cargo test --release -p voile-app perf -- --ignored --nocapture` | 開頁、重建畫面、拖曳選取、字級縮放、左右對照改寬度、載入內建字型、行內編輯長段落打字（`inline_perf`）的效能 |
 | `cargo test --release -p voile-core library_perf -- --ignored --nocapture` | 書庫掃描的效能 |
 | `cargo test --release -p voile-core search_perf -- --ignored --nocapture` | 全文搜尋的效能 |
@@ -59,7 +59,7 @@ cargo xtask style
 ```
 crates/
 ├─ voile-core/   所有規則：文件模型、連結、草稿、瀏覽狀態、偏好設定、檔案監看、書庫、檢索、標籤、連結關係、書籤與閱讀紀錄、差異比對、段落搬移／拆分／合併、防窺與行內標記的編輯
-├─ voile-app/    GUI（iced），執行檔 vwv；assets/ 放程式用的素材：品牌色表 theme.json、圖示、內建字型與字型授權
+├─ voile-app/    GUI（iced），執行檔 vwv；assets/ 放程式用的素材：品牌色表 theme.json、圖示與標誌、內建字型與字型授權
 └─ voile-mcp/    MCP server，執行檔 vwv-mcp
 packaging/       Windows 安裝程式（Inno Setup 腳本、繁體中文翻譯檔）
 xtask/           開發用工具（風格檢查、產生安裝程式），不隨產品發布
