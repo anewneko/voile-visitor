@@ -3,8 +3,10 @@ use std::ops::Range;
 use iced::{Element, Point, Task};
 use voile_core::organize::enclosing_heading;
 
+use super::place::editor_covers;
 use super::{OrganizeMessage, Start, context_area, organizing};
 use crate::browser::menu::{Entry, Placement, first};
+use crate::browser::mode::Mode;
 use crate::browser::{Browser, Message};
 use crate::render::PageLayout;
 use crate::theme::Icon;
@@ -43,12 +45,27 @@ impl Browser {
         let Some(loaded) = self.active_tab().and_then(|tab| tab.content.loaded()) else {
             return Task::none();
         };
-        loaded.page.measure().map(move |layout| {
-            organizing(OrganizeMessage::Measured {
-                at,
-                y,
-                by_key,
-                layout: Some(layout),
+        let editing = loaded.editor.is_editing();
+        let anywhere = by_key || loaded.editor.is_whole();
+        let layout = if editing && loaded.page.len() == 0 {
+            Task::done(None)
+        } else {
+            loaded.page.measure().map(Some)
+        };
+        layout.then(move |layout| {
+            let on_editor = if editing && !anywhere {
+                editor_covers(at)
+            } else {
+                Task::done(editing)
+            };
+            on_editor.map(move |on_editor| {
+                organizing(OrganizeMessage::Measured {
+                    at,
+                    y,
+                    by_key,
+                    on_editor,
+                    layout: layout.clone(),
+                })
             })
         })
     }
@@ -98,7 +115,13 @@ impl Browser {
         )
     }
 
-    fn context_entries(&self, block: Option<usize>) -> Vec<Entry<Message>> {
+    pub(in crate::browser) fn context_entries(&self, block: Option<usize>) -> Vec<Entry<Message>> {
+        if self
+            .active_tab()
+            .is_some_and(|tab| tab.mode == Mode::Source)
+        {
+            return self.editor_entries();
+        }
         let able = self.can_organize();
         let loaded = self.active_tab().and_then(|tab| tab.content.loaded());
         let selection = self.selection_range();
@@ -114,7 +137,11 @@ impl Browser {
             "搬移這個段落…"
         };
         let movable = able && chosen_blocks(selection, block).is_some();
-        let mut entries = self.text_entries();
+        let mut entries = if self.organizer.on_editor {
+            self.editor_entries()
+        } else {
+            self.text_entries()
+        };
         if !entries.is_empty() {
             entries.push(Entry::Separator);
         }

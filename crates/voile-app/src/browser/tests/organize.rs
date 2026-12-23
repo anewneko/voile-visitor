@@ -172,6 +172,7 @@ fn shortcuts_close_the_context_menu() {
     let path = files.write("a.md", "# 甲\n\n第一段文字。\n");
     let mut harness = Harness::new(&[path]);
     let open_context = OrganizeMessage::Measured {
+        on_editor: false,
         at: Point::new(100.0, 200.0),
         y: 20.0,
         by_key: false,

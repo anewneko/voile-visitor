@@ -80,6 +80,7 @@ pub(crate) enum OrganizeMessage {
         at: Point,
         y: f32,
         by_key: bool,
+        on_editor: bool,
         layout: Option<PageLayout>,
     },
     CloseContext,
@@ -94,6 +95,7 @@ pub(crate) enum OrganizeMessage {
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Organizer {
     pub(super) context: Option<(Point, Option<usize>)>,
+    on_editor: bool,
 }
 
 impl Organizer {
@@ -123,8 +125,10 @@ impl Browser {
                 at,
                 y,
                 by_key,
+                on_editor,
                 layout,
             } => {
+                self.organizer.on_editor = on_editor;
                 self.context_measured(at, y, by_key, layout.as_ref());
                 Task::none()
             }
