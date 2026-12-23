@@ -7,6 +7,7 @@ use iced_test::simulator::Simulator;
 
 use super::{WINDOW, block_bounds, page, select, settings, spot};
 use crate::render::select::Selection;
+use crate::render::select::gesture::CLICK_DELAY;
 use crate::render::{Message, Page};
 
 const CLICKED: &str = "區塊收到點擊";
@@ -75,13 +76,19 @@ fn later() -> Event {
 }
 
 #[test]
-fn a_single_click_reaches_the_block_only_after_the_double_click_interval() {
+fn a_single_click_reaches_the_block_only_after_the_click_delay() {
     let page = page("第一段文字\n");
     let bounds = block_bounds(&page, 0);
     let at = Point::new(bounds.x + 20.0, bounds.y + 10.0);
-    let waiting = run(&page, at, vec![press(), release(), frame(Instant::now())]);
+    let before = Instant::now() + CLICK_DELAY - Duration::from_millis(1);
+    let waiting = run(&page, at, vec![press(), release(), frame(before)]);
     assert!(!clicked(&waiting), "{waiting:?}");
-    let settled = run(&page, at, vec![press(), release(), later()]);
+
+    let mut ui = Simulator::with_size(settings(), WINDOW, view(&page));
+    ui.point_at(at);
+    let _ = ui.simulate([press(), release()]);
+    let _ = ui.simulate([frame(Instant::now() + CLICK_DELAY)]);
+    let settled: Vec<Message> = ui.into_messages().collect();
     assert!(clicked(&settled), "{settled:?}");
 }
 

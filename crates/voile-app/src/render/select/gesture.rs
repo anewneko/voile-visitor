@@ -5,6 +5,7 @@ use iced::{Point, Vector};
 use super::Spot;
 
 pub(crate) const DRAG_DISTANCE: f32 = 4.0;
+pub(super) const CLICK_DELAY: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(super) enum Drag {
@@ -67,7 +68,8 @@ impl Gesture {
     }
 
     pub(super) fn click_due(&self, interval: Duration) -> Option<Instant> {
-        self.last_press.map(|press| press.at + interval)
+        self.last_press
+            .map(|press| press.at + interval.min(CLICK_DELAY))
     }
 
     pub(super) fn release(&mut self) -> Drag {
@@ -103,5 +105,16 @@ mod tests {
         assert_eq!(gesture.press(at, start + INTERVAL * 2, INTERVAL), 1);
         let far = Point::new(10.0 + DRAG_DISTANCE * 2.0, 10.0);
         assert_eq!(gesture.press(far, start + INTERVAL * 2, INTERVAL), 1);
+    }
+
+    #[test]
+    fn a_click_settles_after_the_delay_or_a_shorter_system_interval() {
+        let mut gesture = Gesture::default();
+        assert_eq!(gesture.click_due(INTERVAL), None);
+        let start = Instant::now();
+        gesture.press(Point::ORIGIN, start, INTERVAL);
+        assert_eq!(gesture.click_due(INTERVAL), Some(start + CLICK_DELAY));
+        let short = CLICK_DELAY / 2;
+        assert_eq!(gesture.click_due(short), Some(start + short));
     }
 }
