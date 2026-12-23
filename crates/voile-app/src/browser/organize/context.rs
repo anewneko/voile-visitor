@@ -4,7 +4,7 @@ use iced::{Element, Point, Task};
 use voile_core::organize::enclosing_heading;
 
 use super::{OrganizeMessage, Start, context_area, organizing};
-use crate::browser::menu::{Entry, Placement, panel, popup};
+use crate::browser::menu::{Entry, Placement, first};
 use crate::browser::{Browser, Message};
 use crate::render::PageLayout;
 
@@ -37,7 +37,7 @@ pub(super) fn chosen_blocks(
 }
 
 impl Browser {
-    pub(super) fn open_context(&mut self, at: Point, y: f32) -> Task<Message> {
+    pub(super) fn open_context(&mut self, at: Point, y: f32, by_key: bool) -> Task<Message> {
         self.menu = false;
         let Some(loaded) = self.active_tab().and_then(|tab| tab.content.loaded()) else {
             return Task::none();
@@ -46,15 +46,31 @@ impl Browser {
             organizing(OrganizeMessage::Measured {
                 at,
                 y,
+                by_key,
                 layout: Some(layout),
             })
         })
     }
 
-    pub(super) fn context_measured(&mut self, at: Point, y: f32, layout: Option<&PageLayout>) {
-        let block = layout.and_then(|layout| block_at(layout, y));
+    pub(super) fn context_measured(
+        &mut self,
+        at: Point,
+        y: f32,
+        by_key: bool,
+        layout: Option<&PageLayout>,
+    ) {
+        let selected = self
+            .selection_range()
+            .filter(|_| by_key)
+            .map(|range| range.end - 1);
+        let block = selected.or_else(|| layout.and_then(|layout| block_at(layout, y)));
         self.organizer.context = Some((at, block));
         self.prepare_text_actions();
+        self.highlight = if by_key {
+            first(&self.context_entries(block))
+        } else {
+            None
+        };
     }
 
     pub(in crate::browser) fn with_context_menu<'a>(
@@ -62,18 +78,23 @@ impl Browser {
         page: Element<'a, Message>,
         focused: bool,
     ) -> Element<'a, Message> {
-        let area = context_area(page, |at, y| organizing(OrganizeMessage::Context { at, y }));
-        let (at, panel) = match self.organizer.context.filter(|_| focused) {
-            Some((at, block)) => (at, Some(panel(self.context_entries(block)))),
+        let area = context_area(page, focused, |at, y| {
+            organizing(OrganizeMessage::Context {
+                at,
+                y,
+                by_key: false,
+            })
+        });
+        let (at, entries) = match self.organizer.context.filter(|_| focused) {
+            Some((at, block)) => (at, Some(self.context_entries(block))),
             None => (Point::ORIGIN, None),
         };
-        popup(
+        self.with_menu(
             area,
-            panel,
+            entries,
             Placement::At(at),
             organizing(OrganizeMessage::CloseContext),
         )
-        .into()
     }
 
     fn context_entries(&self, block: Option<usize>) -> Vec<Entry<Message>> {

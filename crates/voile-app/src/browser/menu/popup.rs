@@ -1,6 +1,9 @@
-use iced::advanced::widget::{Operation, Tree};
-use iced::advanced::{Clipboard, Layout, Shell, Widget, layout, overlay, renderer};
+use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::{Clipboard, Layout, Shell, Widget, input_method, layout, overlay, renderer};
 use iced::{Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse};
+
+use super::keys::{self, Pressed, Step, target};
+use super::list::Panel;
 
 const GAP: f32 = 4.0;
 
@@ -10,16 +13,30 @@ pub(crate) enum Placement {
     At(Point),
 }
 
+#[derive(Default)]
+struct Composition {
+    active: bool,
+}
+
+impl Composition {
+    fn track(&mut self, event: &Event) {
+        if let Event::InputMethod(event) = event {
+            self.active =
+                matches!(event, input_method::Event::Preedit(text, _) if !text.is_empty());
+        }
+    }
+}
+
 pub(crate) struct Popup<'a, M> {
     anchor: Element<'a, M>,
-    panel: Option<Element<'a, M>>,
+    panel: Option<Panel<'a, M>>,
     placement: Placement,
     on_dismiss: M,
 }
 
 pub(crate) fn popup<'a, M: Clone + 'a>(
     anchor: impl Into<Element<'a, M>>,
-    panel: Option<Element<'a, M>>,
+    panel: Option<Panel<'a, M>>,
     placement: Placement,
     on_dismiss: M,
 ) -> Popup<'a, M> {
@@ -31,19 +48,28 @@ pub(crate) fn popup<'a, M: Clone + 'a>(
     }
 }
 
+impl<'a, M> Popup<'a, M> {
+    fn parts(&self) -> impl Iterator<Item = &Element<'a, M>> {
+        std::iter::once(&self.anchor).chain(self.panel.as_ref().map(|panel| &panel.element))
+    }
+}
+
 impl<M: Clone> Widget<M, Theme, Renderer> for Popup<'_, M> {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<Composition>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(Composition::default())
+    }
+
     fn children(&self) -> Vec<Tree> {
-        std::iter::once(&self.anchor)
-            .chain(&self.panel)
-            .map(Tree::new)
-            .collect()
+        self.parts().map(Tree::new).collect()
     }
 
     fn diff(&self, tree: &mut Tree) {
-        let widgets: Vec<&dyn Widget<M, Theme, Renderer>> = std::iter::once(&self.anchor)
-            .chain(&self.panel)
-            .map(Element::as_widget)
-            .collect();
+        let widgets: Vec<&dyn Widget<M, Theme, Renderer>> =
+            self.parts().map(Element::as_widget).collect();
         tree.diff_children(&widgets);
     }
 
@@ -85,6 +111,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Popup<'_, M> {
         shell: &mut Shell<'_, M>,
         viewport: &Rectangle,
     ) {
+        tree.state.downcast_mut::<Composition>().track(event);
         self.anchor.as_widget_mut().update(
             &mut tree.children[0],
             event,
@@ -157,6 +184,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Popup<'_, M> {
         Some(overlay::Element::new(Box::new(Floating {
             panel,
             tree: children.next()?,
+            composition: tree.state.downcast_mut(),
             anchor: layout.bounds() + translation,
             placement: self.placement,
             on_dismiss: self.on_dismiss.clone(),
@@ -171,11 +199,54 @@ impl<'a, M: Clone + 'a> From<Popup<'a, M>> for Element<'a, M> {
 }
 
 struct Floating<'a, 'b, M> {
-    panel: &'b mut Element<'a, M>,
+    panel: &'b mut Panel<'a, M>,
     tree: &'b mut Tree,
+    composition: &'b mut Composition,
     anchor: Rectangle,
     placement: Placement,
     on_dismiss: M,
+}
+
+impl<M: Clone> Floating<'_, '_, M> {
+    fn press(&mut self, pressed: Pressed, shell: &mut Shell<'_, M>) {
+        shell.capture_event();
+        match pressed {
+            Pressed::Step(step) => self.step(step, shell),
+            Pressed::Run => {
+                let action = self
+                    .panel
+                    .highlight
+                    .and_then(|index| self.panel.actions.get(index)?.clone());
+                if let Some(action) = action {
+                    shell.publish(action);
+                }
+            }
+            Pressed::Swallow => {}
+        }
+    }
+
+    fn step(&mut self, step: Step, shell: &mut Shell<'_, M>) {
+        if let Some(index) = target(&self.panel.actions, self.panel.highlight, step) {
+            self.highlight(index, shell);
+        }
+    }
+
+    fn follow(&mut self, at: Point, rows: Layout<'_>, shell: &mut Shell<'_, M>) {
+        let hovered = rows
+            .children()
+            .zip(&self.panel.actions)
+            .position(|(row, action)| action.is_some() && row.bounds().contains(at));
+        if let Some(index) = hovered {
+            self.highlight(index, shell);
+        }
+    }
+
+    fn highlight(&mut self, index: usize, shell: &mut Shell<'_, M>) {
+        if self.panel.highlight != Some(index) {
+            self.panel.highlight = Some(index);
+            shell.publish((self.panel.on_highlight)(index));
+        }
+    }
 }
 
 pub(crate) fn place(placement: Placement, anchor: Rectangle, panel: Size, window: Size) -> Point {
@@ -197,6 +268,7 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Floating<'_, '_, M> {
         let limits = layout::Limits::new(Size::ZERO, bounds);
         let node = self
             .panel
+            .element
             .as_widget_mut()
             .layout(self.tree, renderer, &limits);
         let at = place(self.placement, self.anchor, node.size(), bounds);
@@ -214,7 +286,7 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Floating<'_, '_, M> {
         let Some(panel) = layout.children().next() else {
             return;
         };
-        self.panel.as_widget().draw(
+        self.panel.element.as_widget().draw(
             self.tree,
             renderer,
             theme,
@@ -228,6 +300,7 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Floating<'_, '_, M> {
     fn operate(&mut self, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
         if let Some(panel) = layout.children().next() {
             self.panel
+                .element
                 .as_widget_mut()
                 .operate(self.tree, panel, renderer, operation);
         }
@@ -245,7 +318,19 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Floating<'_, '_, M> {
         let Some(panel) = layout.children().next() else {
             return;
         };
-        self.panel.as_widget_mut().update(
+        self.composition.track(event);
+        if let Event::Keyboard(event) = event {
+            if let Some(pressed) = keys::read(event, self.composition.active) {
+                self.press(pressed, shell);
+            }
+            return;
+        }
+        if let Event::Mouse(mouse::Event::CursorMoved { .. }) = event
+            && let Some((at, rows)) = cursor.position().zip(panel.children().next())
+        {
+            self.follow(at, rows, shell);
+        }
+        self.panel.element.as_widget_mut().update(
             self.tree,
             event,
             panel,
@@ -279,7 +364,7 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Floating<'_, '_, M> {
                 .children()
                 .next()
                 .map_or_else(mouse::Interaction::default, |panel| {
-                    self.panel.as_widget().mouse_interaction(
+                    self.panel.element.as_widget().mouse_interaction(
                         self.tree,
                         panel,
                         cursor,

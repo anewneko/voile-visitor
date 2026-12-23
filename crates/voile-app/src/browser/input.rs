@@ -9,6 +9,7 @@ use super::find::FindMessage;
 use super::library::LibraryMessage;
 use super::links::{LinkMessage, RelocateMessage};
 use super::marking::MarkMessage;
+use super::menu::MenuMessage;
 use super::organize::{OrganizeMessage, Start};
 use super::session::SessionMessage;
 use super::settings::{Section, SettingsMessage};
@@ -29,9 +30,11 @@ pub(crate) fn to_message(
             key,
             physical_key,
             modifiers,
+            repeat,
             ..
         }) => zoom::key(&key, physical_key, modifiers)
             .or_else(|| shortcut(&key, latin(&key, physical_key), modifiers))
+            .filter(|message| !(repeat && opens_menu(message)))
             .map(pressed),
         Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Back)) => {
             Some(pressed(Message::Back))
@@ -49,6 +52,13 @@ pub(crate) fn to_message(
         }
         _ => None,
     }
+}
+
+fn opens_menu(message: &Message) -> bool {
+    matches!(
+        message,
+        Message::Menu(MenuMessage::Key) | Message::Organize(OrganizeMessage::ContextKey)
+    )
 }
 
 fn pressed(message: Message) -> Message {
@@ -99,6 +109,15 @@ pub(crate) fn shortcut(key: &Key, latin: Option<char>, modifiers: Modifiers) -> 
         }
         Key::Named(Named::F6) if modifiers.is_empty() => {
             return Some(Message::Split(SplitMessage::Switch));
+        }
+        Key::Named(Named::F10) if modifiers.is_empty() => {
+            return Some(Message::Menu(MenuMessage::Key));
+        }
+        Key::Named(Named::F10) if modifiers == Modifiers::SHIFT => {
+            return Some(Message::Organize(OrganizeMessage::ContextKey));
+        }
+        Key::Named(Named::ContextMenu) if modifiers.is_empty() => {
+            return Some(Message::Organize(OrganizeMessage::ContextKey));
         }
         Key::Named(Named::F2) => {
             return Some(Message::Links(LinkMessage::Relocate(

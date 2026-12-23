@@ -33,7 +33,7 @@ pub(crate) use page::Page;
 pub(crate) use picture::Picture;
 pub(crate) use select::{
     DRAG_DISTANCE, Decor, Hit, Selection, cursor_at, decorate, double_click_interval,
-    edge_distance, edge_inside, edge_speed, highlights, hit, word_around,
+    edge_distance, edge_inside, edge_speed, highlights, hit, selection_lines, word_around,
 };
 #[cfg(test)]
 pub(crate) use select::{PieceKey, Spot};

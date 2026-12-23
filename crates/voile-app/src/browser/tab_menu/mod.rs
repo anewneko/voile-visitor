@@ -4,7 +4,7 @@ mod pointer;
 use iced::{Element, Point, Task, clipboard};
 use voile_core::graph::markdown_link;
 
-use super::menu::{Entry, Placement, panel, popup};
+use super::menu::{Entry, Placement};
 use super::sidebar::SidebarMessage;
 use super::tab::{Content, Tab, TabId};
 use super::{Browser, Message};
@@ -60,6 +60,7 @@ impl Browser {
                 if self.dragging.is_none() {
                     self.menu = false;
                     self.organizer.close_context();
+                    self.highlight = None;
                     self.tab_menu.tab = Some(id);
                 }
             }
@@ -94,13 +95,12 @@ impl Browser {
     pub(super) fn with_tab_menu<'a>(&'a self, bar: Element<'a, Message>) -> Element<'a, Message> {
         let area = right_pointer(bar, |at| tab_menu(TabMenuMessage::Pointed(at)));
         let tab = self.tab_menu.tab.and_then(|id| self.tab(id));
-        popup(
+        self.with_menu(
             area,
-            tab.map(|tab| panel(self.tab_entries(tab))),
+            tab.map(|tab| self.tab_entries(tab)),
             Placement::At(self.tab_menu.at),
             tab_menu(TabMenuMessage::Close),
         )
-        .into()
     }
 
     fn tab_entries(&self, tab: &Tab) -> Vec<Entry<Message>> {

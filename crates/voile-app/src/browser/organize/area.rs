@@ -1,23 +1,44 @@
-use iced::advanced::widget::{Operation, Tree};
+use iced::advanced::input_method::InputMethod;
+use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Layout, Shell, Widget, layout, overlay, renderer};
-use iced::{Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse};
+use iced::{
+    Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse, window,
+};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(super) struct Area {
+    pub(super) focused: bool,
+    pub(super) bounds: Rectangle,
+    pub(super) caret: Option<Rectangle>,
+}
 
 pub(crate) struct ContextArea<'a, M> {
     content: Element<'a, M>,
+    focused: bool,
     on_right: Box<dyn Fn(Point, f32) -> M + 'a>,
 }
 
 pub(crate) fn context_area<'a, M: 'a>(
     content: impl Into<Element<'a, M>>,
+    focused: bool,
     on_right: impl Fn(Point, f32) -> M + 'a,
 ) -> ContextArea<'a, M> {
     ContextArea {
         content: content.into(),
+        focused,
         on_right: Box::new(on_right),
     }
 }
 
 impl<M> Widget<M, Theme, Renderer> for ContextArea<'_, M> {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<Area>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(Area::default())
+    }
+
     fn children(&self) -> Vec<Tree> {
         vec![Tree::new(&self.content)]
     }
@@ -48,6 +69,10 @@ impl<M> Widget<M, Theme, Renderer> for ContextArea<'_, M> {
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
+        let area = tree.state.downcast_mut::<Area>();
+        area.focused = self.focused;
+        area.bounds = layout.bounds();
+        operation.custom(None, layout.bounds(), area);
         self.content
             .as_widget_mut()
             .operate(&mut tree.children[0], layout, renderer, operation);
@@ -64,6 +89,7 @@ impl<M> Widget<M, Theme, Renderer> for ContextArea<'_, M> {
         shell: &mut Shell<'_, M>,
         viewport: &Rectangle,
     ) {
+        let requested = shell.input_method().is_enabled();
         self.content.as_widget_mut().update(
             &mut tree.children[0],
             event,
@@ -74,6 +100,12 @@ impl<M> Widget<M, Theme, Renderer> for ContextArea<'_, M> {
             shell,
             viewport,
         );
+        if let Event::Window(window::Event::RedrawRequested(_)) = event {
+            tree.state.downcast_mut::<Area>().caret = match shell.input_method() {
+                InputMethod::Enabled { cursor, .. } if !requested => Some(*cursor),
+                _ => None,
+            };
+        }
         if shell.is_event_captured() {
             return;
         }

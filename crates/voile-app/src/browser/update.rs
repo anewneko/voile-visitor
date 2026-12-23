@@ -6,6 +6,7 @@ use iced::{Rectangle, Task};
 use super::find;
 use super::imaging::ImageMessage;
 use super::links::LinkMessage;
+use super::menu::MenuMessage;
 use super::outline::{self, OutlineMessage};
 use super::search::SearchMessage;
 use super::settings::SettingsMessage;
@@ -46,6 +47,7 @@ impl Browser {
             Message::ModifiersChanged(_)
                 | Message::MiddleClick(_)
                 | Message::TabHovered(_)
+                | Message::Menu(MenuMessage::Highlight(_))
                 | Message::StatusExpired(_)
                 | Message::Links(LinkMessage::Checked(..) | LinkMessage::Listed(..))
                 | Message::Tagging(TagMessage::Listed(..))

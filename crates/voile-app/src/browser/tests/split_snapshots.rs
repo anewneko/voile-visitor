@@ -67,6 +67,7 @@ fn split_snapshots() {
     harness.send(Message::Organize(OrganizeMessage::Context {
         at: Point::new(400.0, 300.0),
         y: 150.0,
+        by_key: false,
     }));
     snap(&mut harness, &dir, "context", NORMAL);
     harness.send(Message::Organize(OrganizeMessage::CloseContext));

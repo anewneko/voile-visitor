@@ -1,3 +1,4 @@
+mod keys;
 mod list;
 mod popup;
 
@@ -16,13 +17,18 @@ use super::split::SplitMessage;
 use super::view::{BAR_TEXT_SIZE, hint};
 use super::{Browser, Message};
 use crate::theme;
+use keys::{Step, target};
+use list::{actions, panel};
+use popup::popup;
 
-pub(crate) use list::{Entry, panel};
-pub(crate) use popup::{Placement, popup};
+pub(crate) use list::Entry;
+pub(crate) use popup::Placement;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum MenuMessage {
     Open,
+    Key,
+    Highlight(usize),
     Close,
     Pick(Box<Message>),
 }
@@ -31,11 +37,27 @@ fn pick(message: Message) -> Message {
     Message::Menu(MenuMessage::Pick(Box::new(message)))
 }
 
+pub(super) fn first(entries: &[Entry<Message>]) -> Option<usize> {
+    target(&actions(entries), None, Step::First)
+}
+
 impl Browser {
     pub(super) fn menu(&mut self, message: MenuMessage) -> Task<Message> {
         match message {
             MenuMessage::Open => {
                 self.menu = true;
+                self.highlight = None;
+                Task::none()
+            }
+            MenuMessage::Key => {
+                if !self.is_asking() {
+                    self.menu = true;
+                    self.highlight = first(&self.menu_entries());
+                }
+                Task::none()
+            }
+            MenuMessage::Highlight(index) => {
+                self.highlight = Some(index);
                 Task::none()
             }
             MenuMessage::Close => {
@@ -49,6 +71,27 @@ impl Browser {
         }
     }
 
+    pub(super) fn is_asking(&self) -> bool {
+        self.active_tab()
+            .and_then(|tab| tab.content.loaded())
+            .is_some_and(|loaded| loaded.prompt.is_some())
+    }
+
+    pub(super) fn with_menu<'a>(
+        &self,
+        anchor: impl Into<Element<'a, Message>>,
+        entries: Option<Vec<Entry<Message>>>,
+        placement: Placement,
+        on_dismiss: Message,
+    ) -> Element<'a, Message> {
+        let panel = entries.map(|entries| {
+            panel(entries, self.highlight, |index| {
+                Message::Menu(MenuMessage::Highlight(index))
+            })
+        });
+        popup(anchor, panel, placement, on_dismiss).into()
+    }
+
     pub(super) fn more_button(&self) -> Element<'_, Message> {
         let more = button(text("⋯").size(BAR_TEXT_SIZE))
             .on_press(Message::Menu(MenuMessage::Open))
@@ -59,14 +102,12 @@ impl Browser {
                 theme::style::secondary_button
             });
         let anchor = tooltip(more, hint("更多動作與設定"), tooltip::Position::Bottom);
-        let panel = self.menu.then(|| panel(self.menu_entries()));
-        popup(
+        self.with_menu(
             anchor,
-            panel,
+            self.menu.then(|| self.menu_entries()),
             Placement::BelowEnd,
             Message::Menu(MenuMessage::Close),
         )
-        .into()
     }
 
     fn menu_entries(&self) -> Vec<Entry<Message>> {
