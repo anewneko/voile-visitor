@@ -174,6 +174,7 @@ fn shortcuts_close_the_context_menu() {
     let open_context = OrganizeMessage::Measured {
         at: Point::new(100.0, 200.0),
         y: 20.0,
+        by_key: false,
         layout: None,
     };
     organize(&mut harness, open_context.clone());

@@ -30,30 +30,63 @@ impl<M> Entry<M> {
     }
 }
 
-pub(crate) fn panel<'a, M: Clone + 'a>(entries: Vec<Entry<M>>) -> Element<'a, M> {
-    let rows = entries.into_iter().map(|entry| match entry {
-        Entry::Item {
-            label,
-            keys,
-            action,
-        } => item(label, keys, action),
-        Entry::Separator => separator(),
-    });
-    container(Column::with_children(rows).spacing(1).width(WIDTH))
+pub(crate) struct Panel<'a, M> {
+    pub(super) element: Element<'a, M>,
+    pub(super) actions: Vec<Option<M>>,
+    pub(super) highlight: Option<usize>,
+    pub(super) on_highlight: fn(usize) -> M,
+}
+
+pub(super) fn actions<M: Clone>(entries: &[Entry<M>]) -> Vec<Option<M>> {
+    entries
+        .iter()
+        .map(|entry| match entry {
+            Entry::Item { action, .. } => action.clone(),
+            Entry::Separator => None,
+        })
+        .collect()
+}
+
+pub(crate) fn panel<'a, M: Clone + 'a>(
+    entries: Vec<Entry<M>>,
+    highlight: Option<usize>,
+    on_highlight: fn(usize) -> M,
+) -> Panel<'a, M> {
+    let actions = actions(&entries);
+    let rows = entries
+        .into_iter()
+        .enumerate()
+        .map(|(index, entry)| match entry {
+            Entry::Item {
+                label,
+                keys,
+                action,
+            } => item(label, keys, action, highlight == Some(index)),
+            Entry::Separator => separator(),
+        });
+    let element = container(Column::with_children(rows).spacing(1).width(WIDTH))
         .padding(4)
         .style(theme::style::menu)
-        .into()
+        .into();
+    Panel {
+        element,
+        actions,
+        highlight,
+        on_highlight,
+    }
 }
 
 fn item<'a, M: Clone + 'a>(
     label: String,
     keys: Option<&'static str>,
     action: Option<M>,
+    highlighted: bool,
 ) -> Element<'a, M> {
     let enabled = action.is_some();
+    let highlighted = highlighted && enabled;
     let keys = text(keys.unwrap_or_default())
         .size(KEY_SIZE)
-        .style(move |theme: &Theme| key_style(theme, enabled));
+        .style(move |theme: &Theme| key_style(theme, enabled, highlighted));
     let content = row![text(label).size(TEXT_SIZE).width(Fill), keys]
         .spacing(16)
         .align_y(Center);
@@ -61,7 +94,7 @@ fn item<'a, M: Clone + 'a>(
         .on_press_maybe(action)
         .width(Fill)
         .padding([5, 10])
-        .style(theme::style::text_button)
+        .style(move |theme, status| item_style(theme, status, highlighted))
         .into()
 }
 
@@ -73,10 +106,28 @@ fn separator<'a, M: 'a>() -> Element<'a, M> {
     container(line).padding([4, 6]).into()
 }
 
-fn key_style(theme: &Theme, enabled: bool) -> text::Style {
-    let muted = theme::scheme(theme).muted;
+pub(super) fn item_style(
+    theme: &Theme,
+    status: button::Status,
+    highlighted: bool,
+) -> button::Style {
+    if highlighted {
+        return theme::style::selected_row(theme, status);
+    }
+    let status = match status {
+        button::Status::Disabled => status,
+        _ => button::Status::Active,
+    };
+    theme::style::text_button(theme, status)
+}
+
+fn key_style(theme: &Theme, enabled: bool, highlighted: bool) -> text::Style {
+    let scheme = theme::scheme(theme);
+    let muted = scheme.muted;
     text::Style {
-        color: Some(if enabled {
+        color: Some(if highlighted {
+            scheme.selection_text
+        } else if enabled {
             muted
         } else {
             iced::Color {

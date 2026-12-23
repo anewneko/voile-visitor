@@ -5,6 +5,8 @@ use iced::{Center, Element, Fill, Length, Shrink, Task};
 
 use super::bookmarks::BookmarkMessage;
 use super::library::LibraryMessage;
+use super::menu::MenuMessage;
+use super::organize::OrganizeMessage;
 use super::settings::{Settings, SettingsMessage};
 use super::sidebar::SidebarMessage;
 use super::tab::TabId;
@@ -60,11 +62,19 @@ impl Browser {
         if matches!(message, Message::Completion(_)) {
             return self.dispatch(message);
         }
+        let closes_own_menu = match message {
+            Message::Menu(MenuMessage::Key) => self.menu,
+            Message::Organize(OrganizeMessage::ContextKey) => self.organizer.context_open(),
+            _ => false,
+        };
         if !matches!(message, Message::Escape) {
             self.completion.close();
             self.menu = false;
             self.organizer.close_context();
             self.tab_menu.close();
+        }
+        if closes_own_menu {
+            return Task::none();
         }
         if matches!(message, Message::Sidebar(SidebarMessage::Toggle)) && self.editing_inline() {
             return unless_editor_focused(move || Task::done(message.clone()));

@@ -60,7 +60,7 @@ fn spot(block: usize) -> Spot {
 }
 
 fn view(page: &Page) -> iced::Element<'_, Seen> {
-    context_area(page.view().map(Seen::Page), |_, y| Seen::Right(y)).into()
+    context_area(page.view().map(Seen::Page), true, |_, y| Seen::Right(y)).into()
 }
 
 fn measured(

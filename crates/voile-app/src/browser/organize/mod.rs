@@ -3,6 +3,7 @@ mod confirm;
 mod confirm_view;
 mod context;
 mod form;
+mod place;
 mod run;
 mod view;
 
@@ -68,13 +69,16 @@ pub(crate) enum Edit {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum OrganizeMessage {
     Start(Start),
+    ContextKey,
     Context {
         at: Point,
         y: f32,
+        by_key: bool,
     },
     Measured {
         at: Point,
         y: f32,
+        by_key: bool,
         layout: Option<PageLayout>,
     },
     CloseContext,
@@ -88,7 +92,7 @@ pub(crate) enum OrganizeMessage {
 
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Organizer {
-    context: Option<(Point, Option<usize>)>,
+    pub(super) context: Option<(Point, Option<usize>)>,
 }
 
 impl Organizer {
@@ -112,9 +116,15 @@ impl Browser {
                 self.organizer.context = None;
                 self.start_organize(start)
             }
-            OrganizeMessage::Context { at, y } => self.open_context(at, y),
-            OrganizeMessage::Measured { at, y, layout } => {
-                self.context_measured(at, y, layout.as_ref());
+            OrganizeMessage::ContextKey => self.context_key(),
+            OrganizeMessage::Context { at, y, by_key } => self.open_context(at, y, by_key),
+            OrganizeMessage::Measured {
+                at,
+                y,
+                by_key,
+                layout,
+            } => {
+                self.context_measured(at, y, by_key, layout.as_ref());
                 Task::none()
             }
             OrganizeMessage::CloseContext => {

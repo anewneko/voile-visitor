@@ -63,6 +63,17 @@ impl Found {
         }
     }
 
+    fn selected(&self, selection: Selection) -> Vec<Rectangle> {
+        let Some((from, to)) = selection.within(self.key) else {
+            return Vec::new();
+        };
+        let origin = self.bounds.position() - Point::ORIGIN;
+        geometry::highlights(self.paragraph.buffer(), from, to, self.bounds.width)
+            .into_iter()
+            .map(|line| line + origin)
+            .collect()
+    }
+
     pub(super) fn link_at(&self, at: Point) -> bool {
         self.paragraph
             .hit_span(self.local(at))
@@ -96,6 +107,24 @@ impl Probe {
         Pieces(self.found)
     }
 
+    pub(super) fn enter(&mut self) {
+        let shift = self.shift() + std::mem::replace(&mut self.pending, Vector::ZERO);
+        self.shifts.push(shift);
+    }
+
+    pub(super) fn leave(&mut self) {
+        self.shifts.pop();
+    }
+
+    pub(super) fn lines(&self, selection: Selection) -> Vec<Rectangle> {
+        let mut found: Vec<&Found> = self.found.iter().collect();
+        found.sort_by_key(|found| found.key);
+        found
+            .into_iter()
+            .flat_map(|found| found.selected(selection))
+            .collect()
+    }
+
     fn shift(&self) -> Vector {
         self.shifts.last().copied().unwrap_or(Vector::ZERO)
     }
@@ -103,10 +132,9 @@ impl Probe {
 
 impl Operation for Probe {
     fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
-        let shift = self.shift() + std::mem::replace(&mut self.pending, Vector::ZERO);
-        self.shifts.push(shift);
+        self.enter();
         operate(self);
-        self.shifts.pop();
+        self.leave();
     }
 
     fn container(&mut self, _id: Option<&Id>, _bounds: Rectangle) {
