@@ -134,20 +134,11 @@ pub fn execute(registry: &Registry, plan: &MovePlan) -> Result<MoveReport, Graph
         forget();
         return Err(moving(error));
     }
-    let mut report = MoveReport::default();
     let moved = PlannedEdit {
         path: plan.to.clone(),
         ..plan.moved.clone()
     };
-    for edit in std::iter::once(&moved).chain(&plan.others) {
-        if !edit.rewrite.is_changed() {
-            continue;
-        }
-        match save(&edit.path, &edit.rewrite.text, edit.base) {
-            Ok(_) => report.updated.push((edit.path.clone(), edit.rewrite.count)),
-            Err(error) => report.skipped.push((edit.path.clone(), error.to_string())),
-        }
-    }
+    let mut report = write_edits(std::iter::once(&moved).chain(&plan.others));
     let mut changed = vec![plan.from.clone(), plan.to.clone()];
     changed.extend(plan.others.iter().map(|edit| edit.path.clone()));
     let indexed = library.and_then(|mut library| library.apply(&changed));
@@ -169,7 +160,18 @@ pub fn move_document(
     Ok((plan, report))
 }
 
-fn absolute(path: &Path) -> Result<PathBuf, GraphError> {
+pub(super) fn write_edits<'a>(edits: impl Iterator<Item = &'a PlannedEdit>) -> MoveReport {
+    let mut report = MoveReport::default();
+    for edit in edits.filter(|edit| edit.rewrite.is_changed()) {
+        match save(&edit.path, &edit.rewrite.text, edit.base) {
+            Ok(_) => report.updated.push((edit.path.clone(), edit.rewrite.count)),
+            Err(error) => report.skipped.push((edit.path.clone(), error.to_string())),
+        }
+    }
+    report
+}
+
+pub(super) fn absolute(path: &Path) -> Result<PathBuf, GraphError> {
     std::path::absolute(path)
         .map(|path| normalize(&path))
         .map_err(|source| GraphError::Read {
@@ -179,6 +181,16 @@ fn absolute(path: &Path) -> Result<PathBuf, GraphError> {
 }
 
 fn check_destination(entry: &LibraryEntry, from: &Path, to: &Path) -> Result<(), GraphError> {
+    let name = to.file_name().map(|name| name.to_string_lossy());
+    if from != to && entry.contains(to) && !name.is_some_and(|name| is_indexed_name(&name)) {
+        return Err(GraphError::Unindexed {
+            path: to.to_path_buf(),
+        });
+    }
+    check_place(entry, from, to)
+}
+
+pub(super) fn check_place(entry: &LibraryEntry, from: &Path, to: &Path) -> Result<(), GraphError> {
     if from == to {
         return Err(GraphError::SamePath);
     }
@@ -188,8 +200,7 @@ fn check_destination(entry: &LibraryEntry, from: &Path, to: &Path) -> Result<(),
         .ok_or_else(|| GraphError::OutsideLibrary {
             path: to.to_path_buf(),
         })?;
-    let name = to.file_name().map(|name| name.to_string_lossy());
-    if is_ignored(&relative) || !name.is_some_and(|name| is_indexed_name(&name)) {
+    if is_ignored(&relative) {
         return Err(GraphError::Unindexed {
             path: to.to_path_buf(),
         });
@@ -203,7 +214,7 @@ fn check_destination(entry: &LibraryEntry, from: &Path, to: &Path) -> Result<(),
     Ok(())
 }
 
-fn read(path: &Path) -> Result<(String, ContentHash), GraphError> {
+pub(super) fn read(path: &Path) -> Result<(String, ContentHash), GraphError> {
     let bytes = fs::read(path).map_err(|source| GraphError::Read {
         path: path.to_path_buf(),
         source,

@@ -9,13 +9,14 @@
 mod compose;
 mod dest;
 mod extract;
+mod folder;
 mod locate;
 mod query;
 mod relocate;
 mod rewrite;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -30,6 +31,8 @@ pub(crate) use compose::link_text;
 pub use compose::markdown_link;
 pub(crate) use dest::{Written, resolve, same_path};
 pub use extract::{Link, LinkKind, links};
+pub(crate) use folder::documents_into;
+pub use folder::{FolderPlan, plan_rename_folder, rename_folder};
 pub use query::{Backlink, BrokenLink, BrokenReason, backlinks, broken_links, check};
 pub use relocate::{MovePlan, MoveReport, PlannedEdit, execute, move_document, plan_move};
 pub use rewrite::{Rewrite, rebase, retarget};
@@ -66,6 +69,12 @@ pub enum GraphError {
     Exists {
         /// 新位置。
         path: PathBuf,
+    },
+    /// 是書庫的根目錄，或裡面有另一個書庫的根目錄。
+    #[error("資料夾裡有書庫「{name}」，請先移除那個書庫")]
+    HoldsLibrary {
+        /// 書庫的名稱。
+        name: String,
     },
     /// 新位置和原本的位置相同。
     #[error("新位置和原本的位置相同")]

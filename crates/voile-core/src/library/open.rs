@@ -103,6 +103,21 @@ impl Library {
         }
     }
 
+    pub(crate) fn record_moves(
+        &self,
+        moves: &[(PathBuf, PathBuf, ContentHash)],
+    ) -> Result<Vec<i64>, LibraryError> {
+        let failed = |error| self.index.error(error);
+        let transaction = self.index.connection().unchecked_transaction();
+        let transaction = transaction.map_err(failed)?;
+        let mut ids = Vec::new();
+        for (from, to, base) in moves {
+            ids.extend(self.record_move(from, to, *base)?);
+        }
+        transaction.commit().map_err(failed)?;
+        Ok(ids)
+    }
+
     pub(crate) fn forget_move(&self, id: i64) -> Result<(), LibraryError> {
         moves::forget(&self.index, id)
     }

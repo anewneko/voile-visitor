@@ -6,6 +6,7 @@
 pub mod batch;
 pub mod bookmarks;
 pub mod create;
+pub mod delete;
 pub mod diff;
 pub mod document;
 pub mod draft;

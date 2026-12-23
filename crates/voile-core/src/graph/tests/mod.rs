@@ -1,5 +1,6 @@
 mod compose;
 mod extract;
+mod folder;
 mod moves;
 mod query;
 mod relocate;
@@ -30,7 +31,7 @@ fn at(relative: &str) -> PathBuf {
 struct TempDir(PathBuf);
 
 impl TempDir {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let serial = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
             "voile-graph-{name}-{}-{serial}",
@@ -48,15 +49,15 @@ impl Drop for TempDir {
     }
 }
 
-struct Fixture {
+pub(crate) struct Fixture {
     _books: TempDir,
     _config: TempDir,
-    registry: Registry,
-    entry: LibraryEntry,
+    pub(crate) registry: Registry,
+    pub(crate) entry: LibraryEntry,
 }
 
 impl Fixture {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let books = TempDir::new(&format!("{name}-books"));
         let config = TempDir::new(&format!("{name}-config"));
         let mut registry = Registry::load(&config.0).unwrap();
@@ -69,7 +70,7 @@ impl Fixture {
         }
     }
 
-    fn path(&self, relative: &str) -> PathBuf {
+    pub(crate) fn path(&self, relative: &str) -> PathBuf {
         relative
             .split('/')
             .fold(self.entry.root().to_path_buf(), |path, part| {
@@ -77,18 +78,18 @@ impl Fixture {
             })
     }
 
-    fn write(&self, relative: &str, contents: &str) -> PathBuf {
+    pub(crate) fn write(&self, relative: &str, contents: &str) -> PathBuf {
         let path = self.path(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, contents).unwrap();
         path
     }
 
-    fn read(&self, relative: &str) -> String {
+    pub(crate) fn read(&self, relative: &str) -> String {
         fs::read_to_string(self.path(relative)).unwrap()
     }
 
-    fn scan(&self) {
+    pub(crate) fn scan(&self) {
         let mut library =
             Library::open(&self.entry, &self.registry.index_file(&self.entry)).unwrap();
         library.scan(|_| {}).unwrap();

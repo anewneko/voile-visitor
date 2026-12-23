@@ -60,7 +60,10 @@ pub fn rebase(source: &str, from: &Path, to: &Path, root: Option<&Path>) -> Rewr
     })
 }
 
-fn rewrite(source: &str, mut replace: impl FnMut(&Link, &str) -> Option<String>) -> Rewrite {
+pub(super) fn rewrite(
+    source: &str,
+    mut replace: impl FnMut(&Link, &str) -> Option<String>,
+) -> Rewrite {
     let document = Document::new(source);
     let mut replacements: Vec<(SourceRange, String)> = Vec::new();
     for link in links(&document) {

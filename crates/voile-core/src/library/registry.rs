@@ -73,6 +73,16 @@ impl LibraryEntry {
     }
 }
 
+pub(crate) fn library_within<'a>(
+    registry: &'a Registry,
+    folder: &Path,
+) -> Option<&'a LibraryEntry> {
+    registry
+        .entries
+        .iter()
+        .find(|entry| contains(folder, &entry.root))
+}
+
 /// 查詢的範圍：全部書庫，或其中一個。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Scope {
