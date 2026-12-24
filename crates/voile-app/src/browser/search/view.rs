@@ -274,7 +274,7 @@ fn snippet_spans<'a>(snippet: &'a Snippet, colors: &render::Colors) -> Vec<Span<
                 piece = piece.font(MARK_FONT).color(colors.emphasis);
             }
             if within(&snippet.private) {
-                piece = piece.background(colors.private);
+                piece = piece.background(colors.private());
             }
             Some(piece)
         })
