@@ -89,6 +89,35 @@ fn html_blocks_of_only_images_render_as_paragraphs() {
 }
 
 #[test]
+fn pictures_follow_the_page_theme_and_keep_text_and_size_of_the_image() {
+    let picture = "<a href=\"b.md\">\n<picture>\n\
+        <source media=\"(prefers-color-scheme: dark)\" srcset=\"dark.png 1x, big.png 2x\">\n\
+        <img src=\"light.png\" alt=\"圖說\" width=\"40\">\n</picture>\n</a>";
+    let nested = picture.replace('\n', "\n  ");
+    let mut page = page(&format!("{picture}\n\n- 項目\n\n  {nested}\n"));
+    for (dark, src) in [
+        (false, "light.png"),
+        (true, "dark.png"),
+        (false, "light.png"),
+    ] {
+        page.set_theme(&crate::theme::theme(dark));
+        for block in 0..2 {
+            assert_eq!(
+                images_of(&page, block),
+                [(src.to_owned(), "圖說".to_owned())]
+            );
+            assert_eq!(page.specs(block)[0].width, Some(40.0));
+            assert_eq!(page.links(block), ["b.md"]);
+        }
+        let Node::Paragraph(runs) = &page.nodes(0)[0] else {
+            panic!("應為段落：{:?}", page.nodes(0));
+        };
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].link, Some(0));
+    }
+}
+
+#[test]
 fn linked_images_keep_the_link() {
     let runs = paragraph_runs("[![徽章](badge.svg)](https://example.com)");
     assert_eq!(runs.len(), 1);
