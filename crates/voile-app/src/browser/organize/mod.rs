@@ -81,6 +81,7 @@ pub(crate) enum OrganizeMessage {
         y: f32,
         by_key: bool,
         on_editor: bool,
+        link: Option<(usize, usize)>,
         layout: Option<PageLayout>,
     },
     CloseContext,
@@ -126,9 +127,11 @@ impl Browser {
                 y,
                 by_key,
                 on_editor,
+                link,
                 layout,
             } => {
                 self.organizer.on_editor = on_editor;
+                self.prepare_repair(link);
                 self.context_measured(at, y, by_key, layout.as_ref());
                 Task::none()
             }

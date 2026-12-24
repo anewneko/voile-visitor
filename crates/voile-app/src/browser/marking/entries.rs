@@ -1,12 +1,28 @@
 use voile_core::markup::Style;
 
 use super::{MarkMessage, Toggle, marking};
+use crate::browser::links::{LinkMessage, RepairMessage};
 use crate::browser::menu::Entry;
 use crate::browser::{Browser, Message};
 
 pub(crate) const PRIVATE_KEY: &str = "Ctrl+Shift+P";
 
 impl Browser {
+    pub(in crate::browser) fn repair_entries(&self) -> Vec<Entry<Message>> {
+        let Some(target) = &self.marking.broken else {
+            return Vec::new();
+        };
+        let open = RepairMessage::Open {
+            target: target.clone(),
+            from_list: false,
+        };
+        vec![Entry::item(
+            "修復連結…",
+            None,
+            Some(Message::Links(LinkMessage::Repair(open))),
+        )]
+    }
+
     pub(in crate::browser) fn text_entries(&self) -> Vec<Entry<Message>> {
         let selected = self
             .active_tab()

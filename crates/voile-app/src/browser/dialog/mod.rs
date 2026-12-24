@@ -8,6 +8,7 @@ use super::bookmarks::BookmarkMessage;
 use super::create::{CreateForm, create_view};
 use super::delete::{DeleteForm, delete_view};
 use super::library::{LibraryMessage, remove_view};
+use super::links::{RepairForm, repair_view};
 use super::menu::MenuMessage;
 use super::organize::OrganizeMessage;
 use super::rename::{RenameForm, rename_view};
@@ -38,6 +39,7 @@ pub(crate) enum Dialog {
     Create(CreateForm),
     Rename(RenameForm),
     Delete(DeleteForm),
+    Repair(Box<RepairForm>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,6 +137,7 @@ impl Browser {
             Dialog::Create(form) => create_view(form),
             Dialog::Rename(form) => rename_view(form),
             Dialog::Delete(form) => delete_view(form),
+            Dialog::Repair(form) => repair_view(form),
         })
     }
 }

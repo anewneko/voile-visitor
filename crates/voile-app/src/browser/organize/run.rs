@@ -87,7 +87,7 @@ impl Browser {
         Task::batch(tasks)
     }
 
-    fn refresh_written(&mut self, written: &[PathBuf]) {
+    pub(in crate::browser) fn refresh_written(&mut self, written: &[PathBuf]) {
         for tab in self.tabs.iter_mut().filter(|tab| tab.is_document()) {
             if !written.iter().any(|path| same_path(path, tab.path())) {
                 continue;

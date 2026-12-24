@@ -37,7 +37,8 @@ pub(crate) use picture::Picture;
 pub(crate) use select::Spot;
 pub(crate) use select::{
     DRAG_DISTANCE, Decor, Hit, PieceKey, Selection, cursor_at, decorate, double_click_interval,
-    edge_distance, edge_inside, edge_speed, highlights, hit, selection_lines, word_around,
+    edge_distance, edge_inside, edge_speed, highlights, hit, link_under, selection_lines,
+    word_around,
 };
 pub(crate) use view::style::{
     BLOCK_SPACING, CODE_SIZE, Colors, LINE_HEIGHT, MAX_WIDTH, TEXT_SIZE, heading_size,

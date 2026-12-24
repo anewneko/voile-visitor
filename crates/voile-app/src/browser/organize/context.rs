@@ -8,7 +8,7 @@ use super::{OrganizeMessage, Start, context_area, organizing};
 use crate::browser::menu::{Entry, Placement, first};
 use crate::browser::mode::Mode;
 use crate::browser::{Browser, Message};
-use crate::render::PageLayout;
+use crate::render::{PageLayout, link_under};
 use crate::theme::Icon;
 
 fn start(start: Start) -> Message {
@@ -58,13 +58,22 @@ impl Browser {
             } else {
                 Task::done(editing)
             };
-            on_editor.map(move |on_editor| {
-                organizing(OrganizeMessage::Measured {
-                    at,
-                    y,
-                    by_key,
-                    on_editor,
-                    layout: layout.clone(),
+            on_editor.then(move |on_editor| {
+                let layout = layout.clone();
+                let link = if by_key || on_editor {
+                    Task::done(None)
+                } else {
+                    link_under(at)
+                };
+                link.map(move |link| {
+                    organizing(OrganizeMessage::Measured {
+                        at,
+                        y,
+                        by_key,
+                        on_editor,
+                        link,
+                        layout: layout.clone(),
+                    })
                 })
             })
         })
@@ -137,11 +146,16 @@ impl Browser {
             "搬移這個段落…"
         };
         let movable = able && chosen_blocks(selection, block).is_some();
-        let mut entries = if self.organizer.on_editor {
+        let mut entries = self.repair_entries();
+        let texts = if self.organizer.on_editor {
             self.editor_entries()
         } else {
             self.text_entries()
         };
+        if !entries.is_empty() && !texts.is_empty() {
+            entries.push(Entry::Separator);
+        }
+        entries.extend(texts);
         if !entries.is_empty() {
             entries.push(Entry::Separator);
         }

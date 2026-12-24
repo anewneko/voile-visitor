@@ -1,10 +1,10 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use iced::Task;
 use voile_core::document::Document;
-use voile_core::graph::{backlinks, check};
+use voile_core::graph::{BrokenTarget, backlinks, check};
 use voile_core::watch::same_path;
 
 use super::{Checked, LinkMessage, links};
@@ -84,8 +84,12 @@ impl Browser {
                 let document = Document::new(source);
                 let found = backlinks(&registry, &path).map_err(|error| error.to_string());
                 let broken = check(&document, &path, &registry).map_or_else(
-                    |_| HashSet::new(),
-                    |list| list.into_iter().map(|link| link.dest).collect(),
+                    |_| HashMap::new(),
+                    |list| {
+                        list.into_iter()
+                            .map(|link| (link.dest, link.target))
+                            .collect()
+                    },
                 );
                 Checked {
                     serial,
@@ -102,7 +106,7 @@ impl Browser {
                         serial,
                         path: PathBuf::new(),
                         backlinks: Err("無法啟動背景工作".to_owned()),
-                        broken: HashSet::new(),
+                        broken: HashMap::new(),
                     }),
                 )),
             },
@@ -125,7 +129,8 @@ impl Browser {
             return;
         }
         if let Some(loaded) = tab.content.loaded_mut() {
-            loaded.page.set_broken(checked.broken.clone());
+            let shown = checked.broken.keys().cloned().collect();
+            loaded.page.set_broken(shown);
         }
         self.links.shown.insert(id, checked);
     }
@@ -137,6 +142,10 @@ impl Browser {
             .get(&id)
             .map(Arc::as_ref)
             .filter(|shown| same_path(&shown.path, tab.path()))
+    }
+
+    pub(in crate::browser) fn broken_target(&self, id: TabId, dest: &str) -> Option<BrokenTarget> {
+        self.shown_backlinks(id)?.broken.get(dest).cloned()
     }
 }
 

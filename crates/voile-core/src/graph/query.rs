@@ -9,7 +9,7 @@ use crate::library::{
     FulltextReader, IndexedDocument, LibraryEntry, LibraryError, Metadata, Registry, join,
     relative_key, relative_to,
 };
-use crate::link::anchors;
+use crate::link::{anchors, slug};
 
 /// 反向連結：一份連到這裡的文件。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +31,33 @@ pub enum BrokenReason {
     Anchor,
 }
 
+/// 斷鏈指向的目標。同一個書庫裡目標相同的斷鏈可以一起修復（[`super::plan_repair`]）。
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct BrokenTarget {
+    /// 連結指向的檔案（絕對路徑）。
+    pub path: PathBuf,
+    /// 找不到標題時是解碼後的錨點；找不到檔案時為 `None`，指定不同標題的連結也算同一個目標。
+    pub heading: Option<String>,
+}
+
+impl BrokenTarget {
+    fn new(path: PathBuf, anchor: Option<&str>, reason: BrokenReason) -> Self {
+        let heading = match reason {
+            BrokenReason::Missing => None,
+            BrokenReason::Anchor => anchor.map(str::to_owned),
+        };
+        Self { path, heading }
+    }
+
+    pub(super) fn takes(&self, anchor: Option<&str>) -> bool {
+        match (&self.heading, anchor) {
+            (None, _) => true,
+            (Some(heading), Some(anchor)) => heading == anchor || slug(heading) == slug(anchor),
+            (Some(_), None) => false,
+        }
+    }
+}
+
 /// 一個斷掉的連結。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BrokenLink {
@@ -46,6 +73,8 @@ pub struct BrokenLink {
     pub start: usize,
     /// 原因。
     pub reason: BrokenReason,
+    /// 指向的目標，用來和其他斷鏈一起修復。
+    pub target: BrokenTarget,
 }
 
 /// 書庫內連到 `path` 的文件，依相對路徑排序；不含 `path` 自己。`path` 不在任何書庫內時為 `None`。
@@ -92,6 +121,11 @@ pub fn broken_links(
                 dest: link.dest,
                 start: link.start,
                 reason,
+                target: BrokenTarget::new(
+                    join(entry.root(), &link.target),
+                    link.anchor.as_deref(),
+                    reason,
+                ),
             });
         }
     }
@@ -148,20 +182,25 @@ pub fn check(
                 dest: link.dest,
                 start: link.span.start,
                 reason,
+                target: BrokenTarget::new(
+                    join(entry.root(), &target),
+                    resolved.anchor.as_deref(),
+                    reason,
+                ),
             });
         }
     }
     Ok(broken)
 }
 
-struct Checker<'a> {
+pub(super) struct Checker<'a> {
     reader: &'a FulltextReader,
     known: HashMap<String, Option<Vec<String>>>,
     on_disk: HashMap<String, bool>,
 }
 
 impl<'a> Checker<'a> {
-    fn new(reader: &'a FulltextReader) -> Self {
+    pub(super) fn new(reader: &'a FulltextReader) -> Self {
         Self {
             reader,
             known: HashMap::new(),
@@ -169,7 +208,7 @@ impl<'a> Checker<'a> {
         }
     }
 
-    fn reason(
+    pub(super) fn reason(
         &mut self,
         target: &str,
         anchor: Option<&str>,

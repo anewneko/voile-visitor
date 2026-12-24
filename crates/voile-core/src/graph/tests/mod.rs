@@ -4,6 +4,8 @@ mod folder;
 mod moves;
 mod query;
 mod relocate;
+mod repair;
+mod repair_files;
 mod rewrite;
 
 use std::fs;

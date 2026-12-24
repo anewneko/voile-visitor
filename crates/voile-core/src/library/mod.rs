@@ -28,7 +28,7 @@ use thiserror::Error;
 
 pub use access::Access;
 pub(crate) use fulltext::{Candidate, Filter, FulltextReader, Shard};
-pub(crate) use links::{HeadingRecord, LinkRecord};
+pub(crate) use links::{HeadingRecord, LinkRecord, SourceLink};
 pub use metadata::{Metadata, tag_key, tag_matches};
 pub(crate) use metadata::{clean_tag, list_item_tag, same_tag};
 pub use moves::{MoveRecord, find_move, moves_after};

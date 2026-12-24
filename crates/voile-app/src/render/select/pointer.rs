@@ -116,7 +116,7 @@ impl<M> Surface<'_, M> {
         }
         let selection = match count {
             1 => {
-                let link = found.link_at(at);
+                let link = found.link_at(at).is_some();
                 if link {
                     g.last_press = None;
                 }

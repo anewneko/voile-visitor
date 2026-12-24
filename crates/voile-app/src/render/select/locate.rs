@@ -2,25 +2,32 @@ use std::any::Any;
 
 use iced::advanced::widget::operation::{Outcome, Scrollable};
 use iced::advanced::widget::{Id, Operation, operate};
-use iced::{Rectangle, Task, Vector};
+use iced::{Point, Rectangle, Task, Vector};
 
 use super::Selection;
 use super::probe::Probe;
 
 pub(crate) fn selection_lines(selection: Selection) -> Task<Vec<Rectangle>> {
-    operate(Lines {
-        selection,
+    operate(Locate {
         probe: Probe::default(),
+        find: move |probe: &Probe| probe.lines(selection),
     })
 }
 
-struct Lines {
-    selection: Selection,
-    probe: Probe,
+pub(crate) fn link_under(at: Point) -> Task<Option<(usize, usize)>> {
+    operate(Locate {
+        probe: Probe::default(),
+        find: move |probe: &Probe| probe.link_at(at),
+    })
 }
 
-impl Operation<Vec<Rectangle>> for Lines {
-    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<Vec<Rectangle>>)) {
+struct Locate<F> {
+    probe: Probe,
+    find: F,
+}
+
+impl<T, F: Fn(&Probe) -> T + Send> Operation<T> for Locate<F> {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<T>)) {
         self.probe.enter();
         operate(self);
         self.probe.leave();
@@ -46,7 +53,7 @@ impl Operation<Vec<Rectangle>> for Lines {
         self.probe.custom(id, bounds, state);
     }
 
-    fn finish(&self) -> Outcome<Vec<Rectangle>> {
-        Outcome::Some(self.probe.lines(self.selection))
+    fn finish(&self) -> Outcome<T> {
+        Outcome::Some((self.find)(&self.probe))
     }
 }

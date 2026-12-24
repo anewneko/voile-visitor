@@ -4,6 +4,7 @@ mod follow;
 mod moving;
 mod open;
 mod relocate;
+mod repair;
 mod view;
 
 use std::collections::{HashMap, HashSet};
@@ -11,7 +12,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use iced::Task;
-use voile_core::graph::{Backlink, BrokenLink};
+use voile_core::graph::{Backlink, BrokenLink, BrokenTarget};
 use voile_core::library::LibraryId;
 
 use super::tab::TabId;
@@ -19,6 +20,10 @@ use super::{Browser, Message};
 pub(super) use moving::DELETING;
 pub(crate) use moving::Relocation;
 pub(crate) use relocate::RelocateMessage;
+pub(super) use repair::repair_view;
+pub(crate) use repair::{RepairForm, RepairMessage};
+#[cfg(test)]
+pub(crate) use repair::{Review, Stage};
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum LinkMessage {
@@ -33,6 +38,7 @@ pub(crate) enum LinkMessage {
         background: bool,
     },
     Relocate(RelocateMessage),
+    Repair(RepairMessage),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -40,7 +46,7 @@ pub(crate) struct Checked {
     pub(crate) serial: u64,
     pub(crate) path: PathBuf,
     pub(crate) backlinks: Result<Option<Vec<Backlink>>, String>,
-    pub(crate) broken: HashSet<String>,
+    pub(crate) broken: HashMap<String, BrokenTarget>,
 }
 
 #[derive(Debug, Default)]
@@ -100,6 +106,7 @@ impl Browser {
                 background,
             } => self.open_broken(&library, index, background),
             LinkMessage::Relocate(message) => self.moving(message),
+            LinkMessage::Repair(message) => self.repairing(message),
         }
     }
 
