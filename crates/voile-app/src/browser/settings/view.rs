@@ -34,7 +34,7 @@ impl Browser {
             Section::Appearance => self.appearance(),
             Section::Images => self.image_settings(settings),
             Section::Keys => keys::keys(),
-            Section::About => about::about(),
+            Section::About => about::about(theme::scheme(&self.theme()).link),
         };
         let content = column![
             text(settings.section.title())

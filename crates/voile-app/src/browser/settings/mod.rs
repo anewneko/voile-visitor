@@ -14,6 +14,9 @@ use super::dialog::Dialog;
 use super::{Browser, Message};
 use crate::images::{cache_size, clear_cache};
 
+use about::REPOSITORY;
+#[cfg(test)]
+pub(super) use about::REPOSITORY_ID;
 pub(super) use about::TAGLINE;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +70,7 @@ pub(crate) enum SettingsMessage {
     ClearCache,
     CacheMeasured(u64),
     CacheCleared(u64),
+    OpenRepository,
 }
 
 impl Browser {
@@ -116,6 +120,7 @@ impl Browser {
                 self.status = Some("已清除圖片快取".to_owned());
                 Task::none()
             }
+            SettingsMessage::OpenRepository => self.open_external(REPOSITORY.to_owned()),
         }
     }
 

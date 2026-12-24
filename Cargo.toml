@@ -6,6 +6,7 @@ members = ["crates/*", "xtask"]
 version = "0.1.1"
 edition = "2024"
 license = "MIT"
+repository = "https://github.com/anewneko/voile-visitor"
 
 [workspace.dependencies]
 dirs = { version = "7", default-features = false }

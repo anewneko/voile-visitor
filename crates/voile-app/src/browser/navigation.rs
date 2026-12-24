@@ -195,7 +195,7 @@ impl Browser {
         }
     }
 
-    fn open_external(&mut self, url: String) -> Task<Message> {
+    pub(super) fn open_external(&mut self, url: String) -> Task<Message> {
         self.status = Some(format!("以系統預設程式開啟：{url}"));
         let opened = url.clone();
         Task::perform(

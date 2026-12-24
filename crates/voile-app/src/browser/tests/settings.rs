@@ -6,7 +6,7 @@ use voile_core::preferences::{PreferenceStore, Preferences, RemoteImages};
 use super::harness::{Files, Harness};
 use super::icons::click_icon;
 use super::search::settings;
-use crate::browser::settings::{CacheSize, Section, SettingsMessage};
+use crate::browser::settings::{CacheSize, REPOSITORY_ID, Section, SettingsMessage};
 use crate::browser::{Browser, Message};
 use crate::images::{DiskCache, sample_png};
 use crate::render::Picture;
@@ -70,6 +70,26 @@ fn appearance_switches_the_theme_and_the_zoom() {
     }
     assert_eq!(harness.browser.zoom_level().percent(), 110);
     assert!(harness.browser.dialog.is_some());
+}
+
+#[test]
+fn the_about_page_opens_the_repository_without_any_document() {
+    let mut harness = Harness::new(&[]);
+    harness.send(setting(SettingsMessage::Open(Section::About)));
+    let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
+    let _ = ui
+        .click(iced_test::selector::id(REPOSITORY_ID))
+        .expect("找得到原始碼的網址");
+    let messages: Vec<Message> = ui.into_messages().collect();
+    assert_eq!(messages, [setting(SettingsMessage::OpenRepository)]);
+    for message in messages {
+        drop(harness.browser.update(message));
+    }
+    assert!(
+        harness
+            .status()
+            .contains("https://github.com/anewneko/voile-visitor")
+    );
 }
 
 #[test]
