@@ -12,9 +12,8 @@ use super::form::{Kind, Organize, Step, resolve_new};
 use super::{Edit, OrganizeMessage, organizing};
 use crate::browser::search::in_background;
 use crate::browser::{Browser, Message};
-use crate::i18n;
-
-const NO_WORKER: &str = "無法啟動背景工作";
+use crate::i18n::common::Common;
+use crate::i18n::{self, Phrase};
 
 enum Request {
     Move {
@@ -106,16 +105,16 @@ impl Browser {
                         plan_merge(&registry, &paths, options, language)
                     }
                 };
-                planned.map_err(|error| error.to_string())
+                planned.map_err(Phrase::from)
             }),
             |plan| {
-                let plan = plan.unwrap_or_else(|| Err(NO_WORKER.to_owned()));
+                let plan = plan.unwrap_or_else(|| Err(Common::NoBackground.into()));
                 organizing(OrganizeMessage::Planned(Arc::new(plan)))
             },
         )
     }
 
-    pub(super) fn planned(&mut self, plan: &Result<Reorganization, String>) {
+    pub(super) fn planned(&mut self, plan: &Result<Reorganization, Phrase>) {
         let step = match plan {
             Ok(plan) => match self.held(&involved(plan)) {
                 Some(problem) => Step::Failed(problem),

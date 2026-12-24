@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::harness::{Files, Harness};
 use crate::browser::Message;
-use crate::i18n::Phrase;
+use crate::i18n::saving::Draft;
 use crate::render;
 
 fn unsupported_link(target: &str) -> Message {
@@ -57,7 +57,12 @@ fn the_warning_before_losing_edits_stays() {
     let mut harness = Harness::new(std::slice::from_ref(&a));
     harness.browser.status_timer.delay = Some(Duration::ZERO);
     harness.browser.exit_blocked = true;
-    harness.browser.status = Some(Phrase::pending("再關閉一次會直接結束"));
+    harness.browser.status = Some(
+        Draft::ExitBlocked {
+            problem: Draft::CannotWrite.into(),
+        }
+        .into(),
+    );
     harness.send(Message::ModifiersChanged(
         iced::keyboard::Modifiers::default(),
     ));

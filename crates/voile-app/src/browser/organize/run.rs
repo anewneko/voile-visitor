@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -16,17 +15,15 @@ use crate::browser::search::in_background;
 use crate::browser::tab::TabId;
 use crate::browser::watching::refresh;
 use crate::browser::{Browser, Message};
-use crate::i18n::Phrase;
-
-const NO_WORKER: &str = "無法啟動背景工作";
+use crate::i18n::common::Common;
+use crate::i18n::organize::{Outcome, Refusal};
+use crate::i18n::{Clauses, Phrase};
 
 impl Browser {
-    pub(super) fn held(&self, paths: &[PathBuf]) -> Option<String> {
+    pub(super) fn held(&self, paths: &[PathBuf]) -> Option<Phrase> {
         let path = paths.iter().find(|path| self.holds_changes(path))?;
-        Some(format!(
-            "{} 有未存的變更或草稿，請先儲存或捨棄後再操作",
-            path.display()
-        ))
+        let path = path.display().to_string();
+        Some(Refusal::Held { path }.into())
     }
 
     pub(super) fn run_organize(&mut self) -> Task<Message> {
@@ -45,9 +42,9 @@ impl Browser {
         let running = Arc::clone(&plan);
         let bin = self.recycle;
         Task::perform(
-            in_background(move || execute(&registry, &running, bin).map_err(|e| e.to_string())),
+            in_background(move || execute(&registry, &running, bin).map_err(Phrase::from)),
             move |report| {
-                let report = report.unwrap_or_else(|| Err(NO_WORKER.to_owned()));
+                let report = report.unwrap_or_else(|| Err(Common::NoBackground.into()));
                 organizing(OrganizeMessage::Done(Arc::clone(&plan), Arc::new(report)))
             },
         )
@@ -56,7 +53,7 @@ impl Browser {
     pub(super) fn organized(
         &mut self,
         plan: &Reorganization,
-        report: &Result<OrganizeReport, String>,
+        report: &Result<OrganizeReport, Phrase>,
     ) -> Task<Message> {
         let report = match report {
             Ok(report) => report,
@@ -78,7 +75,7 @@ impl Browser {
         if let Some(tab) = self.active_tab() {
             self.address = tab.address();
         }
-        self.status = Some(Phrase::pending(summary(plan, report)));
+        self.status = Some(summary(plan, report).into());
         let problems = problems(report);
         if problems.is_empty() {
             self.dialog = None;
@@ -140,44 +137,70 @@ impl Browser {
     }
 }
 
-fn summary(plan: &Reorganization, report: &OrganizeReport) -> String {
+fn summary(plan: &Reorganization, report: &OrganizeReport) -> Clauses {
     let (links, documents) = plan.link_totals();
     let done = match plan.operation {
-        Operation::Move { blocks } => format!("已搬移 {blocks} 個段落"),
-        Operation::Split { sections } => format!("已拆成 {sections} 份新文件"),
-        Operation::Merge { documents } => format!("已把 {documents} 份文件合成一份"),
+        Operation::Move { blocks } => Outcome::Moved {
+            blocks,
+            documents,
+            links,
+        },
+        Operation::Split { sections } => Outcome::Split {
+            sections,
+            documents,
+            links,
+        },
+        Operation::Merge { documents: merged } => Outcome::Merged {
+            merged,
+            documents,
+            links,
+        },
     };
-    let mut message = format!("{done}，更新了 {documents} 份文件中的 {links} 個連結");
     let recycled = report.deleted.len() - report.destroyed.len();
-    for (count, what) in [
-        (recycled, "原檔已移到資源回收筒"),
-        (report.kept.len(), "原檔還在原處"),
-        (report.destroyed.len(), "原檔已直接刪除"),
-        (report.skipped.len(), "文件沒有更新"),
-    ] {
-        if count > 0 {
-            let _ = write!(message, "；{count} 份{what}");
-        }
-    }
-    message
+    let kept = report.kept.len();
+    let destroyed = report.destroyed.len();
+    let skipped = report.skipped.len();
+    let rest = [
+        (recycled, Outcome::Recycled { count: recycled }),
+        (kept, Outcome::Kept { count: kept }),
+        (destroyed, Outcome::Destroyed { count: destroyed }),
+        (skipped, Outcome::Skipped { count: skipped }),
+    ];
+    let rest = rest.into_iter().filter(|(count, _)| *count > 0);
+    let clauses = std::iter::once(done).chain(rest.map(|(_, clause)| clause));
+    Clauses(clauses.map(Phrase::from).collect())
 }
 
-fn problems(report: &OrganizeReport) -> Vec<String> {
+fn problems(report: &OrganizeReport) -> Vec<Phrase> {
+    let shown = |path: &Path| path.display().to_string();
     let kept = report
         .kept
         .iter()
-        .map(|(path, reason)| format!("原檔還在 {}：{reason}", path.display()));
+        .map(|(path, reason)| Outcome::KeptBecause {
+            path: shown(path),
+            reason: reason.clone().into(),
+        })
+        .map(Phrase::from);
     let destroyed = report
         .destroyed
         .iter()
-        .map(|path| format!("{}：{}", path.display(), RecycleError::Destroyed));
+        .map(|path| Common::Because {
+            name: shown(path),
+            reason: RecycleError::Destroyed.into(),
+        })
+        .map(Phrase::from);
     let skipped = report
         .skipped
         .iter()
-        .map(|(path, reason)| format!("沒有更新 {}：{reason}", path.display()));
-    let mut lines: Vec<String> = kept.chain(destroyed).chain(skipped).collect();
+        .map(|(path, reason)| Outcome::SkippedBecause {
+            path: shown(path),
+            reason: reason.clone().into(),
+        })
+        .map(Phrase::from);
+    let mut lines: Vec<Phrase> = kept.chain(destroyed).chain(skipped).collect();
     if let Some(problem) = &report.index_problem {
-        lines.push(format!("書庫索引稍後才會更新：{problem}"));
+        let error = problem.clone().into();
+        lines.push(Common::IndexLaterNote { error }.into());
     }
     lines
 }

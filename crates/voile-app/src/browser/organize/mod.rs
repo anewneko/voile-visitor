@@ -26,22 +26,13 @@ use super::dialog::Dialog;
 use super::mode::Mode;
 use super::{Browser, Message};
 use crate::i18n::Phrase;
+use crate::i18n::organize::Refusal;
 use crate::render::PageLayout;
 use context::chosen_blocks;
 use form::{Kind, Listed, MergeForm, MoveForm, SplitForm, Step};
 
 pub(crate) use area::context_area;
 pub(crate) use form::Organize;
-
-const NO_DOCUMENT: &str = "沒有開啟的文件可以整理";
-const NOT_IN_LIBRARY: &str = "只有書庫內的文件可以搬移段落、拆分或合併（按「⋯」→「書庫」新增書庫）";
-const PROMPT_OPEN: &str = "請先處理分頁上的詢問卡片";
-const EDITING: &str = "請先離開編輯（按 Esc），再搬移、拆分或合併";
-const SOURCE: &str = "請先從原始文字切回編輯或鎖定，再搬移、拆分或合併";
-const NO_SELECTION: &str = "請先選取要搬移的段落";
-const NO_HEADINGS: &str = "這份文件沒有標題，無法拆分";
-const TOO_FEW: &str = "請至少選 2 份文件再合併";
-const OTHER_LIBRARY: &str = "只能合併同一個書庫內的文件";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Start {
@@ -88,10 +79,10 @@ pub(crate) enum OrganizeMessage {
     CloseContext,
     Edit(Edit),
     Plan,
-    Planned(Arc<Result<Reorganization, String>>),
+    Planned(Arc<Result<Reorganization, Phrase>>),
     Back,
     Run,
-    Done(Arc<Reorganization>, Arc<Result<OrganizeReport, String>>),
+    Done(Arc<Reorganization>, Arc<Result<OrganizeReport, Phrase>>),
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -162,20 +153,22 @@ impl Browser {
         self.organizable().is_ok()
     }
 
-    fn organizable(&self) -> Result<(super::tab::TabId, PathBuf, PathBuf), &'static str> {
-        let tab = self.active_document().ok_or(NO_DOCUMENT)?;
-        let loaded = tab.content.loaded().ok_or(NO_DOCUMENT)?;
+    fn organizable(&self) -> Result<(super::tab::TabId, PathBuf, PathBuf), Refusal> {
+        let tab = self.active_document().ok_or(Refusal::NoDocument)?;
+        let loaded = tab.content.loaded().ok_or(Refusal::NoDocument)?;
         if loaded.prompt.is_some() {
-            return Err(PROMPT_OPEN);
+            return Err(Refusal::PromptOpen);
         }
         if tab.mode == Mode::Source {
-            return Err(SOURCE);
+            return Err(Refusal::Source);
         }
         if loaded.editor.is_editing() {
-            return Err(EDITING);
+            return Err(Refusal::Editing);
         }
-        let registry = self.libraries.registry().ok_or(NOT_IN_LIBRARY)?;
-        let entry = registry.library_of(tab.path()).ok_or(NOT_IN_LIBRARY)?;
+        let registry = self.libraries.registry().ok_or(Refusal::NotInLibrary)?;
+        let entry = registry
+            .library_of(tab.path())
+            .ok_or(Refusal::NotInLibrary)?;
         Ok((tab.id, tab.path().to_path_buf(), entry.root().to_path_buf()))
     }
 
@@ -187,13 +180,13 @@ impl Browser {
         match opened {
             Ok(organize) => self.show_dialog(Dialog::Organize(Box::new(organize))),
             Err(reason) => {
-                self.status = Some(Phrase::pending(reason));
+                self.status = Some(reason);
                 Task::none()
             }
         }
     }
 
-    fn organize_here(&self, start: &Start) -> Result<Organize, String> {
+    fn organize_here(&self, start: &Start) -> Result<Organize, Phrase> {
         let (tab, source, root) = self.organizable()?;
         if let Some(problem) = self.held(std::slice::from_ref(&source)) {
             return Err(problem);
@@ -201,17 +194,19 @@ impl Browser {
         let loaded = self
             .active_tab()
             .and_then(|tab| tab.content.loaded())
-            .ok_or(NO_DOCUMENT)?;
+            .ok_or(Refusal::NoDocument)?;
         let document = Document::new(loaded.document.source());
         let kind = match *start {
             Start::Move { block, section } => {
-                let selected = self.selected_blocks(block).ok_or(NO_SELECTION)?;
+                let selected = self.selected_blocks(block).ok_or(Refusal::NoSelection)?;
                 let documents = self.library_documents(&source);
                 Kind::Move(MoveForm::new(
                     &document, selected, section, documents, &source, &root,
                 ))
             }
-            Start::Split => Kind::Split(SplitForm::new(&document, &source).ok_or(NO_HEADINGS)?),
+            Start::Split => {
+                Kind::Split(SplitForm::new(&document, &source).ok_or(Refusal::NoHeadings)?)
+            }
             Start::Merge | Start::MergeFrom(_) => {
                 Kind::Merge(MergeForm::new(&source, self.library_documents(&source)))
             }
@@ -225,23 +220,23 @@ impl Browser {
         })
     }
 
-    fn merge_from(&self, paths: &[PathBuf]) -> Result<Organize, String> {
+    fn merge_from(&self, paths: &[PathBuf]) -> Result<Organize, Phrase> {
         let [source, rest @ ..] = paths else {
-            return Err(TOO_FEW.to_owned());
+            return Err(Refusal::TooFew.into());
         };
         if rest.is_empty() {
-            return Err(TOO_FEW.to_owned());
+            return Err(Refusal::TooFew.into());
         }
-        let registry = self.libraries.registry().ok_or(NOT_IN_LIBRARY)?;
-        let entry = registry.library_of(source).ok_or(NOT_IN_LIBRARY)?;
+        let registry = self.libraries.registry().ok_or(Refusal::NotInLibrary)?;
+        let entry = registry.library_of(source).ok_or(Refusal::NotInLibrary)?;
         if rest
             .iter()
             .any(|path| registry.library_of(path) != Some(entry))
         {
-            return Err(OTHER_LIBRARY.to_owned());
+            return Err(Refusal::OtherLibrary.into());
         }
         if let Some(reason) = self.busy(paths) {
-            return Err(reason.to_owned());
+            return Err(reason.into());
         }
         if let Some(problem) = self.held(paths) {
             return Err(problem);
@@ -259,7 +254,7 @@ impl Browser {
         })
     }
 
-    fn busy(&self, paths: &[PathBuf]) -> Option<&'static str> {
+    fn busy(&self, paths: &[PathBuf]) -> Option<Refusal> {
         let open = self
             .tabs
             .iter()
@@ -267,13 +262,13 @@ impl Browser {
             .filter_map(|tab| Some((tab.mode, tab.content.loaded()?)));
         for (mode, loaded) in open {
             if loaded.prompt.is_some() {
-                return Some(PROMPT_OPEN);
+                return Some(Refusal::PromptOpen);
             }
             if mode == Mode::Source {
-                return Some(SOURCE);
+                return Some(Refusal::Source);
             }
             if loaded.editor.is_editing() {
-                return Some(EDITING);
+                return Some(Refusal::Editing);
             }
         }
         None

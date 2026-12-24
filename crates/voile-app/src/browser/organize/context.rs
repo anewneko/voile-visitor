@@ -8,6 +8,7 @@ use super::{OrganizeMessage, Start, context_area, organizing};
 use crate::browser::menu::{Entry, Placement, first};
 use crate::browser::mode::Mode;
 use crate::browser::{Browser, Message};
+use crate::i18n::organize as words;
 use crate::render::{PageLayout, link_under};
 use crate::theme::Icon;
 
@@ -141,9 +142,9 @@ impl Browser {
             .zip(block)
             .is_some_and(|(loaded, block)| enclosing_heading(&loaded.document, block).is_some());
         let label = if selected {
-            "搬移選取的段落…"
+            words::Menu::MoveSelection
         } else {
-            "搬移這個段落…"
+            words::Menu::MoveBlock
         };
         let movable = able && chosen_blocks(selection, block).is_some();
         let mut entries = self.repair_entries();
@@ -171,7 +172,7 @@ impl Browser {
                 }),
             ),
             Entry::item(
-                "搬移這一節…",
+                words::Menu::MoveSection,
                 None,
                 (able && in_section).then(|| {
                     start(Start::Move {
@@ -181,12 +182,8 @@ impl Browser {
                 }),
             ),
             Entry::Separator,
-            Entry::item("拆分這份文件…", None, able.then(|| start(Start::Split))),
-            Entry::item(
-                "把其他文件合併到這裡…",
-                None,
-                able.then(|| start(Start::Merge)),
-            ),
+            Entry::item(words::Menu::Split, None, able.then(|| start(Start::Split))),
+            Entry::item(words::Menu::Merge, None, able.then(|| start(Start::Merge))),
         ]);
         entries
     }
@@ -202,7 +199,7 @@ impl Browser {
             .is_some_and(|loaded| loaded.page.has_selection());
         vec![
             Entry::item(
-                "搬移選取的段落…",
+                words::Menu::MoveSelection,
                 Some("Ctrl+Shift+M"),
                 (able && selected).then(|| {
                     pick(start(Start::Move {
@@ -213,13 +210,13 @@ impl Browser {
             )
             .with_icon(Icon::MoveSection),
             Entry::item(
-                "拆分這份文件…",
+                words::Menu::Split,
                 None,
                 able.then(|| pick(start(Start::Split))),
             )
             .with_icon(Icon::Split),
             Entry::item(
-                "把其他文件合併到這裡…",
+                words::Menu::Merge,
                 None,
                 able.then(|| pick(start(Start::Merge))),
             )

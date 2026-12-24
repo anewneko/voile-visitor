@@ -13,6 +13,7 @@ use voile_core::watch::same_path;
 
 use crate::browser::tab::TabId;
 use crate::i18n;
+use crate::i18n::Phrase;
 
 pub(super) const LIST_LIMIT: usize = 200;
 
@@ -31,8 +32,8 @@ pub(super) enum Step {
     Planning,
     Confirm(Arc<Reorganization>),
     Running,
-    Finished(Vec<String>),
-    Failed(String),
+    Finished(Vec<Phrase>),
+    Failed(Phrase),
 }
 
 #[derive(Debug, Clone, PartialEq)]

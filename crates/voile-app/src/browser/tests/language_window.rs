@@ -34,26 +34,6 @@ use crate::conflict::{self, Choice, Prompt};
 use crate::i18n::{is_chinese, set_pseudo};
 use crate::render::{self, Zoom};
 
-const LATER: [&str; 13] = [
-    "反向連結",
-    "反向連結（",
-    "沒有其他文件連到這裡。",
-    "無法查詢反向連結：",
-    "斷鏈（",
-    "已選 0 份",
-    "全選目前結果",
-    "清除選取",
-    "搬移選取的段落…",
-    "搬移這個段落…",
-    "搬移這一節…",
-    "拆分這份文件…",
-    "把其他文件合併到這裡…",
-];
-
-fn is_later(text: &str, later: &str) -> bool {
-    text == later || (later.ends_with(['：', '（']) && text.starts_with(later))
-}
-
 pub(super) fn assert_status_translated(harness: &Harness, chinese: &str) {
     set_pseudo(false);
     let before = harness.status();
@@ -245,9 +225,8 @@ pub(super) fn assert_window_translated(harness: &Harness, chinese: &[&str]) {
         assert!(before.contains(&(*text).to_owned()), "{text}：{before:?}");
     }
     set_pseudo(true);
-    let mut after = leftovers(harness.browser.view());
+    let after = leftovers(harness.browser.view());
     set_pseudo(false);
-    after.retain(|text| !LATER.iter().any(|later| is_later(text, later)));
     assert_eq!(after, Vec::<String>::new());
 }
 

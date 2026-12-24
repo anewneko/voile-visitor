@@ -13,10 +13,6 @@ impl Phrase {
     pub(super) fn message(message: impl fmt::Display + Send + Sync + 'static) -> Self {
         Self(Arc::new(move || message.to_string()))
     }
-
-    pub(crate) fn pending(text: impl Into<String>) -> Self {
-        Self::message(text.into())
-    }
 }
 
 impl<E: Localized + Send + Sync + 'static> From<E> for Phrase {

@@ -41,12 +41,6 @@ fn phrases_with_the_same_text_are_equal() {
 }
 
 #[test]
-fn pending_text_does_not_change_so_leftovers_show_up() {
-    set_pseudo(true);
-    assert_eq!(Phrase::pending("還沒改").to_string(), "還沒改");
-}
-
-#[test]
 fn a_language_switch_in_one_test_does_not_reach_other_threads() {
     set_pseudo(true);
     let elsewhere = thread::spawn(|| About::Repository.to_string());

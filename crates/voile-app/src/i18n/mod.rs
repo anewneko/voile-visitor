@@ -12,6 +12,7 @@ pub(crate) mod links;
 mod list;
 pub(crate) mod menu;
 pub(crate) mod mode;
+pub(crate) mod organize;
 pub(crate) mod outline;
 mod phrase;
 pub(crate) mod rename;

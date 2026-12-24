@@ -51,6 +51,11 @@ pub(super) const ALLOWED: &[Allowed] = &[
         reason: "選取的文字裡已經有搜尋語法的引號",
     },
     Allowed {
+        path: "crates/voile-app/src/browser/organize/view.rs",
+        text: "　",
+        reason: "依標題層級縮排的空白，不是文字",
+    },
+    Allowed {
         path: "crates/voile-app/src/browser/search/address.rs",
         text: "？",
         reason: "使用者輸入的搜尋開頭字元",
@@ -107,9 +112,7 @@ pub(super) const ALLOWED: &[Allowed] = &[
     },
 ];
 
-pub(super) const PENDING: [&[&str]; 2] = [LINKS, RENDERING];
-
-const LINKS: &[&str] = &["crates/voile-app/src/browser/organize/"];
+pub(super) const PENDING: [&[&str]; 1] = [RENDERING];
 
 const RENDERING: &[&str] = &[
     "crates/voile-app/src/browser/imaging/",
