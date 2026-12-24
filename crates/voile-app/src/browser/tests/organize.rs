@@ -2,6 +2,7 @@ use std::fs;
 
 use iced::Point;
 use iced_test::simulator::Simulator;
+use voile_core::delete::RecycleError;
 
 use super::harness::{Files, Harness};
 use super::search::{settings, with_libraries};
@@ -118,8 +119,10 @@ fn merging_from_search_follows_the_result_order() {
     organize(&mut harness, OrganizeMessage::Run);
     assert!(harness.browser.dialog.is_none(), "{}", harness.status());
     let target = fs::read_to_string(files.path(&format!("books/{}", first.0))).unwrap();
-    let merged = fs::read_to_string(files.path(&format!("books/{}", last.0)));
-    assert!(merged.is_err(), "被併入的原檔已刪除");
+    assert!(!files.path(&format!("books/{}", last.0)).exists());
+    let recycled = files.path(&format!("books/{}.recycled", last.0));
+    assert!(recycled.exists(), "被併入的原檔在資源回收筒");
+    assert!(harness.status().ends_with("；1 份原檔已移到資源回收筒"));
     assert!(target.contains(&format!("# {}", last.1)));
     assert_eq!(selected(&harness), std::slice::from_ref(&first.0));
 }
@@ -189,4 +192,31 @@ fn shortcuts_close_the_context_menu() {
     harness.send(Message::Shortcut(Box::new(Message::Escape)));
     assert!(!harness.browser.organizer.context_open());
     assert!(!harness.browser.sidebar.is_shown());
+}
+
+#[test]
+fn merging_keeps_and_lists_originals_the_recycle_bin_cannot_take() {
+    let files = Files::new();
+    books(&files);
+    let mut harness = with_libraries(&files, &[], &["books"]);
+    harness.browser.recycle = |_| Err(RecycleError::Unsupported);
+    cats(&mut harness);
+    check(&mut harness, "a.md");
+    check(&mut harness, "b.md");
+    batch(&mut harness, BatchMessage::Merge);
+    organize(&mut harness, OrganizeMessage::Plan);
+    let order = selected(&harness);
+    assert!(shows(
+        &harness.browser,
+        &format!("・{}：移到資源回收筒", order[1])
+    ));
+    organize(&mut harness, OrganizeMessage::Run);
+    let kept = files.path(&format!("books/{}", order[1]));
+    let line = format!("原檔還在 {}：{}", kept.display(), RecycleError::Unsupported);
+    assert!(shows(&harness.browser, &line));
+    assert!(harness.status().ends_with("；1 份原檔還在原處"));
+    assert!(kept.exists());
+    let target = fs::read_to_string(files.path(&format!("books/{}", order[0]))).unwrap();
+    assert!(target.contains("貓在睡") && target.contains("貓在叫"));
+    assert_eq!(selected(&harness), order);
 }

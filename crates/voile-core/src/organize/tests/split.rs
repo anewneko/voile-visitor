@@ -1,4 +1,4 @@
-use super::Fixture;
+use super::{Fixture, aside};
 use crate::document::Document;
 use crate::organize::{
     OrganizeError, Role, default_split_level, default_split_paths, execute, plan_split,
@@ -24,7 +24,7 @@ fn splitting_moves_sections_into_a_subfolder() {
     );
     let plan = plan_split(&fixture.registry, &source, 2, &paths).unwrap();
     assert_eq!(plan.changes.last().unwrap().role, Role::Lists(2));
-    let report = execute(&fixture.registry, &plan).unwrap();
+    let report = execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(
         fixture.read("筆記/安裝.md"),
         "# 安裝\n\n步驟 [圖](../img/a.png)\n\n## 細節\n\n細\n"
@@ -52,7 +52,7 @@ fn higher_headings_stay_between_the_lists() {
     let document = Document::new(fixture.read("x.md"));
     let paths = default_split_paths(&source, &split_sections(&document, 2));
     let plan = plan_split(&fixture.registry, &source, 2, &paths).unwrap();
-    execute(&fixture.registry, &plan).unwrap();
+    execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(
         fixture.read("x.md"),
         "- [a](x/a.md)\n\n# H\n\nh\n\n- [b](x/b.md)\n"
@@ -68,7 +68,7 @@ fn new_files_keep_the_bom_and_line_endings() {
     fixture.scan();
     let paths = default_split_paths(&source, &split_sections(&Document::new(text), 2));
     let plan = plan_split(&fixture.registry, &source, 2, &paths).unwrap();
-    execute(&fixture.registry, &plan).unwrap();
+    execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(fixture.read("x/一.md"), "\u{feff}# 一\r\n\r\n甲\r\n");
     assert_eq!(
         fixture.read("x.md"),
@@ -116,7 +116,7 @@ fn markers_in_titles_are_plain_text_in_the_list() {
     fixture.scan();
     let paths = [fixture.path("a/一.md")];
     let plan = plan_split(&fixture.registry, &source, 2, &paths).unwrap();
-    execute(&fixture.registry, &plan).unwrap();
+    execute(&fixture.registry, &plan, aside).unwrap();
     let list = fixture.read("a.md");
     assert_eq!(list, "- [帳密 \\>!甲\\!\\<pw\\!\\<乙](a/一.md)\n");
     assert_eq!(private_spans(&list), []);
