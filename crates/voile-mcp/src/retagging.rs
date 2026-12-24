@@ -6,6 +6,8 @@ use voile_core::draft::SaveError;
 use voile_core::tags::{self, TagError};
 
 use crate::books::Book;
+use crate::libraries::Purpose;
+use crate::options::Options;
 use crate::reading;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,8 +43,17 @@ pub(crate) struct Retagged {
     pub(crate) written: bool,
 }
 
-pub(crate) fn retag(config: &Path, params: &TagParams, change: Change) -> Result<Retagged, String> {
-    let mut open = reading::open_book(config, &params.path, params.library.as_deref())?;
+pub(crate) fn retag(
+    options: &Options,
+    params: &TagParams,
+    change: Change,
+) -> Result<Retagged, String> {
+    let mut open = reading::open_book(
+        options,
+        Purpose::Write,
+        &params.path,
+        params.library.as_deref(),
+    )?;
     let path = open.path.clone();
     let result = match change {
         Change::Add => tags::add_to_file(&path, &params.tags),

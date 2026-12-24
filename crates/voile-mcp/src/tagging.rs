@@ -1,9 +1,8 @@
-use std::path::Path;
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::libraries;
+use crate::options::Options;
 
 #[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
 pub(crate) struct ListTagsParams {
@@ -33,8 +32,8 @@ pub(crate) struct TagCount {
     pub(crate) documents: usize,
 }
 
-pub(crate) fn list_tags(config: &Path, params: &ListTagsParams) -> Result<TagList, String> {
-    let registry = libraries::load(config)?;
+pub(crate) fn list_tags(options: &Options, params: &ListTagsParams) -> Result<TagList, String> {
+    let registry = libraries::load(options)?;
     let scope = libraries::scope(&registry, params.library.as_deref())?;
     let mut problems = Vec::new();
     libraries::refresh(&registry, &scope, &mut problems);
@@ -81,7 +80,7 @@ mod tests {
         fixture.write("c.md", "沒有標籤\n");
         let other = fixture.add_library("tags-other", "other");
         write_under(other.root(), "d.md", "---\ntags: 筆記, idea\n---\n");
-        let all = list_tags(fixture.config(), &ListTagsParams::default()).unwrap();
+        let all = list_tags(fixture.options(), &ListTagsParams::default()).unwrap();
         assert_eq!(
             all.tags,
             [count("idea", 2), count("rust", 2), count("筆記", 2)]
@@ -90,7 +89,7 @@ mod tests {
             library: Some("books".to_owned()),
             ..ListTagsParams::default()
         };
-        let books = list_tags(fixture.config(), &one).unwrap();
+        let books = list_tags(fixture.options(), &one).unwrap();
         assert_eq!(
             books.tags,
             [count("rust", 2), count("idea", 1), count("筆記", 1)]
@@ -104,13 +103,13 @@ mod tests {
         fixture.write("a.md", "---\ntags: [Rust/async]\n---\n");
         fixture.write("b.md", "---\ntags: [rust]\n---\n");
         fixture.write("c.md", "---\ntags: [rust]\narchived: true\n---\n");
-        let listed = list_tags(fixture.config(), &ListTagsParams::default()).unwrap();
+        let listed = list_tags(fixture.options(), &ListTagsParams::default()).unwrap();
         assert_eq!(listed.tags, [count("rust", 2), count("Rust/async", 1)]);
         let all = ListTagsParams {
             include_archived: true,
             ..ListTagsParams::default()
         };
-        let listed = list_tags(fixture.config(), &all).unwrap();
+        let listed = list_tags(fixture.options(), &all).unwrap();
         assert_eq!(listed.tags[0], count("rust", 3));
     }
 }

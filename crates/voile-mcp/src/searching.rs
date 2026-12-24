@@ -1,11 +1,10 @@
-use std::path::Path;
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use voile_core::search::{SearchHit, SearchQuery, search_concealed};
 
 use crate::books::Book;
 use crate::libraries;
+use crate::options::Options;
 
 const DEFAULT_LIMIT: usize = 20;
 const MAX_LIMIT: usize = 200;
@@ -66,8 +65,8 @@ impl SeekHit {
     }
 }
 
-pub(crate) fn seek(config: &Path, params: &SeekParams) -> Result<SeekResults, String> {
-    let registry = libraries::load(config)?;
+pub(crate) fn seek(options: &Options, params: &SeekParams) -> Result<SeekResults, String> {
+    let registry = libraries::load(options)?;
     let query = SearchQuery {
         text: params.query.clone(),
         scope: libraries::scope(&registry, params.library.as_deref())?,
@@ -114,7 +113,7 @@ mod tests {
             "# 圖書館\n\n## 規則\n\n魔法與書庫都在這裡。\n",
         );
         fixture.write("單詞.md", "只有魔法。\n");
-        let results = seek(fixture.config(), &params("魔法 書庫")).unwrap();
+        let results = seek(fixture.options(), &params("魔法 書庫")).unwrap();
         assert_eq!(results.total, 1);
         let hit = &results.hits[0];
         assert_eq!(hit.book.path, both);
@@ -130,9 +129,9 @@ mod tests {
     fn sees_files_written_since_the_last_call() {
         let fixture = Fixture::new("seek-fresh");
         fixture.write("a.md", "第一份\n");
-        assert_eq!(seek(fixture.config(), &params("第二份")).unwrap().total, 0);
+        assert_eq!(seek(fixture.options(), &params("第二份")).unwrap().total, 0);
         fixture.write("b.md", "第二份\n");
-        assert_eq!(seek(fixture.config(), &params("第二份")).unwrap().total, 1);
+        assert_eq!(seek(fixture.options(), &params("第二份")).unwrap().total, 1);
     }
 
     #[test]
@@ -143,24 +142,24 @@ mod tests {
         let other = fixture.add_library("seek-filter-other", "other");
         write_under(other.root(), "c.md", "---\ntags: [rust]\n---\n共同的詞\n");
         assert_eq!(
-            seek(fixture.config(), &params("共同的詞")).unwrap().total,
+            seek(fixture.options(), &params("共同的詞")).unwrap().total,
             3
         );
         let tagged = SeekParams {
             tags: vec!["rust".to_owned()],
             ..params("共同的詞")
         };
-        assert_eq!(seek(fixture.config(), &tagged).unwrap().total, 2);
+        assert_eq!(seek(fixture.options(), &tagged).unwrap().total, 2);
         let only_tags = SeekParams {
             tags: vec!["rust".to_owned()],
             ..params("")
         };
-        assert_eq!(seek(fixture.config(), &only_tags).unwrap().total, 2);
+        assert_eq!(seek(fixture.options(), &only_tags).unwrap().total, 2);
         let one = SeekParams {
             library: Some("other".to_owned()),
             ..params("共同的詞")
         };
-        let results = seek(fixture.config(), &one).unwrap();
+        let results = seek(fixture.options(), &one).unwrap();
         assert_eq!(results.total, 1);
         assert_eq!(results.hits[0].book.library, "other");
     }
@@ -175,7 +174,7 @@ mod tests {
             limit: Some(2),
             ..params("重複的詞")
         };
-        let results = seek(fixture.config(), &limited).unwrap();
+        let results = seek(fixture.options(), &limited).unwrap();
         assert_eq!(results.total, 5);
         assert_eq!(results.hits.len(), 2);
     }
@@ -183,13 +182,13 @@ mod tests {
     #[test]
     fn an_empty_query_is_refused() {
         let fixture = Fixture::new("seek-empty");
-        assert!(seek(fixture.config(), &params("  ")).is_err());
+        assert!(seek(fixture.options(), &params("  ")).is_err());
         let missing = SeekParams {
             library: Some("沒有這個".to_owned()),
             ..params("詞")
         };
         assert!(
-            seek(fixture.config(), &missing)
+            seek(fixture.options(), &missing)
                 .unwrap_err()
                 .contains("沒有這個")
         );
@@ -201,7 +200,7 @@ mod tests {
         fixture.write("a.md", "在這裡\n");
         let other = fixture.add_library("seek-gone-other", "other");
         std::fs::remove_dir_all(other.root()).unwrap();
-        let results = seek(fixture.config(), &params("在這裡")).unwrap();
+        let results = seek(fixture.options(), &params("在這裡")).unwrap();
         assert_eq!(results.total, 1);
         assert!(
             results
@@ -219,7 +218,7 @@ mod tests {
             library: Some(fixture.books().display().to_string()),
             ..params("內容")
         };
-        assert_eq!(seek(fixture.config(), &by_root).unwrap().total, 1);
+        assert_eq!(seek(fixture.options(), &by_root).unwrap().total, 1);
     }
 
     #[test]
@@ -236,12 +235,15 @@ token: >!t0ken!<
 ```
 ",
         );
-        assert_eq!(seek(fixture.config(), &params("hunter2")).unwrap().total, 0);
-        assert_eq!(seek(fixture.config(), &params("內網")).unwrap().total, 1);
-        assert_eq!(seek(fixture.config(), &params("t0ken")).unwrap().total, 0);
-        let code = seek(fixture.config(), &params("token")).unwrap();
+        assert_eq!(
+            seek(fixture.options(), &params("hunter2")).unwrap().total,
+            0
+        );
+        assert_eq!(seek(fixture.options(), &params("內網")).unwrap().total, 1);
+        assert_eq!(seek(fixture.options(), &params("t0ken")).unwrap().total, 0);
+        let code = seek(fixture.options(), &params("token")).unwrap();
         assert!(code.hits[0].snippet.contains("token: >!（已遮蔽）!<"));
-        let results = seek(fixture.config(), &params("admin")).unwrap();
+        let results = seek(fixture.options(), &params("admin")).unwrap();
         let hit = &results.hits[0];
         assert_eq!(hit.book.title, "主機 >!內網!<");
         assert_eq!(hit.section, ["主機 >!內網!<"]);

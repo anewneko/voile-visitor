@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use rmcp::handler::server::router::tool::ToolRouter;
@@ -7,6 +6,7 @@ use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabiliti
 use rmcp::{Json, ServerHandler, tool, tool_handler, tool_router};
 
 use crate::listing::{self, Catalog, CatalogParams};
+use crate::options::Options;
 use crate::organizing::{self, Archived, MoveParams, Moved};
 use crate::reading::{self, ReadParams};
 use crate::retagging::{self, Change, Retagged, TagParams};
@@ -18,21 +18,22 @@ const INSTRUCTIONS: &str = "ヴワルビジター（voile-visitor）的書庫：
 用 tag_book／untag_book 為文件新增或移除標籤（frontmatter 的 tags），\
 用 move_book 移動或改名文件（連到它的連結一起更新），用 archive_book／unarchive_book 歸檔或取消歸檔。\
 預設查全部書庫，用 library 參數（書庫名稱或根目錄）限定一個。回傳的 path 是絕對路徑。\
+使用者可以把書庫設成唯讀，這時標籤、移動、歸檔的工具會被拒絕；請把原因告訴使用者，不要改用直接編輯檔案的方式繞過。\
 這個 server 不提供寫入內容的工具：要修改文件內容時，直接編輯 path 指向的 md 檔，voile-visitor 會自動反映。\
 文件中用 >!…!< 包住的是使用者的防窺內容（例如帳號密碼，程式碼裡的也算），所有工具回傳時都換成 >!（已遮蔽）!<，seek 也不比對防窺的內容。標題不能使用防窺，標題裡的 >!…!< 是一般文字，不遮蔽。\
 編輯含防窺的文件時只替換要改的地方，不要用讀到的遮蔽版本覆寫整份檔案，否則防窺的原文會遺失。";
 
 #[derive(Clone)]
 pub(crate) struct Server {
-    config: Arc<PathBuf>,
+    options: Arc<Options>,
     tool_router: ToolRouter<Self>,
 }
 
 #[tool_router]
 impl Server {
-    pub(crate) fn new(config: PathBuf) -> Self {
+    pub(crate) fn new(options: Options) -> Self {
         Self {
-            config: Arc::new(config),
+            options: Arc::new(options),
             tool_router: Self::tool_router(),
         }
     }
@@ -46,8 +47,8 @@ impl Server {
         &self,
         Parameters(params): Parameters<SeekParams>,
     ) -> Result<Json<SeekResults>, String> {
-        let config = Arc::clone(&self.config);
-        blocking(move || searching::seek(&config, &params))
+        let options = Arc::clone(&self.options);
+        blocking(move || searching::seek(&options, &params))
             .await
             .map(Json)
     }
@@ -61,8 +62,8 @@ impl Server {
         &self,
         Parameters(params): Parameters<ReadParams>,
     ) -> Result<CallToolResult, String> {
-        let config = Arc::clone(&self.config);
-        let read = blocking(move || reading::read_book(&config, &params)).await?;
+        let options = Arc::clone(&self.options);
+        let read = blocking(move || reading::read_book(&options, &params)).await?;
         let header = serde_json::to_string_pretty(&read.book)
             .map_err(|error| format!("無法輸出文件資訊：{error}"))?;
         Ok(CallToolResult::success(vec![
@@ -80,8 +81,8 @@ impl Server {
         &self,
         Parameters(params): Parameters<CatalogParams>,
     ) -> Result<Json<Catalog>, String> {
-        let config = Arc::clone(&self.config);
-        blocking(move || listing::catalog(&config, &params))
+        let options = Arc::clone(&self.options);
+        blocking(move || listing::catalog(&options, &params))
             .await
             .map(Json)
     }
@@ -94,8 +95,8 @@ impl Server {
         &self,
         Parameters(params): Parameters<ListTagsParams>,
     ) -> Result<Json<TagList>, String> {
-        let config = Arc::clone(&self.config);
-        blocking(move || tagging::list_tags(&config, &params))
+        let options = Arc::clone(&self.options);
+        blocking(move || tagging::list_tags(&options, &params))
             .await
             .map(Json)
     }
@@ -135,8 +136,8 @@ impl Server {
         &self,
         Parameters(params): Parameters<MoveParams>,
     ) -> Result<Json<Moved>, String> {
-        let config = Arc::clone(&self.config);
-        blocking(move || organizing::move_book(&config, &params))
+        let options = Arc::clone(&self.options);
+        blocking(move || organizing::move_book(&options, &params))
             .await
             .map(Json)
     }
@@ -169,15 +170,15 @@ impl Server {
         params: ReadParams,
         archived: bool,
     ) -> Result<Json<Archived>, String> {
-        let config = Arc::clone(&self.config);
-        blocking(move || organizing::set_archived(&config, &params, archived))
+        let options = Arc::clone(&self.options);
+        blocking(move || organizing::set_archived(&options, &params, archived))
             .await
             .map(Json)
     }
 
     async fn retag(&self, params: TagParams, change: Change) -> Result<Json<Retagged>, String> {
-        let config = Arc::clone(&self.config);
-        blocking(move || retagging::retag(&config, &params, change))
+        let options = Arc::clone(&self.options);
+        blocking(move || retagging::retag(&options, &params, change))
             .await
             .map(Json)
     }

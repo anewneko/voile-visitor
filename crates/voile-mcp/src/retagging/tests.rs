@@ -23,7 +23,7 @@ fn adds_tags_and_updates_the_index() {
     let fixture = Fixture::new("tag-add");
     let path = fixture.write("子/書.md", "# 書\r\n\r\n內文\r\n");
     let result = retag(
-        fixture.config(),
+        fixture.options(),
         &params("子/書.md", &["魔法", "#書庫"]),
         Change::Add,
     )
@@ -36,7 +36,7 @@ fn adds_tags_and_updates_the_index() {
         fs::read_to_string(&path).unwrap(),
         "---\r\ntags: [魔法, 書庫]\r\n---\r\n# 書\r\n\r\n內文\r\n"
     );
-    let listed = list_tags(fixture.config(), &ListTagsParams::default()).unwrap();
+    let listed = list_tags(fixture.options(), &ListTagsParams::default()).unwrap();
     assert_eq!(listed.tags.len(), 2);
 }
 
@@ -46,7 +46,7 @@ fn removes_tags_and_reports_the_ones_that_were_not_there() {
     let path = fixture.write("書.md", "---\ntags:\n  - a\n  - b\n---\n");
     let absolute = path.display().to_string();
     let result = retag(
-        fixture.config(),
+        fixture.options(),
         &params(&absolute, &["a", "c"]),
         Change::Remove,
     )
@@ -58,7 +58,12 @@ fn removes_tags_and_reports_the_ones_that_were_not_there() {
         fs::read_to_string(&path).unwrap(),
         "---\ntags:\n  - b\n---\n"
     );
-    let again = retag(fixture.config(), &params(&absolute, &["a"]), Change::Remove).unwrap();
+    let again = retag(
+        fixture.options(),
+        &params(&absolute, &["a"]),
+        Change::Remove,
+    )
+    .unwrap();
     assert!(!again.written);
     assert_eq!(again.book.tags, ["b"]);
 }
@@ -71,7 +76,7 @@ fn refuses_files_the_library_does_not_hold() {
     let hidden = fixture.write(".隱藏/書.md", "隱藏\n");
     for path in [&outside, &text, &hidden] {
         let wanted = params(&path.display().to_string(), &["a"]);
-        assert!(retag(fixture.config(), &wanted, Change::Add).is_err());
+        assert!(retag(fixture.options(), &wanted, Change::Add).is_err());
     }
     assert_eq!(fs::read_to_string(&outside).unwrap(), "外\n");
     assert_eq!(fs::read_to_string(&text).unwrap(), "文字\n");
@@ -83,10 +88,10 @@ fn explains_why_a_frontmatter_cannot_be_changed() {
     let fixture = Fixture::new("tag-invalid");
     let text = "---\ntitle: [壞\n---\n";
     let path = fixture.write("書.md", text);
-    let error = retag(fixture.config(), &params("書.md", &["a"]), Change::Add).unwrap_err();
+    let error = retag(fixture.options(), &params("書.md", &["a"]), Change::Add).unwrap_err();
     assert!(error.contains("不是有效的 YAML"), "{error}");
     assert!(error.contains("書.md"), "{error}");
-    let empty = retag(fixture.config(), &params("書.md", &[]), Change::Add).unwrap_err();
+    let empty = retag(fixture.options(), &params("書.md", &[]), Change::Add).unwrap_err();
     assert!(empty.contains("沒有指定標籤"), "{empty}");
     assert_eq!(fs::read_to_string(&path).unwrap(), text);
 }
@@ -99,7 +104,7 @@ fn another_program_holding_the_index_sees_the_new_tags() {
     let entry = &registry.entries()[0];
     let mut held = Library::open(entry, &registry.index_file(entry)).unwrap();
     held.scan(|_| {}).unwrap();
-    retag(fixture.config(), &params("書.md", &["a"]), Change::Add).unwrap();
+    retag(fixture.options(), &params("書.md", &["a"]), Change::Add).unwrap();
     let seen = held.document(&path).unwrap().unwrap();
     assert_eq!(seen.tags, ["a"]);
 }
@@ -119,7 +124,7 @@ fn an_open_tab_is_told_to_reload_or_ask() {
         },
     )
     .unwrap();
-    retag(fixture.config(), &params("書.md", &["a"]), Change::Add).unwrap();
+    retag(fixture.options(), &params("書.md", &["a"]), Change::Add).unwrap();
     let changed = receiver.recv_timeout(Duration::from_secs(5)).unwrap();
     assert!(
         changed
@@ -139,8 +144,8 @@ fn untagging_a_book_without_frontmatter_restores_its_text() {
     let fixture = Fixture::new("tag-round-trip");
     let original = "# 書\n";
     let path = fixture.write("書.md", original);
-    retag(fixture.config(), &params("書.md", &["a"]), Change::Add).unwrap();
-    let result = retag(fixture.config(), &params("書.md", &["a"]), Change::Remove).unwrap();
+    retag(fixture.options(), &params("書.md", &["a"]), Change::Add).unwrap();
+    let result = retag(fixture.options(), &params("書.md", &["a"]), Change::Remove).unwrap();
     assert!(result.written);
     assert_eq!(result.book.tags, Vec::<String>::new());
     assert_eq!(fs::read_to_string(&path).unwrap(), original);

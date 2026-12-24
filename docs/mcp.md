@@ -30,6 +30,37 @@ claude mcp add --scope user voile-visitor -- "%LOCALAPPDATA%\Programs\voile-visi
 | `move_book` | 移動或改名文件，並更新連到它的連結 |
 | `archive_book`、`unarchive_book` | 歸檔、取消歸檔 |
 
+## 決定 AI 能用哪些書庫
+
+按 Ctrl+Shift+L 開啟書庫彈窗，每個書庫都可以選一種「AI 權限」。改了立即生效，不必重新啟動 MCP，也不影響你自己在 Voile Visitor 裡的操作。
+
+| 權限 | 搜尋、列出、讀取 | 標籤、移動、歸檔 |
+|------|------------------|------------------|
+| 隱藏 | 不行，AI 也不會知道有這個書庫 | 不行 |
+| 唯讀 | 可以 | 不行 |
+| 可編輯（預設） | 可以 | 可以 |
+
+> **注意**：權限只管得到 MCP。AI 如果能直接開啟你電腦上的檔案（例如在主機上執行的 Claude Code），仍然讀得到、也改得了書庫裡的檔案，設成隱藏或唯讀都擋不住。
+
+有書庫設成隱藏或唯讀時，0.1.1 以前的 Voile Visitor 和 MCP server 會無法讀取書庫清單，這樣才不會忽略限制。全部改回可編輯就能再用舊版。
+
+## 啟動參數
+
+登錄時可以在 `vwv-mcp.exe` 後面加上參數：
+
+| 參數 | 作用 |
+|------|------|
+| `--read-only` | 這個 MCP server 一律唯讀，可編輯的書庫也不能修改；隱藏的書庫仍然隱藏 |
+| `--config-dir <資料夾>` | 使用另一個設定資料夾裡的書庫清單，要寫已存在資料夾的絕對路徑。和環境變數 `VOILE_CONFIG_DIR` 作用相同，兩個都有時以參數為準 |
+
+每個設定資料夾有自己的書庫清單和權限，互不影響。例如另外登錄一個唯讀的 MCP server（PowerShell）：
+
+```powershell
+claude mcp add --scope user voile-readonly -- "$env:LOCALAPPDATA\Programs\voile-visitor\vwv-mcp.exe" --read-only
+```
+
+參數寫錯時 MCP server 不會啟動，並說明原因。
+
 ## 使用前要知道的事
 
 - MCP 只處理書庫裡的文件，Voile Visitor 沒開著也能用。

@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -8,6 +8,7 @@ use voile_core::search::{SearchQuery, search};
 
 use crate::books::Book;
 use crate::libraries;
+use crate::options::Options;
 
 const DEFAULT_LIMIT: usize = 100;
 const MAX_LIMIT: usize = 1000;
@@ -63,8 +64,8 @@ pub(crate) struct LibrarySummary {
     pub(crate) documents: usize,
 }
 
-pub(crate) fn catalog(config: &Path, params: &CatalogParams) -> Result<Catalog, String> {
-    let registry = libraries::load(config)?;
+pub(crate) fn catalog(options: &Options, params: &CatalogParams) -> Result<Catalog, String> {
+    let registry = libraries::load(options)?;
     let scope = libraries::scope(&registry, params.library.as_deref())?;
     let folder = folder_parts(params.folder.as_deref().unwrap_or_default());
     let mut problems = Vec::new();
@@ -168,7 +169,7 @@ mod tests {
     use crate::fixture::{Fixture, write_under};
 
     fn relatives(params: &CatalogParams, fixture: &Fixture) -> Vec<String> {
-        catalog(fixture.config(), params)
+        catalog(fixture.options(), params)
             .unwrap()
             .books
             .into_iter()
@@ -190,7 +191,7 @@ mod tests {
     #[test]
     fn lists_every_document_in_path_order() {
         let fixture = sample("catalog");
-        let result = catalog(fixture.config(), &CatalogParams::default()).unwrap();
+        let result = catalog(fixture.options(), &CatalogParams::default()).unwrap();
         assert_eq!(result.total, 5);
         assert_eq!(result.libraries.len(), 1);
         assert_eq!(result.libraries[0].name, "books");
@@ -245,14 +246,14 @@ mod tests {
             limit: Some(2),
             ..CatalogParams::default()
         };
-        let page = catalog(fixture.config(), &first).unwrap();
+        let page = catalog(fixture.options(), &first).unwrap();
         assert_eq!(page.books.len(), 2);
         assert_eq!(page.next_offset, Some(2));
         let last = CatalogParams {
             offset: Some(4),
             ..first
         };
-        let page = catalog(fixture.config(), &last).unwrap();
+        let page = catalog(fixture.options(), &last).unwrap();
         assert_eq!(page.total, 5);
         assert_eq!(page.books.len(), 1);
         assert_eq!(page.next_offset, None);
@@ -263,14 +264,14 @@ mod tests {
         let mut fixture = sample("catalog-library");
         let other = fixture.add_library("catalog-library-other", "other");
         write_under(other.root(), "x.md", "x\n");
-        let all = catalog(fixture.config(), &CatalogParams::default()).unwrap();
+        let all = catalog(fixture.options(), &CatalogParams::default()).unwrap();
         assert_eq!(all.total, 6);
         assert_eq!(all.libraries.len(), 2);
         let one = CatalogParams {
             library: Some("other".to_owned()),
             ..CatalogParams::default()
         };
-        let result = catalog(fixture.config(), &one).unwrap();
+        let result = catalog(fixture.options(), &one).unwrap();
         assert_eq!(result.total, 1);
         assert_eq!(result.books[0].library, "other");
         assert_eq!(result.libraries.len(), 1);
@@ -289,7 +290,7 @@ mod tests {
             ..CatalogParams::default()
         };
         assert_eq!(relatives(&tagged, &fixture), ["a.md", "b.md"]);
-        let result = catalog(fixture.config(), &tagged).unwrap();
+        let result = catalog(fixture.options(), &tagged).unwrap();
         assert!(result.books[1].archived);
     }
 
@@ -301,7 +302,7 @@ mod tests {
             "# 主機 >!內網!<
 ",
         );
-        let listed = catalog(fixture.config(), &CatalogParams::default()).unwrap();
+        let listed = catalog(fixture.options(), &CatalogParams::default()).unwrap();
         assert_eq!(listed.books[0].title, "主機 >!內網!<");
     }
 }

@@ -7,7 +7,8 @@ use voile_core::library::{IndexedDocument, Library, LibraryEntry, Registry};
 use voile_core::privacy;
 
 use crate::books::Book;
-use crate::libraries;
+use crate::libraries::{self, Purpose};
+use crate::options::Options;
 
 #[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
 pub(crate) struct ReadParams {
@@ -29,14 +30,20 @@ pub(crate) struct BookText {
 }
 
 pub(crate) struct OpenBook {
+    pub(crate) registry: Registry,
     pub(crate) entry: LibraryEntry,
     pub(crate) library: Library,
     pub(crate) path: PathBuf,
     pub(crate) document: IndexedDocument,
 }
 
-pub(crate) fn read_book(config: &Path, params: &ReadParams) -> Result<BookText, String> {
-    let open = open_book(config, &params.path, params.library.as_deref())?;
+pub(crate) fn read_book(options: &Options, params: &ReadParams) -> Result<BookText, String> {
+    let open = open_book(
+        options,
+        Purpose::Read,
+        &params.path,
+        params.library.as_deref(),
+    )?;
     let path = &open.path;
     let bytes = fs::read(path).map_err(|error| format!("無法讀取 {}：{error}", path.display()))?;
     let content = String::from_utf8(bytes)
@@ -48,18 +55,22 @@ pub(crate) fn read_book(config: &Path, params: &ReadParams) -> Result<BookText, 
 }
 
 pub(crate) fn open_book(
-    config: &Path,
+    options: &Options,
+    purpose: Purpose,
     wanted: &str,
     library: Option<&str>,
 ) -> Result<OpenBook, String> {
-    let registry = libraries::load(config)?;
+    let registry = libraries::load(options)?;
     let wanted = wanted.trim();
     if wanted.is_empty() {
         return Err("請給文件路徑（path）".to_owned());
     }
     let (entry, path) = locate(&registry, wanted, library)?;
+    let entry = entry.clone();
+    libraries::authorize(options, &registry, &entry, purpose)?;
+    refuse_links(&entry, &path)?;
     let mut problems = Vec::new();
-    let Some(mut library) = libraries::open(&registry, entry, &mut problems) else {
+    let Some(mut library) = libraries::open(&registry, &entry, &mut problems) else {
         return Err(problems.join("\n"));
     };
     library
@@ -70,7 +81,8 @@ pub(crate) fn open_book(
         .map_err(|error| error.to_string())?
         .ok_or_else(|| not_a_book(&path))?;
     Ok(OpenBook {
-        entry: entry.clone(),
+        registry,
+        entry,
         library,
         path,
         document,
@@ -86,7 +98,7 @@ fn locate<'a>(
     if given.is_absolute() {
         let entry = registry.library_of(given).ok_or_else(|| {
             format!(
-                "{} 不在任何書庫內。read_book 只讀書庫中的文件，其他檔案請直接讀取",
+                "{} 不在任何書庫內。這個 server 只處理書庫中的文件",
                 given.display()
             )
         })?;
@@ -127,6 +139,16 @@ fn inside(entry: &LibraryEntry, relative: &str) -> Option<PathBuf> {
         .map(|_| path)
 }
 
+pub(crate) fn refuse_links(entry: &LibraryEntry, path: &Path) -> Result<(), String> {
+    if entry.crosses_link(path) {
+        return Err(format!(
+            "{} 經過捷徑（符號連結），書庫不收錄捷徑裡的檔案",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
 fn not_a_book(path: &Path) -> String {
     let reason = if path.is_file() {
         "不是書庫收錄的文件（只收 .md、.markdown，不收以 . 開頭的檔案與資料夾、node_modules 內的檔案）"
@@ -153,7 +175,7 @@ mod tests {
         let fixture = Fixture::new("read");
         let text = "---\r\ntitle: 標題\r\ntags: [a, b]\r\n---\r\n內容\r\n沒有結尾換行";
         let path = fixture.write("子/書.md", text);
-        let read = read_book(fixture.config(), &params(&path.display().to_string())).unwrap();
+        let read = read_book(fixture.options(), &params(&path.display().to_string())).unwrap();
         assert_eq!(read.content, text);
         assert_eq!(read.book.path, path);
         assert_eq!(read.book.relative, "子/書.md");
@@ -166,28 +188,28 @@ mod tests {
         let mut fixture = Fixture::new("read-relative");
         let path = fixture.write("子/書.md", "甲\n");
         assert_eq!(
-            read_book(fixture.config(), &params("子/書.md"))
+            read_book(fixture.options(), &params("子/書.md"))
                 .unwrap()
                 .book
                 .path,
             path
         );
         assert_eq!(
-            read_book(fixture.config(), &params("子\\書.md"))
+            read_book(fixture.options(), &params("子\\書.md"))
                 .unwrap()
                 .content,
             "甲\n"
         );
         let other = fixture.add_library("read-relative-other", "other");
         write_under(other.root(), "子/書.md", "乙\n");
-        let ambiguous = read_book(fixture.config(), &params("子/書.md")).unwrap_err();
+        let ambiguous = read_book(fixture.options(), &params("子/書.md")).unwrap_err();
         assert!(ambiguous.contains("library"));
         let chosen = ReadParams {
             library: Some("other".to_owned()),
             ..params("子/書.md")
         };
         assert_eq!(
-            read_book(fixture.config(), &chosen).unwrap().content,
+            read_book(fixture.options(), &chosen).unwrap().content,
             "乙\n"
         );
     }
@@ -196,9 +218,9 @@ mod tests {
     fn reads_a_file_written_after_the_last_scan() {
         let fixture = Fixture::new("read-new");
         fixture.write("舊.md", "舊\n");
-        read_book(fixture.config(), &params("舊.md")).unwrap();
+        read_book(fixture.options(), &params("舊.md")).unwrap();
         let path = fixture.write("新.md", "# 新的標題\n");
-        let read = read_book(fixture.config(), &params(&path.display().to_string())).unwrap();
+        let read = read_book(fixture.options(), &params(&path.display().to_string())).unwrap();
         assert_eq!(read.book.title, "新的標題");
     }
 
@@ -206,9 +228,9 @@ mod tests {
     fn refuses_files_outside_the_libraries() {
         let fixture = Fixture::new("read-outside");
         let outside = write_under(fixture.config(), "x.md", "外面\n");
-        let error = read_book(fixture.config(), &params(&outside.display().to_string()));
+        let error = read_book(fixture.options(), &params(&outside.display().to_string()));
         assert!(error.unwrap_err().contains("不在任何書庫內"));
-        let escape = read_book(fixture.config(), &params("../config/x.md"));
+        let escape = read_book(fixture.options(), &params("../config/x.md"));
         assert!(escape.is_err());
     }
 
@@ -218,11 +240,11 @@ mod tests {
         let text = fixture.write("筆記.txt", "文字\n");
         let hidden = fixture.write(".隱藏.md", "隱藏\n");
         for path in [text, hidden] {
-            let error = read_book(fixture.config(), &params(&path.display().to_string()));
+            let error = read_book(fixture.options(), &params(&path.display().to_string()));
             assert!(error.unwrap_err().contains("不是書庫收錄的文件"));
         }
         let missing = fixture.books().join("沒有.md");
-        let error = read_book(fixture.config(), &params(&missing.display().to_string()));
+        let error = read_book(fixture.options(), &params(&missing.display().to_string()));
         assert!(error.unwrap_err().contains("找不到"));
     }
 
@@ -231,7 +253,7 @@ mod tests {
         let fixture = Fixture::new("read-binary");
         let path = fixture.books().join("壞.md");
         std::fs::write(&path, [0xff, 0xfe, 0x00, 0x41]).unwrap();
-        let error = read_book(fixture.config(), &params(&path.display().to_string()));
+        let error = read_book(fixture.options(), &params(&path.display().to_string()));
         assert!(error.unwrap_err().contains("UTF-8"));
     }
 
@@ -251,7 +273,7 @@ mod tests {
 底線式標題 >!hunter4!<
 ---";
         let path = fixture.write("帳密.md", text);
-        let read = read_book(fixture.config(), &params(&path.display().to_string())).unwrap();
+        let read = read_book(fixture.options(), &params(&path.display().to_string())).unwrap();
         assert_eq!(
             read.content,
             "# 主機 >!內網!<

@@ -2,7 +2,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use voile_core::library::{LibraryEntry, Registry};
+use voile_core::library::{Access, LibraryEntry, LibraryId, Registry};
+
+use crate::options::Options;
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
 
@@ -27,7 +29,7 @@ impl Drop for TempDir {
 
 pub(crate) struct Fixture {
     dirs: Vec<TempDir>,
-    config: PathBuf,
+    options: Options,
     books: PathBuf,
 }
 
@@ -40,14 +42,17 @@ impl Fixture {
         fs::create_dir_all(&books).unwrap();
         Self {
             dirs: vec![base],
-            config,
+            options: Options {
+                config,
+                read_only: false,
+            },
             books,
         }
     }
 
     pub(crate) fn new(name: &str) -> Self {
         let fixture = Self::empty(name);
-        Registry::load(&fixture.config)
+        Registry::load(fixture.config())
             .unwrap()
             .add(&fixture.books)
             .unwrap();
@@ -55,7 +60,23 @@ impl Fixture {
     }
 
     pub(crate) fn config(&self) -> &Path {
-        &self.config
+        &self.options.config
+    }
+
+    pub(crate) fn options(&self) -> &Options {
+        &self.options
+    }
+
+    pub(crate) fn read_only(&self) -> Options {
+        Options {
+            read_only: true,
+            ..self.options.clone()
+        }
+    }
+
+    pub(crate) fn restrict(&self, id: &LibraryId, access: Access) {
+        let mut registry = Registry::load(self.config()).unwrap();
+        registry.set_access(id, access).unwrap().unwrap();
     }
 
     pub(crate) fn books(&self) -> &Path {
@@ -71,7 +92,7 @@ impl Fixture {
         let root = base.0.join(folder);
         fs::create_dir_all(&root).unwrap();
         self.dirs.push(base);
-        Registry::load(&self.config).unwrap().add(&root).unwrap()
+        Registry::load(self.config()).unwrap().add(&root).unwrap()
     }
 }
 
