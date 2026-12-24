@@ -10,8 +10,8 @@ messages! {
     pub(crate) enum AccessSwitch {
         Label => "AI 權限",
         HiddenTip => "AI 透過 MCP 查不到這個書庫",
-        ReadOnlyTip => "AI 可以搜尋和讀取，不能貼標籤、移動或歸檔",
-        EditableTip => "AI 可以讀取，也可以貼標籤、移動和歸檔",
+        ReadOnlyTip => "AI 可以搜尋和讀取，不能修改",
+        EditableTip => "AI 可以讀取，也可以修改內文、新增文件、貼標籤、移動和歸檔",
         Note =>
             "「AI 權限」決定 AI 透過 MCP 能對書庫做什麼，改了立即生效，不影響你自己的操作。\
              它只管 MCP：AI 如果能直接開啟資料夾裡的檔案，仍然讀得到、改得了。",
