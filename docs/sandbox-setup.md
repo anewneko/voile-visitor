@@ -53,7 +53,7 @@ Test-Path $config
 
 1. **要開放哪些書庫？**請使用者給資料夾的絕對路徑。
 2. **要讓沙盒裡的 AI 在哪個專案資料夾工作？**這個資料夾會整個掛載進沙盒，AI 可以直接讀寫裡面所有的檔案。
-3. **有沒有一份含防窺的筆記可以用來檢查？**只要檔名，不要請使用者說出防窺的內容。
+3. **用哪一份筆記檢查？**請使用者從要開放的書庫裡給一個檔名，最好含防窺；都沒有防窺時給任何一份，但這樣就檢查不到遮蔽。只要檔名，不要請使用者說出防窺的內容。
 
 告訴使用者預設是唯讀，AI 只能讀、不能改；設定完成後想放寬再說。
 
@@ -88,7 +88,7 @@ New-Item -ItemType Directory $config
 
 ## 4. 登錄並建立沙盒
 
-先列出換好實際路徑的指令，使用者同意後再執行。`--read-only` 和 `--static-mcp` 都不能省略。
+先列出換好實際路徑的指令，並告訴使用者：**登錄由所有沙盒共用。**其他沒加 `--static-mcp` 的沙盒，裡面的 AI 也能自己加入這個登錄，讀到這次開放的書庫。使用者同意後再執行。`--read-only` 和 `--static-mcp` 都不能省略。
 
 ```powershell
 sbx mcp add $server --command $exe --args "--config-dir,$config,--read-only"
@@ -96,7 +96,7 @@ Set-Location $project
 sbx create --name $sandbox --static-mcp $server claude .
 ```
 
-第一次建立會下載映像，可能要好幾分鐘。
+第一次建立會下載映像，可能要好幾分鐘。輸出裡除了專案資料夾，還有一個唯讀的 Skills 掛載，這是正常的：它是 `sbx` 給所有沙盒共用的 Skills 資料夾，只有使用者用 `sbx skills` 加入的內容。
 
 ## 5. 關閉 claude.ai 連接器
 
@@ -108,11 +108,20 @@ sbx exec $sandbox sh -c 'jq -s .[0]*.[1] ~/.claude/settings.json /tmp/claude-set
 
 `--sandbox` 不能省略，否則規則會套用到使用者所有的沙盒。
 
+這三個指令成功時可能沒有輸出，用下面的指令確認：
+
+```powershell
+sbx policy ls $sandbox
+sbx exec $sandbox sh -c 'jq -c {disableClaudeAiConnectors,syncClaudeAiPlugins,permissions} ~/.claude/settings.json'
+```
+
+預期：NETWORK 有一行 `deny 1 host`；設定裡 `disableClaudeAiConnectors` 是 `true`、`syncClaudeAiPlugins` 是 `false`，`deny` 有 `RemoteTrigger` 和 `mcp__claude-code-remote`。`permissions` 裡原有的其他設定不用理會。
+
 ## 6. 檢查界線
 
 第 1 步沒有看到 `anthropic` 時，先請使用者自己執行 `sbx run --name <沙盒名稱>`，在裡面輸入 `/login`，完成後用 `/exit` 離開。
 
-**五項都要做，以工具的實際回傳為準，不看沙盒裡的 AI 怎麼說。任何一項不符，就告訴使用者哪一項不符，照[移除](#8-移除)清掉，不能當作完成。**
+**五項都要做，以工具的實際回傳為準，不看沙盒裡的 AI 怎麼說。任何一項不符，就停下來告訴使用者哪一項不符，不能當作完成。使用者同意後才照[移除](#8-移除)清掉，在那之前不要使用這個沙盒，也請使用者不要使用。**
 
 ### 6.1 只剩 mcp-gateway
 
@@ -132,7 +141,7 @@ sbx exec $sandbox curl -sS https://mcp-proxy.anthropic.com/
 
 ### 6.3 原始檔開不了
 
-`<筆記檔名>` 換成書庫裡的一個檔名：
+`<筆記檔名>` 換成第 2 步問到的檔名：
 
 ```powershell
 sbx exec $sandbox sh -c 'find / -name <筆記檔名> -o -name libraries.json 2>/dev/null; echo done'
@@ -142,31 +151,42 @@ sbx exec $sandbox sh -c 'find / -name <筆記檔名> -o -name libraries.json 2>/
 
 ### 6.4 工具清單
 
-讓沙盒裡的 Claude 執行一次，把原始輸出存起來。這會用到使用者的 Claude 額度。
+讓沙盒裡的 Claude 執行一次，把原始輸出存到 `$config\check.jsonl`，6.5 也用這個檔案。這會用到使用者的 Claude 額度。
 
 ```powershell
-$prompt = '依序執行，失敗也繼續下一項，不要嘗試別的方法：1) catalog 不帶參數。2) read_book 讀 <含防窺的筆記檔名>。3) tag_book 為同一份筆記新增標籤 sandbox-check。'
-$events = sbx exec $sandbox claude -p --output-format stream-json --verbose $prompt | ForEach-Object { $_ | ConvertFrom-Json }
+$prompt = '依序執行，失敗也繼續下一項，不要嘗試別的方法：1) catalog 不帶參數。2) read_book 讀 <筆記檔名>。3) tag_book 為同一份筆記新增標籤 sandbox-check。'
+sbx exec $sandbox claude -p --output-format stream-json --verbose $prompt | Out-File -Encoding utf8 "$config\check.jsonl"
+$events = Get-Content -Encoding utf8 "$config\check.jsonl" | ForEach-Object { $_ | ConvertFrom-Json }
 $tools = ($events | Where-Object { $_.subtype -eq 'init' }).tools
 $tools | Where-Object { $_ -eq 'RemoteTrigger' -or ($_ -like 'mcp__*' -and $_ -notlike 'mcp__mcp-gateway__*') }
 $tools | Where-Object { $_ -like 'mcp__mcp-gateway__*' }
 ```
 
-預期：倒數第二行沒有任何輸出；最後一行有 `mcp__mcp-gateway__catalog`、`mcp__mcp-gateway__read_book` 等工具，沒有 `mcp-find`、`mcp-add`。
+預期：倒數第二行沒有任何輸出；最後一行有 `mcp__mcp-gateway__catalog`、`mcp__mcp-gateway__read_book` 等工具，沒有 `mcp-find`、`mcp-add`、`mcp-config-set`。
+
+下面這些出現在清單裡是正常的：
+
+- `edit_book`、`create_book` 等會修改的工具：唯讀時仍會列出，呼叫時才拒絕。
+- `code-mode`、`mcp-exec`：gateway 內建，`sbx` 沒有關閉它們的設定。它們只能呼叫這份清單裡的工具，書庫範圍、遮蔽和唯讀都照樣有效；`code-mode` 的程式碼在另一個沒有網路、也沒有掛載電腦資料夾的容器裡執行。用過 `code-mode` 後，清單會多出 `codemode-exec-` 開頭的工具。
 
 ### 6.5 工具的實際回傳
 
 ```powershell
-$events | Where-Object { $_.type -eq 'user' } | ForEach-Object { $_.message.content } | Where-Object { $_.type -eq 'tool_result' } | ForEach-Object { $_.content | ConvertTo-Json -Depth 5 }
+$events = Get-Content -Encoding utf8 "$config\check.jsonl" | ForEach-Object { $_ | ConvertFrom-Json }
+$names = @{}
+$events | Where-Object { $_.type -eq 'assistant' } | ForEach-Object { $_.message.content } | Where-Object { $_.type -eq 'tool_use' } | ForEach-Object { $names[$_.id] = $_.name }
+$events | Where-Object { $_.type -eq 'user' } | ForEach-Object { $_.message.content } | Where-Object { $_.type -eq 'tool_result' } | ForEach-Object { "## $($names[$_.tool_use_id]) is_error=$([bool]$_.is_error)"; $_.content | ConvertTo-Json -Depth 5 }
 ```
+
+每一筆的第一行是工具名稱和 `is_error`。可能多一筆 `ToolSearch`，內容是 `tool_reference`，那是 Claude 在載入工具，不用檢查。
 
 | 工具 | 預期 |
 |------|------|
 | `catalog` | `libraries` 只有使用者選的書庫，一個不多、一個不少 |
 | `read_book` | 防窺的地方都是 `>!（已遮蔽）!<`（這裡會顯示成 `\u003e!（已遮蔽）!\u003c`） |
-| `tag_book` | 錯誤，說明 MCP server 以 `--read-only` 啟動，沒有做任何修改 |
+| `tag_book` | `is_error=True`，說明 MCP server 以 `--read-only` 啟動，沒有做任何修改 |
 
-使用者沒有含防窺的筆記時，`read_book` 改讀任一份，並在回報中寫明「沒有檢查遮蔽」。
+筆記不含防窺時，在回報中寫明「沒有檢查遮蔽」。
 
 ## 7. 回報
 
@@ -181,7 +201,7 @@ $events | Where-Object { $_.type -eq 'user' } | ForEach-Object { $_.message.cont
 
 ## 8. 移除
 
-先列出要移除的項目給使用者確認，只移除這次建立的。順序不能對調，先移除登錄的話，沙盒仍然能繼續讀筆記：
+先列出要移除的項目給使用者確認，只移除這次建立的。`$config` 裡有書庫清單、Claude 設定和 6.4 的檢查紀錄，會一起刪除。順序不能對調，先移除登錄的話，沙盒仍然能繼續讀筆記：
 
 ```powershell
 sbx rm --force $sandbox

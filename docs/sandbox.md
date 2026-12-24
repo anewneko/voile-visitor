@@ -4,11 +4,11 @@
 
 直接在電腦上執行的 AI 能開啟你所有的檔案，[防窺](editing.md#防窺)和「AI 權限」都只管得到 MCP，擋不住它直接開檔。
 
-把 AI 放進沙盒，就能補上這個缺口：沙盒裡只有你掛載的專案資料夾，筆記留在外面，AI 要透過 Voile Visitor 的 MCP server 才讀得到，而且只讀得到你允許的書庫，防窺的內容也已經遮蔽。
+把 AI 放進沙盒，就能補上這個缺口：沙盒裡看得到的電腦資料夾，只有你掛載的專案資料夾，和 `sbx` 自動以唯讀掛載的共用 Skills 資料夾（只有你用 `sbx skills` 加入的內容）。筆記留在外面，AI 要透過 Voile Visitor 的 MCP server 才讀得到，而且只讀得到你允許的書庫，防窺的內容也已經遮蔽。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/sandbox-boundary-dark.png">
-  <img alt="架構圖。左邊的沙盒裡，Claude Code 只能直接開啟掛載的專案資料夾，claude.ai 連接器已關閉。它呼叫右邊 Windows 電腦上的 MCP gateway，再由 vwv-mcp.exe 讀取清單內的書庫，把防窺的內容遮蔽後傳回。其他書庫讀不到。" src="../assets/sandbox-boundary-light.png">
+  <img alt="架構圖。左邊的沙盒裡，Claude Code 只能直接開啟掛載的資料夾，claude.ai 連接器已關閉。它呼叫右邊 Windows 電腦上的 MCP gateway，再由 vwv-mcp.exe 讀取清單內的書庫，把防窺的內容遮蔽後傳回。其他書庫讀不到。" src="../assets/sandbox-boundary-light.png">
 </picture>
 
 | 筆記放在哪裡 | AI 直接開檔 | AI 透過 MCP | 防窺 |
@@ -110,6 +110,13 @@ sbx cp "$env:USERPROFILE\voile-sandbox\claude-settings.json" notes-sandbox:/tmp/
 sbx exec notes-sandbox sh -c 'jq -s .[0]*.[1] ~/.claude/settings.json /tmp/claude-settings.json > /tmp/merged.json && cp /tmp/merged.json ~/.claude/settings.json'
 ```
 
+這些指令成功時可能沒有輸出。確認規則和設定都在：第一個指令要有 `deny 1 host`，第二個要看到上面的三項設定。
+
+```powershell
+sbx policy ls notes-sandbox
+sbx exec notes-sandbox sh -c 'jq -c {disableClaudeAiConnectors,syncClaudeAiPlugins,permissions} ~/.claude/settings.json'
+```
+
 這會改沙盒裡的 Claude 設定，不會動到你電腦上的 Claude 或 claude.ai 帳號。除了連接器，也一起關掉另外兩條路：從帳號同步的外掛，以及能在雲端執行工作、讀取其他雲端工作階段的工具（雲端的工作預設會帶上你的連接器）。
 
 ### 6. 檢查界線
@@ -151,6 +158,8 @@ sbx exec notes-sandbox sh -c 'find / -name 某份筆記.md -o -name libraries.js
 | 用 `catalog` 列出書庫 | 只有清單裡的書庫 |
 | 用 `read_book` 讀一份含防窺的筆記 | 防窺的地方是 `>!（已遮蔽）!<` |
 | 用 `tag_book` 幫一份筆記加標籤 | 被拒絕，說明 MCP server 以 `--read-only` 啟動 |
+
+唯讀時，工具清單裡仍有 `edit_book`、`create_book` 等，呼叫時才會拒絕。清單裡還有 gateway 內建的 `code-mode`、`mcp-exec`，它們只能呼叫清單裡的工具，不會繞過書庫範圍、遮蔽和唯讀。
 
 ## 放寬成可編輯
 
