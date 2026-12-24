@@ -2,41 +2,88 @@
 
 [← 回到 README](../README.md)
 
-直接在電腦上執行的 AI 能開啟你所有的檔案，[防窺](editing.md#防窺)和「AI 權限」都只管得到 MCP，擋不住它直接開檔。
+## 為什麼需要沙盒
 
-把 AI 放進沙盒，就能補上這個缺口：沙盒裡看得到的電腦資料夾，只有你掛載的專案資料夾，和 `sbx` 自動以唯讀掛載的共用 Skills 資料夾（只有你用 `sbx skills` 加入的內容）。筆記留在外面，AI 要透過 Voile Visitor 的 MCP server 才讀得到，而且只讀得到你允許的書庫，防窺的內容也已經遮蔽。
+直接在電腦上執行的 AI，什麼檔案都打得開。你在 Voile Visitor 設定的[防窺](editing.md#防窺)和「AI 權限」，只在 AI 透過 Voile Visitor 讀筆記時有效，擋不住它直接開檔。
+
+**沙盒**就像一個隔離的房間：AI 在房間裡工作，筆記留在房間外面。
+
+- **房間裡**只有你指定的專案資料夾，AI 可以自由讀寫。
+- **AI 想看筆記時**，要透過一個窗口，請外面的 Voile Visitor 拿給它。這個窗口就是 [MCP](mcp.md)。
+- **Voile Visitor 只拿你允許的書庫**，而且會先遮蔽防窺的內容。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/sandbox-boundary-dark.png">
   <img alt="架構圖。左邊的沙盒裡，Claude Code 只能直接開啟掛載的資料夾，claude.ai 連接器已關閉。它呼叫右邊 Windows 電腦上的 MCP gateway，再由 vwv-mcp.exe 讀取清單內的書庫，把防窺的內容遮蔽後傳回。其他書庫讀不到。" src="../assets/sandbox-boundary-light.png">
 </picture>
 
-| 筆記放在哪裡 | AI 直接開檔 | AI 透過 MCP | 防窺 |
-|--------------|-------------|-------------|------|
-| 掛載進沙盒的資料夾 | 可以 | 在清單內才可以 | 直接開檔時無效 |
-| 沒掛載，在沙盒的書庫清單內 | 不行 | 可以 | 有效 |
-| 沒掛載，也不在清單內 | 不行 | 不行 | 用不到 |
+圖中的 MCP gateway 是沙盒軟體內建的，負責在房間和 Voile Visitor 之間傳話；`vwv-mcp.exe` 是 Voile Visitor 負責回應 AI 的程式。
 
-只支援 [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/)（`sbx`）搭配 Claude Code，實測的版本是 `sbx` 0.54.0、Claude Code 2.1.358。
+## 請 AI 幫你設定
 
-想讓 AI 幫你設定，請在電腦上（不是沙盒裡）的 Claude Code 說：「照 `https://github.com/anewneko/voile-visitor/blob/master/docs/sandbox-setup.md` 幫我設定。」要自己動手就照下面做。
+設定要輸入不少指令，建議交給 AI 做。先準備好：
+
+- **比 0.1.1 新的 Voile Visitor**。0.1.1 會把你全部的書庫都開放給沙盒，不能用。
+- **[Docker Sandboxes](https://docs.docker.com/ai/sandboxes/)**（指令是 `sbx`），也就是建立沙盒的軟體。
+
+再到電腦上（不是沙盒裡）的 Claude Code 說：
+
+> 照 `https://github.com/anewneko/voile-visitor/blob/master/docs/sandbox-setup.md` 幫我設定。
+
+AI 會問你要開放哪些書庫、在哪個專案資料夾工作，動手前先讓你看過要做的事，最後檢查該擋的有沒有擋住。
+
+目前只支援 Docker Sandboxes 搭配 Claude Code，實測的版本是 `sbx` 0.54.0、Claude Code 2.1.358。想自己輸入指令，見[自己動手設定](#自己動手設定)。
 
 ## 使用規則
 
-違反任何一條，這道界線就失效：
+違反任何一條，AI 就可能看到不該看的內容：
 
-1. **不要把含有防窺內容的書庫掛載進沙盒**，唯讀掛載（`:ro`）也不行。
-2. **不要把沙盒的設定資料夾 `voile-sandbox` 掛載進沙盒。**AI 改得了書庫清單，就能替自己開權限。
-3. **建立沙盒時一定要加 `--static-mcp`。**沒加的話，AI 可以自己加入你在 `sbx` 登錄過的任何 MCP server。登錄是所有沙盒共用的，所以其他沒加這個參數的沙盒，裡面的 AI 也能自己加入 `voile-visitor`。
-4. **沙盒裡的 Claude 不要帶 claude.ai 帳號的連接器。**登入後，Gmail、Google Drive 等連接器會跟著進沙盒，`--static-mcp` 管不到。筆記也放在雲端硬碟時，AI 可能從那裡讀到沒有遮蔽的原文。
+1. **不要把含有防窺內容的筆記放進沙盒**，設成唯讀也不行。放進去的檔案 AI 可以直接打開，防窺沒有作用。
+2. **不要把設定資料夾 `voile-sandbox` 放進沙盒**。允許哪些書庫就寫在裡面，AI 改得了它，就能替自己開權限。
+3. **建立沙盒時一定要加 `--static-mcp`**，讓 AI 只能用你指定的窗口。沒加的話，它可以自己加入你在 `sbx` 登錄過的任何 MCP server。這也包括你其他的沙盒：沒加這個參數的，裡面的 AI 都能自己加入 `voile-visitor`。
+4. **沙盒裡的 Claude 不要帶 claude.ai 帳號的連接器**（Gmail、Google Drive 等）。它們不經過這個窗口；筆記也放在雲端硬碟時，AI 可能從那裡讀到沒有遮蔽的原文。
 
-## 設定
+照這裡的步驟設定，第 3、4 條會一起做好。第 1、2 條要靠你留意放進沙盒的是哪個資料夾：
 
-以下都在 PowerShell 執行。
+| 筆記放在哪裡 | AI 直接開檔 | AI 透過 MCP | 防窺 |
+|--------------|-------------|-------------|------|
+| 沙盒裡的專案資料夾 | 可以 | 你允許的書庫才可以 | 直接開檔時無效 |
+| 沙盒外，你允許的書庫 | 不行 | 可以 | 有效 |
+| 沙盒外，其他書庫 | 不行 | 不行 | 用不到 |
+
+## 擋不住的事
+
+- **AI 讀過的內容可能傳出去**。沙盒通常可以連上網路，AI 讀到的筆記（防窺除外）仍然可能被它傳到別的地方。不能外流的內容，請加上防窺，或不要開放那個書庫。
+- **標題不會遮蔽**。防窺在標題裡無效，資料夾和檔案的名稱、路徑 AI 也看得到。
+- **區域網路仍然連得到**。包括家裡或公司網路上的其他機器，以及你電腦上開放給區域網路的服務。如果其中有服務能讀到你的筆記，AI 也讀得到。用不到區域網路時可以一起擋下：
+
+  ```powershell
+  sbx policy deny network --sandbox notes-sandbox "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,fc00::/7,fe80::/10"
+  ```
+- **沙盒裡的設定 AI 改得了**。AI 在沙盒裡有管理員權限，能把關閉連接器的 Claude 設定改回去。連接器的連線仍然會被外面的網路規則擋下，但外掛和雲端工具沒有這一層保護。
+- **只管這個沙盒**。直接在電腦上執行的 AI，以及其他沙盒，都不受這裡的設定限制。
+
+## 平常使用
+
+下面的 `notes-sandbox` 是沙盒的名稱，取了別的名稱時要換掉。
+
+- **進入沙盒**：執行 `sbx run --name notes-sandbox`。第一次要在裡面輸入 `/login` 登入 Claude。登入由所有沙盒共用，過期時再登入一次就好。
+- **增減開放的書庫**：修改 `%USERPROFILE%\voile-sandbox\libraries.json`，立即生效。格式見[建立沙盒專用的書庫清單](#2-建立沙盒專用的書庫清單)。
+- **讓 AI 也能修改筆記**：見[放寬成可編輯](#放寬成可編輯)。
+- **不用了**：見[移除](#移除)。
+- **沙盒裡的 AI 要連你電腦上的開發伺服器**：設定時擋下了，最好改在沙盒裡執行伺服器。一定要連時，先移除擋本機的規則，用完再把[擋下其他通道](#5-擋下其他通道)的那一條加回去。沒辦法只放行一個連接埠，移除期間 AI 連得到電腦本機的所有服務：
+
+  ```powershell
+  sbx policy rm network --sandbox notes-sandbox --resource "localhost,127.0.0.0/8,0.0.0.0,::1/128,::/128,host.docker.internal,gateway.docker.internal"
+  ```
+
+## 自己動手設定
+
+請 AI 設定的話，可以跳過這一節。以下都在 PowerShell 執行。
 
 ### 1. 確認版本
 
-要用比 0.1.1 新的 Voile Visitor。**0.1.1 不認得下面的參數，會直接忽略，把你全部的書庫都開放給沙盒。**先執行：
+要用比 0.1.1 新的 Voile Visitor。**0.1.1 不認得下面的參數，會直接忽略，把你全部的書庫都開放給沙盒**。先執行：
 
 ```powershell
 '' | & "$env:LOCALAPPDATA\Programs\voile-visitor\vwv-mcp.exe" --config-dir
@@ -64,7 +111,7 @@ New-Item -ItemType Directory -Force "$env:USERPROFILE\voile-sandbox"
 
 ### 3. 登錄 MCP server
 
-先看有沒有同名的登錄。`sbx mcp add` 遇到同名的會直接覆蓋，不會提醒：
+登錄就是告訴 `sbx`：沙盒裡的 AI 可以用這個 MCP server。先看有沒有同名的，`sbx mcp add` 遇到同名的會直接覆蓋，不會提醒：
 
 ```powershell
 sbx mcp ls
@@ -80,17 +127,19 @@ sbx mcp add voile-visitor --command "$env:LOCALAPPDATA\Programs\voile-visitor\vw
 
 ### 4. 建立沙盒
 
-到要讓 AI 工作的專案資料夾執行。這個資料夾會整個掛載進沙盒，裡面不能有第 2 步的書庫或 `voile-sandbox`：
+到要讓 AI 工作的專案資料夾執行。這個資料夾會整個放進沙盒，裡面不能有第 2 步的書庫或 `voile-sandbox`：
 
 ```powershell
 sbx create --name notes-sandbox --static-mcp voile-visitor claude .
 ```
 
-`--static-mcp` 只在建立時有效。已經有的沙盒不能補加，要重新建立。
+`--static-mcp` 把沙盒能用的 MCP server 固定成這一個，只在建立時有效。已經有的沙盒不能補加，要重新建立。
+
+除了專案資料夾，`sbx` 還會自動放進一個唯讀的共用 Skills 資料夾，裡面只有你用 `sbx skills` 加入的內容。
 
 ### 5. 擋下其他通道
 
-先從外面擋下兩種連線：claude.ai 連接器，以及你電腦本機的服務（沙盒通常連得到，只給本機用的也一樣）。規則只套用在這個沙盒，沙盒裡的 AI 改不了：
+有兩條路可能讓 AI 繞過 MCP 拿到筆記：claude.ai 連接器，以及你電腦上正在執行的服務（只給本機用的也連得到）。先從外面擋下這兩種連線。規則只套用在這個沙盒，沙盒裡的 AI 改不了：
 
 ```powershell
 sbx policy deny network --sandbox notes-sandbox mcp-proxy.anthropic.com
@@ -134,7 +183,7 @@ sbx run --name notes-sandbox
 
 ## 檢查界線
 
-有任何一項不符，就先[移除](#移除)，不要繼續使用。
+請 AI 幫你設定時，它會做完這些檢查。自己設定的話要逐項確認，有任何一項不符，就先[移除](#移除)，不要繼續使用。
 
 **連接器已關閉**：只能列出 `mcp-gateway` 一項。
 
@@ -167,7 +216,7 @@ sbx exec notes-sandbox sh -c 'find / -name 某份筆記.md -o -name libraries.js
 
 ## 放寬成可編輯
 
-預設唯讀。想讓沙盒裡的 AI 也能修改筆記，就拿掉 `--read-only` 重新登錄，再重新載入：
+沙盒預設唯讀，AI 只能讀筆記。想讓沙盒裡的 AI 也能修改筆記，就拿掉 `--read-only` 重新登錄，再重新載入：
 
 ```powershell
 sbx mcp add voile-visitor --command "$env:LOCALAPPDATA\Programs\voile-visitor\vwv-mcp.exe" --args "--config-dir,$env:USERPROFILE\voile-sandbox"
@@ -191,17 +240,11 @@ AI 改檔的方式和限制見[AI 怎麼修改文件](mcp.md#ai-怎麼修改文�
 
 AI 透過沙盒移動或改名文件時，Voile Visitor 裡開著的分頁、閱讀紀錄和書籤不會跟到新的位置，因為沙盒用的是另一個設定資料夾。
 
-## 平常使用
+## 疑難排解
 
-- **改了 `libraries.json`**：立即生效。
-- **改了登錄的參數**：要 `sbx mcp unload` 再 `sbx mcp load` 才生效，重新啟動沙盒沒有用。
 - **沙盒裡的 AI 找不到書庫工具**：執行 `sbx mcp load voile-visitor --sandbox notes-sandbox`，重新啟動沙盒沒有用。
+- **改了登錄的參數卻沒有生效**：要先 `sbx mcp unload` 再 `sbx mcp load`，重新啟動沙盒沒有用。
 - **`sbx stop` 之後，工作管理員裡還有 `vwv-mcp.exe`**：這是正常的，移除沙盒或 `unload` 之後才會結束。
-- **沙盒裡的 AI 要連你電腦上的開發伺服器**：最好改在沙盒裡執行伺服器。一定要連時，先移除擋本機的規則，用完把第 5 步的那一條加回去。封鎖優先於允許，不能只放行一個連接埠，移除期間 AI 連得到電腦本機的所有服務：
-
-  ```powershell
-  sbx policy rm network --sandbox notes-sandbox --resource "localhost,127.0.0.0/8,0.0.0.0,::1/128,::/128,host.docker.internal,gateway.docker.internal"
-  ```
 
 ## 移除
 
@@ -214,15 +257,3 @@ Remove-Item -Recurse "$env:USERPROFILE\voile-sandbox"
 ```
 
 沙盒的網路規則會跟著沙盒一起移除。你的筆記、專案資料夾，以及電腦上 Claude Code 的 MCP 設定都不會變。
-
-## 擋不住的事
-
-- **AI 讀過的內容可能傳出去。**沙盒通常可以連上網路，AI 讀到的筆記（防窺除外）仍然可能被它傳到別的地方。不能外流的內容，請加上防窺，或不要開放那個書庫。
-- **區域網路仍然連得到。**包括區域網路上的其他機器、公司內網，以及你電腦上開放給區域網路的服務。如果其中有服務能讀到你的筆記，AI 也讀得到。用不到區域網路時可以一起擋下：
-
-  ```powershell
-  sbx policy deny network --sandbox notes-sandbox "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,fc00::/7,fe80::/10"
-  ```
-- **標題不會遮蔽。**防窺在標題裡無效，資料夾和檔案的名稱、路徑 AI 也看得到。
-- **沙盒裡的設定 AI 改得了。**AI 在沙盒裡有管理員權限，能改回第 5 步的 Claude 設定。連接器的連線仍然會被外面的網路規則擋下，但外掛和雲端工具沒有這一層保護。
-- **只管這個沙盒。**直接在電腦上執行的 AI，以及其他沙盒，都不受這裡的設定限制。
