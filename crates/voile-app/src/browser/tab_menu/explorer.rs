@@ -1,7 +1,9 @@
 use std::path::Path;
 
+use crate::i18n::Phrase;
+
 #[cfg(windows)]
-pub(super) fn show(path: &Path) -> Result<(), String> {
+pub(super) fn show(path: &Path) -> Result<(), Phrase> {
     use std::os::windows::process::CommandExt;
     use std::process::Command;
 
@@ -9,13 +11,13 @@ pub(super) fn show(path: &Path) -> Result<(), String> {
         .raw_arg(select_argument(path))
         .spawn()
         .map(drop)
-        .map_err(|error| error.to_string())
+        .map_err(Phrase::from)
 }
 
 #[cfg(not(windows))]
-pub(super) fn show(path: &Path) -> Result<(), String> {
+pub(super) fn show(path: &Path) -> Result<(), Phrase> {
     let folder = path.parent().unwrap_or(path);
-    open::that_detached(folder).map_err(|error| error.to_string())
+    open::that_detached(folder).map_err(Phrase::from)
 }
 
 #[cfg(any(windows, test))]

@@ -10,7 +10,10 @@ use voile_core::library::{Registry, is_indexed_name, outline};
 use voile_core::link::{LinkTarget, anchors};
 use voile_core::watch::same_path;
 
-pub(crate) type Listed = Result<Vec<Candidate>, String>;
+use crate::i18n::Phrase;
+use crate::i18n::completion::Fault;
+
+pub(crate) type Listed = Result<Vec<Candidate>, Phrase>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Candidate {
@@ -29,23 +32,25 @@ pub(crate) struct Section {
 
 pub(crate) fn within<T: Send + 'static>(
     limit: Duration,
-    work: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
+    work: impl FnOnce() -> Result<T, Phrase> + Send + 'static,
+) -> Result<T, Phrase> {
     let (sender, receiver) = mpsc::channel();
     thread::Builder::new()
         .name("voile-completion".to_owned())
         .spawn(move || {
             let _ = sender.send(work());
         })
-        .map_err(|error| format!("無法啟動背景工作：{error}"))?;
+        .map_err(|error| Fault::BackgroundFailed {
+            error: error.into(),
+        })?;
     receiver
         .recv_timeout(limit)
         .unwrap_or_else(|error| match error {
-            RecvTimeoutError::Timeout => Err(format!(
-                "讀取超過 {} 秒沒有回應，再按一次 Tab 重試",
-                limit.as_secs()
-            )),
-            RecvTimeoutError::Disconnected => Err("讀取時發生錯誤".to_owned()),
+            RecvTimeoutError::Timeout => Err(Fault::TimedOut {
+                seconds: limit.as_secs(),
+            }
+            .into()),
+            RecvTimeoutError::Disconnected => Err(Fault::Interrupted.into()),
         })
 }
 
@@ -55,7 +60,7 @@ pub(crate) fn list_folder(head: &str, stem: &str, separator: char, base: &Path) 
         LinkTarget::File { path, .. } => path,
         LinkTarget::External(_) | LinkTarget::Unsupported(_) => return Ok(Vec::new()),
     };
-    let entries = fs::read_dir(&folder).map_err(|error| explain("資料夾", &folder, &error))?;
+    let entries = fs::read_dir(&folder).map_err(|error| explain(&folder, error))?;
     let stem = stem.to_lowercase();
     let dotted = stem.starts_with('.');
     let mut candidates: Vec<Candidate> = entries
@@ -140,12 +145,16 @@ fn escape(name: &str) -> String {
     escaped
 }
 
-fn explain(what: &str, path: &Path, error: &io::Error) -> String {
-    let path = path.display();
+fn explain(path: &Path, error: io::Error) -> Phrase {
+    let path = path.display().to_string();
     match error.kind() {
-        ErrorKind::NotFound => format!("找不到這個{what}：{path}"),
-        ErrorKind::PermissionDenied => format!("沒有權限讀取這個{what}：{path}"),
-        _ => format!("讀不到這個{what}：{path}（{error}）"),
+        ErrorKind::NotFound => Fault::FolderMissing { path }.into(),
+        ErrorKind::PermissionDenied => Fault::FolderDenied { path }.into(),
+        _ => Fault::FolderUnreadable {
+            path,
+            error: error.into(),
+        }
+        .into(),
     }
 }
 
@@ -171,19 +180,22 @@ pub(crate) fn read_sections(
     document: &str,
     base: &Path,
     registry: Option<&Registry>,
-) -> Result<Vec<Section>, String> {
+) -> Result<Vec<Section>, Phrase> {
     let LinkTarget::File { path, .. } = LinkTarget::resolve(document, base) else {
         return Ok(Vec::new());
     };
     if !path.is_file() {
-        return Err(format!("找不到這份文件：{}", path.display()));
+        return Err(Fault::DocumentMissing {
+            path: path.display().to_string(),
+        }
+        .into());
     }
     if let Some(sections) = registry.and_then(|registry| indexed_sections(registry, &path)) {
         return Ok(sections);
     }
     Document::open(&path)
         .map(|document| sections_of(&document))
-        .map_err(|error| error.to_string())
+        .map_err(Phrase::from)
 }
 
 fn indexed_sections(registry: &Registry, path: &Path) -> Option<Vec<Section>> {

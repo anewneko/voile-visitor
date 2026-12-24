@@ -15,7 +15,7 @@ fn select(harness: &mut Harness, from: usize, to: usize) {
     select_blocks(harness, (0, from), (0, to));
 }
 
-fn select_blocks(harness: &mut Harness, from: (usize, usize), to: (usize, usize)) {
+pub(super) fn select_blocks(harness: &mut Harness, from: (usize, usize), to: (usize, usize)) {
     let spot = |(block, offset)| Spot {
         key: PieceKey { block, piece: 0 },
         offset,

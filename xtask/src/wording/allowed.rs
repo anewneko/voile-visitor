@@ -11,6 +11,21 @@ pub(super) const ALLOWED: &[Allowed] = &[
         reason: "產品的日文名稱，所有語言都一樣",
     },
     Allowed {
+        path: "crates/voile-app/src/browser/marking/mod.rs",
+        text: "「{joined}」",
+        reason: "搜尋語法的引號，把選取的文字當成一整段來找",
+    },
+    Allowed {
+        path: "crates/voile-app/src/browser/marking/mod.rs",
+        text: "「",
+        reason: "選取的文字裡已經有搜尋語法的引號",
+    },
+    Allowed {
+        path: "crates/voile-app/src/browser/marking/mod.rs",
+        text: "」",
+        reason: "選取的文字裡已經有搜尋語法的引號",
+    },
+    Allowed {
         path: "crates/voile-core/src/library/scan.rs",
         text: "無法讀取：{error}",
         reason: "存進索引，只有 MCP 會顯示",
@@ -62,18 +77,7 @@ pub(super) const ALLOWED: &[Allowed] = &[
     },
 ];
 
-pub(super) const PENDING: [&[&str]; 4] = [WINDOW, LIBRARY, LINKS, RENDERING];
-
-const WINDOW: &[&str] = &[
-    "crates/voile-app/src/browser/completion/",
-    "crates/voile-app/src/browser/dialog/",
-    "crates/voile-app/src/browser/find/",
-    "crates/voile-app/src/browser/marking/",
-    "crates/voile-app/src/browser/menu/",
-    "crates/voile-app/src/browser/sidebar/",
-    "crates/voile-app/src/browser/split/",
-    "crates/voile-app/src/browser/tab_menu/",
-];
+pub(super) const PENDING: [&[&str]; 3] = [LIBRARY, LINKS, RENDERING];
 
 const LIBRARY: &[&str] = &[
     "crates/voile-app/src/browser/bookmarks/",

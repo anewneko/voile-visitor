@@ -7,7 +7,7 @@ use iced::widget::operation::{AbsoluteOffset, scroll_to};
 use iced::{Rectangle, Task, Vector};
 
 use crate::browser::{Browser, Message};
-use crate::i18n::Phrase;
+use crate::i18n::sidebar::Notice;
 
 pub(super) fn tree_id() -> Id {
     Id::new("sidebar-tree")
@@ -25,9 +25,7 @@ impl Browser {
     pub(super) fn reveal_document(&mut self, path: &Path) -> Task<Message> {
         self.sidebar.hidden = false;
         if !self.sidebar.reveal(path) {
-            self.status = Some(Phrase::pending(
-                "檔案樹裡還沒有這份文件（書庫可能還在掃描，或不收錄這種檔案）",
-            ));
+            self.status = Some(Notice::NotInTree.into());
             return Task::none();
         }
         show_row(current_id())

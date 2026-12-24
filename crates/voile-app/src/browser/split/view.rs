@@ -6,9 +6,8 @@ use super::{Half, Split, SplitMessage, splitting};
 use crate::browser::tab::Tab;
 use crate::browser::view::hint;
 use crate::browser::{Browser, Message};
+use crate::i18n::split::Split as Words;
 use crate::theme::{self, Icon, IconShape, Kind};
-
-const COLLAPSE_HINT: &str = "收起這一邊，分頁留著";
 
 impl Browser {
     pub(in crate::browser) fn reading_area(&self) -> Element<'_, Message> {
@@ -56,7 +55,11 @@ impl Browser {
         );
         let collapse = theme::icon_button(Icon::Close, IconShape::Mini, Kind::Icon)
             .on_press(splitting(SplitMessage::Collapse(tab.id)));
-        let collapse = tooltip(collapse, hint(COLLAPSE_HINT), tooltip::Position::Bottom);
+        let collapse = tooltip(
+            collapse,
+            hint(Words::CollapseTip),
+            tooltip::Position::Bottom,
+        );
         let accent = container(column![])
             .width(Fill)
             .height(2)

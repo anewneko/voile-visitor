@@ -1,11 +1,16 @@
+pub(crate) mod completion;
 pub(crate) mod conflict;
 mod current;
+pub(crate) mod find;
 mod list;
+pub(crate) mod menu;
 pub(crate) mod mode;
 mod phrase;
 pub(crate) mod saving;
 pub(crate) mod settings;
 pub(crate) mod shortcuts;
+pub(crate) mod sidebar;
+pub(crate) mod split;
 pub(crate) mod window;
 
 #[cfg(test)]

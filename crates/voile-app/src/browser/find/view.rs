@@ -4,6 +4,7 @@ use iced::{Center, Element, Fill, Theme, border};
 use super::{FindBar, FindMessage, half_input_id};
 use crate::browser::Message;
 use crate::browser::view::{BAR_TEXT_SIZE, hint};
+use crate::i18n::find::Find;
 use crate::theme::{self, Icon, IconShape, Kind};
 
 const INPUT_WIDTH: f32 = 220.0;
@@ -16,7 +17,7 @@ pub(in crate::browser) fn panel(
     focused: bool,
     fluid: bool,
 ) -> Element<'_, Message> {
-    let input = text_input("在頁面中尋找", &find.query)
+    let input = text_input(&Find::Input.to_string(), &find.query)
         .id(half_input_id(focused))
         .on_input(|query| Message::Find(FindMessage::Changed(query)))
         .on_submit(Message::Find(FindMessage::Submitted))
@@ -25,9 +26,12 @@ pub(in crate::browser) fn panel(
         .width(if fluid { Fill } else { INPUT_WIDTH.into() })
         .style(theme::style::input);
     let missing = find.total() == 0;
-    let label = text(find.label().unwrap_or_default())
-        .size(13)
-        .style(move |theme: &Theme| label_style(theme, missing));
+    let label = text(
+        find.label()
+            .map_or_else(String::new, |label| label.to_string()),
+    )
+    .size(13)
+    .style(move |theme: &Theme| label_style(theme, missing));
     let label_width = if fluid {
         FLUID_LABEL_WIDTH
     } else {
@@ -39,15 +43,15 @@ pub(in crate::browser) fn panel(
         container(label).center_x(label_width),
         action(
             Icon::ArrowUp,
-            "上一處（Shift+Enter、Shift+F3）",
+            Find::Previous,
             steps.map(|()| FindMessage::Step { forward: false })
         ),
         action(
             Icon::ArrowDown,
-            "下一處（Enter、F3）",
+            Find::Next,
             steps.map(|()| FindMessage::Step { forward: true })
         ),
-        action(Icon::Close, "關閉搜尋列（Esc）", Some(FindMessage::Close)),
+        action(Icon::Close, Find::Close, Some(FindMessage::Close)),
     ]
     .spacing(4)
     .align_y(Center);
@@ -59,7 +63,7 @@ pub(in crate::browser) fn panel(
     })
 }
 
-fn action(icon: Icon, tip: &str, message: Option<FindMessage>) -> Element<'_, Message> {
+fn action<'a>(icon: Icon, tip: Find, message: Option<FindMessage>) -> Element<'a, Message> {
     let button = theme::icon_button(icon, IconShape::Small, Kind::Icon)
         .on_press_maybe(message.map(Message::Find));
     tooltip(button, hint(tip), tooltip::Position::Bottom).into()

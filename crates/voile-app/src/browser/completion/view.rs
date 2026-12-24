@@ -1,4 +1,4 @@
-use iced::widget::text::Wrapping;
+use iced::widget::text::{IntoFragment, Wrapping};
 use iced::widget::{Column, column, container, scrollable, space, text};
 use iced::{Center, Element, Fill, Shrink};
 
@@ -8,6 +8,7 @@ use super::source::Candidate;
 use super::{CompletionMessage, LIST_HEIGHT, Listing, ROW_HEIGHT, Round, list_id};
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
+use crate::i18n::completion::Listing as Words;
 use crate::theme::{self, Kind, Shape};
 
 const NOTE_SIZE: f32 = 13.0;
@@ -30,11 +31,11 @@ impl Browser {
 
 fn panel(round: &Round) -> Element<'_, Message> {
     let body = match &round.listing {
-        Listing::Loading => note("讀取中…"),
+        Listing::Loading => note(Words::Loading),
         Listing::Failed(reason) => note(reason),
         Listing::Ready(candidates) if candidates.is_empty() => note(match round.query.place {
-            Place::Folder { .. } => "沒有符合的資料夾或 Markdown 檔",
-            Place::Sections { .. } => "沒有符合的章節",
+            Place::Folder { .. } => Words::NoFiles,
+            Place::Sections { .. } => Words::NoSections,
         }),
         Listing::Ready(candidates) => {
             let current = round.current();
@@ -72,7 +73,7 @@ fn row(index: usize, candidate: &Candidate, current: bool) -> Element<'_, Messag
         .into()
 }
 
-fn note(label: &str) -> Element<'_, Message> {
+fn note<'a>(label: impl IntoFragment<'a>) -> Element<'a, Message> {
     container(
         text(label)
             .size(NOTE_SIZE)

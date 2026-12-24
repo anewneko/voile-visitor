@@ -12,10 +12,9 @@ use super::tab::{Restore, Tab, TabId};
 use super::zoom::anchor_of;
 use super::{Browser, Message};
 use crate::editor::EDITOR_ID;
-use crate::i18n::Phrase;
+use crate::i18n::menu::TabMenuItem;
+use crate::i18n::window::Notice;
 use crate::render::PageLayout;
-
-pub(super) use twin::HELD_BY_TWIN;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Half {
@@ -130,10 +129,10 @@ impl Browser {
         }))
     }
 
-    pub(super) fn beside_label(&self) -> &'static str {
+    pub(super) fn beside_label(&self) -> TabMenuItem {
         match self.split.map(|split| split.focus) {
-            None | Some(Half::Left) => "在右邊對照",
-            Some(Half::Right) => "在左邊對照",
+            None | Some(Half::Left) => TabMenuItem::BesideRight,
+            Some(Half::Right) => TabMenuItem::BesideLeft,
         }
     }
 
@@ -288,9 +287,7 @@ impl Browser {
         match self.tab(id).map(Tab::restore) {
             Some(Restore::Scrolled(task)) => task,
             Some(Restore::MissingAnchor(anchor)) => {
-                self.status = Some(Phrase::pending(format!(
-                    "這份文件裡找不到標題「#{anchor}」"
-                )));
+                self.status = Some(Notice::NoHeading { anchor }.into());
                 Task::none()
             }
             Some(Restore::Nothing) | None => Task::none(),

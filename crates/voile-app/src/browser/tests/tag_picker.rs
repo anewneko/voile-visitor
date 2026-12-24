@@ -13,12 +13,13 @@ use super::search::{settings, with_libraries};
 use super::split::{block_bounds, button, click, shown, split};
 use super::tagging::{on_disk, shows, source, tag};
 use crate::browser::library::LibraryMessage;
-use crate::browser::split::{HELD_BY_TWIN, SplitMessage};
+use crate::browser::split::SplitMessage;
 use crate::browser::tagging::{TagMessage, input_id};
 use crate::browser::watching::Event as Watched;
 use crate::browser::{Browser, Message};
 use crate::conflict::Prompt;
 use crate::editor;
+use crate::i18n::split::Split;
 use crate::theme::Icon;
 
 pub(super) const WINDOW: Size = Size::new(1000.0, 700.0);
@@ -320,7 +321,7 @@ fn an_unsaved_twin_still_refuses_tags() {
     harness.send(split(SplitMessage::Switch));
     open(&mut harness);
     click_row(&mut harness, "Rust");
-    assert_eq!(harness.status(), HELD_BY_TWIN);
+    assert_eq!(harness.status(), Split::HeldByTwin.to_string());
     assert_eq!(on_disk(&path), "# 文件\n\n本文\n");
 }
 

@@ -29,7 +29,9 @@ fn bar(harness: &Harness) -> &FindBar {
 }
 
 fn label(harness: &Harness) -> String {
-    bar(harness).label().unwrap_or_default()
+    bar(harness)
+        .label()
+        .map_or_else(String::new, |label| label.to_string())
 }
 
 fn open(contents: &str) -> (Files, Harness) {

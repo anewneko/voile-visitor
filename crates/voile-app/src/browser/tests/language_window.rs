@@ -2,22 +2,55 @@ use std::fs;
 use std::path::PathBuf;
 
 use iced::Element;
+use iced::keyboard::Modifiers;
+use iced::keyboard::key::Named;
+use iced::widget::operation;
 
 use voile_core::diff::Side;
 use voile_core::document::Document;
 use voile_core::language::Reason;
 
+use super::completion::press;
 use super::harness::{Files, Harness};
-use super::language::{assert_translated, texts};
+use super::language::{assert_translated, leftovers, texts};
 use super::links::in_library;
-use crate::browser::Message;
+use super::marking::select_blocks;
+use super::search::with_libraries;
+use super::source_menu::{Kind, open, right_click};
+use super::tag_picker;
+use crate::browser::find::FindMessage;
 use crate::browser::links::{LinkMessage, RelocateMessage};
+use crate::browser::marking::{MarkMessage, marking};
+use crate::browser::menu::MenuMessage;
 use crate::browser::mode::Mode;
+use crate::browser::sidebar::SidebarMessage;
+use crate::browser::sidebar::context::{TreeMenuMessage, TreeTarget};
+use crate::browser::split::SplitMessage;
 use crate::browser::tab::TabId;
+use crate::browser::tab_menu::{TabAction, TabMenuMessage};
 use crate::browser::watching::Event;
+use crate::browser::{Browser, Message};
 use crate::conflict::{self, Choice, Prompt};
 use crate::i18n::{is_chinese, set_pseudo};
 use crate::render::{self, Zoom};
+
+const LATER: [&str; 11] = [
+    "書庫",
+    "還沒有書庫。新增書庫後，其中的文件會建立索引。",
+    "管理書庫…",
+    "歸檔",
+    "反向連結",
+    "無法查詢反向連結：",
+    "搬移選取的段落…",
+    "搬移這個段落…",
+    "搬移這一節…",
+    "拆分這份文件…",
+    "把其他文件合併到這裡…",
+];
+
+fn is_later(text: &str, later: &str) -> bool {
+    text == later || (later.ends_with('：') && text.starts_with(later))
+}
 
 fn assert_status_translated(harness: &Harness, chinese: &str) {
     set_pseudo(false);
@@ -201,4 +234,137 @@ fn messages_about_files_changed_outside_change_language() {
     fs::remove_file(&path).unwrap();
     harness.choose(Choice::Compare);
     assert_status_translated(&harness, "無法比對：");
+}
+
+fn assert_window_translated(harness: &Harness, chinese: &[&str]) {
+    set_pseudo(false);
+    let before = texts(harness.browser.view());
+    for text in chinese {
+        assert!(before.contains(&(*text).to_owned()), "{text}：{before:?}");
+    }
+    set_pseudo(true);
+    let mut after = leftovers(harness.browser.view());
+    set_pseudo(false);
+    after.retain(|text| !LATER.iter().any(|later| is_later(text, later)));
+    assert_eq!(after, Vec::<String>::new());
+}
+
+#[test]
+fn the_welcome_page_and_the_empty_sidebar_change_language() {
+    let harness = Harness::new(&[]);
+    assert_view_translated("書庫", || harness.browser.sidebar_view());
+    assert_window_translated(
+        &harness,
+        &[
+            "開啟檔案…",
+            "還沒有書庫。新增書庫後，這裡會列出其中的 Markdown 文件。",
+        ],
+    );
+}
+
+#[test]
+fn every_menu_changes_language_while_it_is_open() {
+    let files = Files::new();
+    let path = files.write("books/sub/a.md", "# One\n\ntwo three\n");
+    let mut harness = with_libraries(&files, std::slice::from_ref(&path), &["books"]);
+    let task = harness.browser.refresh_tree();
+    harness.drive(task);
+    harness.send(Message::Menu(MenuMessage::Open));
+    assert_window_translated(&harness, &["左右對照", "關於", "書庫"]);
+    harness.send(Message::Menu(MenuMessage::Close));
+    let id = harness.active().id;
+    harness.send(Message::TabMenu(TabMenuMessage::Open(id)));
+    assert_window_translated(&harness, &["關閉其他分頁", "鎖定編輯", "加入書籤"]);
+    harness.send(Message::TabMenu(TabMenuMessage::Close));
+    let library = harness.browser.libraries.entries()[0].id().clone();
+    let tree = |message| Message::Sidebar(SidebarMessage::Menu(message));
+    for (target, label) in [
+        (TreeTarget::Blank, "管理書庫…"),
+        (TreeTarget::Shelf(library), "全部收合"),
+        (TreeTarget::Folder(files.path("books/sub")), "新增資料夾…"),
+        (TreeTarget::Document(path), "重新命名…"),
+    ] {
+        harness.send(tree(TreeMenuMessage::Open(target)));
+        assert_window_translated(&harness, &[label]);
+        harness.send(tree(TreeMenuMessage::Close));
+    }
+}
+
+#[test]
+fn the_text_menus_change_language() {
+    let files = Files::new();
+    let mut harness = open(&files, "one two\n\n# Three\n", Kind::Block(0));
+    right_click(&mut harness, Kind::Block(0));
+    assert_window_translated(&harness, &["剪下", "全選"]);
+    let path = files.write("b.md", "one two\n\n# Three\n");
+    let mut harness = Harness::new(&[path]);
+    select_blocks(&mut harness, (0, 0), (0, 3));
+    right_click(&mut harness, Kind::Block(0));
+    assert_window_translated(&harness, &["在書庫搜尋選取的文字", "防窺", "粗體"]);
+    select_blocks(&mut harness, (1, 0), (1, 3));
+    harness.send(marking(MarkMessage::Private));
+    assert_status_translated(&harness, "標題不能使用防窺");
+}
+
+#[test]
+fn messages_from_the_menus_change_language() {
+    let files = Files::new();
+    let path = files.write("a.md", "# One\n");
+    let mut harness = Harness::new(std::slice::from_ref(&path));
+    let id = harness.active().id;
+    let pick = |action| Message::TabMenu(TabMenuMessage::Pick(id, action));
+    harness.send(pick(TabAction::CopyLink));
+    assert_status_translated(&harness, "已複製連結：");
+    harness.send(Message::Sidebar(SidebarMessage::Reveal(path.clone())));
+    assert_status_translated(&harness, "檔案樹裡還沒有這份文件");
+    fs::remove_file(&path).unwrap();
+    harness.send(pick(TabAction::ShowInExplorer));
+    assert_status_translated(&harness, "檔案已不存在：");
+    let failed = std::io::Error::other("denied").into();
+    harness.send(Message::TabMenu(TabMenuMessage::Explored(Err(failed))));
+    assert_status_translated(&harness, "無法開啟檔案總管：denied");
+}
+
+#[test]
+fn finding_and_comparing_side_by_side_change_language() {
+    let files = Files::new();
+    let path = files.write("a.md", "# One\n\ntwo two\n");
+    let mut harness = Harness::new(&[path]);
+    harness.send(Message::Find(FindMessage::Open));
+    harness.send(Message::Find(FindMessage::Changed("two".to_owned())));
+    assert_window_translated(&harness, &["第 1／2 處"]);
+    harness.send(Message::Find(FindMessage::Changed("none".to_owned())));
+    assert_window_translated(&harness, &["找不到"]);
+    harness.send(Message::SetMode(Mode::Source));
+    harness.send(Message::Find(FindMessage::Open));
+    assert_status_translated(&harness, "原始文字不能頁內搜尋");
+    harness.send(Message::Split(SplitMessage::Toggle));
+    assert_window_translated(&harness, &["新分頁"]);
+}
+
+#[test]
+fn the_address_completion_changes_language_while_it_is_open() {
+    let files = Files::new();
+    let path = files.write("books/a.md", "# One\n");
+    let missing = format!("找不到這個資料夾：{}", files.path("books/none").display());
+    let mut harness = Harness::new(&[path]);
+    harness.drive(operation::focus(Browser::address_id()));
+    for (typed, note) in [
+        ("zzz", "沒有符合的資料夾或 Markdown 檔"),
+        ("#zzz", "沒有符合的章節"),
+        ("none\\a", &missing),
+    ] {
+        harness.send(Message::AddressChanged(typed.to_owned()));
+        press(&mut harness, Named::Tab, Modifiers::empty());
+        assert_window_translated(&harness, &[note]);
+    }
+}
+
+#[test]
+fn texts_in_the_tag_picker_can_be_collected() {
+    let files = Files::new();
+    let (mut harness, _) = tag_picker::shelf(&files, "# One\n");
+    assert!(!texts(harness.browser.view()).contains(&"Rust".to_owned()));
+    tag_picker::open(&mut harness);
+    assert!(texts(harness.browser.view()).contains(&"Rust".to_owned()));
 }

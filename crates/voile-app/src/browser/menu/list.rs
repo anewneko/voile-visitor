@@ -1,4 +1,5 @@
 use iced::widget::button::{Status, Style};
+use iced::widget::text::IntoFragment;
 use iced::widget::{Column, column, container, row, text};
 use iced::{Center, Color, Element, Fill, Theme};
 
@@ -18,14 +19,14 @@ pub(crate) enum Entry<M> {
 }
 
 impl<M> Entry<M> {
-    pub(crate) fn item(
-        label: impl Into<String>,
+    pub(crate) fn item<'a>(
+        label: impl IntoFragment<'a>,
         keys: Option<&'static str>,
         action: Option<M>,
     ) -> Self {
         Self::Item {
             icon: None,
-            label: label.into(),
+            label: label.into_fragment().into_owned(),
             keys,
             action,
         }

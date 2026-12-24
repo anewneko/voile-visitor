@@ -2,7 +2,6 @@ use iced::Task;
 use voile_core::library::Metadata;
 use voile_core::tags::{self, TagError};
 
-use crate::browser::split::HELD_BY_TWIN;
 use crate::browser::tab::{Loaded, Tab};
 use crate::browser::{Browser, Message};
 use crate::editor;
@@ -84,7 +83,7 @@ impl Browser {
         }
         let id = tab.id;
         if self.is_held_by_twin(id) {
-            self.status = Some(Phrase::pending(HELD_BY_TWIN));
+            self.status = Some(crate::i18n::split::Split::HeldByTwin.into());
             return Task::none();
         }
         let unsaved = loaded.editor.is_modified();

@@ -18,6 +18,7 @@ use voile_core::watch::same_path;
 use super::search::in_background;
 use super::{Browser, Go, Message};
 use crate::i18n::Phrase;
+use crate::i18n::sidebar::Notice;
 use chosen::{Chosen, TreeItem};
 use context::{TreeMenu, TreeMenuMessage};
 use created::Created;
@@ -42,7 +43,7 @@ pub(crate) enum SidebarMessage {
     Reveal(PathBuf),
 }
 
-pub(crate) type Shelves = HashMap<LibraryId, Result<Folder, String>>;
+pub(crate) type Shelves = HashMap<LibraryId, Result<Folder, Phrase>>;
 
 #[derive(Debug, Default)]
 pub(crate) struct Sidebar {
@@ -88,7 +89,7 @@ impl Sidebar {
         !self.hidden
     }
 
-    pub(crate) fn tree(&self, id: &LibraryId) -> Option<&Result<Folder, String>> {
+    pub(crate) fn tree(&self, id: &LibraryId) -> Option<&Result<Folder, Phrase>> {
         self.shelves.get(id)
     }
 
@@ -271,7 +272,7 @@ impl Browser {
                 let vanished = vanished_folders(&registry, &created);
                 created.retain(|folder| !vanished.contains(folder));
                 let list = |entry| {
-                    let mut tree = document_tree(&registry, entry).map_err(|e| e.to_string())?;
+                    let mut tree = document_tree(&registry, entry).map_err(Phrase::from)?;
                     tree.add_folders(&created);
                     Ok(tree)
                 };
@@ -307,10 +308,12 @@ impl Browser {
             if self.find_open(&path).is_none() {
                 let _ = self.insert_tab(HistoryEntry::new(path.clone(), None));
             }
-            self.status = Some(Phrase::pending(format!(
-                "已在背景分頁開啟：{}",
-                path.display()
-            )));
+            self.status = Some(
+                Notice::OpenedInBackground {
+                    path: path.display().to_string(),
+                }
+                .into(),
+            );
             return Task::none();
         }
         self.sidebar.opens(&path);

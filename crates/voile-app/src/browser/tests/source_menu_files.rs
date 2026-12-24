@@ -11,9 +11,10 @@ use super::source_menu::{Kind, able, enter, entries, open, pick, right_click, se
 use super::split::{shown, split};
 use crate::browser::Message;
 use crate::browser::marking::{EditCommand, MarkMessage};
-use crate::browser::split::{HELD_BY_TWIN, SplitMessage};
+use crate::browser::split::SplitMessage;
 use crate::browser::watching::Event;
 use crate::editor;
+use crate::i18n::split::Split;
 
 const CRLF: &str =
     "\u{feff}段落  \r\n第二行\r\n\r\n* 清單\r\n\r\n\r\n| 甲 |\r\n|--|\r\n| 一 |\r\n\r\n結尾";
@@ -85,7 +86,11 @@ fn the_side_held_by_unsaved_changes_can_only_copy() {
             assert_eq!(text(&harness), "段落文字\n\n結尾\n");
             assert_eq!(harness.clipboard.0.as_deref(), Some("原本的"));
         }
-        assert_ne!(harness.status(), HELD_BY_TWIN, "變灰的項目不會送出編輯");
+        assert_ne!(
+            harness.status(),
+            Split::HeldByTwin.to_string(),
+            "變灰的項目不會送出編輯"
+        );
         harness.send(Message::Mark(MarkMessage::InEditor(EditCommand::Copy)));
         assert_eq!(harness.clipboard.0.as_deref(), Some("段落"));
     }

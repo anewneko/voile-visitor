@@ -5,11 +5,8 @@ use super::Change;
 use crate::browser::tab::{Tab, TabId};
 use crate::browser::{Browser, Message};
 use crate::editor;
-use crate::i18n::Phrase;
+use crate::i18n::split::Split;
 use crate::render::PageLayout;
-
-pub(in crate::browser) const HELD_BY_TWIN: &str =
-    "同一個檔案在另一邊有未存的變更，儲存後這一邊才能編輯";
 
 impl Browser {
     fn twin(&self, id: TabId) -> Option<&Tab> {
@@ -38,7 +35,7 @@ impl Browser {
     ) -> bool {
         let held = message.changes_text() && self.is_held_by_twin(id);
         if held {
-            self.status = Some(Phrase::pending(HELD_BY_TWIN));
+            self.status = Some(Split::HeldByTwin.into());
         }
         held
     }

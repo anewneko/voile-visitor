@@ -6,6 +6,7 @@ mod tests;
 
 use iced::widget::Id;
 
+use crate::i18n::find::Find;
 use crate::render::MarkTarget;
 
 pub(in crate::browser) use view::panel;
@@ -54,15 +55,16 @@ impl FindBar {
         self.hits.get(self.current?).copied()
     }
 
-    pub(crate) fn label(&self) -> Option<String> {
+    pub(crate) fn label(&self) -> Option<Find> {
         if self.query.is_empty() {
             return None;
         }
         Some(match self.current {
-            Some(index) if !self.hits.is_empty() => {
-                format!("第 {}／{} 處", index + 1, self.hits.len())
-            }
-            _ => "找不到".to_owned(),
+            Some(index) if !self.hits.is_empty() => Find::Position {
+                current: index + 1,
+                total: self.hits.len(),
+            },
+            _ => Find::Nothing,
         })
     }
 

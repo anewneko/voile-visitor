@@ -4,6 +4,7 @@ use super::{MarkMessage, Toggle, marking};
 use crate::browser::links::{LinkMessage, RepairMessage};
 use crate::browser::menu::Entry;
 use crate::browser::{Browser, Message};
+use crate::i18n::menu::TextMenu;
 
 pub(crate) const PRIVATE_KEY: &str = "Ctrl+Shift+P";
 
@@ -17,7 +18,7 @@ impl Browser {
             from_list: false,
         };
         vec![Entry::item(
-            "修復連結…",
+            TextMenu::RepairLink,
             None,
             Some(Message::Links(LinkMessage::Repair(open))),
         )]
@@ -33,28 +34,32 @@ impl Browser {
         }
         let actions = self.marking.actions.unwrap_or_default();
         vec![
-            Entry::item("複製", Some("Ctrl+C"), Some(marking(MarkMessage::Copy))),
             Entry::item(
-                "在書庫搜尋選取的文字",
+                TextMenu::Copy,
+                Some("Ctrl+C"),
+                Some(marking(MarkMessage::Copy)),
+            ),
+            Entry::item(
+                TextMenu::SearchSelection,
                 None,
                 Some(marking(MarkMessage::Search)),
             ),
             Entry::Separator,
             toggle_entry(
                 actions.private,
-                ("防窺", "取消防窺"),
+                (TextMenu::Private, TextMenu::NotPrivate),
                 Some(PRIVATE_KEY),
                 MarkMessage::Private,
             ),
             toggle_entry(
                 actions.strong,
-                ("粗體", "取消粗體"),
+                (TextMenu::Bold, TextMenu::NotBold),
                 None,
                 MarkMessage::Style(Style::Strong),
             ),
             toggle_entry(
                 actions.emphasis,
-                ("斜體", "取消斜體"),
+                (TextMenu::Italic, TextMenu::NotItalic),
                 None,
                 MarkMessage::Style(Style::Emphasis),
             ),
@@ -64,7 +69,7 @@ impl Browser {
 
 fn toggle_entry(
     toggle: Toggle,
-    (add, remove): (&'static str, &'static str),
+    (add, remove): (TextMenu, TextMenu),
     key: Option<&'static str>,
     message: MarkMessage,
 ) -> Entry<Message> {

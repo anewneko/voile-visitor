@@ -41,7 +41,7 @@ pub(super) fn assert_translated<M>(what: &str, view: Element<'_, M>) {
     assert_eq!(leftovers(view), Vec::<String>::new(), "{what}");
 }
 
-fn leftovers<M>(view: Element<'_, M>) -> Vec<String> {
+pub(super) fn leftovers<M>(view: Element<'_, M>) -> Vec<String> {
     let names = Language::ALL.map(native_name);
     texts(view)
         .into_iter()

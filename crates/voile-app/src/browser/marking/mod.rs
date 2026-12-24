@@ -10,13 +10,11 @@ use voile_core::privacy;
 use super::update::unless_typing;
 use super::{Browser, Message};
 use crate::editor;
-use crate::i18n::Phrase;
+use crate::i18n::menu::TextNotice;
+use crate::i18n::mode::Notice;
 
 pub(crate) use command::EditCommand;
 
-const CANNOT_PRIVATE: &str = "這段選取無法防窺：碰到程式碼區塊、或跨過表格儲存格等無法包起來的位置";
-const HEADING_PRIVATE: &str = "標題不能使用防窺";
-const CANNOT_STYLE: &str = "這段選取無法套用格式：會和連結、程式碼或防窺交錯";
 const QUERY_LIMIT: usize = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,7 +58,7 @@ impl Browser {
             MarkMessage::Private => self.toggle_private(),
             MarkMessage::Style(style) => self.rewrite_selection(
                 |text, ranges| markup::toggle_style(text, ranges, style),
-                CANNOT_STYLE,
+                TextNotice::CannotStyle,
             ),
             MarkMessage::Copy => match self.selected_text() {
                 Some(text) => clipboard::write(text),
@@ -113,14 +111,16 @@ impl Browser {
         };
         if loaded.editor.is_editing() {
             if !self.active_locked() && loaded.editor.is_in_heading(&loaded.document) {
-                self.status = Some(Phrase::pending(HEADING_PRIVATE));
+                self.status = Some(TextNotice::PrivateHeading.into());
                 return Task::none();
             }
             return self.edit(editor::Message::TogglePrivate);
         }
         let refusal = match self.selection_sources() {
-            Some((text, ranges)) if privacy::in_headings(&text, &ranges) => HEADING_PRIVATE,
-            _ => CANNOT_PRIVATE,
+            Some((text, ranges)) if privacy::in_headings(&text, &ranges) => {
+                TextNotice::PrivateHeading
+            }
+            _ => TextNotice::CannotPrivate,
         };
         self.rewrite_selection(privacy::toggle_private, refusal)
     }
@@ -128,19 +128,19 @@ impl Browser {
     fn rewrite_selection(
         &mut self,
         toggle: impl FnOnce(&str, &[SourceRange]) -> Option<Vec<TextEdit>>,
-        refusal: &str,
+        refusal: TextNotice,
     ) -> Task<Message> {
         let Some((text, ranges)) = self.selection_sources() else {
             return Task::none();
         };
         if self.active_locked() {
-            self.status = Some(crate::i18n::mode::Notice::Locked.into());
+            self.status = Some(Notice::Locked.into());
             return Task::none();
         }
         if let Some(edits) = toggle(&text, &ranges) {
             self.edit(editor::Message::Retext(apply_edits(&text, &edits)))
         } else {
-            self.status = Some(Phrase::pending(refusal.to_owned()));
+            self.status = Some(refusal.into());
             Task::none()
         }
     }

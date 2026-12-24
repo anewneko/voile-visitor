@@ -9,9 +9,10 @@ use super::links::in_library;
 use super::split::{ids, select_all, shown, split, split_open};
 use crate::browser::Message;
 use crate::browser::find::FindMessage;
-use crate::browser::split::{HELD_BY_TWIN, SplitMessage};
+use crate::browser::split::SplitMessage;
 use crate::browser::tab::TabId;
 use crate::browser::watching::Event;
+use crate::i18n::split::Split;
 use crate::render;
 
 fn top(harness: &mut Harness, id: TabId) -> usize {
@@ -156,7 +157,7 @@ fn unsaved_edits_hold_the_same_file_on_the_other_side_until_saved() {
     harness.type_at_start(1, "擋");
     assert_eq!(source(&harness, left), original);
     assert!(!harness.loaded_of(left).editor.is_editing());
-    assert_eq!(harness.status(), HELD_BY_TWIN);
+    assert_eq!(harness.status(), Split::HeldByTwin.to_string());
 
     harness.send(split(SplitMessage::Switch));
     harness.send(Message::Save);
@@ -195,7 +196,7 @@ fn a_checkbox_on_the_held_side_is_refused() {
     let toggle = Message::Page(render::Message::ToggleTask { block: 0, at: 3 });
     harness.send(Message::On(left, Box::new(toggle)));
     assert_eq!(source(&harness, left), "- [ ] 甲\n\n段落\n");
-    assert_eq!(harness.status(), HELD_BY_TWIN);
+    assert_eq!(harness.status(), Split::HeldByTwin.to_string());
 }
 
 #[test]
