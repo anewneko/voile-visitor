@@ -74,7 +74,9 @@ AI 只能改指定的一段文字、在某一節的結尾加入內容，或建�
 | `--read-only` | 這個 MCP server 一律唯讀，可編輯的書庫也不能修改；隱藏的書庫仍然隱藏 |
 | `--config-dir <資料夾>` | 使用另一個設定資料夾裡的書庫清單，要寫已存在資料夾的絕對路徑。和環境變數 `VOILE_CONFIG_DIR` 作用相同，兩個都有時以參數為準 |
 
-每個設定資料夾有自己的書庫清單和權限，互不影響。例如另外登錄一個唯讀的 MCP server（PowerShell）：
+每個設定資料夾有自己的書庫清單和權限，互不影響。要準備另一份清單，先把環境變數 `VOILE_CONFIG_DIR` 設成那個資料夾，再開啟 Voile Visitor 新增書庫。
+
+例如另外登錄一個唯讀的 MCP server（PowerShell）：
 
 ```powershell
 claude mcp add --scope user voile-readonly -- "$env:LOCALAPPDATA\Programs\voile-visitor\vwv-mcp.exe" --read-only
@@ -84,9 +86,9 @@ claude mcp add --scope user voile-readonly -- "$env:LOCALAPPDATA\Programs\voile-
 
 ## 搭配沙盒使用
 
-把 Claude Code 放進 Docker Sandboxes 的沙盒，AI 就不能直接開啟你的筆記，只能透過 MCP 讀到你允許的書庫，防窺的內容也已經遮蔽。建議用唯讀的 MCP server 和另一份書庫清單，並關閉 claude.ai 的連接器。
+讓 AI 在沙盒裡工作、機密文件留在沙盒外面，AI 就不能直接開啟這些文件，只能透過 MCP 讀和改你允許的書庫，看不到防窺的內容。用哪一種沙盒和 AI 工具由你決定。
 
-[在沙盒裡使用書庫的設定與檢查 →](sandbox.md)
+[沙盒的概念與限制 →](sandbox.md)
 
 ## 使用前要知道的事
 
