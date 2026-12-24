@@ -5,6 +5,8 @@ use super::scheme;
 
 const RADIUS: f32 = 4.0;
 const MARK_RADIUS: f32 = 3.0;
+const FRAME_ALPHA: f32 = 0.5;
+const LINE_ALPHA: f32 = 0.3;
 const PANEL_RADIUS: border::Radius = border::Radius {
     top_left: 4.0,
     top_right: 14.0,
@@ -68,6 +70,18 @@ pub(crate) fn card(theme: &Theme) -> container::Style {
 
 pub(crate) fn divider(theme: &Theme) -> container::Style {
     container::Style::default().background(scheme(theme).border)
+}
+
+pub(crate) fn group(theme: &Theme) -> container::Style {
+    let scheme = scheme(theme);
+    container::Style::default()
+        .background(scheme.window)
+        .color(scheme.text)
+        .border(outline(scheme.border.scale_alpha(FRAME_ALPHA)))
+}
+
+pub(crate) fn faint_divider(theme: &Theme) -> container::Style {
+    container::Style::default().background(scheme(theme).border.scale_alpha(LINE_ALPHA))
 }
 
 pub(crate) fn muted(theme: &Theme) -> text::Style {

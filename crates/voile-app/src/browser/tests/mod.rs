@@ -24,6 +24,7 @@ mod icons;
 mod images;
 mod input;
 mod instance;
+mod key_list;
 mod language;
 mod language_window;
 mod library;

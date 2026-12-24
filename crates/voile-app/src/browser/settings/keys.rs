@@ -1,5 +1,5 @@
-use iced::widget::{Column, Row, column, container, row, text};
-use iced::{Element, FillPortion};
+use iced::widget::{Column, Row, column, container, row, space, text};
+use iced::{Center, Element, Fill, Pixels};
 
 use crate::browser::Message;
 use crate::browser::view::faded_text;
@@ -7,14 +7,14 @@ use crate::i18n::shortcuts as words;
 use crate::render::ui_bold_font;
 use crate::theme;
 
-pub(super) struct Group {
-    pub(super) title: words::Group,
-    pub(super) shortcuts: &'static [Shortcut],
+pub(in crate::browser) struct Group {
+    pub(in crate::browser) title: words::Group,
+    pub(in crate::browser) shortcuts: &'static [Shortcut],
 }
 
-pub(super) struct Shortcut {
-    pub(super) action: words::Action,
-    pub(super) keys: &'static [&'static [words::Key]],
+pub(in crate::browser) struct Shortcut {
+    pub(in crate::browser) action: words::Action,
+    pub(in crate::browser) keys: &'static [&'static [words::Key]],
 }
 
 const fn group(title: words::Group, shortcuts: &'static [Shortcut]) -> Group {
@@ -29,7 +29,7 @@ const fn plain(keys: &'static str) -> words::Key {
     words::Key::Plain { keys }
 }
 
-pub(super) const KEYS: &[Group] = &[
+pub(in crate::browser) const KEYS: &[Group] = &[
     group(
         words::Group::Files,
         &[
@@ -172,55 +172,82 @@ pub(super) const KEYS: &[Group] = &[
     ),
 ];
 
-const NAME_PORTION: u16 = 2;
-const KEYS_PORTION: u16 = 3;
+const NAME_WIDTH: f32 = 180.0;
+const NAME_SIZE: f32 = 13.0;
+const KEY_SIZE: f32 = 12.0;
+const KEY_LINE: f32 = 16.0;
+const KEY_GAP: f32 = 6.0;
+const ROW_PADDING: f32 = 9.0;
 
 fn keycap(label: words::Key) -> Element<'static, Message> {
-    container(text(label).size(12))
+    let label = text(label).size(KEY_SIZE).line_height(Pixels(KEY_LINE));
+    container(label)
         .padding([2, 7])
         .style(theme::style::keycap)
         .into()
+}
+
+fn or() -> Element<'static, Message> {
+    let mark = text(words::List::Or)
+        .size(KEY_SIZE)
+        .line_height(Pixels(KEY_LINE));
+    container(mark.style(faded_text)).padding([2, 0]).into()
 }
 
 fn line(shortcut: &Shortcut) -> Element<'static, Message> {
     let mut caps = Vec::new();
     for (index, alternatives) in shortcut.keys.iter().enumerate() {
         if index > 0 {
-            caps.push(
-                container(text(words::List::Or).size(12).style(faded_text))
-                    .padding([2, 0])
-                    .into(),
-            );
+            caps.push(or());
         }
         caps.extend(alternatives.iter().map(|label| keycap(label.clone())));
     }
     row![
-        container(text(shortcut.action.clone()).size(13))
-            .padding([3, 0])
-            .width(FillPortion(NAME_PORTION)),
+        text(shortcut.action.clone())
+            .size(NAME_SIZE)
+            .width(NAME_WIDTH),
         Row::with_children(caps)
-            .spacing(6)
-            .width(FillPortion(KEYS_PORTION))
+            .spacing(KEY_GAP)
+            .width(Fill)
             .wrap()
-            .vertical_spacing(6),
+            .vertical_spacing(KEY_GAP),
     ]
-    .spacing(16)
+    .align_y(Center)
+    .padding([ROW_PADDING, 0.0])
     .into()
 }
 
+fn divider() -> Element<'static, Message> {
+    container(space())
+        .width(Fill)
+        .height(1)
+        .style(theme::style::faint_divider)
+        .into()
+}
+
 fn section(group: &Group) -> Element<'static, Message> {
+    let mut lines = Column::new();
+    for (index, shortcut) in group.shortcuts.iter().enumerate() {
+        if index > 0 {
+            lines = lines.push(divider());
+        }
+        lines = lines.push(line(shortcut));
+    }
     column![
         text(group.title.clone()).size(14).font(ui_bold_font()),
-        Column::with_children(group.shortcuts.iter().map(line)).spacing(6),
+        container(lines)
+            .padding([1, 12])
+            .width(Fill)
+            .style(theme::style::group),
     ]
-    .spacing(10)
+    .spacing(8)
     .into()
 }
 
 pub(super) fn keys() -> Element<'static, Message> {
     column![
         text(words::List::Note).size(13).style(faded_text),
-        Column::with_children(KEYS.iter().map(section)).spacing(22),
+        Column::with_children(KEYS.iter().map(section)).spacing(28),
     ]
     .spacing(16)
     .into()
