@@ -121,7 +121,7 @@ impl Browser {
             Step::Confirm(plan) => confirm(organize, plan),
             Step::Finished(lines) => column![
                 heading(words::Organize::Unfinished),
-                Column::with_children(lines.iter().map(|line| label(line))).spacing(4),
+                Column::with_children(lines.iter().map(label)).spacing(4),
                 action(words::Organize::Close, Some(Message::CloseDialog), true),
             ]
             .spacing(12)
