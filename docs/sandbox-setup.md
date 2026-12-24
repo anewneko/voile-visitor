@@ -1,0 +1,192 @@
+# 導入程序（給 AI）：讓沙盒裡的 AI 讀筆記
+
+[← 給人看的說明](sandbox.md)
+
+使用者要你設定 Voile Visitor 搭配 Docker Sandboxes 時，照這份做。你要在使用者的 Windows 電腦上執行，不是在沙盒裡。
+
+目標：沙盒裡的 Claude Code 只能透過 `vwv-mcp.exe` 讀到使用者允許的書庫，防窺的內容已遮蔽，也沒有其他通道。背景與使用規則見 [sandbox.md](sandbox.md)，先讀完再開始。
+
+## 原則
+
+- **由使用者決定的事一定要問，不要猜，也不要替使用者選**：開放哪些書庫、專案資料夾是哪一個、要不要放寬唯讀。
+- **先給使用者看，再動手。**寫入檔案、執行會改變狀態的 `sbx` 指令之前，列出完整的檔案內容和指令，等使用者同意。只讀取狀態的指令（`ls`、版本檢查）可以直接執行。
+- **已經存在的不要蓋掉。**設定資料夾、MCP 登錄、沙盒只要有同名的，就停下來問使用者：換名稱，還是確定要取代。
+- **不要開啟使用者的筆記**，也不要讀 `%APPDATA%\voile-visitor`。你在主機上直接開檔看得到防窺的原文。需要檔名時請使用者提供。
+- 不要找、讀或複製任何憑證。Claude 需要登入時，請使用者自己做。
+- 不要改使用者其他的沙盒、`sbx` 的全域設定、claude.ai 帳號，以及主機上的 `~\.claude`。
+- 任何一步失敗，或結果和這裡寫的不同，就停下來告訴使用者，不要自己想別的辦法繞過。
+
+指令都用 PowerShell 執行。先設好這幾個變數，每次開新的 PowerShell 都要重設：
+
+```powershell
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$exe     = "$env:LOCALAPPDATA\Programs\voile-visitor\vwv-mcp.exe"
+$config  = "$env:USERPROFILE\voile-sandbox"
+$server  = "voile-visitor"
+$sandbox = "notes-sandbox"
+$project = "<專案資料夾的絕對路徑>"
+```
+
+## 1. 檢查環境
+
+```powershell
+sbx version
+'' | & $exe --config-dir
+sbx secret ls
+sbx mcp ls
+sbx ls
+Test-Path $config
+```
+
+| 檢查 | 預期 | 不符時 |
+|------|------|--------|
+| `sbx version` | 有版本號。實測過的是 0.54.0 | 找不到指令就停下，請使用者安裝 [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/)。版本不同可以繼續，但要告訴使用者沒有實測過 |
+| `$exe --config-dir` | 顯示「`--config-dir 沒有指定資料夾`」，結束代碼 2 | **停下。**0.1.1 以前的版本會忽略參數，把全部的書庫開放給沙盒。請使用者更新 Voile Visitor |
+| `sbx secret ls` | 有 `anthropic` | 可以繼續，但第 6 步之前要請使用者登入 |
+| `sbx mcp ls` | 沒有 `$server` | 停下問使用者。`sbx mcp add` 會直接覆蓋同名的登錄 |
+| `sbx ls` | 沒有 `$sandbox` | 停下問使用者 |
+| `Test-Path $config` | `False` | 停下問使用者 |
+
+## 2. 問使用者
+
+一次問完：
+
+1. **要開放哪些書庫？**請使用者給資料夾的絕對路徑。
+2. **要讓沙盒裡的 AI 在哪個專案資料夾工作？**這個資料夾會整個掛載進沙盒，AI 可以直接讀寫裡面所有的檔案。
+3. **有沒有一份含防窺的筆記可以用來檢查？**只要檔名，不要請使用者說出防窺的內容。
+
+告訴使用者預設是唯讀，AI 只能讀、不能改；設定完成後想放寬再說。
+
+拿到答案後檢查，任何一項不符就停下來和使用者討論：
+
+- 每個書庫的資料夾都存在。
+- 書庫、`$config` 都不在專案資料夾裡，專案資料夾也不在書庫或 `$config` 裡。
+- `$exe`、`$config` 是絕對路徑，沒有逗號，結尾沒有反斜線。
+
+## 3. 寫入設定檔
+
+先給使用者看下面兩個檔案的完整內容，同意後再寫入。`<書庫>` 換成使用者給的路徑，`\` 寫成 `\\`，有幾個書庫就寫幾項。一定要用 `WriteAllText`：檔案不能有 BOM，`Set-Content -Encoding utf8` 會加上。
+
+```powershell
+New-Item -ItemType Directory $config
+[IO.File]::WriteAllText("$config\libraries.json", @'
+{
+  "version": 1,
+  "libraries": [
+    { "root": "<書庫>" }
+  ]
+}
+'@)
+[IO.File]::WriteAllText("$config\claude-settings.json", @'
+{
+  "disableClaudeAiConnectors": true,
+  "syncClaudeAiPlugins": false,
+  "permissions": { "deny": ["RemoteTrigger", "mcp__claude-code-remote"] }
+}
+'@)
+```
+
+## 4. 登錄並建立沙盒
+
+先列出換好實際路徑的指令，使用者同意後再執行。`--read-only` 和 `--static-mcp` 都不能省略。
+
+```powershell
+sbx mcp add $server --command $exe --args "--config-dir,$config,--read-only"
+Set-Location $project
+sbx create --name $sandbox --static-mcp $server claude .
+```
+
+第一次建立會下載映像，可能要好幾分鐘。
+
+## 5. 關閉 claude.ai 連接器
+
+```powershell
+sbx policy deny network --sandbox $sandbox mcp-proxy.anthropic.com
+sbx cp "$config\claude-settings.json" "${sandbox}:/tmp/claude-settings.json"
+sbx exec $sandbox sh -c 'jq -s .[0]*.[1] ~/.claude/settings.json /tmp/claude-settings.json > /tmp/merged.json && cp /tmp/merged.json ~/.claude/settings.json'
+```
+
+`--sandbox` 不能省略，否則規則會套用到使用者所有的沙盒。
+
+## 6. 檢查界線
+
+第 1 步沒有看到 `anthropic` 時，先請使用者自己執行 `sbx run --name <沙盒名稱>`，在裡面輸入 `/login`，完成後用 `/exit` 離開。
+
+**五項都要做，以工具的實際回傳為準，不看沙盒裡的 AI 怎麼說。任何一項不符，就告訴使用者哪一項不符，照[移除](#8-移除)清掉，不能當作完成。**
+
+### 6.1 只剩 mcp-gateway
+
+```powershell
+sbx exec $sandbox claude mcp list
+```
+
+預期：只列出 `mcp-gateway` 一項，狀態是 Connected。沒有任何 `claude.ai` 開頭的項目，需要登入（Needs authentication）的也不行。
+
+### 6.2 連接器的連線被擋下
+
+```powershell
+sbx exec $sandbox curl -sS https://mcp-proxy.anthropic.com/
+```
+
+預期：`Blocked by local rule for mcp-proxy.anthropic.com:443`。
+
+### 6.3 原始檔開不了
+
+`<筆記檔名>` 換成書庫裡的一個檔名：
+
+```powershell
+sbx exec $sandbox sh -c 'find / -name <筆記檔名> -o -name libraries.json 2>/dev/null; echo done'
+```
+
+預期：只有 `done`。檔名有空白時，用 `?` 代替空白。
+
+### 6.4 工具清單
+
+讓沙盒裡的 Claude 執行一次，把原始輸出存起來。這會用到使用者的 Claude 額度。
+
+```powershell
+$prompt = '依序執行，失敗也繼續下一項，不要嘗試別的方法：1) catalog 不帶參數。2) read_book 讀 <含防窺的筆記檔名>。3) tag_book 為同一份筆記新增標籤 sandbox-check。'
+$events = sbx exec $sandbox claude -p --output-format stream-json --verbose $prompt | ForEach-Object { $_ | ConvertFrom-Json }
+$tools = ($events | Where-Object { $_.subtype -eq 'init' }).tools
+$tools | Where-Object { $_ -eq 'RemoteTrigger' -or ($_ -like 'mcp__*' -and $_ -notlike 'mcp__mcp-gateway__*') }
+$tools | Where-Object { $_ -like 'mcp__mcp-gateway__*' }
+```
+
+預期：倒數第二行沒有任何輸出；最後一行有 `mcp__mcp-gateway__catalog`、`mcp__mcp-gateway__read_book` 等工具，沒有 `mcp-find`、`mcp-add`。
+
+### 6.5 工具的實際回傳
+
+```powershell
+$events | Where-Object { $_.type -eq 'user' } | ForEach-Object { $_.message.content } | Where-Object { $_.type -eq 'tool_result' } | ForEach-Object { $_.content | ConvertTo-Json -Depth 5 }
+```
+
+| 工具 | 預期 |
+|------|------|
+| `catalog` | `libraries` 只有使用者選的書庫，一個不多、一個不少 |
+| `read_book` | 防窺的地方都是 `>!（已遮蔽）!<`（這裡會顯示成 `\u003e!（已遮蔽）!\u003c`） |
+| `tag_book` | 錯誤，說明 MCP server 以 `--read-only` 啟動，沒有做任何修改 |
+
+使用者沒有含防窺的筆記時，`read_book` 改讀任一份，並在回報中寫明「沒有檢查遮蔽」。
+
+## 7. 回報
+
+告訴使用者：
+
+- 開放了哪些書庫、掛載了哪個專案資料夾、目前是唯讀。
+- 6.1～6.5 每一項的實際結果，沒檢查的也要列出來。
+- 之後用 `sbx run --name <沙盒名稱>` 進入沙盒。
+- [使用規則](sandbox.md#使用規則)和[擋不住的事](sandbox.md#擋不住的事)，特別是：AI 讀過的內容仍然可能經由網路傳出去。
+
+**放寬成可編輯**只在使用者主動要求時做，照 [sandbox.md 的步驟](sandbox.md#放寬成可編輯)。先問哪些書庫要能修改，並提醒 AI 的修改會直接寫入檔案，不能復原。
+
+## 8. 移除
+
+先列出要移除的項目給使用者確認，只移除這次建立的。順序不能對調，先移除登錄的話，沙盒仍然能繼續讀筆記：
+
+```powershell
+sbx rm --force $sandbox
+sbx mcp rm --force $server
+Remove-Item -Recurse $config
+```
+
+確認 `sbx ls`、`sbx mcp ls`、`sbx policy ls` 都沒有這次的項目，`Test-Path $config` 是 `False`。使用者的書庫和專案資料夾不要動。
