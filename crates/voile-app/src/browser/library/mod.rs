@@ -1,5 +1,7 @@
 mod access;
+mod beside;
 mod dialog;
+mod mark;
 mod removal;
 mod view;
 mod worker;
@@ -14,6 +16,9 @@ use voile_core::library::{Access, LibraryEntry, LibraryId, Registry};
 use super::dialog::Dialog;
 use super::timer::after;
 use super::{Browser, Message};
+pub(super) use beside::beside;
+#[cfg(test)]
+pub(super) use mark::{EDITABLE_MARK, READ_ONLY_MARK};
 pub(super) use removal::remove_view;
 pub(crate) use worker::{Job, Status, watch_library};
 
