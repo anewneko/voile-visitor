@@ -12,6 +12,7 @@ use super::mode::Mode;
 use super::settings::{Section, SettingsMessage, TAGLINE};
 use super::tab::{Content, Tab};
 use super::{APP_NAME, Browser, JAPANESE_NAME, Message, artwork, zoom};
+pub(super) use crate::theme::hint;
 use crate::theme::{self, Icon, IconShape, Kind, Shape};
 use crate::{conflict, editor, render};
 
@@ -159,13 +160,6 @@ impl Browser {
 fn nav_button(icon: Icon, tip: &str, message: Option<Message>) -> Element<'_, Message> {
     let button = theme::icon_button(icon, IconShape::Medium, Kind::Icon).on_press_maybe(message);
     tooltip(button, hint(tip), tooltip::Position::Bottom).into()
-}
-
-pub(super) fn hint<'a>(label: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    container(text(label).size(12))
-        .padding([3, 6])
-        .style(theme::style::tooltip)
-        .into()
 }
 
 impl Browser {

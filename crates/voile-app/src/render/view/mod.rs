@@ -1,4 +1,5 @@
 mod block;
+mod copy;
 mod grid;
 mod inline;
 pub(crate) mod style;
@@ -34,6 +35,7 @@ pub(crate) struct Look<'a> {
     pub block: usize,
     pub piece: usize,
     pub selection: Option<&'a Selection>,
+    pub copied: Option<&'a PieceKey>,
     pub pictures: &'a Pictures,
 }
 
@@ -111,6 +113,7 @@ impl Page {
                     block: index,
                     piece: 0,
                     selection: self.selection.as_ref(),
+                    copied: self.copied.as_ref(),
                     pictures: &self.pictures,
                 };
                 let rendered = block::nodes(block.shown(), look).map(on_message.clone());

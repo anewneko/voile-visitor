@@ -44,7 +44,21 @@ impl Page {
     }
 
     pub(crate) fn selected_text(&self) -> Option<String> {
-        let (start, end) = self.selection?.ordered();
+        self.text_of(self.selection?)
+    }
+
+    pub(crate) fn piece_text(&self, key: PieceKey) -> Option<String> {
+        self.text_of(Selection {
+            anchor: Spot { key, offset: 0 },
+            focus: Spot {
+                key,
+                offset: usize::MAX,
+            },
+        })
+    }
+
+    fn text_of(&self, selection: Selection) -> Option<String> {
+        let (start, end) = selection.ordered();
         let mut out = String::new();
         let mut started = false;
         for block in start.key.block..=end.key.block.min(self.blocks.len().saturating_sub(1)) {

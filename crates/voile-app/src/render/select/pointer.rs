@@ -82,6 +82,10 @@ impl<M> Surface<'_, M> {
     fn press(&mut self, cx: &mut Context<'_, '_, '_, M>, g: &mut Gesture, at: Point) -> Flow {
         g.pending = None;
         let pieces = self.probe(cx);
+        if pieces.on_button(at) {
+            g.last_press = None;
+            return Flow::Forward;
+        }
         let Some(found) = pieces.find(at) else {
             g.last_press = None;
             if self.selection.is_some() {

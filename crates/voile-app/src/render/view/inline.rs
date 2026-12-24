@@ -247,6 +247,7 @@ mod tests {
             block: 0,
             piece: 0,
             selection: None,
+            copied: None,
             pictures: &Pictures::new(),
         };
         spans(runs, look, 25.6)

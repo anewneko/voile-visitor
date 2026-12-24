@@ -133,6 +133,7 @@ impl Harness {
         browser.draft_delay = Duration::ZERO;
         browser.session.delay = Duration::ZERO;
         browser.status_timer.delay = None;
+        browser.copied_timer.delay = None;
         browser.recycle = set_aside;
         let renderer = block_on(iced::Renderer::new(DEFAULT_FONT, Pixels(16.0), None))
             .expect("可建立無視窗渲染器");

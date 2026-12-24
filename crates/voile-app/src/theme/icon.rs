@@ -48,6 +48,7 @@ icons! {
     ChevronRight => "chevron-right",
     Close => "close",
     Compare => "compare",
+    Copy => "copy",
     Document => "document",
     Folder => "folder",
     FolderOpen => "folder-open",

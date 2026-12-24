@@ -5,6 +5,7 @@ mod chrome;
 mod closing;
 mod comparing;
 mod completion;
+mod copying;
 mod create;
 mod delete;
 mod dialog;
@@ -128,6 +129,7 @@ pub(crate) struct Browser {
     address: String,
     status: Option<String>,
     status_timer: status::StatusTimer,
+    copied_timer: copying::CopiedTimer,
     dark: bool,
     modifiers: keyboard::Modifiers,
     middle_click: bool,
@@ -202,6 +204,7 @@ pub(crate) enum Message {
     Library(library::LibraryMessage),
     Search(search::SearchMessage),
     StatusExpired(u64),
+    CopyExpired(u64),
     ToggleLock,
     SetMode(mode::Mode),
     Links(links::LinkMessage),
@@ -258,6 +261,7 @@ impl Browser {
             address: String::new(),
             status: None,
             status_timer: status::StatusTimer::default(),
+            copied_timer: copying::CopiedTimer::default(),
             dark: false,
             modifiers: keyboard::Modifiers::default(),
             middle_click: false,

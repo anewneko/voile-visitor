@@ -33,12 +33,12 @@ pub(crate) use model::Node;
 pub(crate) use model::{Highlight, Mark, Privacy, Run};
 pub(crate) use page::Page;
 pub(crate) use picture::Picture;
+#[cfg(test)]
+pub(crate) use select::Spot;
 pub(crate) use select::{
-    DRAG_DISTANCE, Decor, Hit, Selection, cursor_at, decorate, double_click_interval,
+    DRAG_DISTANCE, Decor, Hit, PieceKey, Selection, cursor_at, decorate, double_click_interval,
     edge_distance, edge_inside, edge_speed, highlights, hit, selection_lines, word_around,
 };
-#[cfg(test)]
-pub(crate) use select::{PieceKey, Spot};
 pub(crate) use view::style::{
     BLOCK_SPACING, CODE_SIZE, Colors, LINE_HEIGHT, MAX_WIDTH, TEXT_SIZE, heading_size,
 };
@@ -52,5 +52,6 @@ pub(crate) enum Message {
     LinkClicked(String),
     LoadImage(String),
     Select(Option<Selection>),
+    CopyCode(PieceKey),
     ToggleTask { block: usize, at: usize },
 }
