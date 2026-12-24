@@ -8,6 +8,7 @@ use thiserror::Error;
 
 use super::{Bookmark, BookmarkList, Visit, VisitLog};
 use crate::draft::{config_dir, write_atomically};
+use crate::language::Localized;
 
 const FORMAT_VERSION: u32 = 1;
 const BOOKMARKS_FILE: &str = "bookmarks.json";
@@ -48,6 +49,8 @@ pub enum BookmarkError {
         version: u32,
     },
 }
+
+impl Localized for BookmarkError {}
 
 #[derive(Serialize)]
 struct BookmarksRef<'a> {

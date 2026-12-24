@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+use crate::language::Localized;
 use crate::watch::same_path;
 
 pub use name::{NameError, document_name, folder_name};
@@ -50,6 +51,8 @@ pub enum CreateError {
         source: io::Error,
     },
 }
+
+impl Localized for CreateError {}
 
 /// 在 `folder` 裡新增名為 `name` 的空白 Markdown 檔案，回傳它的路徑。
 ///

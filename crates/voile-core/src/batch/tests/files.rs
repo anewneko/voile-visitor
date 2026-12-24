@@ -59,7 +59,7 @@ fn skips_unreadable_and_non_utf8_documents() {
     let hash = ContentHash::of(b"x");
     let report = apply_replace(&[(bad, hash), (gone, hash)], "貓", "狗").unwrap();
     assert!(
-        matches!(&report.skipped[0].reason, SkipReason::Failed(reason) if reason.contains("UTF-8"))
+        matches!(&report.skipped[0].reason, SkipReason::Failed(reason) if reason.to_string().contains("UTF-8"))
     );
     assert_eq!(report.skipped[1].reason, SkipReason::Missing);
 }

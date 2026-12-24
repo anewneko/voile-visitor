@@ -7,6 +7,7 @@ use thiserror::Error;
 use super::{BatchReport, SkipReason, Skipped};
 use crate::document::{BlockKind, Document, SourceRange};
 use crate::draft::{ContentHash, save};
+use crate::language::{Localized, Reason};
 
 const BOM: &str = "\u{feff}";
 const CONTEXT: usize = 24;
@@ -22,6 +23,8 @@ pub enum ReplaceError {
     #[error("尋找與取代的文字不能含有換行")]
     LineBreak,
 }
+
+impl Localized for ReplaceError {}
 
 /// 一處命中的前後片段（同一行內）。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -173,17 +176,27 @@ fn body_start(source: &str) -> usize {
     }
 }
 
+#[derive(Debug, Error)]
+enum ReadFault {
+    #[error("無法讀取：{0}")]
+    Unreadable(io::Error),
+    #[error("不是 UTF-8 文字")]
+    NotUtf8,
+}
+
+impl Localized for ReadFault {}
+
 fn read(path: &Path) -> Result<(String, ContentHash), SkipReason> {
     let bytes = fs::read(path).map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
             SkipReason::Missing
         } else {
-            SkipReason::Failed(format!("無法讀取：{error}"))
+            SkipReason::Failed(Reason::new(ReadFault::Unreadable(error)))
         }
     })?;
     let base = ContentHash::of(&bytes);
-    let source =
-        String::from_utf8(bytes).map_err(|_| SkipReason::Failed("不是 UTF-8 文字".to_owned()))?;
+    let source = String::from_utf8(bytes)
+        .map_err(|_| SkipReason::Failed(Reason::new(ReadFault::NotUtf8)))?;
     Ok((source, base))
 }
 

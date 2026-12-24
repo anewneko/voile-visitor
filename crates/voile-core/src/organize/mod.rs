@@ -16,6 +16,7 @@ mod names;
 mod refs;
 mod relink;
 mod split;
+mod wording;
 
 #[cfg(test)]
 mod tests;
@@ -26,6 +27,7 @@ use thiserror::Error;
 
 use crate::draft::ContentHash;
 use crate::graph::{GraphError, PlannedEdit};
+use crate::language::{Localized, Reason};
 use crate::library::LibraryEntry;
 
 pub use execute::{OrganizeReport, execute};
@@ -121,7 +123,7 @@ pub enum Warning {
     /// 標籤無法併入第一份文件的 frontmatter。
     TagsNotMerged {
         /// 原因。
-        reason: String,
+        reason: Reason,
     },
     /// 有六級標題，下移一層後仍是六級。
     LowestLevel {
@@ -149,7 +151,7 @@ pub struct Reorganization {
     /// 只改連結的其他文件，依路徑排序。
     pub others: Vec<PlannedEdit>,
     /// 索引說連到被改動的文件、但無法讀取或不是 UTF-8 的文件與原因；這些文件不會被修改。
-    pub unreadable: Vec<(PathBuf, String)>,
+    pub unreadable: Vec<(PathBuf, Reason)>,
     /// 錨點對照表：分頁歷史、書籤跟著換到新位置時使用。
     pub map: AnchorMap,
     /// 要提醒的事。
@@ -221,8 +223,10 @@ pub enum OrganizeError {
         /// 失敗的檔案。
         path: PathBuf,
         /// 原因。
-        reason: String,
+        reason: Reason,
         /// 已寫入的檔案。
         written: Vec<PathBuf>,
     },
 }
+
+impl Localized for OrganizeError {}

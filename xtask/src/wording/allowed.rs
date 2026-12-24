@@ -4,24 +4,65 @@ pub(super) struct Allowed {
     pub(super) reason: &'static str,
 }
 
-pub(super) const ALLOWED: &[Allowed] = &[Allowed {
-    path: "crates/voile-app/src/browser/mod.rs",
-    text: "ヴワルビジター",
-    reason: "產品的日文名稱，所有語言都一樣",
-}];
-
-pub(super) const PENDING: [&[&str]; 5] = [CORE, WINDOW, LIBRARY, LINKS, RENDERING];
-
-const CORE: &[&str] = &[
-    "crates/voile-core/src/batch/",
-    "crates/voile-core/src/delete/",
-    "crates/voile-core/src/draft/",
-    "crates/voile-core/src/library/",
-    "crates/voile-core/src/organize/",
-    "crates/voile-core/src/privacy/",
-    "crates/voile-core/src/search/",
-    "crates/voile-core/src/tags/",
+pub(super) const ALLOWED: &[Allowed] = &[
+    Allowed {
+        path: "crates/voile-app/src/browser/mod.rs",
+        text: "ヴワルビジター",
+        reason: "產品的日文名稱，所有語言都一樣",
+    },
+    Allowed {
+        path: "crates/voile-core/src/library/scan.rs",
+        text: "無法讀取：{error}",
+        reason: "存進索引，只有 MCP 會顯示",
+    },
+    Allowed {
+        path: "crates/voile-core/src/library/scan.rs",
+        text: "不是 UTF-8 文字",
+        reason: "存進索引，只有 MCP 會顯示",
+    },
+    Allowed {
+        path: "crates/voile-core/src/privacy/mod.rs",
+        text: "（已遮蔽）",
+        reason: "MCP 給 AI 看的遮蔽文字，介面不顯示",
+    },
+    Allowed {
+        path: "crates/voile-core/src/draft/hash.rs",
+        text: "雜湊值必須是 64 個十六進位字元",
+        reason: "草稿檔損毀時的技術細節，serde 只能帶文字",
+    },
+    Allowed {
+        path: "crates/voile-core/src/search/query.rs",
+        text: "「",
+        reason: "使用者輸入的引號",
+    },
+    Allowed {
+        path: "crates/voile-core/src/search/query.rs",
+        text: "」",
+        reason: "使用者輸入的引號",
+    },
+    Allowed {
+        path: "crates/voile-core/src/tags/input.rs",
+        text: "「",
+        reason: "使用者輸入的引號",
+    },
+    Allowed {
+        path: "crates/voile-core/src/tags/input.rs",
+        text: "」",
+        reason: "使用者輸入的引號",
+    },
+    Allowed {
+        path: "crates/voile-core/src/tags/input.rs",
+        text: "，",
+        reason: "使用者輸入的分隔字元",
+    },
+    Allowed {
+        path: "crates/voile-core/src/tags/input.rs",
+        text: "、",
+        reason: "使用者輸入的分隔字元",
+    },
 ];
+
+pub(super) const PENDING: [&[&str]; 4] = [WINDOW, LIBRARY, LINKS, RENDERING];
 
 const WINDOW: &[&str] = &[
     "crates/voile-app/src/browser/chrome.rs",

@@ -90,7 +90,10 @@ pub(crate) fn move_book(options: &Options, params: &MoveParams) -> Result<Moved,
         .skipped
         .into_iter()
         .chain(plan.unreadable)
-        .map(|(path, reason)| Skipped { path, reason })
+        .map(|(path, reason)| Skipped {
+            path,
+            reason: reason.to_string(),
+        })
         .collect();
     skipped.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(Moved {

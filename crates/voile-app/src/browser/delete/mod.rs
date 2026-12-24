@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use iced::Task;
 use voile_core::delete::{DeletePlan, delete, plan_delete};
+use voile_core::language::Reason;
 use voile_core::watch::same_path;
 
 use super::dialog::Dialog;
@@ -19,7 +20,7 @@ pub(super) use view::delete_view;
 const FAILED: &str = "無法啟動背景工作";
 const PROMPT_OPEN: &str = "請先處理分頁上的詢問卡片";
 
-type Deleted = Result<Option<String>, String>;
+type Deleted = Result<Option<Reason>, String>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum DeleteMessage {

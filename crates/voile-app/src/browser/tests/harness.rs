@@ -18,7 +18,7 @@ use iced_test::runtime::Action;
 use iced_test::runtime::clipboard::Action as ClipboardAction;
 use iced_test::runtime::task::into_stream;
 use iced_test::runtime::user_interface::{Cache, State, UserInterface};
-use voile_core::delete::RecycleError;
+use voile_core::delete::{RecycleError, RecycleFault};
 use voile_core::draft::DraftStore;
 use voile_core::session::SessionStore;
 
@@ -89,7 +89,8 @@ pub(super) fn set_aside(path: &Path) -> Result<PathBuf, RecycleError> {
     let mut name = path.file_name().expect("有名稱").to_owned();
     name.push(".recycled");
     let bin = path.with_file_name(name);
-    fs::rename(path, &bin).map_err(|error| RecycleError::Failed(error.to_string()))?;
+    fs::rename(path, &bin)
+        .map_err(|error| RecycleError::Failed(RecycleFault::System(error.to_string())))?;
     Ok(bin)
 }
 

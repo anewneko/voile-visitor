@@ -21,6 +21,7 @@ use crate::batch::Skipped;
 use crate::create::CreateError;
 use crate::document::Document;
 use crate::draft::save;
+use crate::language::{Localized, Reason};
 use crate::library::{
     FulltextReader, IndexedDocument, Library, LibraryEntry, LibraryError, Registry, SourceLink,
     join, relative_key,
@@ -72,6 +73,8 @@ pub enum RepairError {
     },
 }
 
+impl Localized for RepairError {}
+
 impl From<LibraryError> for RepairError {
     fn from(error: LibraryError) -> Self {
         Self::Graph(error.into())
@@ -103,7 +106,7 @@ pub struct RepairOptions {
     /// 因為太多而沒有列出的候選數。
     pub omitted: usize,
     /// 在連結指向的位置建立文件；不能建立時是原因。找不到標題時為 `None`（檔案已經存在）。
-    pub creation: Option<Result<Creation, String>>,
+    pub creation: Option<Result<Creation, Reason>>,
 }
 
 /// 對一份文件的修復。
@@ -133,7 +136,7 @@ pub struct RepairPlan {
     /// 有連結連到目標、但寫法無法只改目標那一段的文件與連結數；這些連結不會修改。
     pub unwritable: Vec<(PathBuf, usize)>,
     /// 無法讀取或不是 UTF-8 的文件與原因；不會修改。
-    pub unreadable: Vec<(PathBuf, String)>,
+    pub unreadable: Vec<(PathBuf, Reason)>,
 }
 
 /// [`repair`] 的結果。
@@ -144,7 +147,7 @@ pub struct RepairReport {
     /// 沒有寫入的文件與原因（例如計畫之後被其他程式修改過）。
     pub skipped: Vec<Skipped>,
     /// 更新書庫索引失敗時的原因；文件已經處理完，之後的掃描會補上。
-    pub index_problem: Option<String>,
+    pub index_problem: Option<Reason>,
 }
 
 /// 列出 `target` 的候選，以及能不能建立缺少的文件。不修改任何檔案，只會先更新索引（掃描書庫）。
@@ -161,7 +164,7 @@ pub fn repair_options(
     let creation = target
         .heading
         .is_none()
-        .then(|| plan_creation(registry, &target.path).map_err(|error| error.to_string()));
+        .then(|| plan_creation(registry, &target.path).map_err(Reason::new));
     Ok(RepairOptions {
         library: survey.entry.clone(),
         target: target.clone(),
@@ -212,7 +215,7 @@ pub fn plan_repair(
         let (text, base) = match read(&path) {
             Ok(found) => found,
             Err(error) => {
-                plan.unreadable.push((path, error.to_string()));
+                plan.unreadable.push((path, Reason::new(error)));
                 continue;
             }
         };
@@ -261,7 +264,7 @@ pub fn repair(registry: &Registry, plan: &RepairPlan) -> Result<RepairReport, Re
         .collect();
     let indexed = Library::open(&plan.library, &registry.index_file(&plan.library))
         .and_then(|mut library| library.apply(&changed));
-    report.index_problem = indexed.err().map(|error| error.to_string());
+    report.index_problem = indexed.err().map(Reason::new);
     Ok(report)
 }
 

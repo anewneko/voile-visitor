@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 use crate::draft::ContentHash;
+use crate::language::Localized;
 
 /// 已開啟的文件在檔案變動後該怎麼處理（見 [`react`]）。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +46,8 @@ pub enum WatchError {
         path: PathBuf,
     },
 }
+
+impl Localized for WatchError {}
 
 /// 檔案變動後，依原檔目前的內容決定已開啟的文件該怎麼處理。
 ///

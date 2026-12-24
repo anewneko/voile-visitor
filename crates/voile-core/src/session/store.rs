@@ -7,6 +7,7 @@ use thiserror::Error;
 
 use super::Session;
 use crate::draft::{config_dir, write_atomically};
+use crate::language::Localized;
 
 const FORMAT_VERSION: u32 = 1;
 const FILE_NAME: &str = "session.json";
@@ -45,6 +46,8 @@ pub enum SessionError {
         version: u32,
     },
 }
+
+impl Localized for SessionError {}
 
 #[derive(Serialize)]
 struct SessionFileRef<'a> {

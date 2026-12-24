@@ -1,4 +1,7 @@
-use super::{Language, LanguageChoice};
+use std::io;
+
+use super::{Language, LanguageChoice, Localized, PathFault, Reason};
+use crate::preferences::HostError;
 
 #[test]
 fn every_chinese_system_uses_traditional_chinese() {
@@ -49,4 +52,31 @@ fn choices_are_stored_as_codes_and_unknown_codes_follow_the_system() {
     for unknown in ["\"system\"", "\"tlh\"", "\"\""] {
         assert_eq!(read(unknown), LanguageChoice::System);
     }
+}
+
+#[test]
+fn reasons_keep_the_error_and_compare_by_text() {
+    let invalid = |host: &str| Reason::new(HostError::Invalid(host.to_owned()));
+    let kept = invalid("a b");
+    assert_eq!(kept.to_string(), "「a b」不是有效的網域");
+    assert_eq!(
+        kept.localized(Language::TraditionalChinese),
+        kept.to_string()
+    );
+    assert_eq!(kept.clone(), kept);
+    assert_ne!(kept, invalid("c d"));
+}
+
+#[test]
+fn path_faults_inside_io_errors_can_still_change_language() {
+    let error = io::Error::from(PathFault::NotAFolder);
+    assert_eq!(error.kind(), io::ErrorKind::NotADirectory);
+    assert_eq!(error.to_string(), "不是資料夾");
+    let inner = error.get_ref().unwrap();
+    assert_eq!(inner.downcast_ref(), Some(&PathFault::NotAFolder));
+    let system = io::Error::from_raw_os_error(2);
+    assert_eq!(
+        system.localized(Language::TraditionalChinese),
+        system.to_string()
+    );
 }

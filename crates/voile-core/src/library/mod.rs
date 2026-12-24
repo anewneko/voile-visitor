@@ -26,6 +26,8 @@ use std::path::PathBuf;
 
 use thiserror::Error;
 
+use crate::language::Localized;
+
 pub use access::Access;
 pub(crate) use fulltext::{Candidate, Filter, FulltextReader, Shard};
 pub(crate) use links::{HeadingRecord, LinkRecord, SourceLink};
@@ -150,3 +152,5 @@ pub enum LibraryError {
         source: rusqlite::Error,
     },
 }
+
+impl Localized for LibraryError {}

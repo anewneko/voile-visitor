@@ -1,7 +1,7 @@
 use yaml_rust2::{Yaml, YamlLoader};
 
-use super::TagError;
 use super::scalar::{self, FlowList};
+use super::{FieldProblem, TagError};
 use crate::document::{BlockKind, Document};
 use crate::library::list_item_tag;
 
@@ -74,7 +74,7 @@ pub(super) fn locate(source: &str) -> Result<Located, TagError> {
     let lines = split_lines(source, range.start, range.end);
     let (Some(first), Some(last)) = (lines.first(), lines.last()) else {
         return Err(TagError::Unsupported {
-            reason: "所在的 frontmatter 無法辨識",
+            reason: FieldProblem::Frontmatter,
         });
     };
     if text(source, first).trim_end() != YAML_FENCE {
@@ -170,8 +170,8 @@ fn find_entry(source: &str, body: &[Line], value: Option<Yaml>) -> Result<Option
                 style,
             }))
         }
-        (_, [_, _, ..]) => unsupported("出現不只一次"),
-        _ => unsupported("不在 frontmatter 的最上層"),
+        (_, [_, _, ..]) => unsupported(FieldProblem::Repeated),
+        _ => unsupported(FieldProblem::Inner),
     }
 }
 
@@ -218,18 +218,18 @@ fn style(
                 comment: (!trimmed.is_empty()).then(|| trimmed.to_owned()),
             }),
             (Yaml::String(_), Some(last)) => Ok(Style::Scalar { end: last.end }),
-            _ => unsupported("的寫法無法辨識"),
+            _ => unsupported(FieldProblem::Unrecognized),
         };
     }
     if trimmed.starts_with(['{', '|', '>', '&', '*', '!']) {
-        return unsupported("不是清單或字串");
+        return unsupported(FieldProblem::NotAList);
     }
     if !content.is_empty() && !matches!(value, Yaml::String(_)) {
-        return unsupported("跨了好幾行");
+        return unsupported(FieldProblem::SeveralLines);
     }
     if trimmed.starts_with('[') {
         let Yaml::Array(items) = value else {
-            return unsupported("的寫法無法辨識");
+            return unsupported(FieldProblem::Unrecognized);
         };
         let open = value_start + (inline.len() - inline.trim_start().len());
         let list = scalar::split_flow(source, open, key.end, items)?;
@@ -254,12 +254,12 @@ fn block(source: &str, rest: &[Line], values: &[Yaml]) -> Result<BlockList, TagE
         match indent {
             Some(item) if depth > item => match items.last_mut() {
                 Some(last) => last.next = line.next,
-                None => return unsupported("的區塊清單縮排不一致"),
+                None => return unsupported(FieldProblem::ListIndent),
             },
             Some(item) if depth < item || !is_item(body) => {
-                return unsupported("的區塊清單縮排不一致");
+                return unsupported(FieldProblem::ListIndent);
             }
-            None if !is_item(body) => return unsupported("的區塊清單縮排不一致"),
+            None if !is_item(body) => return unsupported(FieldProblem::ListIndent),
             _ => {
                 if indent.is_none() {
                     indent = Some(depth);
@@ -274,7 +274,7 @@ fn block(source: &str, rest: &[Line], values: &[Yaml]) -> Result<BlockList, TagE
         }
     }
     if items.len() != values.len() {
-        return unsupported("的清單項目無法辨識");
+        return unsupported(FieldProblem::ListItem);
     }
     for (item, value) in items.iter_mut().zip(values) {
         item.tag = list_item_tag(value);

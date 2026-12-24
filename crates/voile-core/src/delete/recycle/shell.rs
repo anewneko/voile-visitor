@@ -18,9 +18,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows_core::{HRESULT, HSTRING, PCWSTR, Result, implement};
 
-use super::RecycleError;
-
-const UNEXPLAINED: &str = "可能有其他程式正在使用，或沒有權限";
+use super::{RecycleError, RecycleFault};
 
 #[derive(Default)]
 struct Outcome {
@@ -44,18 +42,17 @@ pub(super) fn recycle(path: &Path) -> std::result::Result<PathBuf, RecycleError>
     }
     let failure = outcome.failure.get().map(windows_core::Error::from);
     Err(RecycleError::Failed(failure.or(result.err()).map_or_else(
-        || UNEXPLAINED.to_owned(),
+        || RecycleFault::Unexplained,
         |error| explain(&error),
     )))
 }
 
-fn explain(error: &windows_core::Error) -> String {
+fn explain(error: &windows_core::Error) -> RecycleFault {
     let message = error.message();
     if message.trim().is_empty() {
-        let code = error.code().0.cast_unsigned();
-        format!("{UNEXPLAINED}（代碼 0x{code:08X}）")
+        RecycleFault::Code(error.code().0.cast_unsigned())
     } else {
-        message
+        RecycleFault::System(message)
     }
 }
 

@@ -12,6 +12,7 @@ use super::form::{Kind, Organize, Step, resolve_new};
 use super::{Edit, OrganizeMessage, organizing};
 use crate::browser::search::in_background;
 use crate::browser::{Browser, Message};
+use crate::i18n;
 
 const NO_WORKER: &str = "無法啟動背景工作";
 
@@ -87,6 +88,7 @@ impl Browser {
             return Task::none();
         };
         organize.step = Step::Planning;
+        let language = i18n::language();
         Task::perform(
             in_background(move || {
                 let planned = match request {
@@ -100,7 +102,9 @@ impl Browser {
                         level,
                         paths,
                     } => plan_split(&registry, &source, level, &paths),
-                    Request::Merge { paths, options } => plan_merge(&registry, &paths, options),
+                    Request::Merge { paths, options } => {
+                        plan_merge(&registry, &paths, options, language)
+                    }
                 };
                 planned.map_err(|error| error.to_string())
             }),

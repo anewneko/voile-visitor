@@ -2,6 +2,7 @@ use std::io;
 use std::path::PathBuf;
 
 use super::block::BlockId;
+use crate::language::Localized;
 
 /// 文件模型的錯誤。
 #[derive(Debug, thiserror::Error)]
@@ -34,3 +35,5 @@ pub enum DocumentError {
         end: usize,
     },
 }
+
+impl Localized for DocumentError {}

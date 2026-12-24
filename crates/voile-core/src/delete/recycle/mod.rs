@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+use crate::language::Localized;
+
 /// 把一個檔案或資料夾（絕對路徑）放進資源回收筒的函式，成功時回傳它在回收筒裡的位置。
 ///
 /// 正式使用 [`recycle`]；測試換成別的函式，才不會動到使用者的資源回收筒。
@@ -26,11 +28,32 @@ pub enum RecycleError {
     TooBig,
     /// 系統拒絕，例如檔案正被其他程式使用、沒有權限。
     #[error("系統無法把它移到資源回收筒：{0}")]
-    Failed(String),
+    Failed(RecycleFault),
     /// 系統沒有照要求放進資源回收筒，已經直接刪除。
     #[error("系統沒有把它放進資源回收筒，已經直接刪除，無法從資源回收筒還原")]
     Destroyed,
 }
+
+impl Localized for RecycleError {}
+
+/// 系統拒絕移到資源回收筒的原因。
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum RecycleFault {
+    /// 系統的說明，維持原文。
+    #[error("{0}")]
+    System(String),
+    /// 系統沒有說明。
+    #[error("可能有其他程式正在使用，或沒有權限")]
+    Unexplained,
+    /// 系統只給了錯誤代碼。
+    #[error("可能有其他程式正在使用，或沒有權限（代碼 0x{0:08X}）")]
+    Code(u32),
+    /// 執行刪除的背景工作意外結束。
+    #[error("背景工作意外結束")]
+    Interrupted,
+}
+
+impl Localized for RecycleFault {}
 
 /// 用 Windows 的資源回收筒實作 [`Recycle`]。確定放得進去才刪除，放不進去時檔案留在原處。
 #[cfg(windows)]
@@ -40,7 +63,7 @@ pub fn recycle(path: &Path) -> Result<PathBuf, RecycleError> {
         let worker = scope.spawn(|| shell::recycle(path));
         worker
             .join()
-            .unwrap_or_else(|_| Err(RecycleError::Failed("背景工作意外結束".to_owned())))
+            .unwrap_or(Err(RecycleError::Failed(RecycleFault::Interrupted)))
     })
 }
 

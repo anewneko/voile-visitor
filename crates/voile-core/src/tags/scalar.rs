@@ -1,6 +1,6 @@
 use yaml_rust2::{Yaml, YamlLoader};
 
-use super::TagError;
+use super::{FieldProblem, TagError};
 use crate::library::list_item_tag;
 
 #[derive(Debug)]
@@ -63,7 +63,7 @@ pub(super) fn split_flow(
                     }
                     continue;
                 }
-                '[' | '{' => return Err(unsupported("是巢狀的清單")),
+                '[' | '{' => return Err(unsupported(FieldProblem::NestedList)),
                 ' ' | '\t' => continue,
                 '#' if line[..index].ends_with([' ', '\t']) => break,
                 '"' | '\'' if item_start.is_none() => {
@@ -79,9 +79,9 @@ pub(super) fn split_flow(
         item_start.get_or_insert(index);
         last_content = after;
     }
-    let close = close.ok_or_else(|| unsupported("的行內清單跨了好幾行"))?;
+    let close = close.ok_or_else(|| unsupported(FieldProblem::InlineListLines))?;
     if spans.len() != values.len() {
-        return Err(unsupported("的清單項目無法辨識"));
+        return Err(unsupported(FieldProblem::ListItem));
     }
     let items = spans
         .into_iter()

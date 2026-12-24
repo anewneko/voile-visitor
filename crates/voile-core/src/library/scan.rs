@@ -8,6 +8,7 @@ use super::index::{Change, Index, Record, Stamp};
 use super::metadata::Metadata;
 use super::paths::{is_ignored, is_indexed_name, is_skipped_dir, join, relative_key, relative_to};
 use super::{LibraryError, Progress, ScanReport};
+use crate::language::PathFault;
 
 struct Found {
     relative: String,
@@ -156,7 +157,7 @@ fn ensure_available(root: &Path) -> Result<(), LibraryError> {
         Ok(meta) if meta.is_dir() => Ok(()),
         Ok(_) => Err(LibraryError::Unavailable {
             root: root.to_path_buf(),
-            source: io::Error::new(io::ErrorKind::NotADirectory, "不是資料夾"),
+            source: PathFault::NotAFolder.into(),
         }),
         Err(source) => Err(LibraryError::Unavailable {
             root: root.to_path_buf(),

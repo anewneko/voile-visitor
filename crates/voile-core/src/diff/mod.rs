@@ -22,6 +22,7 @@ use similar::{Algorithm, DiffTag, capture_diff_slices_deadline};
 use thiserror::Error;
 
 use crate::document::{LineEnding, SourceRange};
+use crate::language::Localized;
 use lines::Line;
 
 pub use merge::Merge;
@@ -103,6 +104,8 @@ pub enum DiffError {
         path: PathBuf,
     },
 }
+
+impl Localized for DiffError {}
 
 impl Diff {
     /// 比對我的版本 `mine` 與檔案版本 `theirs`。

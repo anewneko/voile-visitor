@@ -21,6 +21,7 @@ mod tests;
 use gather::{Source, gather};
 
 use crate::document::{Document, SourceRange};
+use crate::language::Reason;
 use crate::library::{Filter, FulltextReader, IndexedDocument, LibraryEntry, Registry};
 
 pub use find::find_terms;
@@ -54,7 +55,7 @@ pub struct SearchResults {
     /// 符合條件的文件總數（可能多於 `hits`）。
     pub total: usize,
     /// 無法搜尋的書庫與原因（例如索引尚未建立），其他書庫的結果照常回傳。
-    pub problems: Vec<(LibraryEntry, String)>,
+    pub problems: Vec<(LibraryEntry, Reason)>,
 }
 
 /// 在 `registry` 中 `query.scope` 範圍內的書庫搜尋，回傳分數最高的 `limit` 筆。
@@ -102,7 +103,7 @@ fn run(registry: &Registry, query: &SearchQuery, limit: usize, conceal: bool) ->
                 scored.extend(found.into_iter().map(|scored| (slot, scored)));
                 readers.push((entry.clone(), reader));
             }
-            Err(error) => results.problems.push((entry.clone(), error.to_string())),
+            Err(error) => results.problems.push((entry.clone(), Reason::new(error))),
         }
     }
     results.total = scored.len();
@@ -120,7 +121,7 @@ fn run(registry: &Registry, query: &SearchQuery, limit: usize, conceal: bool) ->
         let mut hit = finish(entry, scored, &terms, conceal);
         match reader.tags(hit.1) {
             Ok(tags) => hit.0.document.tags = tags,
-            Err(error) => results.problems.push((entry.clone(), error.to_string())),
+            Err(error) => results.problems.push((entry.clone(), Reason::new(error))),
         }
         results.hits.push(hit.0);
     }

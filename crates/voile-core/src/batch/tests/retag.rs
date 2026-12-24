@@ -51,7 +51,7 @@ fn skips_failures_without_stopping_the_rest() {
     assert_eq!(report.skipped.len(), 2);
     assert_eq!(report.skipped[0].path, toml);
     assert!(
-        matches!(&report.skipped[0].reason, SkipReason::Failed(reason) if reason.contains("TOML"))
+        matches!(&report.skipped[0].reason, SkipReason::Failed(reason) if reason.to_string().contains("TOML"))
     );
     assert_eq!(report.skipped[1].path, gone);
     assert_eq!(report.skipped[1].reason, SkipReason::Missing);

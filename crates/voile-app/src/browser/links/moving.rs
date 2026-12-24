@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use iced::Task;
 use voile_core::graph::{FolderPlan, MovePlan, MoveReport, PlannedEdit, execute, rename_folder};
+use voile_core::language::Reason;
 use voile_core::watch::same_path;
 
 use super::relocate::{NO_WORKER, RelocateMessage, relocating};
@@ -43,7 +44,7 @@ impl Relocation {
         }
     }
 
-    pub(crate) fn unreadable(&self) -> &[(PathBuf, String)] {
+    pub(crate) fn unreadable(&self) -> &[(PathBuf, Reason)] {
         match self {
             Self::Document(plan) => &plan.unreadable,
             Self::Folder(plan) => &plan.unreadable,

@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::bookmarks::{Bookmark, BookmarkList};
 use crate::document::Document;
+use crate::language::Language;
 use crate::link::{History, HistoryEntry, ScrollPosition};
 use crate::organize::{
     AnchorMap, Destination, DocumentMap, Lookup, enclosing_heading, file_name_for, heading_levels,
@@ -133,9 +134,17 @@ fn bookmarks_follow_the_map() {
 
 #[test]
 fn file_names_drop_forbidden_characters() {
-    assert_eq!(file_name_for(" 安裝：a/b?. "), "安裝：ab");
-    assert_eq!(file_name_for("..."), "未命名");
-    assert_eq!(file_name_for(&"字".repeat(100)).chars().count(), 80);
+    assert_eq!(
+        file_name_for(" 安裝：a/b?. ", Language::TraditionalChinese),
+        "安裝：ab"
+    );
+    assert_eq!(file_name_for("...", Language::TraditionalChinese), "未命名");
+    assert_eq!(
+        file_name_for(&"字".repeat(100), Language::TraditionalChinese)
+            .chars()
+            .count(),
+        80
+    );
 }
 
 #[test]

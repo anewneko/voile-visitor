@@ -9,6 +9,7 @@ use super::dest::{Written, resolve, same_path};
 use super::relocate::{MoveReport, PlannedEdit, absolute, check_place, read, write_edits};
 use super::rewrite::{Rewrite, rewrite};
 use crate::draft::ContentHash;
+use crate::language::Reason;
 use crate::library::{Library, LibraryEntry, Registry, library_within, relative_to};
 
 const PATIENCE: Duration = Duration::from_secs(3);
@@ -28,7 +29,7 @@ pub struct FolderPlan {
     /// 需要改寫連結的文件（資料夾裡面與外面），用目前的位置，依路徑排序。
     pub edits: Vec<PlannedEdit>,
     /// 無法讀取或不是 UTF-8 的文件與原因；這些文件裡的連結不會更新。
-    pub unreadable: Vec<(PathBuf, String)>,
+    pub unreadable: Vec<(PathBuf, Reason)>,
 }
 
 impl FolderPlan {
@@ -67,7 +68,7 @@ pub fn plan_rename_folder(
         let (source, base) = match read(&path) {
             Ok(found) => found,
             Err(error) => {
-                plan.unreadable.push((path, error.to_string()));
+                plan.unreadable.push((path, Reason::new(error)));
                 continue;
             }
         };
@@ -128,10 +129,7 @@ pub fn rename_folder(registry: &Registry, plan: &FolderPlan) -> Result<MoveRepor
     let mut changed = vec![plan.from.clone(), plan.to.clone()];
     changed.extend(edits.into_iter().map(|edit| edit.path));
     let indexed = library.and_then(|mut library| library.apply(&changed));
-    report.index_problem = records
-        .err()
-        .or(indexed.err())
-        .map(|error| error.to_string());
+    report.index_problem = records.err().or(indexed.err()).map(Reason::new);
     Ok(report)
 }
 

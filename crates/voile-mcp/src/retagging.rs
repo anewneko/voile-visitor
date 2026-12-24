@@ -3,7 +3,7 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use voile_core::draft::SaveError;
-use voile_core::tags::{self, TagError};
+use voile_core::tags::{self, FieldProblem, TagError};
 
 use crate::books::Book;
 use crate::guarding;
@@ -102,7 +102,7 @@ pub(crate) fn explain(path: &Path, error: TagError) -> String {
     }
 }
 
-fn by_hand(path: &Path, key: &str, reason: &str) -> String {
+fn by_hand(path: &Path, key: &str, reason: FieldProblem) -> String {
     format!(
         "{}：frontmatter 的 {key} {reason}，無法自動修改，請改用 edit_book 修改 frontmatter",
         path.display()

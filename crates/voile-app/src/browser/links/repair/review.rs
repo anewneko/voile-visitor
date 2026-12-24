@@ -138,7 +138,7 @@ fn remaining(plan: &RepairPlan) -> impl Iterator<Item = String> {
     let unreadable = plan
         .unreadable
         .iter()
-        .map(|(path, reason)| note(plan, path, reason));
+        .map(|(path, reason)| note(plan, path, &reason.to_string()));
     unwritable.chain(unreadable)
 }
 

@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use crate::language::Reason;
 use crate::library::{FulltextReader, LibraryEntry, LibraryError, Registry, Scope, tag_key};
 
 /// 標籤列表中的一個標籤。
@@ -18,7 +19,7 @@ pub struct TagList {
     /// 只有下層標籤（例如 `a/b`）時，上層（`a`）也會列出。
     pub tags: Vec<Tag>,
     /// 無法讀取的書庫與原因（例如索引尚未建立），其他書庫照常列出。
-    pub problems: Vec<(LibraryEntry, String)>,
+    pub problems: Vec<(LibraryEntry, Reason)>,
 }
 
 #[derive(Default)]
@@ -39,7 +40,7 @@ pub fn list_tags(registry: &Registry, scope: &Scope, include_archived: bool) -> 
                     count(&mut tallies, (slot, document), &tag);
                 }
             }
-            Err(error) => problems.push((entry.clone(), error.to_string())),
+            Err(error) => problems.push((entry.clone(), Reason::new(error))),
         }
     }
     let mut tags: Vec<(String, Tag)> = tallies

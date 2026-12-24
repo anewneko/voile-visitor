@@ -3,12 +3,17 @@
 //! 錯誤型別的 `Display` 一律是繁體中文，給 MCP 與記錄使用；GUI 用 [`Localized::localized`]
 //! 取得介面語言的文字。
 
+mod reason;
+
 #[cfg(test)]
 mod tests;
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
+
+pub(crate) use reason::PathFault;
+pub use reason::Reason;
 
 const SYSTEM: &str = "system";
 

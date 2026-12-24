@@ -6,9 +6,11 @@ use super::assemble::{Assembly, Source};
 use super::finish::{Output, Work, absolute, check_member, finish, library_of, read};
 use super::heading::relevel;
 use super::map::Destination;
+use super::wording::Wording;
 use super::{Operation, OrganizeError, Reorganization, Role, Warning};
 use crate::document::{BlockKind, LineEnding, SourceRange};
 use crate::graph::{Written, link_text, same_path};
+use crate::language::{Language, Localized, Reason};
 use crate::library::{Metadata, Registry};
 use crate::tags;
 
@@ -25,11 +27,13 @@ pub struct MergeOptions {
 ///
 /// 被併入文件開頭（frontmatter 之後）不是標題時，自動補一個標題（frontmatter `title`，沒有時用檔名）。
 /// 被併入文件的 `tags` 併入第一份的 frontmatter，其他欄位捨棄。連到被併入文件的連結改到
-/// 第一份文件中對應的錨點；被併入的原檔移到資源回收筒（記一筆移動紀錄），或依選項改成轉址。
+/// 第一份文件中對應的錨點；被併入的原檔移到資源回收筒（記一筆移動紀錄），或依選項改成轉址，
+/// 轉址的說明用 `language` 寫。
 pub fn plan_merge(
     registry: &Registry,
     paths: &[PathBuf],
     options: MergeOptions,
+    language: Language,
 ) -> Result<Reorganization, OrganizeError> {
     if paths.len() < 2 {
         return Err(OrganizeError::TooFew);
@@ -81,7 +85,7 @@ pub fn plan_merge(
     for (index, anchor) in &anchors {
         if options.redirect {
             outputs.push(Output {
-                assembly: redirect(&sources, *index, anchor.as_deref(), entry.root()),
+                assembly: redirect(&sources, *index, anchor.as_deref(), entry.root(), language),
                 base: Some(sources[*index].base),
                 role: Role::Redirect,
             });
@@ -126,7 +130,7 @@ fn with_tags(sources: &[Source], warnings: &mut Vec<Warning>) -> String {
         Ok(retagged) => retagged.text.unwrap_or_else(|| first.clone()),
         Err(error) => {
             warnings.push(Warning::TagsNotMerged {
-                reason: error.to_string(),
+                reason: Reason::new(error),
             });
             first.clone()
         }
@@ -200,7 +204,13 @@ fn append(
     merged.fresh(eol);
 }
 
-fn redirect(sources: &[Source], index: usize, anchor: Option<&str>, root: &Path) -> Assembly {
+fn redirect(
+    sources: &[Source],
+    index: usize,
+    anchor: Option<&str>,
+    root: &Path,
+    language: Language,
+) -> Assembly {
     let source = &sources[index];
     let first = &sources[0];
     let eol = source.line_ending().as_str();
@@ -219,7 +229,9 @@ fn redirect(sources: &[Source], index: usize, anchor: Option<&str>, root: &Path)
     let dir = source.path.parent().unwrap_or(Path::new(""));
     let written = Written::parse("", Some(root)).with_anchor(anchor);
     let dest = written.retarget(dir, Some(root), &first.path, false);
-    assembly.fresh(format!("本文已合併到 [{}]({dest}){eol}", link_text(&title)));
+    let link = format!("[{}]({dest})", link_text(&title));
+    let notice = Wording::MergedInto { link: &link }.localized(language);
+    assembly.fresh(format!("{notice}{eol}"));
     assembly
 }
 

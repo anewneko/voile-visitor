@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 use crate::document::{BlockKind, Document};
+use crate::language::Localized;
 use crate::library::{HeadingRecord, LibraryError, LinkRecord, join, relative_to};
 use crate::link::{anchors, slug};
 
@@ -110,6 +111,8 @@ pub enum GraphError {
         source: io::Error,
     },
 }
+
+impl Localized for GraphError {}
 
 pub(crate) fn index_entries(
     root: &Path,

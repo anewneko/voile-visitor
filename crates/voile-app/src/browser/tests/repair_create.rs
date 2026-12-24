@@ -52,7 +52,13 @@ fn names_the_library_does_not_take_cannot_be_created() {
     let mut harness = with_link(&files, "圖/說明.pdf");
     open_from_list(&mut harness, 0);
     let creation = options(&harness).creation.as_ref().expect("找不到檔案");
-    assert!(creation.as_ref().unwrap_err().contains("不會被書庫收錄"));
+    assert!(
+        creation
+            .as_ref()
+            .unwrap_err()
+            .to_string()
+            .contains("不會被書庫收錄")
+    );
     pick(&mut harness, "建立缺少的文件…");
     repair(&mut harness, RepairMessage::Create);
     assert!(!files.path("books/圖").exists());

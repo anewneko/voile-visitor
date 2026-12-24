@@ -1,5 +1,6 @@
 use super::{Fixture, aside};
 use crate::document::Document;
+use crate::language::Language;
 use crate::organize::{
     OrganizeError, Role, default_split_level, default_split_paths, execute, plan_split,
     split_sections,
@@ -17,7 +18,7 @@ fn splitting_moves_sections_into_a_subfolder() {
     let document = Document::new(NOTES);
     assert_eq!(default_split_level(&document), Some(2));
     let sections = split_sections(&document, 2);
-    let paths = default_split_paths(&source, &sections);
+    let paths = default_split_paths(&source, &sections, Language::TraditionalChinese);
     assert_eq!(
         paths,
         [fixture.path("筆記/安裝.md"), fixture.path("筆記/使用.md")]
@@ -50,7 +51,11 @@ fn higher_headings_stay_between_the_lists() {
     let source = fixture.write("x.md", "## a\n\nA\n\n# H\n\nh\n\n## b\n\nB\n");
     fixture.scan();
     let document = Document::new(fixture.read("x.md"));
-    let paths = default_split_paths(&source, &split_sections(&document, 2));
+    let paths = default_split_paths(
+        &source,
+        &split_sections(&document, 2),
+        Language::TraditionalChinese,
+    );
     let plan = plan_split(&fixture.registry, &source, 2, &paths).unwrap();
     execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(
@@ -66,7 +71,11 @@ fn new_files_keep_the_bom_and_line_endings() {
     let text = "\u{feff}## 一\r\n\r\n甲\r\n\r\n## 二\r\n\r\n乙\r\n";
     let source = fixture.write("x.md", text);
     fixture.scan();
-    let paths = default_split_paths(&source, &split_sections(&Document::new(text), 2));
+    let paths = default_split_paths(
+        &source,
+        &split_sections(&Document::new(text), 2),
+        Language::TraditionalChinese,
+    );
     let plan = plan_split(&fixture.registry, &source, 2, &paths).unwrap();
     execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(fixture.read("x/一.md"), "\u{feff}# 一\r\n\r\n甲\r\n");
@@ -83,7 +92,7 @@ fn names_clash_with_existing_files_get_a_serial() {
     fixture.write("x/甲.md", "既有\n");
     let sections = split_sections(&Document::new(fixture.read("x.md")), 2);
     assert_eq!(
-        default_split_paths(&source, &sections),
+        default_split_paths(&source, &sections, Language::TraditionalChinese),
         [fixture.path("x/甲-2.md"), fixture.path("x/甲-3.md")]
     );
 }

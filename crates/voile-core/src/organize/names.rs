@@ -1,15 +1,16 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::wording::Wording;
+use crate::language::{Language, Localized};
 use crate::library::path_key;
 
 pub(crate) const FORBIDDEN: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 const MAX_CHARS: usize = 80;
-const UNTITLED: &str = "未命名";
 
 /// 由標題文字產生檔名（不含副檔名）：去掉 `\ / : * ? " < > |` 與控制字元、前後空白、結尾的 `.`，
-/// 最長 80 字；結果是空的時用「未命名」。
-pub fn file_name_for(title: &str) -> String {
+/// 最長 80 字；結果是空的時用 `language` 的「未命名」。
+pub fn file_name_for(title: &str, language: Language) -> String {
     let cleaned: String = title
         .chars()
         .filter(|c| !FORBIDDEN.contains(c) && !c.is_control())
@@ -17,7 +18,7 @@ pub fn file_name_for(title: &str) -> String {
         .collect();
     let trimmed = cleaned.trim().trim_end_matches('.').trim();
     if trimmed.is_empty() {
-        UNTITLED.to_owned()
+        Wording::Untitled.localized(language)
     } else {
         trimmed.to_owned()
     }
