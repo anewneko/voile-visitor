@@ -34,7 +34,7 @@ pub(super) struct Wanted<'a> {
 
 struct Parts {
     from: usize,
-    parts: Vec<Part>,
+    bytes: Vec<Part>,
     elements: usize,
     entities: Vec<(Range<usize>, String)>,
 }
@@ -73,7 +73,7 @@ impl Parts {
     fn read(marked: &str, wanted: &Wanted<'_>) -> Self {
         let mut found = Self {
             from: wanted.from,
-            parts: Vec::new(),
+            bytes: Vec::new(),
             elements: 0,
             entities: Vec::new(),
         };
@@ -142,8 +142,8 @@ impl Parts {
     }
 
     fn cover(&mut self, end: usize) {
-        let length = end.saturating_sub(self.from).max(self.parts.len());
-        self.parts.resize(length, Part::Syntax);
+        let length = end.saturating_sub(self.from).max(self.bytes.len());
+        self.bytes.resize(length, Part::Syntax);
     }
 
     fn fill(&mut self, range: Range<usize>, part: Part) {
@@ -151,18 +151,18 @@ impl Parts {
         let end = range.end.saturating_sub(self.from);
         self.cover(range.end);
         if start < end {
-            self.parts[start..end].fill(part);
+            self.bytes[start..end].fill(part);
         }
     }
 
     fn end(&self) -> usize {
-        self.from + self.parts.len()
+        self.from + self.bytes.len()
     }
 
     fn at(&self, offset: usize) -> Part {
         offset
             .checked_sub(self.from)
-            .and_then(|index| self.parts.get(index))
+            .and_then(|index| self.bytes.get(index))
             .copied()
             .unwrap_or(Part::Syntax)
     }
@@ -188,7 +188,7 @@ impl Parts {
             match self.at(offset) {
                 Part::Shown => {}
                 Part::Markup(element) => {
-                    for part in &mut self.parts {
+                    for part in &mut self.bytes {
                         if *part == Part::Markup(element) {
                             *part = Part::Shown;
                         }

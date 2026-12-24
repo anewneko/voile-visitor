@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -30,7 +31,7 @@ fn garden(files: &Files) -> Harness {
             &path,
             &format!("# 記錄 {index}\n\n今天澆水，**番茄**長高了。\n"),
         );
-        text.push_str(&format!("## 第 {index} 節\n\n內文\n\n"));
+        write!(text, "## 第 {index} 節\n\n內文\n\n").unwrap();
     }
     files.write("筆記/長文.md", &text);
     for index in 0..8 {
