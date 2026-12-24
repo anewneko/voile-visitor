@@ -61,7 +61,7 @@ AI 只能改指定的一段文字、在某一節的結尾加入內容，或建�
 
 圖示表示的是這裡設定的權限。Voile Visitor 不知道現在有沒有 AI 正在連線，也不知道 MCP server 是否用 `--read-only` 啟動；用了這個參數時，有底色圖示的書庫實際上也只能讀取。
 
-> **注意**：權限只管得到 MCP。AI 如果能直接開啟你電腦上的檔案（例如在主機上執行的 Claude Code），仍然讀得到、也改得了書庫裡的檔案，設成隱藏或唯讀都擋不住。
+> **注意**：權限只管得到 MCP。AI 如果能直接開啟你電腦上的檔案（例如在主機上執行的 Claude Code），仍然讀得到、也改得了書庫裡的檔案，設成隱藏或唯讀都擋不住。想連直接開檔也擋下，可以[把 AI 放進沙盒](#搭配沙盒使用)。
 
 有書庫設成隱藏或唯讀時，0.1.1 以前的 Voile Visitor 和 MCP server 會無法讀取書庫清單，這樣才不會忽略限制。全部改回可編輯就能再用舊版。
 
@@ -81,6 +81,12 @@ claude mcp add --scope user voile-readonly -- "$env:LOCALAPPDATA\Programs\voile-
 ```
 
 參數寫錯時 MCP server 不會啟動，並說明原因。
+
+## 搭配沙盒使用
+
+把 Claude Code 放進 Docker Sandboxes 的沙盒，AI 就不能直接開啟你的筆記，只能透過 MCP 讀到你允許的書庫，防窺的內容也已經遮蔽。建議用唯讀的 MCP server 和另一份書庫清單，並關閉 claude.ai 的連接器。
+
+[在沙盒裡使用書庫的設定與檢查 →](sandbox.md)
 
 ## 使用前要知道的事
 

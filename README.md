@@ -70,8 +70,9 @@ Windows 上的 Markdown 瀏覽器與編輯器。像逛網頁一樣讀你的筆�
 - AI 改檔時，畫面會跟著更新
 - 每個書庫可以決定 AI 透過 MCP 能不能讀、能不能改
 - 不想讓 AI 透過 MCP 讀到或改到的內容，可以加上「防窺」標記
+- 搭配 Docker Sandboxes，可以讓沙盒裡的 AI 只能透過 MCP 讀筆記，不能直接開檔
 
-[MCP 的設定與工具 →](docs/mcp.md)
+[MCP 的設定與工具 →](docs/mcp.md)　[搭配沙盒使用 →](docs/sandbox.md)
 
 ## 安裝
 
