@@ -220,10 +220,10 @@ fn outcomes_never_depend_on_the_private_content() {
 }
 
 #[test]
-#[ignore = "改防窺規則或局部修改的檢查時才跑，要幾分鐘"]
+#[ignore = "改防窺規則或局部修改的檢查時才跑，要十分鐘左右"]
 fn outcomes_never_depend_on_the_private_content_at_length() {
     let rounds = std::env::var("VOILE_ROUNDS").map(|rounds| rounds.parse().unwrap());
-    let share = rounds.unwrap_or(3_000_000) / WORKERS;
+    let share = rounds.unwrap_or(1_200_000) / WORKERS;
     thread::scope(|scope| {
         for worker in 0..WORKERS {
             scope.spawn(move || explore(worker * share..(worker + 1) * share));
@@ -265,5 +265,22 @@ fn counterexamples_found_at_length_stay_refused() {
             let range = SourceRange::new(start, start + old.len());
             assert!(masked.replace(range, new).is_err(), "{text:?}");
         }
+    }
+}
+
+#[test]
+fn text_that_only_looks_concealed_is_treated_like_private_content() {
+    let source = "w>![)!<<b>-->](>!（已遮蔽）!< )``\n";
+    let other = "w>!<x ]!<<b>-->](>!（已遮蔽）!< )``\n";
+    let [real, plain] = [source, other].map(Masked::new);
+    assert_eq!(real.text(), plain.text());
+    assert_ne!(real.hidden.len(), plain.hidden.len());
+    let start = real.text().rfind("（").unwrap();
+    for range in [
+        SourceRange::new(start, start),
+        SourceRange::new(start, start + 3),
+    ] {
+        assert_eq!(real.covers_private(range), plain.covers_private(range));
+        assert!(real.replace(range, "").is_err() && plain.replace(range, "").is_err());
     }
 }

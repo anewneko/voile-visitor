@@ -207,7 +207,7 @@ fn is_inert(text: &str) -> bool {
     !text.contains(INTERACTING)
 }
 
-fn placeholders(text: &str) -> Vec<SourceRange> {
+pub(super) fn placeholders(text: &str) -> Vec<SourceRange> {
     let token = [OPEN, REDACTED, CLOSE].concat();
     text.match_indices(&token)
         .map(|(at, _)| {

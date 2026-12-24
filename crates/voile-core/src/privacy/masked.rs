@@ -55,11 +55,13 @@ impl<'a> Masked<'a> {
         &self.text
     }
 
-    /// 遮蔽後的文字中的 `range` 是否包含防窺的內容，或其中一部分。
+    /// 遮蔽後的文字中的 `range` 是否包含 `>!（已遮蔽）!<` 裡的「（已遮蔽）」，或其中一部分。
+    ///
+    /// 只看遮蔽後的文字：文件本來就寫著這段文字時也算，才不會透露它是不是真的防窺。
     pub fn covers_private(&self, range: SourceRange) -> bool {
-        self.hidden
-            .iter()
-            .any(|hidden| range.overlaps(hidden.masked))
+        guard::placeholders(&self.text)
+            .into_iter()
+            .any(|placeholder| range.overlaps(placeholder))
     }
 
     /// 把遮蔽後的文字中的 `range` 換成 `new`，回傳修改後的原文；範圍以外逐位元組不變。
@@ -89,9 +91,9 @@ impl<'a> Masked<'a> {
     }
 
     fn touches_private(&self, range: SourceRange) -> bool {
-        self.hidden
-            .iter()
-            .any(|hidden| range.start <= hidden.masked.end && hidden.masked.start <= range.end)
+        guard::placeholders(&self.text)
+            .into_iter()
+            .any(|placeholder| range.start <= placeholder.end && placeholder.start <= range.end)
     }
 
     pub(super) fn contents(&self) -> impl Iterator<Item = &str> {
