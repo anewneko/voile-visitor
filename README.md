@@ -67,6 +67,7 @@ Windows 上的 Markdown 瀏覽器與編輯器。像逛網頁一樣讀你的筆�
 透過內建的 MCP server，讓 Claude Code 等 AI 工具搜尋、閱讀和整理你的書庫。
 
 - AI 直接改檔時，畫面會跟著更新
+- 每個書庫可以決定 AI 透過 MCP 能不能讀、能不能改
 - 不想讓 AI 透過 MCP 讀到的內容，可以加上「防窺」標記
 
 [MCP 的設定與工具 →](docs/mcp.md)

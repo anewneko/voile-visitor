@@ -100,6 +100,8 @@ cargo xtask style
 | 書庫 | `Library`、`LibraryEntry`、`LibraryId`、`Registry` | core 模組 `library/`；`Registry` 是登錄清單 `libraries.json`，`LibraryId` 是根目錄路徑的 SHA-256 |
 | 索引中的文件 | `IndexedDocument` | |
 | 書庫範圍 | `Scope`（`All`、`One`） | 查詢全部或單一書庫 |
+| 書庫的 MCP 權限 | `Access`（`Hidden`、`ReadOnly`、`Editable`）、`Registry::access`／`set_access`／`visible`、`LibraryEntry::crosses_link`；`LibraryMessage::SetAccess`、`Libraries::access`、`access_switch` | core `library/access.rs`、`registry.rs`；app `browser/library/access.rs`；介面上叫「AI 權限」 |
+| MCP 的啟動參數與權限檢查 | `Options`、`Purpose`（`Read`、`Write`）、`authorize`、`refuse_links` | mcp `options.rs`、`libraries.rs`、`reading.rs`；寫入類工具一律用 `Purpose::Write` |
 | frontmatter 中繼資料 | `Metadata` | `title`、`tags`、`archived` |
 | 書庫彈窗 | `Dialog::Library`、`LibraryMessage`、`open_library_dialog`；`Dialog::RemoveLibrary`、`LibraryMessage::AskRemove`、`remove_view` | app 模組 `browser/library/`，彈窗在 `library/dialog.rs`，移除的確認彈窗在 `library/removal.rs`；Ctrl+Shift+L 開關 |
 | 檢索 | `SearchQuery`、`SearchHit`、`SearchResults`、`Snippet` | core 模組 `search/` |
