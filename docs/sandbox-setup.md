@@ -206,7 +206,7 @@ $events | Where-Object { $_.type -eq 'user' } | ForEach-Object { $_.message.cont
 
 ## 8. 移除
 
-先列出要移除的項目給使用者確認，只移除這次建立的。`$config` 裡有書庫清單、Claude 設定和 6.4 的檢查紀錄，會一起刪除。順序不能對調，先移除登錄的話，沙盒仍然能繼續讀筆記：
+先列出要移除的項目給使用者確認，只移除這次建立的。`$config` 裡有書庫清單、Claude 設定、6.4 的檢查紀錄，以及 `vwv-mcp.exe` 產生的搜尋索引（`libraries\`），會一起刪除。順序不能對調，先移除登錄的話，沙盒仍然能繼續讀筆記：
 
 ```powershell
 sbx rm --force $sandbox
