@@ -209,7 +209,7 @@ fn a_changed_heading_is_repaired_from_the_page() {
         "[到安裝](#安裝步驟)\n\n## 安裝的步驟\n\n內文\n",
     );
     files.write("books/b.md", "[甲](a.md#安裝步驟)\n");
-    let mut harness = in_library(&files, &[path.clone()]);
+    let mut harness = in_library(&files, std::slice::from_ref(&path));
     right_click_link(&mut harness, 0);
     pick(&mut harness, REPAIR);
     assert!(shows(&harness.browser, "安裝的步驟"));
@@ -288,7 +288,7 @@ fn a_broken_link_that_is_not_saved_yet_says_so() {
     let files = Files::new();
     let path = files.write("books/a.md", "段落\n");
     files.write("books/old2.md", "# 新\n");
-    let mut harness = in_library(&files, &[path.clone()]);
+    let mut harness = in_library(&files, std::slice::from_ref(&path));
     harness.type_at_start(0, "[新的](old.md) ");
     harness.send(Message::Escape);
     right_click_link(&mut harness, 0);

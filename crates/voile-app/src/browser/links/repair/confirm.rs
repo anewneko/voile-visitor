@@ -49,7 +49,7 @@ pub(super) fn confirm_view<'a>(
     content.push(faded(NO_UNDO)).into()
 }
 
-fn document_row<'a>((index, item): (usize, &'a Row)) -> Element<'a, Message> {
+fn document_row((index, item): (usize, &Row)) -> Element<'_, Message> {
     let edit = &item.edit;
     let title = edit.title.as_deref().unwrap_or(&edit.relative);
     let name = column![

@@ -87,7 +87,7 @@ fn buttons(form: &RepairForm) -> Element<'_, Message> {
 }
 
 fn choose(options: &RepairOptions, idle: bool) -> Element<'_, Message> {
-    let (question, none) = match options.candidates {
+    let (question, nothing) = match options.candidates {
         Candidates::Documents(_) => ("改連到哪一份文件？", NO_DOCUMENTS),
         Candidates::Headings(_) => ("改連到哪一個標題？", NO_HEADINGS),
     };
@@ -99,11 +99,13 @@ fn choose(options: &RepairOptions, idle: bool) -> Element<'_, Message> {
         )),
     ]
     .spacing(4);
-    let mut content = column![intro, label(question)].spacing(12);
+    let mut content = column![intro].spacing(12);
     if options.candidates.is_empty() {
-        content = content.push(faded(none));
+        content = content.push(faded(nothing));
     } else {
-        content = content.push(listed(candidate_rows(options, idle)));
+        content = content
+            .push(label(question))
+            .push(listed(candidate_rows(options, idle)));
     }
     if options.omitted > 0 {
         content = content.push(faded(format!(

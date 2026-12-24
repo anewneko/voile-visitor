@@ -42,7 +42,7 @@ pub(crate) enum RepairMessage {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Stage {
     Choosing,
-    Confirming(Review),
+    Confirming(Box<Review>),
     Creating,
     Finished { summary: String, notes: Vec<String> },
 }
@@ -216,7 +216,7 @@ impl Browser {
                 let review = Review::new(plan.clone(), page, |path| self.holds_changes(path));
                 if let Some(form) = self.repair_form(serial) {
                     form.stop(None);
-                    form.stage = Stage::Confirming(review);
+                    form.stage = Stage::Confirming(Box::new(review));
                 }
             }
         }
