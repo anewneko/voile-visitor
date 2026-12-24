@@ -95,8 +95,9 @@ cargo xtask style
 | 整行縮排 | `editor::Message::Indent` | app 模組 `editor/indent.rs` |
 | 行內所見即所得（段落與標題） | `InlineEditor`（元件）、`Inline`（狀態）、`Markup`（行內標記解析）、`Display`、`Chunk`、`Bias`（顯示字串與原文位置對照）、`Effect`（行內動作的結果：`Moved`／`Edited`／`Leave`）、`Leave`（離開區塊：跨到相鄰區塊或合併）、`Body`（編輯 session 的本體：`Source`／`Inline`／`Whole`）、`adapt`（`text_editor` 動作轉成行內動作） | app 模組 `editor/inline/`、`editor/body.rs`（WP I-a）；Ctrl+B 分流用 `browser/update.rs` 的 `unless_editor_focused` |
 | 防窺標記 `>!…!<` | `PrivateSpan`、`private_spans`、`mark_private`、`toggle_private`、`redact`、`in_headings`、`restore_plain`、`REDACTED`、`search_concealed` | core 模組 `privacy/`，`search_concealed` 在 core `search/`；渲染與 MCP 共用同一套判斷；標題裡的不算防窺 |
+| 沒有生效的防窺 | `exposed_spans`、`count_exposed`；`Privacy`（`None`、`Private`、`Exposed`）、`Exposure`、`Scheme.warning` | core `privacy/exposed.rs`；app `render/exposure.rs`、`render/model.rs`、`theme/`；只提醒，不影響遮蔽 |
 | 行內標記的編輯 | `TextEdit`、`apply_edits`、`Style`、`toggle_style`、`Marker`、`Toggled`、`toggle_marker` | core 模組 `markup/`；粗體、斜體、防窺共用 |
-| 文字右鍵選單 | `MarkMessage`、`TextActions`、`Browser::text_entries`、`Page::selection_sources`、`Run.source`、`Run.private`、`Ends`、`private_ends`；編輯框用 `EditCommand`、`MarkMessage::InEditor`、`Browser::editor_entries`、`State::has_selection`、`State::selected_text` | app 模組 `browser/marking/`，編輯框的剪下、複製、貼上、全選在 `marking/command.rs`；`selection_sources` 把選取換回原文範圍，`Ends` 是防窺底色的圓角（`render/view/inline.rs`） |
+| 文字右鍵選單 | `MarkMessage`、`TextActions`、`Browser::text_entries`、`Page::selection_sources`、`Run.source`、`Run.privacy`、`Ends`、`private_ends`；編輯框用 `EditCommand`、`MarkMessage::InEditor`、`Browser::editor_entries`、`State::has_selection`、`State::selected_text` | app 模組 `browser/marking/`，編輯框的剪下、複製、貼上、全選在 `marking/command.rs`；`selection_sources` 把選取換回原文範圍，`Ends` 是防窺底色的圓角（`render/view/inline.rs`） |
 | 書庫 | `Library`、`LibraryEntry`、`LibraryId`、`Registry` | core 模組 `library/`；`Registry` 是登錄清單 `libraries.json`，`LibraryId` 是根目錄路徑的 SHA-256 |
 | 索引中的文件 | `IndexedDocument` | |
 | 書庫範圍 | `Scope`（`All`、`One`） | 查詢全部或單一書庫 |
