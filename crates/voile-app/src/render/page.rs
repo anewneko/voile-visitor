@@ -10,7 +10,7 @@ use super::highlight;
 use super::marks::{MarkTarget, Marks};
 use super::model::Node;
 use super::parse::{self, Parsed};
-use super::picture::Pictures;
+use super::picture::{self, Pictures};
 use super::select::{PieceKey, Selection};
 use super::view::style::Colors;
 
@@ -169,9 +169,17 @@ impl Page {
         self.theme = theme.clone();
         let dark = self.is_dark();
         if was_dark != dark {
+            let mut swaps = Vec::new();
             for block in &mut self.blocks {
-                rehighlight(&mut block.parsed.nodes, dark);
+                if block.parsed.images.is_empty() {
+                    rehighlight(&mut block.parsed.nodes, dark);
+                    continue;
+                }
+                let parsed = parse::parse(&block.source, block.kind, &self.context, dark);
+                swaps.extend(picture::swaps(&block.parsed.images, &parsed.images));
+                block.parsed = parsed;
             }
+            self.keep_until_loaded(swaps);
             self.apply_marks();
         }
     }

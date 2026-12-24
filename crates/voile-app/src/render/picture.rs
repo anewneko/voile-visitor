@@ -125,12 +125,37 @@ impl Page {
         true
     }
 
+    pub(super) fn keep_until_loaded(&mut self, swaps: Vec<Swap>) {
+        let kept: Vec<(String, Picture)> = swaps
+            .into_iter()
+            .filter_map(|swap| Some((swap.to, self.pictures.get(&swap.from)?.clone())))
+            .collect();
+        self.pictures.extend(kept);
+    }
+
     #[cfg(test)]
     pub(crate) fn specs(&self, index: usize) -> &[ImageSpec] {
         self.blocks
             .get(index)
             .map_or(&[], |block| block.parsed.images.as_slice())
     }
+}
+
+pub(super) struct Swap {
+    from: String,
+    to: String,
+}
+
+pub(super) fn swaps(before: &[ImageSpec], after: &[ImageSpec]) -> Vec<Swap> {
+    before
+        .iter()
+        .zip(after)
+        .filter(|(before, after)| before.src != after.src)
+        .map(|(before, after)| Swap {
+            from: before.src.clone(),
+            to: after.src.clone(),
+        })
+        .collect()
 }
 
 pub(crate) fn fit(size: Size, room: f32) -> Size {
