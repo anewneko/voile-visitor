@@ -71,7 +71,7 @@ pub(crate) fn spans(pieces: &[Piece], look: &Look) -> Vec<Span<'static, usize>> 
         .iter()
         .enumerate()
         .map(|(index, piece)| {
-            let ends = private_ends(pieces, index, |piece| piece.run.private);
+            let ends = private_ends(pieces, index, |piece| piece.run.privacy);
             let broken = piece
                 .run
                 .link
@@ -113,7 +113,7 @@ fn run(text: &str, face: Face, mark: Mark, style: Style) -> Run {
         link: style.link,
         strikethrough: style.strikethrough,
         highlight: Highlight::None,
-        private: style.private,
+        privacy: style.privacy,
         source: 0..0,
     }
 }

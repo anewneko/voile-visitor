@@ -35,7 +35,7 @@ pub(crate) struct Run {
     pub link: Option<usize>,
     pub strikethrough: bool,
     pub highlight: Highlight,
-    pub private: bool,
+    pub privacy: Privacy,
     pub source: Range<usize>,
 }
 
@@ -45,6 +45,14 @@ pub(crate) enum Highlight {
     None,
     Match,
     Current,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Privacy {
+    #[default]
+    None,
+    Private,
+    Exposed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,4 +1,5 @@
 mod context;
+mod exposure;
 mod font;
 mod highlight;
 mod layout;
@@ -15,6 +16,7 @@ mod zoom;
 mod tests;
 
 pub(crate) use context::{Context, options as markdown_options};
+pub(crate) use exposure::Exposure;
 #[cfg(test)]
 pub(crate) use font::bundled as bundled_fonts;
 pub(crate) use font::{
@@ -28,7 +30,7 @@ pub(crate) use layout::{Asked, PageLayout};
 pub(crate) use marks::MarkTarget;
 #[cfg(test)]
 pub(crate) use model::Node;
-pub(crate) use model::{Highlight, Mark, Run};
+pub(crate) use model::{Highlight, Mark, Privacy, Run};
 pub(crate) use page::Page;
 pub(crate) use picture::Picture;
 pub(crate) use select::{

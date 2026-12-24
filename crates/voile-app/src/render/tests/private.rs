@@ -1,5 +1,5 @@
 use super::{only_node, page, paragraph_runs, text_of};
-use crate::render::model::Node;
+use crate::render::model::{Node, Privacy};
 use crate::render::select::{PieceKey, Selection, Spot};
 use crate::render::view::style::Colors;
 use crate::theme::tests::assert_contrast;
@@ -8,7 +8,7 @@ use crate::theme::{self, DARK, LIGHT};
 fn private_texts(source: &str) -> Vec<String> {
     paragraph_runs(source)
         .into_iter()
-        .filter(|run| run.private)
+        .filter(|run| run.privacy == Privacy::Private)
         .map(|run| run.text)
         .collect()
 }
@@ -37,7 +37,7 @@ fn a_line_starting_with_the_marker_renders_as_a_paragraph() {
     assert!(
         table.rows[0][1]
             .iter()
-            .any(|run| run.private && run.text == "pw")
+            .any(|run| run.privacy == Privacy::Private && run.text == "pw")
     );
 }
 
@@ -48,7 +48,10 @@ fn headings_show_the_markers_without_a_private_background() {
             panic!("應為標題：{source:?}");
         };
         assert_eq!(text_of(&text), "主機 >!pw!<");
-        assert!(text.iter().all(|run| !run.private), "{source:?}");
+        assert!(
+            text.iter().all(|run| run.privacy != Privacy::Private),
+            "{source:?}"
+        );
     }
     let Node::Heading { text, .. } = only_node(">!pw!<\n---") else {
         panic!("應為標題");
@@ -60,9 +63,10 @@ fn headings_show_the_markers_without_a_private_background() {
     let shown: Vec<(String, bool)> = items
         .iter()
         .map(|item| match &item.body[0] {
-            Node::Heading { text, .. } | Node::Paragraph(text) => {
-                (text_of(text), text.iter().any(|run| run.private))
-            }
+            Node::Heading { text, .. } | Node::Paragraph(text) => (
+                text_of(text),
+                text.iter().any(|run| run.privacy == Privacy::Private),
+            ),
             other => panic!("應為標題或段落：{other:?}"),
         })
         .collect();
@@ -132,11 +136,11 @@ fn selections_map_back_to_the_source() {
 fn the_private_background_is_distinct_and_readable() {
     for scheme in [&DARK, &LIGHT] {
         let colors = Colors::from_theme(&theme::theme(scheme.dark));
-        assert_contrast(colors.text, colors.private, 4.5, "文字／防窺底");
-        assert_contrast(colors.link, colors.private, 4.5, "連結／防窺底");
-        assert_contrast(colors.emphasis, colors.private, 4.5, "強調／防窺底");
-        assert_ne!(colors.private, colors.selection);
-        assert_ne!(colors.private, colors.mark);
-        assert_ne!(colors.private, colors.inline_code_background);
+        assert_contrast(colors.text, colors.private(), 4.5, "文字／防窺底");
+        assert_contrast(colors.link, colors.private(), 4.5, "連結／防窺底");
+        assert_contrast(colors.emphasis, colors.private(), 4.5, "強調／防窺底");
+        assert_ne!(colors.private(), colors.selection);
+        assert_ne!(colors.private(), colors.mark);
+        assert_ne!(colors.private(), colors.inline_code_background);
     }
 }

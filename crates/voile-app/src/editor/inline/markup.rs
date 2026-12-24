@@ -4,7 +4,7 @@ use pulldown_cmark::{BrokenLink, CowStr, Event, Parser, Tag};
 use voile_core::document::BlockKind;
 use voile_core::privacy::{self, CLOSE_SENTINEL, OPEN_SENTINEL, PrivateSpan};
 
-use crate::render::{Context, markdown_options};
+use crate::render::{Context, Exposure, Privacy, markdown_options};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Kind {
@@ -16,15 +16,11 @@ pub(crate) enum Kind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "行內樣式彼此獨立、可以任意疊加，不是狀態"
-)]
 pub(crate) struct Style {
     pub strong: bool,
     pub emphasis: bool,
     pub strikethrough: bool,
-    pub private: bool,
+    pub privacy: Privacy,
     pub kind: Kind,
     pub link: Option<usize>,
 }
@@ -48,6 +44,7 @@ pub(crate) struct Markup {
     pub spans: Vec<Range<usize>>,
     pub links: Vec<String>,
     private: Vec<PrivateSpan>,
+    exposure: Exposure,
 }
 
 impl Markup {
@@ -60,7 +57,10 @@ impl Markup {
         let options = markdown_options(BlockKind::Paragraph);
         let marked = privacy::mark_private(source);
         let parser = Parser::new_with_broken_link_callback(&marked, options, Some(callback));
-        let mut builder = Builder::default();
+        let mut builder = Builder {
+            exposure: Exposure::of(source),
+            ..Builder::default()
+        };
         for (event, range) in parser.into_offset_iter() {
             if let Event::Text(text) = &event
                 && builder.verbatim.is_none()
@@ -77,6 +77,7 @@ impl Markup {
             spans: builder.spans,
             links: builder.links,
             private: privacy::private_spans(source),
+            exposure: builder.exposure,
         };
         markup.add_private();
         markup.add_escapes(source);
@@ -86,7 +87,7 @@ impl Markup {
 
     fn add_private(&mut self) {
         for run in &mut self.runs {
-            run.style.private = is_private(&self.private, &run.source);
+            run.style.privacy = privacy_of(&self.private, &self.exposure, &run.source);
         }
         for private in &self.private {
             let mut outer = private.outer().to_range();
@@ -106,8 +107,8 @@ impl Markup {
         }
     }
 
-    pub(crate) fn is_private(&self, range: &Range<usize>) -> bool {
-        is_private(&self.private, range)
+    pub(crate) fn privacy(&self, range: &Range<usize>) -> Privacy {
+        privacy_of(&self.private, &self.exposure, range)
     }
 
     fn add_escapes(&mut self, source: &str) {
@@ -170,6 +171,7 @@ struct Builder {
     links: Vec<String>,
     open: Vec<(Tag<'static>, Option<usize>)>,
     verbatim: Option<(usize, Range<usize>)>,
+    exposure: Exposure,
 }
 
 impl Builder {
@@ -197,8 +199,7 @@ impl Builder {
             let at = next;
             next += part.len();
             let shown = part.trim_end_matches([OPEN_SENTINEL, CLOSE_SENTINEL]);
-            if !shown.is_empty() {
-                let range = at..at + shown.len();
+            for range in self.exposure.split(at..at + shown.len()) {
                 self.push(range.clone(), source[range].to_owned(), self.style());
             }
         }
@@ -293,11 +294,18 @@ impl Builder {
     }
 }
 
-fn is_private(private: &[PrivateSpan], range: &Range<usize>) -> bool {
-    private.iter().any(|span| {
+fn privacy_of(private: &[PrivateSpan], exposure: &Exposure, range: &Range<usize>) -> Privacy {
+    let is_private = private.iter().any(|span| {
         let content = span.content();
         content.start <= range.start && range.end <= content.end
-    })
+    });
+    if is_private {
+        Privacy::Private
+    } else if exposure.covers(range) {
+        Privacy::Exposed
+    } else {
+        Privacy::None
+    }
 }
 
 fn is_inline(tag: &Tag<'_>) -> bool {

@@ -14,7 +14,15 @@ const SOURCE: &str = "# 主機 >!內網!<\n\n\
     - 清單 >!pw3!<\n\n\
     | 帳號 | 密碼 |\n|---|---|\n| me | >!pw4!< |\n";
 
-fn write_snapshots(name: &str, starting: Option<&str>, steps: usize) {
+const EXPOSED: &str = "# 主機 >!內網!<\n\n\
+    正常的 >!hunter2!<，漏寫結尾 >!hunter3 **粗體** 與 [連結](a.md)\n\n\
+    >!hunter4!<\n---\n\n\
+    >!行首漏寫\n\n\
+    > 一般引言 >!漏寫\n\n\
+    - 清單 >!漏寫\n- 正常的 >!pw!<\n\n\
+    | 帳號 | 密碼 |\n|---|---|\n| >!漏寫 | >!pw2!< |\n";
+
+fn write_snapshots(source: &str, name: &str, starting: Option<&str>, steps: usize) {
     let dir = std::env::var_os("VOILE_SNAPSHOT_DIR")
         .map_or_else(
             || std::env::temp_dir().join("voile-snapshots"),
@@ -29,7 +37,7 @@ fn write_snapshots(name: &str, starting: Option<&str>, steps: usize) {
         ..Settings::default()
     };
     for (theme_name, theme) in [("light", theme::theme(false)), ("dark", theme::theme(true))] {
-        let mut fixture = Fixture::new(SOURCE);
+        let mut fixture = Fixture::new(source);
         fixture.page.set_theme(&theme);
         if let Some(starting) = starting {
             fixture.open(starting);
@@ -48,7 +56,7 @@ fn write_snapshots(name: &str, starting: Option<&str>, steps: usize) {
             Zoom::default(),
             true,
         );
-        let mut ui = Simulator::with_size(settings.clone(), (800.0, 460.0), element);
+        let mut ui = Simulator::with_size(settings.clone(), (800.0, 560.0), element);
         let snapshot = ui.snapshot(&theme).expect("可截圖");
         let path = dir.join(format!("{theme_name}.png"));
         assert!(snapshot.matches_image(&path).expect("可寫入截圖"));
@@ -59,7 +67,9 @@ fn write_snapshots(name: &str, starting: Option<&str>, steps: usize) {
 #[test]
 #[ignore = "產生截圖供人工檢視：cargo test -p voile-app snapshot -- --ignored --nocapture"]
 fn report_private_snapshots() {
-    write_snapshots("reading", None, 0);
-    write_snapshots("editing-outside", Some("帳號 admin"), 1);
-    write_snapshots("editing-inside", Some("帳號 admin"), 14);
+    write_snapshots(SOURCE, "reading", None, 0);
+    write_snapshots(SOURCE, "editing-outside", Some("帳號 admin"), 1);
+    write_snapshots(SOURCE, "editing-inside", Some("帳號 admin"), 14);
+    write_snapshots(EXPOSED, "exposed-reading", None, 0);
+    write_snapshots(EXPOSED, "exposed-editing", Some("正常的"), 26);
 }

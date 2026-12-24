@@ -3,6 +3,7 @@ use std::time::Instant;
 
 use iced::Task;
 use voile_core::draft::{self, ContentHash, Draft, DraftError, Recovery, SaveError};
+use voile_core::privacy::count_exposed;
 use voile_core::watch::same_path;
 
 use super::tab::{Content, Loaded, TabId};
@@ -186,9 +187,13 @@ impl Browser {
         loaded.editor.mark_saved(&loaded.document);
         loaded.draft_dirty = false;
         loaded.prompt = None;
+        let saved = match count_exposed(&loaded.document) {
+            0 => "已儲存".to_owned(),
+            count => format!("已儲存，有 {count} 處防窺沒有生效"),
+        };
         self.status = Some(match self.remove_draft(&path, id) {
-            Ok(()) => format!("已儲存：{}", path.display()),
-            Err(error) => format!("已儲存，但{error}"),
+            Ok(()) => format!("{saved}：{}", path.display()),
+            Err(error) => format!("{saved}，但{error}"),
         });
     }
 

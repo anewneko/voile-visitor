@@ -1,5 +1,6 @@
 mod blocks;
 mod colors;
+mod exposed;
 mod fonts;
 mod images;
 mod inlines;
