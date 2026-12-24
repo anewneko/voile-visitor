@@ -35,7 +35,7 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
     text.starts_with('<') && text.contains("<svg")
 }
 
-fn unreadable(error: impl ToString) -> Failure {
+fn unreadable(error: &impl ToString) -> Failure {
     Failure::Unreadable {
         error: error.to_string(),
     }
@@ -44,15 +44,17 @@ fn unreadable(error: impl ToString) -> Failure {
 fn raster(bytes: &[u8]) -> Result<Picture, Failure> {
     let reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
-        .map_err(unreadable)?;
+        .map_err(|error| unreadable(&error))?;
     if reader.format().is_none() {
         return Err(Failure::UnsupportedFormat);
     }
-    let (width, height) = reader.into_dimensions().map_err(unreadable)?;
+    let (width, height) = reader
+        .into_dimensions()
+        .map_err(|error| unreadable(&error))?;
     check_dimensions(width, height)?;
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
-        .map_err(unreadable)?;
+        .map_err(|error| unreadable(&error))?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_SIDE);
     limits.max_image_height = Some(MAX_SIDE);
