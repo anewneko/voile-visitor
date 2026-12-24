@@ -40,11 +40,6 @@ impl State {
             session.pending = None;
         }
         match action {
-            Action::Escape => {
-                self.session = None;
-                self.history.seal();
-                Step::default()
-            }
             Action::Scroll(dy) => Step {
                 task: Some(page.scroll_by(dy)),
                 ..Step::default()

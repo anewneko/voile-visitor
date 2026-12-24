@@ -225,7 +225,6 @@ fn inline_view<'a>(
 
 fn inline_message(action: inline::Action) -> Message {
     match action {
-        inline::Action::Escape => Message::Close,
         inline::Action::Indent { outdent } => Message::Indent { outdent },
         other => Message::Inline(other),
     }
@@ -233,8 +232,8 @@ fn inline_message(action: inline::Action) -> Message {
 
 pub(super) fn bindings(key: KeyPress) -> Option<Binding<Message>> {
     let focused = matches!(key.status, Status::Focused { .. });
-    if focused && key.key == Key::Named(Named::Escape) {
-        return Some(Binding::Custom(Message::Close));
+    if key.key == Key::Named(Named::Escape) {
+        return None;
     }
     let word = focused && key.modifiers.command() && !key.modifiers.alt();
     match key.key {
