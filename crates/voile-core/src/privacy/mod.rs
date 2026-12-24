@@ -20,6 +20,8 @@
 
 mod edit;
 mod exposed;
+mod guard;
+mod masked;
 mod places;
 mod redact;
 mod scan;
@@ -33,6 +35,7 @@ use crate::document::SourceRange;
 
 pub use edit::{in_headings, is_private, toggle_private};
 pub use exposed::{count_exposed, exposed_spans};
+pub use masked::{Masked, PrivacyChanged, keeps_private};
 pub use redact::redact;
 
 /// 防窺的開頭標記。

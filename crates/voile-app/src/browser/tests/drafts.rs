@@ -1,9 +1,11 @@
 use std::fs;
 
+use voile_core::amend;
 use voile_core::draft::{ContentHash, Draft};
 use voile_core::link::HistoryEntry;
 
 use super::harness::{Files, Harness};
+use crate::browser::watching::Event;
 use crate::browser::{Go, Message};
 use crate::conflict::{Choice, Prompt};
 
@@ -170,4 +172,38 @@ fn the_draft_timer_waits_for_the_delay_before_writing() {
         harness.store().load(&path).unwrap().unwrap().text,
         "改段落\n"
     );
+}
+
+fn edited_by_ai(path: &std::path::Path) -> String {
+    let read = amend::read(path).unwrap();
+    let text = amend::replace_text(&read.text, "第二段", "AI 改的").unwrap();
+    amend::write(path, &text, read.stamp).unwrap();
+    text
+}
+
+#[test]
+fn an_edit_through_mcp_never_costs_the_unsaved_changes() {
+    let files = Files::new();
+    let original = "第一段 >!密碼!<\r\n\r\n第二段\r\n";
+    let mine = "我的第一段 >!密碼!<\r\n\r\n第二段\r\n";
+    let open = files.write("open.md", original);
+    let closed = files.write("closed.md", original);
+    let mut harness = Harness::new(std::slice::from_ref(&open));
+    harness.type_at_start(0, "我的");
+    let changed = edited_by_ai(&open);
+    harness.send(Message::Watch(Event::Changed(vec![open.clone()])));
+    assert_eq!(
+        harness.prompt(),
+        Some(Prompt::SaveConflict { closing: false })
+    );
+    assert_eq!(harness.loaded().document.source(), mine);
+    assert_eq!(fs::read_to_string(&open).unwrap(), changed);
+
+    draft_for(&harness, &closed, original, mine);
+    let changed = edited_by_ai(&closed);
+    harness.send(Message::FilesChosen(vec![closed.clone()]));
+    let draft = mine.to_owned();
+    assert_eq!(harness.prompt(), Some(Prompt::DraftConflict { draft }));
+    assert_eq!(harness.loaded().document.source(), changed);
+    assert_eq!(fs::read_to_string(&closed).unwrap(), changed);
 }

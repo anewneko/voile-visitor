@@ -6,6 +6,7 @@ use voile_core::graph;
 use voile_core::tags;
 
 use crate::books::Book;
+use crate::guarding;
 use crate::libraries::Purpose;
 use crate::options::Options;
 use crate::reading::{self, OpenBook, ReadParams};
@@ -116,6 +117,7 @@ pub(crate) fn set_archived(
         params.library.as_deref(),
     )?;
     let path = open.path.clone();
+    guarding::check(&path, |source| tags::set_archived(source, archived))?;
     let written = tags::set_archived_in_file(&path, archived)
         .map_err(|error| retagging::explain(&path, error))?;
     if written {

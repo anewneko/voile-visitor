@@ -1,3 +1,4 @@
+mod blind;
 mod exposed;
 mod headings;
 mod leaks;

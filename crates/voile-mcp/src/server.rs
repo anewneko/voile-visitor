@@ -4,7 +4,11 @@ use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
 use rmcp::{Json, ServerHandler, tool, tool_handler, tool_router};
+use serde::Serialize;
 
+use crate::books::Book;
+use crate::creating::{self, CreateParams};
+use crate::editing::{self, EditParams, InsertParams, Written};
 use crate::listing::{self, Catalog, CatalogParams};
 use crate::options::Options;
 use crate::organizing::{self, Archived, MoveParams, Moved};
@@ -12,20 +16,24 @@ use crate::reading::{self, ReadParams};
 use crate::retagging::{self, Change, Retagged, TagParams};
 use crate::searching::{self, SeekParams, SeekResults};
 use crate::tagging::{self, ListTagsParams, TagList};
+use crate::versions::Versions;
 
 const INSTRUCTIONS: &str = "ヴワルビジター（voile-visitor）的書庫：使用者新增的 Markdown 資料夾。\
 可以用 seek 全文搜尋、catalog 依書庫／資料夾／標籤列出文件、list_tags 看有哪些標籤、read_book 讀全文，\
 用 tag_book／untag_book 為文件新增或移除標籤（frontmatter 的 tags），\
 用 move_book 移動或改名文件（連到它的連結一起更新），用 archive_book／unarchive_book 歸檔或取消歸檔。\
 預設查全部書庫，用 library 參數（書庫名稱或根目錄）限定一個。回傳的 path 是絕對路徑。\
-使用者可以把書庫設成唯讀，這時標籤、移動、歸檔的工具會被拒絕；請把原因告訴使用者，不要改用直接編輯檔案的方式繞過。\
-這個 server 不提供寫入內容的工具：要修改文件內容時，直接編輯 path 指向的 md 檔，voile-visitor 會自動反映。\
+要修改內文時，先用 read_book 讀取，再把它回傳的 version 交給 edit_book（把一段文字換成另一段）或 insert_section（在一節的結尾加入內容）；\
+新文件用 create_book 建立。這些工具只改指定的地方，沒有整份覆寫；請用它們修改書庫的文件，不要直接開啟或編輯 md 檔。\
+回應說 version 不是目前的版本時，代表使用者或其他程式改過檔案，請重新讀取。\
+使用者可以把書庫設成唯讀，這時會修改檔案的工具都會被拒絕；請把原因告訴使用者，不要改用直接編輯檔案的方式繞過。\
 文件中用 >!…!< 包住的是使用者的防窺內容（例如帳號密碼，程式碼裡的也算），所有工具回傳時都換成 >!（已遮蔽）!<，seek 也不比對防窺的內容。標題不能使用防窺，標題裡的 >!…!< 是一般文字，不遮蔽。\
-編輯含防窺的文件時只替換要改的地方，不要用讀到的遮蔽版本覆寫整份檔案，否則防窺的原文會遺失。";
+修改時不能碰到、移除或新增防窺，會影響防窺的修改會被拒絕；這時請改其他段落，或請使用者自己修改，不要設法取得防窺的原文。只有 create_book 的內容可以含防窺。";
 
 #[derive(Clone)]
 pub(crate) struct Server {
     options: Arc<Options>,
+    versions: Arc<Versions>,
     tool_router: ToolRouter<Self>,
 }
 
@@ -34,6 +42,7 @@ impl Server {
     pub(crate) fn new(options: Options) -> Self {
         Self {
             options: Arc::new(options),
+            versions: Arc::default(),
             tool_router: Self::tool_router(),
         }
     }
@@ -56,7 +65,7 @@ impl Server {
     #[tool(
         name = "read_book",
         description = "讀取書庫中一份 Markdown 文件的全文（原樣，只有防窺 >!…!< 的內容換成「（已遮蔽）」）。\
-第一段是文件資訊（路徑、書庫、標題、標籤），第二段是全文。"
+第一段是文件資訊（路徑、書庫、標題、標籤，以及修改時要用的 version），第二段是全文。"
     )]
     async fn read(
         &self,
@@ -64,12 +73,65 @@ impl Server {
     ) -> Result<CallToolResult, String> {
         let options = Arc::clone(&self.options);
         let read = blocking(move || reading::read_book(&options, &params)).await?;
-        let header = serde_json::to_string_pretty(&read.book)
-            .map_err(|error| format!("無法輸出文件資訊：{error}"))?;
+        let version = self.versions.issue(&read.book.path, read.stamp);
+        let header = serde_json::to_string_pretty(&Header {
+            book: &read.book,
+            version,
+        })
+        .map_err(|error| format!("無法輸出文件資訊：{error}"))?;
         Ok(CallToolResult::success(vec![
             ContentBlock::text(header),
             ContentBlock::text(read.content),
         ]))
+    }
+
+    #[tool(
+        name = "edit_book",
+        description = "把書庫中一份文件的一段文字（old_text）換成另一段（new_text），其他部分不變。\
+要先用 read_book 讀取並帶上它回傳的 version；文件在讀取之後被改過時不寫入。\
+old_text 必須剛好出現一次，不能碰到「（已遮蔽）」的防窺內容；會影響防窺的修改會被拒絕。\
+直接寫入檔案，無法復原。回傳文件資訊與新的 version。"
+    )]
+    async fn edit(
+        &self,
+        Parameters(params): Parameters<EditParams>,
+    ) -> Result<Json<Written>, String> {
+        let (options, versions) = (Arc::clone(&self.options), Arc::clone(&self.versions));
+        blocking(move || editing::edit_book(&options, &versions, &params))
+            .await
+            .map(Json)
+    }
+
+    #[tool(
+        name = "insert_section",
+        description = "在書庫中一份文件的指定章節結尾（含子章節，到下一個同層或更高層的標題之前）加入 Markdown，其他部分不變。\
+要先用 read_book 讀取並帶上它回傳的 version；文件在讀取之後被改過時不寫入。\
+直接寫入檔案，無法復原。回傳文件資訊與新的 version。"
+    )]
+    async fn insert(
+        &self,
+        Parameters(params): Parameters<InsertParams>,
+    ) -> Result<Json<Written>, String> {
+        let (options, versions) = (Arc::clone(&self.options), Arc::clone(&self.versions));
+        blocking(move || editing::insert_section(&options, &versions, &params))
+            .await
+            .map(Json)
+    }
+
+    #[tool(
+        name = "create_book",
+        description = "在書庫中建立一份新的 Markdown 文件，需要的資料夾會自動建立。已經有檔案時拒絕，不會覆蓋。\
+內容可以用 >!…!< 包住機密內容（防窺）：要在同一行、不能在標題裡，沒有生效時會拒絕。\
+回傳文件資訊與 version。"
+    )]
+    async fn create(
+        &self,
+        Parameters(params): Parameters<CreateParams>,
+    ) -> Result<Json<Written>, String> {
+        let (options, versions) = (Arc::clone(&self.options), Arc::clone(&self.versions));
+        blocking(move || creating::create_book(&options, &versions, &params))
+            .await
+            .map(Json)
     }
 
     #[tool(
@@ -195,6 +257,13 @@ impl ServerHandler for Server {
             .with_server_info(Implementation::new("vwv-mcp", env!("CARGO_PKG_VERSION")))
             .with_instructions(INSTRUCTIONS)
     }
+}
+
+#[derive(Serialize)]
+struct Header<'a> {
+    #[serde(flatten)]
+    book: &'a Book,
+    version: String,
 }
 
 async fn blocking<T, F>(work: F) -> Result<T, String>

@@ -1,8 +1,8 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use schemars::JsonSchema;
 use serde::Deserialize;
+use voile_core::amend::{self, AmendError, Stamp};
 use voile_core::library::{IndexedDocument, Library, LibraryEntry, Registry};
 use voile_core::privacy;
 
@@ -27,6 +27,7 @@ pub(crate) struct ReadParams {
 pub(crate) struct BookText {
     pub(crate) book: Book,
     pub(crate) content: String,
+    pub(crate) stamp: Stamp,
 }
 
 pub(crate) struct OpenBook {
@@ -37,6 +38,23 @@ pub(crate) struct OpenBook {
     pub(crate) document: IndexedDocument,
 }
 
+impl OpenBook {
+    pub(crate) fn reload(&mut self) -> Result<(), String> {
+        self.document = indexed(&mut self.library, &self.path)?;
+        Ok(())
+    }
+}
+
+pub(crate) fn indexed(library: &mut Library, path: &Path) -> Result<IndexedDocument, String> {
+    library
+        .apply(&[path.to_path_buf()])
+        .map_err(|error| format!("更新索引失敗：{error}"))?;
+    library
+        .document(path)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "索引中找不到它".to_owned())
+}
+
 pub(crate) fn read_book(options: &Options, params: &ReadParams) -> Result<BookText, String> {
     let open = open_book(
         options,
@@ -44,13 +62,14 @@ pub(crate) fn read_book(options: &Options, params: &ReadParams) -> Result<BookTe
         &params.path,
         params.library.as_deref(),
     )?;
-    let path = &open.path;
-    let bytes = fs::read(path).map_err(|error| format!("無法讀取 {}：{error}", path.display()))?;
-    let content = String::from_utf8(bytes)
-        .map_err(|_| format!("{} 不是 UTF-8 文字，無法讀取", path.display()))?;
+    let read = amend::read(&open.path).map_err(|error| match error {
+        AmendError::NotUtf8 { path } => format!("{} 不是 UTF-8 文字，無法讀取", path.display()),
+        other => other.to_string(),
+    })?;
     Ok(BookText {
         book: Book::new(&open.entry, open.document),
-        content: privacy::redact(&content).into_owned(),
+        content: privacy::redact(&read.text).into_owned(),
+        stamp: read.stamp,
     })
 }
 
