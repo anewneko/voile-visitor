@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use voile_core::library::{Access, LibraryEntry, Registry};
 
+use crate::creating::{CreateParams, create_book};
+use crate::editing::{EditParams, InsertParams, edit_book, insert_section};
 use crate::fixture::{Fixture, write_under};
 use crate::listing::{CatalogParams, catalog};
 use crate::options::Options;
@@ -12,6 +14,7 @@ use crate::reading::{ReadParams, read_book};
 use crate::retagging::{Change, TagParams, retag};
 use crate::searching::{SeekParams, seek};
 use crate::tagging::{ListTagsParams, list_tags};
+use crate::versions::Versions;
 
 const TEXT: &str = "\u{feff}---\r\ntags: [機密, 共同]\r\n---\r\n# 標題\r\n\r\n內文，沒有結尾換行";
 
@@ -22,7 +25,52 @@ fn shown<T: Serialize>(result: Result<T, String>) -> String {
     }
 }
 
+fn edits(options: &Options, path: &str, library: Option<&str>) -> Vec<String> {
+    let versions = Versions::default();
+    let library = library.map(str::to_owned);
+    let version = || {
+        let params = ReadParams {
+            path: path.to_owned(),
+            library: library.clone(),
+        };
+        read_book(options, &params)
+            .map_or_default(|read| versions.issue(&read.book.path, read.stamp))
+    };
+    let editing = EditParams {
+        path: path.to_owned(),
+        library: library.clone(),
+        old_text: "標題".to_owned(),
+        new_text: "標題".repeat(2),
+        version: version(),
+    };
+    let edited = shown(edit_book(options, &versions, &editing));
+    let inserting = InsertParams {
+        path: path.to_owned(),
+        library: library.clone(),
+        section: "標題標題".to_owned(),
+        text: "加入".to_owned(),
+        version: version(),
+    };
+    let mut answers = vec![
+        edited,
+        shown(insert_section(options, &versions, &inserting)),
+    ];
+    if let Some(library) = library {
+        let creating = CreateParams {
+            library,
+            relative: Path::new(path)
+                .with_file_name("新.md")
+                .display()
+                .to_string(),
+            content: "新\n".to_owned(),
+        };
+        answers.push(shown(create_book(options, &versions, &creating)));
+    }
+    answers
+}
+
 fn writes(options: &Options, path: &str, library: Option<&str>, to: &str) -> Vec<String> {
+    let edited = edits(options, path, library);
     let library = library.map(str::to_owned);
     let path = path.to_owned();
     let tagging = |tag: &str| TagParams {
@@ -39,14 +87,16 @@ fn writes(options: &Options, path: &str, library: Option<&str>, to: &str) -> Vec
         library: library.clone(),
         to: to.to_owned(),
     };
-    vec![
+    let mut answers = edited;
+    answers.extend([
         shown(retag(options, &tagging("新"), Change::Add)),
         shown(retag(options, &tagging("共同"), Change::Add)),
         shown(retag(options, &tagging("共同"), Change::Remove)),
         shown(set_archived(options, &book, true)),
         shown(set_archived(options, &book, false)),
         shown(move_book(options, &moving)),
-    ]
+    ]);
+    answers
 }
 
 fn read(options: &Options, path: &str, library: Option<&str>) -> String {
@@ -146,7 +196,8 @@ fn files_under(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
 fn with_target(name: &str) -> (Fixture, LibraryEntry) {
     let mut fixture = Fixture::new(name);
     fixture.write("目錄.md", "---\ntags: [共同]\n---\n公開的內文\n");
-    fixture.write("同名.md", "公開\n");
+    fixture.write("同名.md", "# 標題\n\n公開\n");
+    fixture.write("子/說明.md", "公開\n");
     let target = fixture.add_library(&format!("{name}-target"), "target");
     write_under(target.root(), "子/書.md", TEXT);
     write_under(target.root(), "同名.md", "另一份\n");
@@ -231,7 +282,7 @@ fn the_read_only_option_covers_editable_libraries() {
     assert!(read(&options, "子/書.md", None).contains("沒有結尾換行"));
     for access in [Access::Editable, Access::ReadOnly] {
         fixture.restrict(target.id(), access);
-        for answer in writes(&options, "子/書.md", None, "搬走.md") {
+        for answer in writes(&options, "子/書.md", Some("target"), "搬走.md") {
             assert!(answer.contains("--read-only"), "{answer}");
         }
     }

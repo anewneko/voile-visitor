@@ -6,6 +6,7 @@ use voile_core::draft::SaveError;
 use voile_core::tags::{self, TagError};
 
 use crate::books::Book;
+use crate::guarding;
 use crate::libraries::Purpose;
 use crate::options::Options;
 use crate::reading;
@@ -55,6 +56,13 @@ pub(crate) fn retag(
         params.library.as_deref(),
     )?;
     let path = open.path.clone();
+    guarding::check(&path, |source| {
+        let retagged = match change {
+            Change::Add => tags::add(source, &params.tags),
+            Change::Remove => tags::remove(source, &params.tags),
+        };
+        retagged.map(|retagged| retagged.text)
+    })?;
     let result = match change {
         Change::Add => tags::add_to_file(&path, &params.tags),
         Change::Remove => tags::remove_from_file(&path, &params.tags),
@@ -88,8 +96,17 @@ pub(crate) fn explain(path: &Path, error: TagError) -> String {
         TagError::Save(SaveError::Missing { .. }) => {
             format!("{} 在讀取之後被刪除或移動，沒有寫入", path.display())
         }
+        TagError::Unsupported { reason } => by_hand(path, "tags", reason),
+        TagError::UnsupportedArchived { reason } => by_hand(path, "archived", reason),
         other => format!("{}：{other}", path.display()),
     }
+}
+
+fn by_hand(path: &Path, key: &str, reason: &str) -> String {
+    format!(
+        "{}：frontmatter 的 {key} {reason}，無法自動修改，請改用 edit_book 修改 frontmatter",
+        path.display()
+    )
 }
 
 #[cfg(test)]

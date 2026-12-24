@@ -1,4 +1,7 @@
 mod books;
+mod creating;
+mod editing;
+mod guarding;
 mod libraries;
 mod listing;
 mod options;
@@ -8,6 +11,7 @@ mod retagging;
 mod searching;
 mod server;
 mod tagging;
+mod versions;
 
 #[cfg(test)]
 mod access_tests;
