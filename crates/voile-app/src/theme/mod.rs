@@ -15,7 +15,8 @@ pub(crate) mod tests;
 
 use std::sync::LazyLock;
 
-use iced::{Color, Theme, color};
+use iced::widget::{container, text};
+use iced::{Color, Element, Theme, color};
 
 #[cfg(test)]
 pub(crate) use button::Button;
@@ -29,6 +30,13 @@ pub(crate) use focus::focus_ring;
 pub(crate) use icon::{ICON_SIZE, Icon, glyph};
 pub(crate) use paint::{DISABLED_ALPHA, Kind, button_style};
 pub(crate) use segments::segments;
+
+pub(crate) fn hint<'a, M: 'a>(label: impl text::IntoFragment<'a>) -> Element<'a, M> {
+    container(text(label).size(12))
+        .padding([3, 6])
+        .style(style::tooltip)
+        .into()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Scheme {

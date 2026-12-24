@@ -9,6 +9,7 @@ mod chrome;
 mod closing;
 mod comparing;
 mod completion;
+mod copy_code;
 mod create;
 mod create_snapshots;
 mod dialog_frame;

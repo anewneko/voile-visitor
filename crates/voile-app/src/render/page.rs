@@ -11,7 +11,7 @@ use super::marks::{MarkTarget, Marks};
 use super::model::Node;
 use super::parse::{self, Parsed};
 use super::picture::Pictures;
-use super::select::Selection;
+use super::select::{PieceKey, Selection};
 use super::view::style::Colors;
 
 static REVISIONS: AtomicU64 = AtomicU64::new(0);
@@ -24,6 +24,7 @@ pub(crate) struct Page {
     pub(super) block_ids: Vec<Id>,
     pub(super) marks: Option<Marks>,
     pub(super) selection: Option<Selection>,
+    pub(super) copied: Option<PieceKey>,
     pub(super) broken: HashSet<String>,
     pub(super) pictures: Pictures,
     revision: u64,
@@ -54,6 +55,7 @@ impl Page {
             block_ids: Vec::new(),
             marks: None,
             selection: None,
+            copied: None,
             broken: HashSet::new(),
             pictures: Pictures::new(),
             revision: 0,
@@ -93,6 +95,7 @@ impl Page {
             .collect();
         self.context = context;
         self.selection = None;
+        self.copied = None;
         self.revision = REVISIONS.fetch_add(1, Ordering::Relaxed) + 1;
         while self.block_ids.len() < self.blocks.len() {
             self.block_ids.push(Id::unique());
@@ -171,6 +174,15 @@ impl Page {
             }
             self.apply_marks();
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn copied(&self) -> Option<PieceKey> {
+        self.copied
+    }
+
+    pub(crate) fn set_copied(&mut self, copied: Option<PieceKey>) {
+        self.copied = copied;
     }
 
     pub(crate) fn len(&self) -> usize {

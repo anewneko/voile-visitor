@@ -1,5 +1,6 @@
 mod blocks;
 mod colors;
+mod copy_button;
 mod exposed;
 mod fonts;
 mod images;

@@ -3,7 +3,7 @@ use iced::{Color, Element, Fill, Shrink, alignment, border};
 
 use super::Look;
 use super::style::{CODE_SIZE, LINE_HEIGHT, RAW_SIZE, SMALL_SIZE, heading_size};
-use super::{grid, inline};
+use super::{copy, grid, inline};
 use crate::render::Message;
 use crate::render::model::{Alignment, Code, ListItem, Node, Run, Table};
 use crate::render::select;
@@ -89,15 +89,19 @@ fn rule_line<'a, M: 'a>(color: Color) -> Element<'a, M> {
 fn code_block<'a>(code: &'a Code, look: Look<'a>) -> Element<'a, Message> {
     let background = look.colors.code_background;
     let radius = look.px(6.0);
-    container(inline::code(code, look, look.px(CODE_SIZE), false))
-        .padding([look.px(12.0), look.px(16.0)])
+    let block = container(inline::code(code, look, look.px(CODE_SIZE), false))
+        .padding(copy::CODE_PADDING.map(|length| look.px(length)))
         .width(Fill)
         .style(move |_| container::Style {
             background: Some(background.into()),
             border: border::rounded(radius),
             ..container::Style::default()
-        })
-        .into()
+        });
+    if code.text.is_empty() {
+        block.into()
+    } else {
+        copy::with_button(block.into(), look)
+    }
 }
 
 fn list<'a>(start: Option<u64>, items: &'a [ListItem], look: Look<'a>) -> Element<'a, Message> {
