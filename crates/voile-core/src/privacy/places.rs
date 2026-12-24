@@ -10,6 +10,7 @@ pub(super) struct Places {
     pub(super) verbatim: Vec<Range<usize>>,
     pub(super) raw: Vec<Range<usize>>,
     pub(super) headings: Vec<Range<usize>>,
+    cells: Vec<Range<usize>>,
 }
 
 impl Places {
@@ -46,6 +47,9 @@ impl Places {
                     if matches!(tag, Tag::Heading { .. }) {
                         places.headings.push(range.clone());
                     }
+                    if matches!(tag, Tag::TableCell) {
+                        places.cells.push(range.clone());
+                    }
                     if matches!(tag, Tag::CodeBlock(_)) {
                         in_code = true;
                         places.raw.push(range.clone());
@@ -79,14 +83,23 @@ impl Places {
     }
 
     pub(super) fn is_in_heading(&self, wanted: &Range<usize>) -> bool {
-        let index = self
-            .headings
-            .partition_point(|heading| heading.start <= wanted.start);
-        index
-            .checked_sub(1)
-            .and_then(|index| self.headings.get(index))
-            .is_some_and(|heading| wanted.end <= heading.end)
+        last_before(&self.headings, wanted.start).is_some_and(|heading| wanted.end <= heading.end)
     }
+
+    pub(super) fn is_raw(&self, at: usize) -> bool {
+        self.raw.iter().any(|range| range.contains(&at))
+    }
+
+    pub(super) fn cell_end(&self, at: usize) -> Option<usize> {
+        last_before(&self.cells, at)
+            .filter(|cell| at < cell.end)
+            .map(|cell| cell.end)
+    }
+}
+
+fn last_before(ranges: &[Range<usize>], at: usize) -> Option<&Range<usize>> {
+    let index = ranges.partition_point(|range| range.start <= at);
+    ranges.get(index.checked_sub(1)?)
 }
 
 pub(super) fn leaf_of(places: &[(Range<usize>, usize)], wanted: Range<usize>) -> Option<usize> {
