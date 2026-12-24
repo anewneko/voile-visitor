@@ -1,3 +1,4 @@
+pub(crate) mod batch;
 pub(crate) mod bookmarks;
 pub(crate) mod common;
 pub(crate) mod completion;

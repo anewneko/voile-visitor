@@ -9,10 +9,12 @@ use super::view::{card, close_button};
 use super::{Batch, BatchMessage, batch, find_input_id, with_input_id};
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
+use crate::i18n::batch::Replace;
+use crate::i18n::common::Common;
 use crate::render::{self, DEFAULT_FONT};
 use crate::theme::{self, Kind, Shape};
 
-const HELP: &str = "完全相符、區分大小寫（不是正規表示式）；frontmatter 內的文字不會被取代。";
 const NEW_FONT: Font = Font {
     weight: Weight::Bold,
     ..DEFAULT_FONT
@@ -24,14 +26,14 @@ impl Browser {
         state: &'a Batch,
         replace: &'a ReplaceState,
     ) -> Element<'a, Message> {
-        let find = text_input("尋找", &replace.find)
+        let find = text_input(&Replace::Find.to_string(), &replace.find)
             .id(find_input_id())
             .on_input(|text| batch(BatchMessage::Find(text)))
             .on_submit(batch(BatchMessage::Submit))
             .size(14)
             .padding([6, 8])
             .style(theme::style::input);
-        let with = text_input("取代為（可以留空）", &replace.with)
+        let with = text_input(&Replace::With.to_string(), &replace.with)
             .id(with_input_id())
             .on_input(|text| batch(BatchMessage::With(text)))
             .on_submit(batch(BatchMessage::Submit))
@@ -39,7 +41,7 @@ impl Browser {
             .padding([6, 8])
             .style(theme::style::input);
         let ready = !replace.find.is_empty() && !replace.loading;
-        let preview = theme::button("預覽", Shape::Small, Kind::Primary)
+        let preview = theme::button(Replace::Preview, Shape::Small, Kind::Primary)
             .on_press_maybe(ready.then(|| batch(BatchMessage::Submit)));
         let mut panel = column![
             row![
@@ -51,11 +53,11 @@ impl Browser {
             ]
             .spacing(8)
             .align_y(Center),
-            text(HELP).size(12).style(faded_text),
+            text(Replace::Note).size(12).style(faded_text),
         ]
         .spacing(8);
         if replace.loading {
-            panel = panel.push(text("預覽中…").size(13).style(faded_text));
+            panel = panel.push(text(Replace::Loading).size(13).style(faded_text));
         }
         if let Some(result) = &replace.result {
             let accent = render::Colors::from_theme(&self.theme()).emphasis;
@@ -74,7 +76,7 @@ fn preview_list<'a>(
     let occurrences: usize = chosen.iter().map(|row| row.count).sum();
     let mut list = Column::new().spacing(8);
     if result.rows.is_empty() {
-        list = list.push(text("已選的文件中沒有找到這段文字。").size(13));
+        list = list.push(text(Replace::Nothing).size(13));
     }
     for (index, row) in result.rows.iter().enumerate() {
         list = list.push(preview_row(
@@ -86,28 +88,29 @@ fn preview_list<'a>(
             accent,
         ));
     }
-    let mut notes = Vec::new();
+    let mut notes: Vec<Phrase> = Vec::new();
     if result.unmatched > 0 {
-        notes.push(format!("另有 {} 份沒有命中。", result.unmatched));
+        let count = result.unmatched;
+        notes.push(Replace::Unmatched { count }.into());
     }
     for path in &result.held {
-        notes.push(format!(
-            "{}：有未存的變更或草稿，不會取代（請先儲存或捨棄）",
-            name(state, path)
-        ));
+        let reason = Replace::Held.into();
+        let name = name(state, path);
+        notes.push(Common::Because { name, reason }.into());
     }
     for skipped in &result.skipped {
-        notes.push(format!(
-            "{}：{}",
-            name(state, &skipped.path),
-            skipped.reason
-        ));
+        let reason = skipped.reason.clone().into();
+        let name = name(state, &skipped.path);
+        notes.push(Common::Because { name, reason }.into());
     }
-    for note in notes {
+    for note in &notes {
         list = list.push(text(note).size(12).style(faded_text));
     }
     let apply = theme::button(
-        format!("取代 {} 份文件中的 {occurrences} 處…", chosen.len()),
+        Replace::Submit {
+            documents: chosen.len(),
+            occurrences,
+        },
         Shape::Small,
         Kind::Primary,
     )
@@ -124,11 +127,10 @@ fn preview_row<'a>(
     accent: Color,
 ) -> Element<'a, Message> {
     let head = checkbox(include)
-        .label(format!(
-            "{}　命中 {} 處",
-            name(state, &preview.path),
-            preview.count
-        ))
+        .label(Replace::Matches {
+            name: name(state, &preview.path),
+            count: preview.count,
+        })
         .on_toggle(move |include| batch(BatchMessage::Include(index, include)))
         .text_size(13);
     let mut lines = Column::new().spacing(2).push(head);
@@ -139,10 +141,9 @@ fn preview_row<'a>(
     }
     if preview.count > preview.excerpts.len() {
         lines = lines.push(
-            text(format!(
-                "…還有 {} 處",
-                preview.count - preview.excerpts.len()
-            ))
+            text(Replace::MoreMatches {
+                count: preview.count - preview.excerpts.len(),
+            })
             .size(12)
             .style(faded_text),
         );
@@ -157,17 +158,17 @@ fn container_line<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, M
 fn excerpt_spans<'a>(excerpt: &'a Excerpt, with: &'a str, accent: Color) -> Vec<Span<'a, ()>> {
     let mut spans = vec![
         span(excerpt.before.as_str()),
-        span("［"),
+        span(Replace::ChangeStart),
         span(excerpt.found.as_str()).strikethrough(true),
         span(" → "),
     ];
     let with = if with.is_empty() {
-        "（刪除）"
+        span(Replace::Removed)
     } else {
-        with
+        span(with)
     };
-    spans.push(span(with).font(NEW_FONT).color(accent));
-    spans.push(span("］"));
+    spans.push(with.font(NEW_FONT).color(accent));
+    spans.push(span(Replace::ChangeEnd));
     spans.push(span(excerpt.after.as_str()));
     spans
 }
@@ -175,6 +176,9 @@ fn excerpt_spans<'a>(excerpt: &'a Excerpt, with: &'a str, accent: Color) -> Vec<
 fn name(state: &Batch, path: &std::path::Path) -> String {
     state.selection.get(path).map_or_else(
         || path.display().to_string(),
-        |document| format!("{}（{}）", document.title, document.relative),
+        |document| {
+            let (title, place) = (document.title.clone(), document.relative.clone());
+            Replace::Document { title, place }.to_string()
+        },
     )
 }

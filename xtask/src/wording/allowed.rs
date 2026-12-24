@@ -6,6 +6,31 @@ pub(super) struct Allowed {
 
 pub(super) const ALLOWED: &[Allowed] = &[
     Allowed {
+        path: "crates/voile-app/src/browser/batch/mod.rs",
+        text: "，",
+        reason: "標籤輸入框的分隔字元",
+    },
+    Allowed {
+        path: "crates/voile-app/src/browser/batch/mod.rs",
+        text: "、",
+        reason: "標籤輸入框的分隔字元",
+    },
+    Allowed {
+        path: "crates/voile-app/src/browser/batch/mod.rs",
+        text: "「",
+        reason: "標籤輸入框的引號",
+    },
+    Allowed {
+        path: "crates/voile-app/src/browser/batch/mod.rs",
+        text: "」",
+        reason: "標籤輸入框的引號",
+    },
+    Allowed {
+        path: "crates/voile-app/src/browser/batch/mod.rs",
+        text: "「{tag}」",
+        reason: "標籤輸入框的引號，寫回輸入框給使用者繼續編輯",
+    },
+    Allowed {
         path: "crates/voile-app/src/browser/mod.rs",
         text: "ヴワルビジター",
         reason: "產品的日文名稱，所有語言都一樣",
@@ -84,10 +109,7 @@ pub(super) const ALLOWED: &[Allowed] = &[
 
 pub(super) const PENDING: [&[&str]; 2] = [LINKS, RENDERING];
 
-const LINKS: &[&str] = &[
-    "crates/voile-app/src/browser/batch/",
-    "crates/voile-app/src/browser/organize/",
-];
+const LINKS: &[&str] = &["crates/voile-app/src/browser/organize/"];
 
 const RENDERING: &[&str] = &[
     "crates/voile-app/src/browser/imaging/",

@@ -9,8 +9,8 @@ use super::{Action, BatchMessage, Panel, batch};
 use crate::browser::search::in_background;
 use crate::browser::{Browser, Message};
 use crate::i18n::Phrase;
-
-const NO_WORKER: &str = "無法啟動背景工作";
+use crate::i18n::batch::Replace;
+use crate::i18n::common::Common;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct ReplaceState {
@@ -109,10 +109,10 @@ impl Browser {
             in_background(move || {
                 preview_replace(&free, &find, &with)
                     .map(|preview| (preview, find, with))
-                    .map_err(|error| error.to_string())
+                    .map_err(Phrase::from)
             }),
             move |result| {
-                let result = result.unwrap_or_else(|| Err(NO_WORKER.to_owned()));
+                let result = result.unwrap_or_else(|| Err(Common::NoBackground.into()));
                 let result = result
                     .map(|(preview, find, with)| Previewed::new(preview, find, with, held.clone()));
                 batch(BatchMessage::Previewed(serial, Arc::new(result)))
@@ -120,7 +120,7 @@ impl Browser {
         )
     }
 
-    pub(super) fn previewed(&mut self, serial: u64, result: &Result<Previewed, String>) {
+    pub(super) fn previewed(&mut self, serial: u64, result: &Result<Previewed, Phrase>) {
         let mut problem = None;
         let page = self.search_page_mut();
         if page.batch.is_current(serial)
@@ -133,7 +133,7 @@ impl Browser {
             }
         }
         if let Some(error) = problem {
-            self.status = Some(Phrase::pending(format!("無法預覽取代：{error}")));
+            self.status = Some(Replace::Failed { error }.into());
         }
     }
 
