@@ -88,13 +88,16 @@ sbx create --name notes-sandbox --static-mcp voile-visitor claude .
 
 `--static-mcp` 只在建立時有效。已經有的沙盒不能補加，要重新建立。
 
-### 5. 關閉 claude.ai 連接器
+### 5. 擋下其他通道
 
-先從外面擋下連接器的連線。這條規則只套用在這個沙盒，沙盒裡的 AI 改不了：
+先從外面擋下兩種連線：claude.ai 連接器，以及你電腦本機的服務（沙盒通常連得到，只給本機用的也一樣）。規則只套用在這個沙盒，沙盒裡的 AI 改不了：
 
 ```powershell
 sbx policy deny network --sandbox notes-sandbox mcp-proxy.anthropic.com
+sbx policy deny network --sandbox notes-sandbox "localhost,127.0.0.0/8,0.0.0.0,::1/128,::/128,host.docker.internal,gateway.docker.internal"
 ```
+
+代價是沙盒裡的 AI 也連不到你在電腦上開的開發伺服器和資料庫，需要時見[平常使用](#平常使用)。
 
 再讓沙盒裡的 Claude 不要載入連接器：
 
@@ -110,7 +113,7 @@ sbx cp "$env:USERPROFILE\voile-sandbox\claude-settings.json" notes-sandbox:/tmp/
 sbx exec notes-sandbox sh -c 'jq -s .[0]*.[1] ~/.claude/settings.json /tmp/claude-settings.json > /tmp/merged.json && cp /tmp/merged.json ~/.claude/settings.json'
 ```
 
-這些指令成功時可能沒有輸出。確認規則和設定都在：第一個指令要有 `deny 1 host`，第二個要看到上面的三項設定。
+確認規則和設定都在：第一個指令要有 `deny 8 hosts`，第二個要看到上面的三項設定。
 
 ```powershell
 sbx policy ls notes-sandbox
@@ -139,10 +142,11 @@ sbx run --name notes-sandbox
 sbx exec notes-sandbox claude mcp list
 ```
 
-**連接器的連線被擋下**：要顯示 `Blocked by local rule`。
+**其他通道被擋下**：兩個都要顯示 `Blocked by local rule`。
 
 ```powershell
 sbx exec notes-sandbox curl -sS https://mcp-proxy.anthropic.com/
+sbx exec notes-sandbox curl -sS http://host.docker.internal:47813/
 ```
 
 **原始檔開不了**：換成書庫裡某份筆記的檔名，不能找到任何檔案。`libraries.json` 也一樣。
@@ -193,6 +197,11 @@ AI 透過沙盒移動或改名文件時，Voile Visitor 裡開著的分頁、閱
 - **改了登錄的參數**：要 `sbx mcp unload` 再 `sbx mcp load` 才生效，重新啟動沙盒沒有用。
 - **沙盒裡的 AI 找不到書庫工具**：執行 `sbx mcp load voile-visitor --sandbox notes-sandbox`，重新啟動沙盒沒有用。
 - **`sbx stop` 之後，工作管理員裡還有 `vwv-mcp.exe`**：這是正常的，移除沙盒或 `unload` 之後才會結束。
+- **沙盒裡的 AI 要連你電腦上的開發伺服器**：最好改在沙盒裡執行伺服器。一定要連時，先移除擋本機的規則，用完把第 5 步的那一條加回去。封鎖優先於允許，不能只放行一個連接埠，移除期間 AI 連得到電腦本機的所有服務：
+
+  ```powershell
+  sbx policy rm network --sandbox notes-sandbox --resource "localhost,127.0.0.0/8,0.0.0.0,::1/128,::/128,host.docker.internal,gateway.docker.internal"
+  ```
 
 ## 移除
 
@@ -209,6 +218,11 @@ Remove-Item -Recurse "$env:USERPROFILE\voile-sandbox"
 ## 擋不住的事
 
 - **AI 讀過的內容可能傳出去。**沙盒通常可以連上網路，AI 讀到的筆記（防窺除外）仍然可能被它傳到別的地方。不能外流的內容，請加上防窺，或不要開放那個書庫。
+- **區域網路仍然連得到。**包括區域網路上的其他機器、公司內網，以及你電腦上開放給區域網路的服務。如果其中有服務能讀到你的筆記，AI 也讀得到。用不到區域網路時可以一起擋下：
+
+  ```powershell
+  sbx policy deny network --sandbox notes-sandbox "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,fc00::/7,fe80::/10"
+  ```
 - **標題不會遮蔽。**防窺在標題裡無效，資料夾和檔案的名稱、路徑 AI 也看得到。
 - **沙盒裡的設定 AI 改得了。**AI 在沙盒裡有管理員權限，能改回第 5 步的 Claude 設定。連接器的連線仍然會被外面的網路規則擋下，但外掛和雲端工具沒有這一層保護。
 - **只管這個沙盒。**直接在電腦上執行的 AI，以及其他沙盒，都不受這裡的設定限制。

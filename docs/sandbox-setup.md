@@ -4,7 +4,7 @@
 
 使用者要你設定 Voile Visitor 搭配 Docker Sandboxes 時，照這份做。你要在使用者的 Windows 電腦上執行，不是在沙盒裡。
 
-目標：沙盒裡的 Claude Code 只能透過 `vwv-mcp.exe` 讀到使用者允許的書庫，防窺的內容已遮蔽，也沒有其他通道。背景與使用規則見 [sandbox.md](sandbox.md)，先讀完再開始。
+目標：沙盒裡的 Claude Code 只能透過 `vwv-mcp.exe` 讀到使用者允許的書庫，防窺的內容已遮蔽。claude.ai 連接器和電腦本機的服務是另外兩條路，也要擋下；網際網路和區域網路仍然連得到，見[擋不住的事](sandbox.md#擋不住的事)。背景與使用規則見 [sandbox.md](sandbox.md)，先讀完再開始。
 
 ## 原則
 
@@ -98,24 +98,27 @@ sbx create --name $sandbox --static-mcp $server claude .
 
 第一次建立會下載映像，可能要好幾分鐘。輸出裡除了專案資料夾，還有一個唯讀的 Skills 掛載，這是正常的：它是 `sbx` 給所有沙盒共用的 Skills 資料夾，只有使用者用 `sbx skills` 加入的內容。
 
-## 5. 關閉 claude.ai 連接器
+## 5. 擋下其他通道
+
+先告訴使用者代價：沙盒裡的 AI 會連不到使用者在電腦上執行的服務，例如開發伺服器、資料庫。需要時的做法見[平常使用](sandbox.md#平常使用)。
 
 ```powershell
 sbx policy deny network --sandbox $sandbox mcp-proxy.anthropic.com
+sbx policy deny network --sandbox $sandbox "localhost,127.0.0.0/8,0.0.0.0,::1/128,::/128,host.docker.internal,gateway.docker.internal"
 sbx cp "$config\claude-settings.json" "${sandbox}:/tmp/claude-settings.json"
 sbx exec $sandbox sh -c 'jq -s .[0]*.[1] ~/.claude/settings.json /tmp/claude-settings.json > /tmp/merged.json && cp /tmp/merged.json ~/.claude/settings.json'
 ```
 
-`--sandbox` 不能省略，否則規則會套用到使用者所有的沙盒。
+第一條規則擋 claude.ai 連接器，第二條擋電腦本機的服務，後兩個指令改沙盒裡的 Claude 設定。`--sandbox` 不能省略，否則規則會套用到使用者所有的沙盒。
 
-這三個指令成功時可能沒有輸出，用下面的指令確認：
+後兩個指令成功時沒有輸出。用下面的指令確認全部都在：
 
 ```powershell
 sbx policy ls $sandbox
 sbx exec $sandbox sh -c 'jq -c {disableClaudeAiConnectors,syncClaudeAiPlugins,permissions} ~/.claude/settings.json'
 ```
 
-預期：NETWORK 有一行 `deny 1 host`；設定裡 `disableClaudeAiConnectors` 是 `true`、`syncClaudeAiPlugins` 是 `false`，`deny` 有 `RemoteTrigger` 和 `mcp__claude-code-remote`。`permissions` 裡原有的其他設定不用理會。
+預期：NETWORK 有一行 `deny 8 hosts`；設定裡 `disableClaudeAiConnectors` 是 `true`、`syncClaudeAiPlugins` 是 `false`，`deny` 有 `RemoteTrigger` 和 `mcp__claude-code-remote`。`permissions` 裡原有的其他設定不用理會。
 
 ## 6. 檢查界線
 
@@ -131,13 +134,14 @@ sbx exec $sandbox claude mcp list
 
 預期：只列出 `mcp-gateway` 一項，狀態是 Connected。沒有任何 `claude.ai` 開頭的項目，需要登入（Needs authentication）的也不行。
 
-### 6.2 連接器的連線被擋下
+### 6.2 其他通道被擋下
 
 ```powershell
 sbx exec $sandbox curl -sS https://mcp-proxy.anthropic.com/
+sbx exec $sandbox curl -sS http://host.docker.internal:47813/
 ```
 
-預期：`Blocked by local rule for mcp-proxy.anthropic.com:443`。
+預期：依序是 `Blocked by local rule for mcp-proxy.anthropic.com:443`、`Blocked by local rule for localhost:47813`。連接埠可以是任何一個，不需要有服務在執行。
 
 ### 6.3 原始檔開不了
 
@@ -194,6 +198,7 @@ $events | Where-Object { $_.type -eq 'user' } | ForEach-Object { $_.message.cont
 
 - 開放了哪些書庫、掛載了哪個專案資料夾、目前是唯讀。
 - 6.1～6.5 每一項的實際結果，沒檢查的也要列出來。
+- 沙盒裡的 AI 連不到使用者電腦上的服務。
 - 之後用 `sbx run --name <沙盒名稱>` 進入沙盒。
 - [使用規則](sandbox.md#使用規則)和[擋不住的事](sandbox.md#擋不住的事)，特別是：AI 讀過的內容仍然可能經由網路傳出去。
 
