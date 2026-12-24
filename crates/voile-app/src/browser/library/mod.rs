@@ -19,7 +19,7 @@ use super::{Browser, Message};
 use crate::i18n::Phrase;
 pub(super) use beside::beside;
 #[cfg(test)]
-pub(super) use mark::{EDITABLE_MARK, READ_ONLY_MARK};
+pub(super) use mark::{ACCESS_MARK, HEIGHT as MARK_HEIGHT};
 pub(super) use removal::remove_view;
 pub(crate) use worker::{Job, Status, watch_library};
 

@@ -1,6 +1,8 @@
 use iced::Color;
+use iced::widget::button::Status;
 
-use super::{DARK, LIGHT, Scheme, contrast, scheme, theme};
+use super::paint::paint;
+use super::{DARK, Kind, LIGHT, Scheme, contrast, scheme, style, theme};
 
 const THEME_JSON: &str = include_str!("../../assets/theme.json");
 const TEXT: f32 = 4.5;
@@ -95,6 +97,26 @@ fn colors_added_outside_the_manual_stay_readable() {
     for scheme in [&DARK, &LIGHT] {
         assert_contrast(scheme.danger, scheme.window, TEXT, "錯誤文字／視窗");
         assert_contrast(scheme.danger, scheme.reading, TEXT, "錯誤文字／閱讀區");
+    }
+}
+
+#[test]
+fn the_ai_mark_stays_readable_on_every_background_it_can_sit_on() {
+    for dark in [false, true] {
+        let theme = theme(dark);
+        let scheme = scheme(&theme);
+        let mark = style::mark(&theme);
+        let label = mark.text_color.expect("標籤有自己的文字色");
+        assert_eq!(mark.background, None);
+        let rows = [Kind::Text, Kind::SelectedRow].map(|kind| {
+            [Status::Active, Status::Hovered, Status::Pressed]
+                .map(|status| paint(dark, kind, status).background)
+        });
+        let rows = rows.into_iter().flatten().flatten();
+        for background in rows.chain([scheme.window, scheme.reading, scheme.selection]) {
+            assert_contrast(label, background, TEXT, "AI 標籤的文字");
+            assert_contrast(mark.border.color, background, BOUNDARY, "AI 標籤的外框");
+        }
     }
 }
 

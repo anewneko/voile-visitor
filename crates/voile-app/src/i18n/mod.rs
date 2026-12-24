@@ -2,6 +2,7 @@ pub(crate) mod completion;
 pub(crate) mod conflict;
 mod current;
 pub(crate) mod find;
+pub(crate) mod library;
 mod list;
 pub(crate) mod menu;
 pub(crate) mod mode;

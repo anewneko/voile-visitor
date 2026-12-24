@@ -35,7 +35,6 @@ macro_rules! icons {
 
 icons! {
     About => "about",
-    Ai => "ai",
     Archive => "archive",
     ArrowDown => "arrow-down",
     ArrowUp => "arrow-up",
