@@ -1,5 +1,5 @@
-use std::fs;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use iced::keyboard::key::Named;
 use iced::keyboard::{Key, Modifiers};
@@ -46,9 +46,9 @@ pub(super) fn type_text(harness: &mut Harness, text: &str) {
     }
 }
 
-pub(super) fn problem(harness: &Harness) -> Option<&str> {
+pub(super) fn problem(harness: &Harness) -> Option<String> {
     match &harness.browser.dialog {
-        Some(Dialog::Create(form)) => form.problem.as_deref(),
+        Some(Dialog::Create(form)) => form.problem.as_ref().map(ToString::to_string),
         other => panic!("應該還開著新增的彈窗：{other:?}"),
     }
 }
@@ -186,7 +186,7 @@ fn problems_are_explained_and_the_typed_name_stays() {
     let mut harness = Harness::new(&[]);
     ask(&mut harness, NewKind::Document, files.path("books"));
     press(&mut harness, Named::Enter);
-    assert_eq!(problem(&harness), Some("請輸入名稱"));
+    assert_eq!(problem(&harness).as_deref(), Some("請輸入名稱"));
     type_text(&mut harness, "a");
     assert_eq!(problem(&harness), None);
     harness.send(create(CreateMessage::Submit));
@@ -314,7 +314,7 @@ fn the_save_dialog_starts_next_to_the_document_or_in_a_usable_library() {
     harness.send(Message::NewTab);
     assert_eq!(folder(&harness), Some(files.path("first")));
     let away = Status::Unavailable {
-        reason: "拔掉了".to_owned(),
+        error: io::Error::other("拔掉了").into(),
         count: 1,
     };
     let id = library_id(&harness, "first");

@@ -14,12 +14,10 @@ use super::tab::Tab;
 use super::tabs::absolute_path;
 use super::{Browser, Message};
 use crate::editor::{self, EDITOR_ID};
-use crate::i18n::Phrase;
+use crate::i18n::{Phrase, create as words};
 pub(super) use view::create_view;
 
-const SUGGESTED_NAME: &str = "未命名.md";
 const FILTER: [&str; 2] = ["md", "markdown"];
-const LOCKED: &str = "這個分頁已鎖定編輯，按 Ctrl+E 解除後才能輸入";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NewKind {
@@ -42,7 +40,7 @@ pub(crate) struct CreateForm {
     pub(crate) kind: NewKind,
     pub(crate) folder: PathBuf,
     pub(crate) name: String,
-    pub(crate) problem: Option<String>,
+    pub(crate) problem: Option<Phrase>,
 }
 
 impl CreateForm {
@@ -98,7 +96,7 @@ impl Browser {
                 }
             }
             Err(error) => {
-                form.problem = Some(error.to_string());
+                form.problem = Some(error.into());
                 operation::focus(input_id())
             }
         }
@@ -111,7 +109,12 @@ impl Browser {
                 self.open_new_file(&path)
             }
             Err(error) => {
-                self.status = Some(Phrase::pending(format!("沒有新增檔案：{error}")));
+                self.status = Some(
+                    words::Notice::Failed {
+                        error: error.into(),
+                    }
+                    .into(),
+                );
                 Task::none()
             }
         }
@@ -128,15 +131,21 @@ impl Browser {
     }
 
     fn begin_new_file(&mut self, path: &Path) -> Task<Message> {
-        let created = format!("已新增：{}", path.display());
+        let created = path.display().to_string();
         let notice = self.status.take();
         let opened = self
             .active_document()
             .filter(|tab| same_path(tab.path(), path))
             .map(|tab| (tab.id, tab.mode, tab.content.loaded().is_some()));
         let Some((id, mode, true)) = opened else {
-            let reason = notice.map_or_else(String::new, |notice| format!("：{notice}"));
-            self.status = Some(Phrase::pending(format!("{created}，但沒有開啟{reason}")));
+            let notice = match notice {
+                Some(reason) => words::Notice::CreatedNotOpenedBecause {
+                    path: created,
+                    reason,
+                },
+                None => words::Notice::CreatedNotOpened { path: created },
+            };
+            self.status = Some(notice.into());
             return Task::none();
         };
         let task = match mode {
@@ -146,8 +155,8 @@ impl Browser {
         };
         self.status = Some(match notice {
             Some(notice) => notice,
-            None if mode == Mode::Locked => Phrase::pending(format!("{created}。{LOCKED}")),
-            None => Phrase::pending(created),
+            None if mode == Mode::Locked => words::Notice::CreatedLocked { path: created }.into(),
+            None => words::Notice::Created { path: created }.into(),
         });
         task
     }
@@ -177,9 +186,9 @@ impl Browser {
 
     fn choose_new_file(&self) -> Task<Message> {
         let mut dialog = rfd::AsyncFileDialog::new()
-            .set_title("新增檔案")
+            .set_title(words::Create::Document.to_string())
             .add_filter("Markdown", &FILTER)
-            .set_file_name(SUGGESTED_NAME);
+            .set_file_name(words::Create::SuggestedName.to_string());
         if let Some(folder) = self.new_file_folder() {
             dialog = dialog.set_directory(folder);
         }

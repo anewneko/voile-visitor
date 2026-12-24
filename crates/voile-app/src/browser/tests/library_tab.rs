@@ -1,5 +1,5 @@
-use std::fs;
 use std::path::PathBuf;
+use std::{fs, io};
 
 use iced::Settings;
 use iced::keyboard::{Key, Modifiers};
@@ -151,8 +151,8 @@ fn each_library_shows_its_name_root_count_and_state() {
     report(&mut harness, &books, Status::Scanning { done: 0, total: 1 });
     assert!(shows(&harness.browser, "文件 5 份"));
 
-    let reason = "無法存取書庫 X：裝置未就緒".to_owned();
-    let unavailable = Status::Unavailable { reason, count: 2 };
+    let error = io::Error::other("無法存取書庫 X：裝置未就緒").into();
+    let unavailable = Status::Unavailable { error, count: 2 };
     report(&mut harness, &notes, unavailable);
     assert!(shows(&harness.browser, "文件 2 份"));
     assert!(shows(
@@ -190,7 +190,7 @@ fn overlapping_folders_are_explained_on_the_page() {
     add(&mut harness, files.path("books/inner"));
     harness.send(library(LibraryMessage::Open));
     harness.send(library(LibraryMessage::Chosen(Some(files.path("books")))));
-    let problem = harness.browser.libraries.problem().unwrap().to_owned();
+    let problem = harness.browser.libraries.problem().unwrap().to_string();
     assert!(problem.contains("已新增的書庫「inner」"), "{problem}");
     assert!(shows(&harness.browser, &problem));
 }
@@ -287,8 +287,8 @@ fn the_welcome_page_summarises_libraries_and_offers_to_manage_them() {
     assert!(shows(&harness.browser, "文件 1 份　已就緒"));
     let open = library(LibraryMessage::Open);
     assert!(clicked(&harness.browser, "管理書庫…").contains(&open));
-    let reason = "裝置未就緒".to_owned();
-    report(&mut harness, &id, Status::Unavailable { reason, count: 1 });
+    let error = io::Error::other("裝置未就緒").into();
+    report(&mut harness, &id, Status::Unavailable { error, count: 1 });
     assert!(shows(&harness.browser, "文件 1 份　無法存取"));
 }
 
@@ -324,11 +324,11 @@ fn library_snapshots() {
             total: 412,
         },
     );
-    let reason = "無法存取書庫 E:\\外接硬碟：裝置尚未就緒。 (os error 21)".to_owned();
+    let error = io::Error::other("無法存取書庫 E:\\外接硬碟：裝置尚未就緒。 (os error 21)").into();
     report(
         &mut harness,
         &external,
-        Status::Unavailable { reason, count: 96 },
+        Status::Unavailable { error, count: 96 },
     );
     snap(&mut harness, &dir, "welcome");
     harness.send(library(LibraryMessage::Open));

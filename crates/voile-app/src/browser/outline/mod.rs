@@ -14,10 +14,10 @@ use super::dialog::Dialog;
 use super::search::in_background;
 use super::{Browser, Message};
 use crate::i18n::Phrase;
+use crate::i18n::common::{Common, Notice};
+use crate::i18n::outline::Outline;
 
-const NOT_IN_LIBRARY: &str = "這個資料夾不在任何書庫中（書庫可能已被移除）";
-
-pub(crate) type Listed = Result<Arc<Vec<OutlineDocument>>, String>;
+pub(crate) type Listed = Result<Arc<Vec<OutlineDocument>>, Phrase>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum OutlineMessage {
@@ -39,7 +39,7 @@ pub(crate) enum OutlineMessage {
 pub(crate) enum Listing {
     Loading,
     Ready(Arc<Vec<OutlineDocument>>),
-    Failed(String),
+    Failed(Phrase),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -64,8 +64,10 @@ impl OutlinePage {
         }
     }
 
-    pub(crate) fn title(&self) -> String {
-        format!("大綱：{}", folder_name(&self.folder))
+    pub(crate) fn title(&self) -> Outline {
+        Outline::Title {
+            folder: folder_name(&self.folder),
+        }
     }
 
     pub(crate) fn is_collapsed(&self, node: &OutlineNode) -> bool {
@@ -112,7 +114,7 @@ impl Browser {
                 if let Some(page) = self.outline_page_mut().filter(|page| page.serial == serial) {
                     page.listing = match listed {
                         Ok(documents) => Listing::Ready(documents),
-                        Err(reason) => Listing::Failed(reason),
+                        Err(error) => Listing::Failed(error),
                     };
                 }
                 Task::none()
@@ -143,20 +145,18 @@ impl Browser {
         let serial = page.serial;
         let folder = page.folder.clone();
         let Some(registry) = registry else {
-            page.listing = Listing::Failed(NOT_IN_LIBRARY.to_owned());
+            page.listing = Listing::Failed(Outline::NotInLibrary.into());
             return Task::none();
         };
         Task::perform(
             in_background(move || {
-                let entry = registry
-                    .library_of(&folder)
-                    .ok_or_else(|| NOT_IN_LIBRARY.to_owned())?;
+                let entry = registry.library_of(&folder).ok_or(Outline::NotInLibrary)?;
                 outline(&registry, entry, &folder)
                     .map(Arc::new)
-                    .map_err(|error| error.to_string())
+                    .map_err(Phrase::from)
             }),
             move |listed| {
-                let listed = listed.unwrap_or_else(|| Err("無法啟動背景工作".to_owned()));
+                let listed = listed.unwrap_or_else(|| Err(Common::NoBackground.into()));
                 outlined(OutlineMessage::Listed(serial, listed))
             },
         )
@@ -169,10 +169,12 @@ impl Browser {
         background: bool,
     ) -> Task<Message> {
         if !path.is_file() {
-            self.status = Some(Phrase::pending(format!(
-                "找不到這份文件，可能已被移動、改名或刪除：{}",
-                path.display()
-            )));
+            self.status = Some(
+                Notice::DocumentGone {
+                    path: path.display().to_string(),
+                }
+                .into(),
+            );
             return Task::none();
         }
         self.open_at_anchor(path, anchor, background || self.modifiers.command())

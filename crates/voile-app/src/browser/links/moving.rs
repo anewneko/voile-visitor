@@ -7,15 +7,41 @@ use voile_core::graph::{FolderPlan, MovePlan, MoveReport, PlannedEdit, execute, 
 use voile_core::language::Reason;
 use voile_core::watch::same_path;
 
-use super::relocate::{NO_WORKER, RelocateMessage, relocating};
+use super::relocate::{RelocateMessage, relocating};
 use crate::browser::search::in_background;
 use crate::browser::tab::TabId;
 use crate::browser::watching::is_within;
 use crate::browser::{Browser, Message};
 use crate::i18n::Phrase;
+use crate::i18n::common::{Blocked, Common};
 
-pub(super) const MOVING: &str = "改名／移動";
-pub(in crate::browser) const DELETING: &str = "刪除";
+#[derive(Debug, Clone, Copy)]
+pub(in crate::browser) enum Change {
+    Delete,
+    Rename,
+    Move,
+}
+
+impl Change {
+    fn blocked_by_unsaved(self, name: String) -> Phrase {
+        match self {
+            Self::Delete => Blocked::UnsavedBeforeDelete { name },
+            Self::Rename => Blocked::UnsavedBeforeRename { name },
+            Self::Move => Blocked::UnsavedBeforeMove { name },
+        }
+        .into()
+    }
+
+    fn blocked_by_draft(self, path: &Path) -> Phrase {
+        let path = path.display().to_string();
+        match self {
+            Self::Delete => Blocked::DraftBeforeDelete { path },
+            Self::Rename => Blocked::DraftBeforeRename { path },
+            Self::Move => Blocked::DraftBeforeMove { path },
+        }
+        .into()
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Relocation {
@@ -86,19 +112,19 @@ impl Relocation {
 }
 
 impl Browser {
-    pub(in crate::browser) fn refuses_to_move(&self, plan: &Relocation) -> Option<String> {
-        self.unsaved(&plan.touched(), MOVING)
+    pub(in crate::browser) fn refuses_to_move(&self, plan: &Relocation) -> Option<Phrase> {
+        self.unsaved(&plan.touched(), Change::Move)
     }
 
     pub(in crate::browser) fn carry_out(
         &mut self,
         plan: Relocation,
-    ) -> Result<Task<Message>, String> {
+    ) -> Result<Task<Message>, Phrase> {
         if let Some(problem) = self.refuses_to_move(&plan) {
             return Err(problem);
         }
         let Some(registry) = self.libraries.registry().cloned() else {
-            return Err(NO_WORKER.to_owned());
+            return Err(Common::NoBackground.into());
         };
         if let Relocation::Folder(plan) = &plan {
             self.resting = Some(plan.from.clone());
@@ -111,23 +137,20 @@ impl Browser {
                     Relocation::Document(plan) => execute(&registry, plan),
                     Relocation::Folder(plan) => rename_folder(&registry, plan),
                 }
-                .map_err(|error| error.to_string())
+                .map_err(Phrase::from)
             }),
             move |report| {
-                let report = report.unwrap_or_else(|| Err(NO_WORKER.to_owned()));
+                let report = report.unwrap_or_else(|| Err(Common::NoBackground.into()));
                 relocating(RelocateMessage::Done(Arc::clone(&plan), Arc::new(report)))
             },
         ))
     }
 
-    pub(in crate::browser) fn unsaved(&self, paths: &[PathBuf], action: &str) -> Option<String> {
+    pub(in crate::browser) fn unsaved(&self, paths: &[PathBuf], change: Change) -> Option<Phrase> {
         let concerned = |found: &Path| paths.iter().any(|path| is_within(found, path));
         let mut documents = self.tabs.iter().filter(|tab| tab.is_document());
         if let Some(tab) = documents.find(|tab| tab.is_modified() && concerned(tab.path())) {
-            return Some(format!(
-                "「{}」有未存的變更，請先儲存或捨棄後再{action}",
-                tab.title()
-            ));
+            return Some(change.blocked_by_unsaved(tab.title()));
         }
         let store = self.drafts.as_ref()?;
         let loaded = paths
@@ -141,16 +164,13 @@ impl Browser {
                 .map(|draft| draft.path)
                 .find(|path| concerned(path))
         })?;
-        Some(format!(
-            "{} 有未存的草稿，請先開啟並儲存或捨棄後再{action}",
-            drafted.display()
-        ))
+        Some(change.blocked_by_draft(&drafted))
     }
 
     pub(super) fn moved(
         &mut self,
         plan: &Relocation,
-        report: &Result<MoveReport, String>,
+        report: &Result<MoveReport, Phrase>,
     ) -> Task<Message> {
         let report = match report {
             Ok(report) => report,

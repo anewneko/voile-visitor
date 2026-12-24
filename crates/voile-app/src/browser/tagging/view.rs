@@ -1,3 +1,4 @@
+use iced::widget::text::IntoFragment;
 use iced::widget::{Id, Row, column, container, row, text, tooltip};
 use iced::{Center, Element, Fill};
 
@@ -7,14 +8,11 @@ use super::panel::panel;
 use crate::browser::tab::Tab;
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
+use crate::i18n::common::Common;
+use crate::i18n::tagging::{Bar, Cloud};
 use crate::theme::{self, Icon, IconShape, Kind, Shape, glyph};
 
 const LONGEST_NAME: f32 = 240.0;
-const ADD_HINT: &str = "新增標籤";
-const FILTER_HINT: &str = "用這個標籤搜尋書庫";
-const ARCHIVE_HINT: &str =
-    "在 frontmatter 加上 archived: true；歸檔的文件預設不出現在搜尋與標籤列表";
-const UNARCHIVE_HINT: &str = "拿掉 frontmatter 的 archived，讓文件回到搜尋與標籤列表";
 
 fn tagging(message: TagMessage) -> Message {
     Message::Tagging(message)
@@ -31,7 +29,7 @@ impl Browser {
             .align_y(Center)
             .push(glyph(Icon::Tag).tint(|theme| theme::scheme(theme).muted));
         if target.metadata.archived {
-            items = items.push(badge("已歸檔"));
+            items = items.push(badge(Common::Archived));
         }
         for tag in target.metadata.tags {
             items = items.push(chip(
@@ -47,12 +45,12 @@ impl Browser {
         };
         let add = theme::icon_button(Icon::Plus, IconShape::Small, kind)
             .on_press_maybe(when(TagMessage::Open));
-        let add = tooltip(add, hint(ADD_HINT), tooltip::Position::Bottom);
+        let add = tooltip(add, hint(Bar::AddTip), tooltip::Position::Bottom);
         items = items.push(container(add).id(add_id()));
         let (label, tip) = if target.metadata.archived {
-            ("取消歸檔", UNARCHIVE_HINT)
+            (Bar::Unarchive, Bar::UnarchiveTip)
         } else {
-            ("歸檔", ARCHIVE_HINT)
+            (Bar::Archive, Bar::ArchiveTip)
         };
         let archive = theme::button_with(Icon::Archive, label, Shape::Small, Kind::Secondary)
             .on_press_maybe(when(TagMessage::ToggleArchived));
@@ -88,7 +86,7 @@ impl Browser {
         }
         Some(
             column![
-                text("標籤（不含已歸檔的文件）").size(14).style(faded_text),
+                text(Cloud::Title).size(14).style(faded_text),
                 tags.wrap().vertical_spacing(6),
             ]
             .spacing(6)
@@ -105,17 +103,21 @@ fn chip<'a>(tag: String, filter: Option<Message>, remove: Option<Message>) -> El
     let enabled = filter.is_some();
     let name = theme::chip_name(tag).on_press_maybe(filter);
     let close = theme::icon_button(Icon::Close, IconShape::Mini, Kind::Icon).on_press_maybe(remove);
-    let close = tooltip(close, hint("移除這個標籤"), tooltip::Position::Bottom);
+    let close = tooltip(close, hint(Bar::RemoveTip), tooltip::Position::Bottom);
     let body = row![
-        container(tooltip(name, hint(FILTER_HINT), tooltip::Position::Bottom))
-            .max_width(LONGEST_NAME),
+        container(tooltip(
+            name,
+            hint(Bar::FilterTip),
+            tooltip::Position::Bottom
+        ))
+        .max_width(LONGEST_NAME),
         close
     ]
     .align_y(Center);
     theme::chip_frame(body, enabled)
 }
 
-pub(in crate::browser) fn badge(label: &str) -> Element<'_, Message> {
+pub(in crate::browser) fn badge<'a>(label: impl IntoFragment<'a>) -> Element<'a, Message> {
     container(text(label).size(12))
         .padding([2, 8])
         .style(theme::style::badge)

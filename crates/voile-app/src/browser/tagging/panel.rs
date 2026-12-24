@@ -2,11 +2,13 @@ use iced::widget::text::Wrapping;
 use iced::widget::{Column, column, container, row, scrollable, space, text, text_input};
 use iced::{Center, Element, Fill, Shrink};
 
+use super::TagMessage;
 use super::offer::{Offer, Offered};
 use super::picker::{Choice, LIST_HEIGHT, Picker, ROW_HEIGHT, input_id, list_id};
-use super::{TagMessage, quoted};
 use crate::browser::Message;
 use crate::browser::view::faded_text;
+use crate::i18n::Quoted;
+use crate::i18n::tagging::Picker as Words;
 use crate::theme::{self, ICON_SIZE, Icon, Kind, Shape, glyph};
 
 const WIDTH: f32 = 260.0;
@@ -14,14 +16,13 @@ const PADDING: f32 = 8.0;
 const INPUT_SIZE: f32 = 14.0;
 const NOTE_SIZE: f32 = 13.0;
 const SCROLLBAR_GAP: f32 = 2.0;
-const EMPTY: &str = "還沒有任何標籤，輸入名稱後按 Enter 新增。";
 
 fn tagging(message: TagMessage) -> Message {
     Message::Tagging(message)
 }
 
 pub(super) fn panel(picker: &Picker, offer: Offer) -> Element<'_, Message> {
-    let input = text_input("選擇或輸入標籤", &picker.input)
+    let input = text_input(&Words::Input.to_string(), &picker.input)
         .id(input_id())
         .on_input(|text| tagging(TagMessage::Input(text)))
         .size(INPUT_SIZE)
@@ -59,7 +60,10 @@ fn framed(body: Column<'_, Message>) -> Element<'_, Message> {
 }
 
 fn fresh<'a>(tags: &[String], kind: Kind) -> Element<'a, Message> {
-    let label = theme::label(format!("新增{}", quoted(tags)), Shape::Menu)
+    let added = Words::AddTyped {
+        tags: Quoted(tags.to_vec()),
+    };
+    let label = theme::label(added, Shape::Menu)
         .wrapping(Wrapping::WordOrGlyph)
         .width(Fill);
     let content = row![glyph(Icon::Plus), label]
@@ -95,7 +99,7 @@ fn offered<'a>(picker: &Picker, tag: Offered) -> Element<'a, Message> {
 
 fn note<'a>() -> Element<'a, Message> {
     container(
-        text(EMPTY)
+        text(Words::Empty)
             .size(NOTE_SIZE)
             .wrapping(Wrapping::WordOrGlyph)
             .style(faded_text),

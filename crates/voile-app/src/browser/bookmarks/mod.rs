@@ -16,7 +16,7 @@ use voile_core::link::find_anchor;
 
 use super::tab::{Tab, TabId};
 use super::{Browser, Message};
-use crate::i18n::Phrase;
+use crate::i18n::{Phrase, bookmarks as words};
 use crate::render::PageLayout;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -27,10 +27,10 @@ pub(crate) enum Pane {
 }
 
 impl Pane {
-    pub(crate) fn title(self) -> &'static str {
+    pub(crate) fn title(self) -> words::Title {
         match self {
-            Self::Bookmarks => "書籤",
-            Self::Visits => "閱讀紀錄",
+            Self::Bookmarks => words::Title::Bookmarks,
+            Self::Visits => words::Title::Visits,
         }
     }
 }
@@ -62,7 +62,7 @@ pub(crate) struct Bookmarks {
     visits_store: Option<BookmarkStore>,
     pub(crate) list: BookmarkList,
     pub(crate) visits: VisitLog,
-    problem: Option<String>,
+    problem: Option<Phrase>,
     filter: String,
     pub(crate) missing: HashSet<PathBuf>,
     confirm_clear: bool,
@@ -115,7 +115,7 @@ impl Browser {
                 if confirmed {
                     self.bookmarks.visits.clear();
                     self.save_visits();
-                    self.status = Some(Phrase::pending("已清除閱讀紀錄"));
+                    self.status = Some(words::Notice::VisitsCleared.into());
                 }
                 Task::none()
             }
@@ -158,17 +158,15 @@ impl Browser {
             return Task::none();
         };
         let Some(loaded) = tab.content.loaded() else {
-            self.status = Some(Phrase::pending("這份文件沒有開啟，無法加入書籤"));
+            self.status = Some(words::Notice::CannotAdd.into());
             return Task::none();
         };
         let path = tab.path().to_path_buf();
         if let Some(removed) = self.bookmarks.list.get(&path).cloned() {
             self.bookmarks.list.remove(&path);
             self.save_bookmarks();
-            self.status = Some(Phrase::pending(format!(
-                "已移除書籤：{}",
-                removed.display_title()
-            )));
+            let name = removed.display_title();
+            self.status = Some(words::Notice::Removed { name }.into());
             return Task::none();
         }
         loaded
@@ -198,7 +196,7 @@ impl Browser {
         self.bookmarks.missing.remove(&added.path);
         self.bookmarks.list.add(added);
         self.save_bookmarks();
-        self.status = Some(Phrase::pending(format!("已加入書籤：{name}")));
+        self.status = Some(words::Notice::Added { name }.into());
     }
 
     fn show_pane(&mut self, pane: Pane) {

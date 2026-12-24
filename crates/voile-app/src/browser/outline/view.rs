@@ -12,13 +12,14 @@ use voile_core::session::OutlineNode;
 use super::{Listing, OutlineMessage, OutlinePage, input_id, outlined};
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
+use crate::i18n::common::Common;
+use crate::i18n::outline::{Count, Outline};
 use crate::render;
 use crate::theme::{self, Icon, IconShape, Kind, Shape};
 
 const ROW_LIMIT: usize = 3000;
 const INDENT: f32 = 18.0;
 const CARET_WIDTH: f32 = 20.0;
-const EMPTY: &str = "這個資料夾裡沒有 Markdown 文件。";
 
 impl Browser {
     pub(in crate::browser) fn outline_view(page: &OutlinePage) -> Element<'_, Message> {
@@ -28,13 +29,13 @@ impl Browser {
             theme::button(label, Shape::Small, Kind::Secondary)
                 .on_press_maybe((ready && !filtering).then_some(outlined(message)))
         };
-        let filter = text_input("篩選：標題或文件名稱…", &page.filter)
+        let filter = text_input(&Outline::Filter.to_string(), &page.filter)
             .id(input_id())
             .on_input(|text| outlined(OutlineMessage::Filter(text)))
             .padding(6)
             .style(theme::style::input);
         let archived = checkbox(page.include_archived)
-            .label("包含已歸檔")
+            .label(Common::IncludeArchived)
             .on_toggle(|include| outlined(OutlineMessage::IncludeArchived(include)))
             .text_size(13);
         let mut body = column![
@@ -43,8 +44,8 @@ impl Browser {
                     .size(13)
                     .style(faded_text),
                 space::horizontal(),
-                action("全部展開", OutlineMessage::ExpandAll),
-                action("全部收合", OutlineMessage::CollapseAll),
+                action(Outline::ExpandAll, OutlineMessage::ExpandAll),
+                action(Outline::CollapseAll, OutlineMessage::CollapseAll),
             ]
             .spacing(6)
             .align_y(Center),
@@ -55,11 +56,13 @@ impl Browser {
         .spacing(12)
         .max_width(860);
         body = body.push(match &page.listing {
-            Listing::Loading => text("讀取索引中…").size(15).into(),
-            Listing::Failed(reason) => text(format!("無法列出大綱：{reason}"))
-                .size(15)
-                .style(text::danger)
-                .into(),
+            Listing::Loading => text(Outline::Loading).size(15).into(),
+            Listing::Failed(error) => text(Outline::Failed {
+                error: error.clone(),
+            })
+            .size(15)
+            .style(text::danger)
+            .into(),
             Listing::Ready(documents) => outline_list(page, documents),
         });
         scrollable(container(body).padding(24).center_x(Fill))
@@ -77,7 +80,7 @@ fn outline_list<'a>(
         .filter(|document| page.include_archived || !document.archived)
         .count();
     if documents.is_empty() {
-        return text(EMPTY).size(15).into();
+        return text(Outline::Empty).size(15).into();
     }
     let matches = filter_outline(documents, &page.filter, page.include_archived);
     let mut list = Column::new().spacing(2);
@@ -85,11 +88,9 @@ fn outline_list<'a>(
     for found in &matches {
         if rows >= ROW_LIMIT {
             list = list.push(
-                text(format!(
-                    "項目太多，只列出前 {ROW_LIMIT} 項；請用篩選縮小範圍。"
-                ))
-                .size(13)
-                .style(faded_text),
+                text(Outline::TooMany { limit: ROW_LIMIT })
+                    .size(13)
+                    .style(faded_text),
             );
             break;
         }
@@ -121,19 +122,24 @@ fn count_line(
         .iter()
         .filter(|document| document.archived)
         .count();
-    let mut line = if page.filter.trim().is_empty() {
-        format!("共 {total} 份文件")
-    } else if matches.is_empty() {
-        format!(
-            "沒有符合「{}」的標題或文件（共 {total} 份文件）",
-            page.filter.trim()
-        )
-    } else {
-        format!("符合 {} 份文件（共 {total} 份）", matches.len())
+    let left_out = !page.include_archived && archived > 0;
+    let filter = page.filter.trim().to_owned();
+    let line = match matches.len() {
+        _ if filter.is_empty() && left_out => Count::AllButArchived { total, archived },
+        _ if filter.is_empty() => Count::All { total },
+        0 if left_out => Count::NoneFoundButArchived {
+            filter,
+            total,
+            archived,
+        },
+        0 => Count::NoneFound { filter, total },
+        shown if left_out => Count::FoundButArchived {
+            shown,
+            total,
+            archived,
+        },
+        shown => Count::Found { shown, total },
     };
-    if !page.include_archived && archived > 0 {
-        line = format!("{line}，另有 {archived} 份已歸檔");
-    }
     text(line).size(13).style(faded_text).into()
 }
 
@@ -160,7 +166,7 @@ fn document_row<'a>(page: &OutlinePage, document: &'a OutlineDocument) -> Elemen
         label = label.push(text(place).size(12).style(faded_text));
     }
     if document.archived {
-        label = label.push(text("已歸檔").size(12).style(faded_text));
+        label = label.push(text(Common::Archived).size(12).style(faded_text));
     }
     let open = entry(label.into(), &document.path, None);
     row![caret, open].align_y(Center).into()
@@ -191,9 +197,9 @@ fn caret<'a>(page: &OutlinePage, node: OutlineNode, expandable: bool) -> Element
         return slot.into();
     }
     let (icon, tip) = if page.is_collapsed(&node) {
-        (Icon::ChevronRight, "展開")
+        (Icon::ChevronRight, Outline::Expand)
     } else {
-        (Icon::ChevronDown, "收合")
+        (Icon::ChevronDown, Outline::Collapse)
     };
     let toggle = theme::icon_button(icon, IconShape::Mini, Kind::Icon)
         .on_press(outlined(OutlineMessage::Toggle(node)));

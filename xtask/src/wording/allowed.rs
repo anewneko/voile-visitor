@@ -26,6 +26,11 @@ pub(super) const ALLOWED: &[Allowed] = &[
         reason: "選取的文字裡已經有搜尋語法的引號",
     },
     Allowed {
+        path: "crates/voile-app/src/browser/search/address.rs",
+        text: "？",
+        reason: "使用者輸入的搜尋開頭字元",
+    },
+    Allowed {
         path: "crates/voile-core/src/library/scan.rs",
         text: "無法讀取：{error}",
         reason: "存進索引，只有 MCP 會顯示",
@@ -77,18 +82,7 @@ pub(super) const ALLOWED: &[Allowed] = &[
     },
 ];
 
-pub(super) const PENDING: [&[&str]; 3] = [LIBRARY, LINKS, RENDERING];
-
-const LIBRARY: &[&str] = &[
-    "crates/voile-app/src/browser/bookmarks/",
-    "crates/voile-app/src/browser/create/",
-    "crates/voile-app/src/browser/delete/",
-    "crates/voile-app/src/browser/library/",
-    "crates/voile-app/src/browser/outline/",
-    "crates/voile-app/src/browser/rename/",
-    "crates/voile-app/src/browser/search/",
-    "crates/voile-app/src/browser/tagging/",
-];
+pub(super) const PENDING: [&[&str]; 2] = [LINKS, RENDERING];
 
 const LINKS: &[&str] = &[
     "crates/voile-app/src/browser/batch/",

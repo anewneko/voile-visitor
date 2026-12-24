@@ -5,7 +5,7 @@ use voile_core::link::{HistoryEntry, ScrollPosition, find_anchor};
 
 use super::Pane;
 use crate::browser::{Browser, Go, Message};
-use crate::i18n::Phrase;
+use crate::i18n::common::Notice;
 
 impl Browser {
     pub(super) fn pick(&mut self, pane: Pane, path: &Path, background: bool) -> Task<Message> {
@@ -19,10 +19,12 @@ impl Browser {
         };
         if !path.is_file() {
             self.bookmarks.missing.insert(path.to_path_buf());
-            self.status = Some(Phrase::pending(format!(
-                "找不到這份文件，可能已被移動、改名或刪除：{}",
-                path.display()
-            )));
+            self.status = Some(
+                Notice::DocumentGone {
+                    path: path.display().to_string(),
+                }
+                .into(),
+            );
             return Task::none();
         }
         self.open_at_anchor(path, anchor, background)
@@ -34,6 +36,10 @@ impl Browser {
         anchor: Option<String>,
         background: bool,
     ) -> Task<Message> {
+        let opened = Notice::OpenedInBackground {
+            path: path.display().to_string(),
+        }
+        .into();
         let existing = self.find_open(path);
         if let Some(tab) = existing.and_then(|id| self.tab_mut(id)) {
             let block = tab
@@ -47,10 +53,7 @@ impl Browser {
             }
             let id = tab.id;
             if background {
-                self.status = Some(Phrase::pending(format!(
-                    "已在背景分頁開啟：{}",
-                    path.display()
-                )));
+                self.status = Some(opened);
                 return Task::none();
             }
             self.dialog = None;
@@ -59,10 +62,7 @@ impl Browser {
         let entry = HistoryEntry::new(path.to_path_buf(), anchor);
         if background {
             let _ = self.insert_tab(entry);
-            self.status = Some(Phrase::pending(format!(
-                "已在背景分頁開啟：{}",
-                path.display()
-            )));
+            self.status = Some(opened);
             return Task::none();
         }
         self.dialog = None;

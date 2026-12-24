@@ -1,17 +1,25 @@
+pub(crate) mod bookmarks;
+pub(crate) mod common;
 pub(crate) mod completion;
 pub(crate) mod conflict;
+pub(crate) mod create;
 mod current;
+pub(crate) mod delete;
 pub(crate) mod find;
 pub(crate) mod library;
 mod list;
 pub(crate) mod menu;
 pub(crate) mod mode;
+pub(crate) mod outline;
 mod phrase;
+pub(crate) mod rename;
 pub(crate) mod saving;
+pub(crate) mod search;
 pub(crate) mod settings;
 pub(crate) mod shortcuts;
 pub(crate) mod sidebar;
 pub(crate) mod split;
+pub(crate) mod tagging;
 pub(crate) mod window;
 
 #[cfg(test)]
@@ -20,7 +28,7 @@ mod tests;
 pub(crate) use current::{apply, language};
 #[cfg(test)]
 pub(crate) use current::{is_chinese, set_pseudo};
-pub(crate) use list::List;
+pub(crate) use list::{Details, List, Quoted};
 pub(crate) use phrase::Phrase;
 
 use current::shown;

@@ -26,7 +26,7 @@ fn found(harness: &Harness) -> Vec<String> {
 }
 
 fn title(harness: &Harness) -> String {
-    harness.browser.search_page().title()
+    harness.browser.search_page().title().to_string()
 }
 
 fn showing_search(harness: &Harness) -> bool {

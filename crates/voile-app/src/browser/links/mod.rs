@@ -17,7 +17,7 @@ use voile_core::library::LibraryId;
 
 use super::tab::TabId;
 use super::{Browser, Message};
-pub(super) use moving::DELETING;
+pub(super) use moving::Change;
 pub(crate) use moving::Relocation;
 pub(crate) use relocate::RelocateMessage;
 pub(super) use repair::repair_view;

@@ -16,11 +16,11 @@ use voile_core::watch::same_path;
 use super::batch::{Batch, BatchMessage};
 use super::dialog::Dialog;
 use super::{Browser, Message};
-use crate::i18n::Phrase;
+use crate::i18n::List;
+use crate::i18n::search::{Search, Title};
 pub(crate) use address::search_text;
 
 const LIMIT: usize = 200;
-const NO_LIBRARY: &str = "沒有書庫可以搜尋（在「⋯」選單的「書庫」新增）";
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SearchMessage {
@@ -76,12 +76,16 @@ impl SearchPage {
         }
     }
 
-    pub(crate) fn title(&self) -> String {
+    pub(crate) fn title(&self) -> Title {
         let text = self.text.trim();
         match (text.is_empty(), self.tags.is_empty()) {
-            (false, _) => format!("搜尋：{text}"),
-            (true, false) => format!("標籤：{}", self.tags.join("、")),
-            (true, true) => "搜尋".to_owned(),
+            (false, _) => Title::Text {
+                text: text.to_owned(),
+            },
+            (true, false) => Title::Tags {
+                tags: List(self.tags.clone()),
+            },
+            (true, true) => Title::Empty,
         }
     }
 
@@ -191,7 +195,7 @@ impl Browser {
 
     fn start_search_with(&mut self, text: String, tags: Vec<String>) -> Task<Message> {
         if self.libraries.entries().is_empty() {
-            self.status = Some(Phrase::pending(NO_LIBRARY));
+            self.status = Some(Search::NoLibrary.into());
             return Task::none();
         }
         let shown = self.open_search_dialog(text, tags);

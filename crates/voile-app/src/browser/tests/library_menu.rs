@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, io};
 
 use iced::keyboard::key::Named;
 use iced::{Event, Point, mouse};
@@ -315,7 +315,7 @@ fn a_library_that_is_not_listed_yet_only_offers_what_works() {
     let mut harness = with_libraries(&files, &[], &["books"]);
     let id = library_id(&harness, "books");
     let unavailable = Status::Unavailable {
-        reason: "裝置未就緒".to_owned(),
+        error: io::Error::other("裝置未就緒").into(),
         count: 1,
     };
     for status in [Status::Scanning { done: 0, total: 1 }, unavailable] {

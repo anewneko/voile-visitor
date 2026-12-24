@@ -34,13 +34,15 @@ use crate::conflict::{self, Choice, Prompt};
 use crate::i18n::{is_chinese, set_pseudo};
 use crate::render::{self, Zoom};
 
-const LATER: [&str; 11] = [
-    "書庫",
-    "還沒有書庫。新增書庫後，其中的文件會建立索引。",
-    "管理書庫…",
-    "歸檔",
+const LATER: [&str; 13] = [
     "反向連結",
+    "反向連結（",
+    "沒有其他文件連到這裡。",
     "無法查詢反向連結：",
+    "斷鏈（",
+    "已選 0 份",
+    "全選目前結果",
+    "清除選取",
     "搬移選取的段落…",
     "搬移這個段落…",
     "搬移這一節…",
@@ -49,10 +51,10 @@ const LATER: [&str; 11] = [
 ];
 
 fn is_later(text: &str, later: &str) -> bool {
-    text == later || (later.ends_with('：') && text.starts_with(later))
+    text == later || (later.ends_with(['：', '（']) && text.starts_with(later))
 }
 
-fn assert_status_translated(harness: &Harness, chinese: &str) {
+pub(super) fn assert_status_translated(harness: &Harness, chinese: &str) {
     set_pseudo(false);
     let before = harness.status();
     assert!(before.starts_with(chinese), "{before}");
@@ -65,7 +67,7 @@ fn assert_status_translated(harness: &Harness, chinese: &str) {
     );
 }
 
-fn assert_view_translated<'a, M: 'a>(chinese: &str, view: impl Fn() -> Element<'a, M>) {
+pub(super) fn assert_view_translated<'a, M: 'a>(chinese: &str, view: impl Fn() -> Element<'a, M>) {
     set_pseudo(false);
     let before = texts(view());
     assert!(before.contains(&chinese.to_owned()), "{before:?}");
@@ -236,7 +238,7 @@ fn messages_about_files_changed_outside_change_language() {
     assert_status_translated(&harness, "無法比對：");
 }
 
-fn assert_window_translated(harness: &Harness, chinese: &[&str]) {
+pub(super) fn assert_window_translated(harness: &Harness, chinese: &[&str]) {
     set_pseudo(false);
     let before = texts(harness.browser.view());
     for text in chinese {

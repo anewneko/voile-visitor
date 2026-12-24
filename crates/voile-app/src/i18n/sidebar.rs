@@ -28,7 +28,6 @@ messages! {
 
     pub(crate) enum Notice {
         FolderCreated { path: String } => "已新增資料夾：{path}",
-        OpenedInBackground { path: String } => "已在背景分頁開啟：{path}",
         NotInTree => "檔案樹裡還沒有這份文件（書庫可能還在掃描，或不收錄這種檔案）",
     }
 }

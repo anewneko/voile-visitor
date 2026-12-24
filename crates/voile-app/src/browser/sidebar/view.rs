@@ -124,9 +124,7 @@ impl Browser {
                 error: error.clone(),
             }
             .into(),
-            (Status::Unavailable { reason, .. } | Status::Failed(reason), _) => {
-                Phrase::pending(reason.clone())
-            }
+            (Status::Unavailable { error, .. } | Status::Failed(error), _) => error.clone(),
         }
     }
 

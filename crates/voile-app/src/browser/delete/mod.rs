@@ -9,23 +9,22 @@ use voile_core::language::Reason;
 use voile_core::watch::same_path;
 
 use super::dialog::Dialog;
-use super::links::DELETING;
+use super::links::Change;
 use super::search::in_background;
 use super::sidebar::chosen::TreeItem;
 use super::watching::is_within;
 use super::{Browser, Message};
 use crate::i18n::Phrase;
+use crate::i18n::common::{Blocked, Common};
+use crate::i18n::delete::Notice;
 pub(super) use view::delete_view;
 
-const FAILED: &str = "無法啟動背景工作";
-const PROMPT_OPEN: &str = "請先處理分頁上的詢問卡片";
-
-type Deleted = Result<Option<Reason>, String>;
+type Deleted = Result<Option<Reason>, Phrase>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum DeleteMessage {
     Ask(TreeItem),
-    Planned(PathBuf, Arc<Result<DeletePlan, String>>),
+    Planned(PathBuf, Arc<Result<DeletePlan, Phrase>>),
     Confirm,
     Done(TreeItem, Arc<Deleted>),
 }
@@ -34,7 +33,7 @@ pub(crate) enum DeleteMessage {
 pub(crate) struct DeleteForm {
     pub(crate) item: TreeItem,
     pub(crate) plan: Option<DeletePlan>,
-    pub(crate) problem: Option<String>,
+    pub(crate) problem: Option<Phrase>,
     pub(crate) running: bool,
 }
 
@@ -46,7 +45,10 @@ impl Browser {
                 if let Some(form) = self.delete_form(&path) {
                     match plan.as_ref() {
                         Ok(plan) => form.plan = Some(plan.clone()),
-                        Err(problem) => form.problem = Some(format!("無法刪除：{problem}")),
+                        Err(error) => {
+                            let error = error.clone();
+                            form.problem = Some(Notice::CannotDelete { error }.into());
+                        }
                     }
                 }
                 Task::none()
@@ -66,15 +68,20 @@ impl Browser {
         }
     }
 
-    pub(super) fn refuses_change(&self, item: &TreeItem, action: &str) -> Option<String> {
+    pub(super) fn refuses_change(
+        &self,
+        item: &TreeItem,
+        change: Change,
+        by_prompt: Blocked,
+    ) -> Option<Phrase> {
         let asking = self.tabs.iter().any(|tab| {
             let loaded = tab.content.loaded();
             is_within(tab.path(), item.path())
                 && loaded.is_some_and(|loaded| loaded.prompt.is_some())
                 && !tab.is_modified()
         });
-        self.unsaved(&[item.path().to_path_buf()], action)
-            .or_else(|| asking.then(|| format!("{PROMPT_OPEN}，再{action}")))
+        self.unsaved(&[item.path().to_path_buf()], change)
+            .or_else(|| asking.then(|| by_prompt.into()))
     }
 
     fn ask_to_delete(&mut self, item: TreeItem) -> Task<Message> {
@@ -82,8 +89,10 @@ impl Browser {
             return Task::none();
         }
         self.close_menus();
-        if let Some(problem) = self.refuses_change(&item, DELETING) {
-            self.status = Some(Phrase::pending(problem));
+        if let Some(problem) =
+            self.refuses_change(&item, Change::Delete, Blocked::PromptBeforeDelete)
+        {
+            self.status = Some(problem);
             return Task::none();
         }
         let Some(registry) = self.libraries.registry().cloned() else {
@@ -98,11 +107,9 @@ impl Browser {
         }));
         let target = path.clone();
         let planned = Task::perform(
-            in_background(move || {
-                plan_delete(&registry, &target).map_err(|error| error.to_string())
-            }),
+            in_background(move || plan_delete(&registry, &target).map_err(Phrase::from)),
             move |plan| {
-                let plan = plan.unwrap_or_else(|| Err(FAILED.to_owned()));
+                let plan = plan.unwrap_or_else(|| Err(Common::NoBackground.into()));
                 Message::Delete(DeleteMessage::Planned(path.clone(), Arc::new(plan)))
             },
         );
@@ -114,7 +121,7 @@ impl Browser {
             Some(Dialog::Delete(form)) if form.plan.is_some() && !form.running => form.item.clone(),
             _ => return Task::none(),
         };
-        let refused = self.refuses_change(&item, DELETING);
+        let refused = self.refuses_change(&item, Change::Delete, Blocked::PromptBeforeDelete);
         let registry = self.libraries.registry().cloned();
         let Some(form) = self.delete_form(item.path()) else {
             return Task::none();
@@ -130,9 +137,9 @@ impl Browser {
         let bin = self.recycle;
         let path = item.path().to_path_buf();
         Task::perform(
-            in_background(move || delete(&registry, &path, bin).map_err(|error| error.to_string())),
+            in_background(move || delete(&registry, &path, bin).map_err(Phrase::from)),
             move |result| {
-                let result = result.unwrap_or_else(|| Err(FAILED.to_owned()));
+                let result = result.unwrap_or_else(|| Err(Common::NoBackground.into()));
                 Message::Delete(DeleteMessage::Done(item.clone(), Arc::new(result)))
             },
         )
@@ -153,22 +160,25 @@ impl Browser {
                 {
                     self.sidebar.unchoose();
                 }
-                let later = index_problem.as_ref().map_or_else(String::new, |problem| {
-                    format!("；書庫索引稍後才會更新（{problem}）")
-                });
-                self.status = Some(Phrase::pending(format!(
-                    "已移到資源回收筒：{}{later}",
-                    path.display()
-                )));
+                let path = path.display().to_string();
+                let notice = match index_problem.clone() {
+                    Some(error) => Notice::DeletedIndexLater {
+                        path,
+                        error: error.into(),
+                    },
+                    None => Notice::Deleted { path },
+                };
+                self.status = Some(notice.into());
             }
-            Err(problem) => {
-                let problem = format!("沒有刪除：{problem}");
+            Err(error) => {
+                let error = error.clone();
+                let problem = Notice::NotDeleted { error }.into();
                 match self.delete_form(path) {
                     Some(form) => {
                         form.running = false;
                         form.problem = Some(problem);
                     }
-                    None => self.status = Some(Phrase::pending(problem)),
+                    None => self.status = Some(problem),
                 }
             }
         }

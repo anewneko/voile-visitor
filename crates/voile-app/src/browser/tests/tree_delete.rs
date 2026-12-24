@@ -86,7 +86,7 @@ fn nothing_is_deleted_when_the_recycle_bin_cannot_take_it() {
     let a = files.path("books/a.md");
     ask(&mut harness, document(&a));
     pick(&mut harness, "移到資源回收筒");
-    let problem = form(&harness).problem.as_deref().unwrap();
+    let problem = form(&harness).problem.as_ref().unwrap().to_string();
     assert!(problem.contains("沒有資源回收筒"), "{problem}");
     assert!(a.exists());
     assert!(!harness.is_missing());
@@ -102,7 +102,7 @@ fn unsaved_changes_and_drafts_refuse_before_and_after_asking() {
     let draft = Draft::new(d.clone(), base, "草稿".to_owned());
     harness.store().save(&draft).unwrap();
     harness.send(delete(DeleteMessage::Confirm));
-    let problem = form(&harness).problem.clone().unwrap();
+    let problem = form(&harness).problem.as_ref().unwrap().to_string();
     assert!(problem.contains("d.md 有未存的草稿"), "{problem}");
     harness.send(Message::Escape);
     harness.store().remove(&d).unwrap();

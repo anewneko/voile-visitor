@@ -18,7 +18,7 @@ use voile_core::watch::same_path;
 use super::search::in_background;
 use super::{Browser, Go, Message};
 use crate::i18n::Phrase;
-use crate::i18n::sidebar::Notice;
+use crate::i18n::common;
 use chosen::{Chosen, TreeItem};
 use context::{TreeMenu, TreeMenuMessage};
 use created::Created;
@@ -291,7 +291,7 @@ impl Browser {
                 let _ = self.insert_tab(HistoryEntry::new(path.clone(), None));
             }
             self.status = Some(
-                Notice::OpenedInBackground {
+                common::Notice::OpenedInBackground {
                     path: path.display().to_string(),
                 }
                 .into(),

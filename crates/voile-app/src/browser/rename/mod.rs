@@ -9,24 +9,21 @@ use voile_core::create::{renamed_document, renamed_folder};
 use voile_core::graph::{MoveReport, plan_move, plan_rename_folder};
 
 use super::dialog::Dialog;
-use super::links::Relocation;
+use super::links::{Change, Relocation};
 use super::search::in_background;
 use super::sidebar::chosen::TreeItem;
 use super::{Browser, Message};
 use crate::i18n::Phrase;
+use crate::i18n::common::{Blocked, Common};
+use crate::i18n::rename::Problem;
 pub(super) use view::{problem_text, rename_view};
-
-const RENAMING: &str = "重新命名";
-const SAME_NAME: &str = "和目前的名稱相同，沒有改名";
-const FAILED: &str = "無法啟動背景工作";
-const NO_LIBRARY: &str = "無法讀取書庫清單";
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum RenameMessage {
     Ask(TreeItem),
     Name(String),
     Submit,
-    Planned(PathBuf, Arc<Result<Relocation, String>>),
+    Planned(PathBuf, Arc<Result<Relocation, Phrase>>),
     Confirm,
 }
 
@@ -42,24 +39,24 @@ pub(crate) enum Stage {
 pub(crate) struct RenameForm {
     pub(crate) item: TreeItem,
     pub(crate) name: String,
-    pub(crate) problem: Option<String>,
+    pub(crate) problem: Option<Phrase>,
     pub(crate) stage: Stage,
 }
 
 impl RenameForm {
-    fn target(&self) -> Result<PathBuf, String> {
+    fn target(&self) -> Result<PathBuf, Phrase> {
         let target = match &self.item {
             TreeItem::Document(path) => renamed_document(path, &self.name),
             TreeItem::Folder(path) => renamed_folder(path, &self.name),
         }
-        .map_err(|error| error.to_string())?;
+        .map_err(Phrase::from)?;
         if target == self.item.path() {
-            return Err(SAME_NAME.to_owned());
+            return Err(Problem::SameName.into());
         }
         Ok(target)
     }
 
-    fn fail(&mut self, problem: String) {
+    fn fail(&mut self, problem: Phrase) {
         self.problem = Some(problem);
         self.stage = Stage::Naming;
     }
@@ -114,8 +111,10 @@ impl Browser {
             return Task::none();
         }
         self.close_menus();
-        if let Some(problem) = self.refuses_change(&item, RENAMING) {
-            self.status = Some(Phrase::pending(problem));
+        if let Some(problem) =
+            self.refuses_change(&item, Change::Rename, Blocked::PromptBeforeRename)
+        {
+            self.status = Some(problem);
             return Task::none();
         }
         let name = item.name();
@@ -147,7 +146,7 @@ impl Browser {
                 return operation::focus(input_id());
             }
             (_, None) => {
-                form.fail(NO_LIBRARY.to_owned());
+                form.fail(Problem::NoLibraries.into());
                 return Task::none();
             }
         };
@@ -162,16 +161,16 @@ impl Browser {
                     TreeItem::Folder(from) => plan_rename_folder(&registry, from, &place)
                         .map(|plan| Relocation::Folder(Box::new(plan))),
                 }
-                .map_err(|error| error.to_string())
+                .map_err(Phrase::from)
             }),
             move |plan| {
-                let plan = plan.unwrap_or_else(|| Err(FAILED.to_owned()));
+                let plan = plan.unwrap_or_else(|| Err(Common::NoBackground.into()));
                 Message::Rename(RenameMessage::Planned(to.clone(), Arc::new(plan)))
             },
         )
     }
 
-    fn new_name_planned(&mut self, to: &Path, plan: &Result<Relocation, String>) -> Task<Message> {
+    fn new_name_planned(&mut self, to: &Path, plan: &Result<Relocation, Phrase>) -> Task<Message> {
         let checked = plan.clone().and_then(|plan| {
             let problem = self.refuses_to_move(&plan);
             problem.map_or(Ok(plan), Err)
@@ -212,7 +211,7 @@ impl Browser {
         }
     }
 
-    pub(super) fn renamed(&mut self, plan: &Relocation, report: &Result<MoveReport, String>) {
+    pub(super) fn renamed(&mut self, plan: &Relocation, report: &Result<MoveReport, Phrase>) {
         let Some(form) = self
             .rename_form()
             .filter(|form| form.stage == Stage::Running && form.item.path() == plan.from())
@@ -221,7 +220,10 @@ impl Browser {
         };
         match report {
             Ok(_) => self.dialog = None,
-            Err(error) => form.fail(format!("沒有改名：{error}")),
+            Err(error) => {
+                let error = error.clone();
+                form.fail(Problem::Failed { error }.into());
+            }
         }
     }
 }

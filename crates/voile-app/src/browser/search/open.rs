@@ -5,7 +5,7 @@ use voile_core::search::find_terms;
 
 use crate::browser::tab::TabId;
 use crate::browser::{Browser, Message};
-use crate::i18n::Phrase;
+use crate::i18n::common::Notice;
 use crate::render::MarkTarget;
 
 impl Browser {
@@ -25,10 +25,12 @@ impl Browser {
         let id = existing.unwrap_or_else(|| self.insert_tab(HistoryEntry::new(path.clone(), None)));
         self.focus_hit(id, &terms, first);
         if background {
-            self.status = Some(Phrase::pending(format!(
-                "已在背景分頁開啟：{}",
-                path.display()
-            )));
+            self.status = Some(
+                Notice::OpenedInBackground {
+                    path: path.display().to_string(),
+                }
+                .into(),
+            );
             return Task::none();
         }
         self.dialog = None;

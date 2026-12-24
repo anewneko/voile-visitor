@@ -17,6 +17,7 @@ use super::dialog::Dialog;
 use super::timer::after;
 use super::{Browser, Message};
 use crate::i18n::Phrase;
+use crate::i18n::library::{Notice, Page};
 pub(super) use beside::beside;
 #[cfg(test)]
 pub(super) use mark::{ACCESS_MARK, HEIGHT as MARK_HEIGHT};
@@ -41,7 +42,7 @@ pub(crate) enum LibraryMessage {
 #[derive(Debug, Default)]
 pub(crate) struct Libraries {
     registry: Option<Registry>,
-    problem: Option<String>,
+    problem: Option<Phrase>,
     status: HashMap<LibraryId, Status>,
     counts: HashMap<LibraryId, usize>,
     archived: HashMap<LibraryId, usize>,
@@ -54,7 +55,12 @@ impl Libraries {
         match Registry::in_config_dir() {
             Ok(registry) => Self::new(registry),
             Err(error) => Self {
-                problem: Some(format!("書庫清單無法讀取：{error}")),
+                problem: Some(
+                    Notice::ListUnreadable {
+                        error: error.into(),
+                    }
+                    .into(),
+                ),
                 ..Self::default()
             },
         }
@@ -79,8 +85,8 @@ impl Libraries {
         self.status.get(id).unwrap_or(&Status::Opening)
     }
 
-    pub(crate) fn problem(&self) -> Option<&str> {
-        self.problem.as_deref()
+    pub(crate) fn problem(&self) -> Option<&Phrase> {
+        self.problem.as_ref()
     }
 
     pub(crate) fn count(&self, id: &LibraryId) -> Option<usize> {
@@ -191,15 +197,13 @@ impl Browser {
         match registry.add(root) {
             Ok(entry) => {
                 libraries.problem = None;
-                self.status = Some(Phrase::pending(format!(
-                    "已新增書庫「{}」，開始掃描",
-                    entry.name()
-                )));
+                self.status = Some(Notice::Added { name: entry.name() }.into());
             }
             Err(error) => {
-                let message = format!("無法新增書庫：{error}");
-                libraries.problem = Some(message.clone());
-                self.status = Some(Phrase::pending(message));
+                let error = error.into();
+                let problem = Phrase::from(Notice::NotAdded { error });
+                libraries.problem = Some(problem.clone());
+                self.status = Some(problem);
             }
         }
     }
@@ -209,10 +213,7 @@ impl Browser {
         let Some(entry) = libraries.registry.as_ref().and_then(|r| r.get(&id)) else {
             return;
         };
-        self.status = Some(Phrase::pending(format!(
-            "開始重新掃描書庫「{}」",
-            entry.name()
-        )));
+        self.status = Some(Notice::Rescanning { name: entry.name() }.into());
         libraries.next_generation += 1;
         libraries
             .jobs
@@ -231,10 +232,7 @@ impl Browser {
                 libraries.counts.remove(id);
                 libraries.archived.remove(id);
                 libraries.jobs.remove(id);
-                self.status = Some(Phrase::pending(format!(
-                    "已移除書庫「{}」（資料夾內的檔案不受影響）",
-                    entry.name()
-                )));
+                self.status = Some(Notice::Removed { name: entry.name() }.into());
                 let discard = after(
                     DISCARD_DELAY,
                     Message::Library(LibraryMessage::Discard(entry)),
@@ -248,7 +246,8 @@ impl Browser {
             }
             Ok(None) => Task::none(),
             Err(error) => {
-                self.status = Some(Phrase::pending(format!("無法移除書庫：{error}")));
+                let error = error.into();
+                self.status = Some(Notice::NotRemoved { error }.into());
                 Task::none()
             }
         }
@@ -266,16 +265,16 @@ impl Browser {
         }
         match &status {
             Status::Ready { rebuilt: true, .. } => {
-                self.status = Some(Phrase::pending(format!(
-                    "書庫「{}」的索引已損毀，已重新建立",
-                    entry.name()
-                )));
+                self.status = Some(Notice::IndexRebuilt { name: entry.name() }.into());
             }
-            Status::Failed(reason) => {
-                self.status = Some(Phrase::pending(format!(
-                    "書庫「{}」無法建立索引：{reason}",
-                    entry.name()
-                )));
+            Status::Failed(error) => {
+                self.status = Some(
+                    Notice::IndexFailed {
+                        name: entry.name(),
+                        error: error.clone(),
+                    }
+                    .into(),
+                );
             }
             _ => {}
         }
@@ -284,7 +283,7 @@ impl Browser {
 }
 
 fn pick_folder() -> Task<Message> {
-    let dialog = rfd::AsyncFileDialog::new().set_title("選擇要新增為書庫的資料夾");
+    let dialog = rfd::AsyncFileDialog::new().set_title(Page::FolderPicker.to_string());
     Task::perform(
         async move {
             dialog

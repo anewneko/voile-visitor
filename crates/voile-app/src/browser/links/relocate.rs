@@ -7,7 +7,7 @@ use voile_core::draft::ContentHash;
 use voile_core::graph::{MovePlan, MoveReport, plan_move};
 use voile_core::watch::same_path;
 
-use super::moving::{MOVING, Relocation, touched};
+use super::moving::{Change, Relocation, touched};
 use super::{LinkMessage, links};
 use crate::browser::search::in_background;
 use crate::browser::tab::TabId;
@@ -32,7 +32,7 @@ pub(crate) enum RelocateMessage {
         to: Option<PathBuf>,
     },
     Planned(TabId, Arc<Result<MovePlan, String>>),
-    Done(Arc<Relocation>, Arc<Result<MoveReport, String>>),
+    Done(Arc<Relocation>, Arc<Result<MoveReport, Phrase>>),
 }
 
 pub(super) fn relocating(message: RelocateMessage) -> Message {
@@ -90,8 +90,8 @@ impl Browser {
                 return Task::none();
             }
         };
-        if let Some(problem) = self.unsaved(std::slice::from_ref(&from), MOVING) {
-            self.status = Some(Phrase::pending(problem));
+        if let Some(problem) = self.unsaved(std::slice::from_ref(&from), Change::Move) {
+            self.status = Some(problem);
             return Task::none();
         }
         let mut dialog = rfd::AsyncFileDialog::new()
@@ -134,8 +134,8 @@ impl Browser {
     }
 
     fn ask_to_move(&mut self, id: TabId, plan: &MovePlan) {
-        if let Some(problem) = self.unsaved(&touched(plan), MOVING) {
-            self.status = Some(Phrase::pending(problem));
+        if let Some(problem) = self.unsaved(&touched(plan), Change::Move) {
+            self.status = Some(problem);
             return;
         }
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
@@ -155,7 +155,7 @@ impl Browser {
         match self.carry_out(Relocation::Document(Box::new(plan))) {
             Ok(task) => task,
             Err(problem) => {
-                self.status = Some(Phrase::pending(problem));
+                self.status = Some(problem);
                 Task::none()
             }
         }
