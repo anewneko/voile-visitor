@@ -23,7 +23,7 @@ fn hardcoded_text_is_reported_with_its_line() {
         "crates/voile-app/src/browser/a.rs",
         "/// 說明\nfn f() {\n    text(\"關閉\");\n    text(\"ok\");\n    split('、');\n}\n",
     );
-    let found = violations(&[app], &[], &[]);
+    let found = violations(&[app], &[]);
     assert_eq!(found.len(), 2, "{found:?}");
     assert!(found[0].contains("a.rs:3：「關閉」"), "{}", found[0]);
     assert!(found[1].contains("a.rs:5：「、」"), "{}", found[1]);
@@ -48,16 +48,16 @@ fn the_wording_folder_and_other_crates_may_hold_text() {
         source("crates/voile-mcp/src/a.rs", "\"關閉\""),
         source("xtask/src/a.rs", "\"關閉\""),
     ];
-    assert_eq!(violations(&sources, &[], &[]), Vec::<String>::new());
+    assert_eq!(violations(&sources, &[]), Vec::<String>::new());
 }
 
 #[test]
 fn expectations_and_lint_reasons_are_not_interface_text() {
     let text = "#[expect(lint, reason = \"原因\")]\nfn f() { x.expect(\"不會失敗\"); }";
     let app = source("crates/voile-app/src/a.rs", text);
-    assert_eq!(violations(&[app], &[], &[]), Vec::<String>::new());
+    assert_eq!(violations(&[app], &[]), Vec::<String>::new());
     let label = source("crates/voile-app/src/a.rs", "fn f() { expect(\"關閉\"); }");
-    assert_eq!(violations(&[label], &[], &[]).len(), 1);
+    assert_eq!(violations(&[label], &[]).len(), 1);
 }
 
 #[test]
@@ -67,10 +67,10 @@ fn core_text_belongs_to_errors_and_display() {
         "impl fmt::Display for E { fn fmt() { write!(f, \"乙\") } }\n",
         "impl E { fn label() { \"丙\" } }\n",
     );
-    let found = violations(&[source("crates/voile-core/src/a.rs", text)], &[], &[]);
+    let found = violations(&[source("crates/voile-core/src/a.rs", text)], &[]);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].contains("丙"), "{}", found[0]);
-    let in_app = violations(&[source("crates/voile-app/src/a.rs", text)], &[], &[]);
+    let in_app = violations(&[source("crates/voile-app/src/a.rs", text)], &[]);
     assert_eq!(in_app.len(), 3, "{in_app:?}");
 }
 
@@ -89,7 +89,7 @@ fn test_code_is_skipped_inline_and_in_its_own_files() {
         source("crates/voile-app/src/browser/tests/ui.rs", "\"戊\""),
         source("crates/voile-app/src/browser/tests_more.rs", "\"己\""),
     ];
-    let found = violations(&sources, &[], &[]);
+    let found = violations(&sources, &[]);
     assert_eq!(found.len(), 2, "{found:?}");
     assert!(found[0].contains("丙") && found[1].contains("己"));
 }
@@ -101,23 +101,20 @@ fn modules_of_a_plain_file_live_in_the_folder_of_the_same_name() {
         source("crates/voile-core/src/a/tests.rs", "\"甲\""),
         source("crates/voile-core/src/tests.rs", "\"乙\""),
     ];
-    let found = violations(&sources, &[], &[]);
+    let found = violations(&sources, &[]);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].contains("乙"));
 }
 
 #[test]
-fn pending_paths_and_exceptions_must_still_be_needed() {
+fn exceptions_must_still_be_needed() {
     let app = |text| source("crates/voile-app/src/browser/a.rs", text);
-    let pending = ["crates/voile-app/src/browser/"];
     let nothing = Vec::<String>::new();
-    assert_eq!(violations(&[app("\"關閉\"")], &pending, &[]), nothing);
-    assert_eq!(violations(&[app("\"close\"")], &pending, &[]).len(), 1);
     let allowed = [Allowed {
         path: "crates/voile-app/src/browser/a.rs",
         text: "、",
         reason: "使用者輸入的分隔字元",
     }];
-    assert_eq!(violations(&[app("'、'")], &[], &allowed), nothing);
-    assert_eq!(violations(&[app("\"關閉\"")], &[], &allowed).len(), 2);
+    assert_eq!(violations(&[app("'、'")], &allowed), nothing);
+    assert_eq!(violations(&[app("\"關閉\"")], &allowed).len(), 2);
 }

@@ -5,6 +5,7 @@ use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use super::cache::DiskCache;
+use crate::i18n::images::Failure;
 
 pub(crate) const MAX_DOWNLOAD: u64 = 20 * 1024 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -32,7 +33,7 @@ pub(crate) fn remote(
     url: &str,
     refresh: bool,
     cache: Option<&DiskCache>,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>, Failure> {
     let cached = cache.and_then(|cache| cache.read(url));
     if let Some(cached) = &cached
         && cached.fresh
@@ -51,7 +52,7 @@ pub(crate) fn remote(
     }
 }
 
-fn download(url: &str) -> Result<Vec<u8>, String> {
+fn download(url: &str) -> Result<Vec<u8>, Failure> {
     let mut response = agent().get(url).call().map_err(describe)?;
     response
         .body_mut()
@@ -61,14 +62,16 @@ fn download(url: &str) -> Result<Vec<u8>, String> {
         .map_err(describe)
 }
 
-fn describe(error: ureq::Error) -> String {
+fn describe(error: ureq::Error) -> Failure {
     match error {
-        ureq::Error::StatusCode(404 | 410) => "網路上找不到這張圖".to_owned(),
-        ureq::Error::StatusCode(code) => format!("伺服器回應 {code}"),
-        ureq::Error::Timeout(_) => "下載逾時".to_owned(),
-        ureq::Error::HostNotFound => "找不到伺服器（可能沒有連上網路）".to_owned(),
-        ureq::Error::ConnectionFailed | ureq::Error::Io(_) => "無法連線".to_owned(),
-        ureq::Error::BodyExceedsLimit(_) => "檔案太大（超過 20 MB）".to_owned(),
-        other => format!("下載失敗：{other}"),
+        ureq::Error::StatusCode(404 | 410) => Failure::Gone,
+        ureq::Error::StatusCode(code) => Failure::Refused { code },
+        ureq::Error::Timeout(_) => Failure::TimedOut,
+        ureq::Error::HostNotFound => Failure::NoServer,
+        ureq::Error::ConnectionFailed | ureq::Error::Io(_) => Failure::NoConnection,
+        ureq::Error::BodyExceedsLimit(_) => Failure::LargeDownload,
+        other => Failure::DownloadFailed {
+            error: other.to_string(),
+        },
     }
 }

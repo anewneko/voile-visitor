@@ -5,7 +5,7 @@ mod tokens;
 #[cfg(test)]
 mod tests;
 
-use allowed::{ALLOWED, Allowed, PENDING};
+use allowed::{ALLOWED, Allowed};
 use scan::{Literal, Place, scan};
 
 const APP: &str = "crates/voile-app/src/";
@@ -20,11 +20,10 @@ pub(super) struct Source {
 }
 
 pub(super) fn check(sources: &[Source]) -> Vec<String> {
-    let pending: Vec<&str> = PENDING.iter().copied().flatten().copied().collect();
-    violations(sources, &pending, ALLOWED)
+    violations(sources, ALLOWED)
 }
 
-fn violations(sources: &[Source], pending: &[&str], allowed: &[Allowed]) -> Vec<String> {
+fn violations(sources: &[Source], allowed: &[Allowed]) -> Vec<String> {
     let mut tests = Vec::new();
     let mut found = Vec::new();
     for source in sources
@@ -50,7 +49,6 @@ fn violations(sources: &[Source], pending: &[&str], allowed: &[Allowed]) -> Vec<
     }
     found.retain(|(path, _)| !tests.iter().any(|module| belongs_to(path, module)));
 
-    let mut unused_pending = pending.to_vec();
     let mut unused_allowed: Vec<&Allowed> = allowed.iter().collect();
     let mut violations = Vec::new();
     for (path, literal) in found {
@@ -59,17 +57,10 @@ fn violations(sources: &[Source], pending: &[&str], allowed: &[Allowed]) -> Vec<
             .find(|entry| entry.path == path && entry.text == literal.text)
         {
             unused_allowed.retain(|other| !std::ptr::eq(*other, entry));
-        } else if let Some(entry) = pending.iter().find(|entry| covers(entry, path)) {
-            unused_pending.retain(|other| other != entry);
         } else {
             violations.push(describe(path, &literal));
         }
     }
-    violations.extend(
-        unused_pending
-            .iter()
-            .map(|entry| format!("{entry}：已經沒有寫死的中文，請從 PENDING 移除")),
-    );
     violations.extend(unused_allowed.iter().map(|entry| {
         format!(
             "{}：例外「{}」已經用不到，請從 ALLOWED 移除（{}）",
@@ -115,8 +106,4 @@ fn module_folder(path: &str) -> String {
 fn belongs_to(path: &str, module: &str) -> bool {
     path.strip_prefix(module)
         .is_some_and(|rest| rest == ".rs" || rest.starts_with('/'))
-}
-
-fn covers(entry: &str, path: &str) -> bool {
-    path == entry || (entry.ends_with('/') && path.starts_with(entry))
 }

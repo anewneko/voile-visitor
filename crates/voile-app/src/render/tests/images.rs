@@ -1,11 +1,17 @@
 use iced::advanced::image::Handle;
-use iced::{Point, Settings, Size};
+use iced::advanced::mouse::Cursor;
+use iced::advanced::renderer::{Headless, Style};
+use iced::{Color, Pixels, Point, Settings, Size};
+use iced_test::futures::futures::executor::block_on;
+use iced_test::runtime::user_interface::{Cache, UserInterface};
 use iced_test::simulator::{self, Simulator};
 use voile_core::document::Document;
 
 use super::{page, paragraph_runs, text_of};
+use crate::i18n::images::Failure;
+use crate::i18n::{is_chinese, set_pseudo};
 use crate::render::model::{Mark, Node};
-use crate::render::picture::{PLACEHOLDER, Picture};
+use crate::render::picture::{ImageSpec, Media, PLACEHOLDER, Picture, Shown};
 use crate::render::{DEFAULT_FONT, Message, Page, PieceKey, Selection, Spot, Zoom};
 
 const WINDOW: (f32, f32) = (1000.0, 1400.0);
@@ -202,6 +208,63 @@ fn images_scale_with_the_zoom_level() {
     let bounds = ui.find(id).expect("找得到區塊容器").bounds();
     assert!((bounds.height - 160.0).abs() < 2.0, "放大兩倍：{bounds:?}");
 }
+fn drawn(page: &Page, cache: Cache) -> (Vec<u8>, Cache) {
+    let size = Size::new(400.0, 300.0);
+    let mut renderer = block_on(iced::Renderer::new(DEFAULT_FONT, Pixels(16.0), None))
+        .expect("可建立無視窗渲染器");
+    let mut ui = UserInterface::build(page.view(), size, cache, &mut renderer);
+    let theme = crate::theme::theme(false);
+    let style = Style {
+        text_color: Color::BLACK,
+    };
+    ui.draw(&mut renderer, &theme, &style, Cursor::Unavailable);
+    let cache = ui.into_cache();
+    let pixels = renderer.screenshot(Size::new(400, 300), 1.0, Color::WHITE);
+    (pixels, cache)
+}
+
+#[test]
+fn captions_already_on_screen_change_language() {
+    let mut page = page("![](missing.png)\n\n![b](loading.png)\n\n![c](https://example.com/c.png)");
+    page.set_picture("missing.png", Picture::Failed(Failure::NotFound));
+    page.set_picture("loading.png", Picture::Loading);
+    page.set_picture("https://example.com/c.png", Picture::Blocked);
+    let captions = || {
+        ["missing.png", "loading.png", "https://example.com/c.png"].map(|src| {
+            let media = Media {
+                specs: &[ImageSpec {
+                    src: src.to_owned(),
+                    alt: String::new(),
+                    width: None,
+                    height: None,
+                }],
+                pictures: &page.pictures,
+            };
+            match media.shown(0) {
+                Shown::Label(text) | Shown::Blocked(text) => text,
+                other => panic!("應該顯示文字：{other:?}"),
+            }
+        })
+    };
+    assert_eq!(
+        captions(),
+        [
+            "圖片（找不到檔案）",
+            "圖片（載入中…）",
+            "圖片（網路圖片，點一下載入）"
+        ]
+    );
+    let _ = drawn(&page, Cache::new());
+    let (chinese, cache) = drawn(&page, Cache::new());
+    set_pseudo(true);
+    assert!(captions().iter().all(|text| !text.contains(is_chinese)));
+    let (switched, _) = drawn(&page, cache);
+    let (fresh, _) = drawn(&page, Cache::new());
+    set_pseudo(false);
+    assert!(switched != chinese, "切換後畫面要改變");
+    assert!(switched == fresh, "不能留下切換前的文字");
+}
+
 #[test]
 #[ignore = "產生截圖供人工檢視：cargo test -p voile-app image_snapshots -- --ignored --nocapture"]
 fn report_image_snapshots() {
@@ -235,7 +298,7 @@ fn report_image_snapshots() {
         page.set_picture("red.png", solid(240, 120, [200, 40, 40, 255]));
         page.set_picture("dot.png", solid(16, 16, [40, 160, 40, 255]));
         page.set_picture("wide.png", solid(2000, 250, [40, 40, 200, 255]));
-        page.set_picture("missing.png", Picture::Failed("找不到檔案".to_owned()));
+        page.set_picture("missing.png", Picture::Failed(Failure::NotFound));
         page.set_picture("loading.png", Picture::Loading);
         page.set_picture("sized.png", Picture::Loading);
         page.set_picture("https://example.com/web.png", Picture::Blocked);

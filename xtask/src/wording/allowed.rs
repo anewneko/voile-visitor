@@ -111,13 +111,3 @@ pub(super) const ALLOWED: &[Allowed] = &[
         reason: "使用者輸入的分隔字元",
     },
 ];
-
-pub(super) const PENDING: [&[&str]; 1] = [RENDERING];
-
-const RENDERING: &[&str] = &[
-    "crates/voile-app/src/browser/imaging/",
-    "crates/voile-app/src/editor/",
-    "crates/voile-app/src/images/",
-    "crates/voile-app/src/render/",
-    "crates/voile-app/src/theme/",
-];

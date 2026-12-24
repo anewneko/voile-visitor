@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use iced::futures::channel::oneshot;
 use voile_core::link::LinkTarget;
 
+use crate::i18n::images::Failure;
 use crate::render::Picture;
 pub(crate) use cache::{CACHE_DAYS, CACHE_LIMIT, DiskCache};
 
@@ -29,12 +30,16 @@ impl ImageKey {
     }
 }
 
-pub(crate) fn resolve(src: &str, base_dir: &Path, root: Option<&Path>) -> Result<ImageKey, String> {
+pub(crate) fn resolve(
+    src: &str,
+    base_dir: &Path,
+    root: Option<&Path>,
+) -> Result<ImageKey, Failure> {
     match LinkTarget::resolve_in(src, base_dir, root) {
         LinkTarget::File { path, .. } => Ok(ImageKey::Local(path)),
         LinkTarget::External(url) if is_web(&url) => Ok(ImageKey::Remote(url)),
-        LinkTarget::SameDocument { .. } => Err("沒有指定圖片位置".to_owned()),
-        LinkTarget::External(_) | LinkTarget::Unsupported(_) => Err("不支援的網址".to_owned()),
+        LinkTarget::SameDocument { .. } => Err(Failure::NoPlace),
+        LinkTarget::External(_) | LinkTarget::Unsupported(_) => Err(Failure::UnsupportedAddress),
     }
 }
 
@@ -80,7 +85,7 @@ pub(crate) async fn load_in_background(
     });
     receiver
         .await
-        .unwrap_or_else(|_| Picture::Failed("載入中斷".to_owned()))
+        .unwrap_or_else(|_| Picture::Failed(Failure::Interrupted))
 }
 
 pub(crate) async fn cache_size(cache: DiskCache) -> u64 {
@@ -99,22 +104,24 @@ async fn in_background(work: impl FnOnce() -> u64 + Send + 'static) -> u64 {
     receiver.await.unwrap_or_default()
 }
 
-fn read_local(path: &Path) -> Result<Vec<u8>, String> {
+fn read_local(path: &Path) -> Result<Vec<u8>, Failure> {
     let meta = std::fs::metadata(path).map_err(|error| read_error(&error))?;
     if meta.is_dir() {
-        return Err("這是資料夾，不是圖片".to_owned());
+        return Err(Failure::Folder);
     }
     if meta.len() > MAX_FILE {
-        return Err("檔案太大（超過 50 MB）".to_owned());
+        return Err(Failure::LargeFile);
     }
     std::fs::read(path).map_err(|error| read_error(&error))
 }
 
-fn read_error(error: &io::Error) -> String {
+fn read_error(error: &io::Error) -> Failure {
     match error.kind() {
-        io::ErrorKind::NotFound => "找不到檔案".to_owned(),
-        io::ErrorKind::PermissionDenied => "沒有權限讀取".to_owned(),
-        _ => format!("無法讀取：{error}"),
+        io::ErrorKind::NotFound => Failure::NotFound,
+        io::ErrorKind::PermissionDenied => Failure::NoPermission,
+        _ => Failure::Unreadable {
+            error: error.to_string(),
+        },
     }
 }
 
@@ -177,13 +184,13 @@ mod tests {
     fn missing_files_and_folders_fail_with_reasons() {
         let dir = std::env::temp_dir();
         let missing = ImageKey::Local(dir.join("voile-no-such-image.png"));
-        assert_eq!(
+        assert!(matches!(
             load(&missing, Fetch::Network, None),
-            Picture::Failed("找不到檔案".to_owned())
-        );
+            Picture::Failed(reason) if reason == "找不到檔案"
+        ));
         assert!(matches!(
             load(&ImageKey::Local(dir), Fetch::Network, None),
-            Picture::Failed(reason) if reason.contains("資料夾")
+            Picture::Failed(reason) if reason.to_string().contains("資料夾")
         ));
     }
 

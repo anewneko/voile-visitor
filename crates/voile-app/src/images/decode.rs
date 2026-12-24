@@ -7,6 +7,7 @@ use image::imageops::FilterType;
 use image::{ImageReader, Limits};
 use resvg::{tiny_skia, usvg};
 
+use crate::i18n::images::Failure;
 use crate::render::Picture;
 
 pub(crate) const MAX_SIDE: u32 = 16_384;
@@ -34,29 +35,35 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
     text.starts_with('<') && text.contains("<svg")
 }
 
-fn raster(bytes: &[u8]) -> Result<Picture, String> {
+fn unreadable(error: impl ToString) -> Failure {
+    Failure::Unreadable {
+        error: error.to_string(),
+    }
+}
+
+fn raster(bytes: &[u8]) -> Result<Picture, Failure> {
     let reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
-        .map_err(|error| format!("無法讀取：{error}"))?;
+        .map_err(unreadable)?;
     if reader.format().is_none() {
-        return Err("格式不支援".to_owned());
+        return Err(Failure::UnsupportedFormat);
     }
-    let (width, height) = reader
-        .into_dimensions()
-        .map_err(|error| format!("無法讀取：{error}"))?;
+    let (width, height) = reader.into_dimensions().map_err(unreadable)?;
     check_dimensions(width, height)?;
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
-        .map_err(|error| format!("無法讀取：{error}"))?;
+        .map_err(unreadable)?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_SIDE);
     limits.max_image_height = Some(MAX_SIDE);
     limits.max_alloc = Some(MAX_ALLOCATION);
     reader.limits(limits);
     let image = reader.decode().map_err(|error| match error {
-        image::ImageError::Unsupported(_) => "格式不支援".to_owned(),
-        image::ImageError::Limits(_) => format!("圖片太大（{width}×{height}）"),
-        other => format!("圖片已損毀：{other}"),
+        image::ImageError::Unsupported(_) => Failure::UnsupportedFormat,
+        image::ImageError::Limits(_) => Failure::TooLarge { width, height },
+        other => Failure::Damaged {
+            error: other.to_string(),
+        },
     })?;
     let image = if width > MAX_TEXTURE || height > MAX_TEXTURE {
         let (fit_width, fit_height) = shrink(width, height, MAX_TEXTURE);
@@ -71,12 +78,12 @@ fn raster(bytes: &[u8]) -> Result<Picture, String> {
     })
 }
 
-pub(crate) fn check_dimensions(width: u32, height: u32) -> Result<(), String> {
+pub(crate) fn check_dimensions(width: u32, height: u32) -> Result<(), Failure> {
     if width == 0 || height == 0 {
-        return Err("圖片沒有內容".to_owned());
+        return Err(Failure::Empty);
     }
     if width > MAX_SIDE || height > MAX_SIDE || u64::from(width) * u64::from(height) > MAX_PIXELS {
-        return Err(format!("圖片太大（{width}×{height}）"));
+        return Err(Failure::TooLarge { width, height });
     }
     Ok(())
 }
@@ -129,26 +136,28 @@ fn vector_images() -> usvg::ImageHrefResolver<'static> {
     }
 }
 
-fn svg(bytes: &[u8]) -> Result<Picture, String> {
+fn svg(bytes: &[u8]) -> Result<Picture, Failure> {
     let options = usvg::Options {
         fontdb: fonts(),
         image_href_resolver: vector_images(),
         ..usvg::Options::default()
     };
     let tree = usvg::Tree::from_data(bytes, &options).map_err(|error| match error {
-        usvg::Error::ElementsLimitReached => "SVG 太複雜".to_owned(),
-        other => format!("SVG 無法解析：{other}"),
+        usvg::Error::ElementsLimitReached => Failure::ComplexSvg,
+        other => Failure::InvalidSvg {
+            error: other.to_string(),
+        },
     })?;
     let natural = tree.size();
     let (width, height) = (natural.width(), natural.height());
     if !(width.is_finite() && height.is_finite()) || width < 1.0 || height < 1.0 {
-        return Err("SVG 沒有尺寸".to_owned());
+        return Err(Failure::SvgWithoutSize);
     }
     let longest = width.max(height);
     let scale = SVG_SCALE.min(side(MAX_TEXTURE) / longest);
     let pixels = |side: f32| to_pixels(f64::from(side * scale).ceil());
-    let mut pixmap = tiny_skia::Pixmap::new(pixels(width), pixels(height))
-        .ok_or_else(|| "SVG 太大".to_owned())?;
+    let mut pixmap =
+        tiny_skia::Pixmap::new(pixels(width), pixels(height)).ok_or(Failure::LargeSvg)?;
     resvg::render(
         &tree,
         tiny_skia::Transform::from_scale(scale, scale),
@@ -214,10 +223,10 @@ mod tests {
 
     #[test]
     fn rejects_unknown_formats_and_oversized_dimensions() {
-        assert_eq!(
+        assert!(matches!(
             decode(b"not an image"),
-            Picture::Failed("格式不支援".to_owned())
-        );
+            Picture::Failed(reason) if reason == "格式不支援"
+        ));
         assert!(check_dimensions(20_000, 10).is_err());
         assert!(check_dimensions(8_000, 8_000).is_err());
         assert!(check_dimensions(0, 10).is_err());

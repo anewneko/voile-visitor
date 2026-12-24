@@ -6,10 +6,8 @@ use super::super::tab::Tab;
 use super::super::view::{BAR_TEXT_SIZE, faded_text, hint};
 use super::super::{Browser, Message};
 use super::ImageMessage;
+use crate::i18n::images as words;
 use crate::theme::{self, Kind, Shape};
-
-const LOAD_HINT: &str =
-    "只載入這份文件的網路圖片；在關閉程式之前，這份文件重新載入或再次開啟時也會自動載入";
 
 impl Browser {
     #[cfg(test)]
@@ -22,22 +20,24 @@ impl Browser {
         if count == 0 {
             return None;
         }
-        let note = text(format!(
-            "這份文件有 {count} 張網路圖片沒有載入。載入時，圖片所在的伺服器會得知你的 IP 位址與開啟時間。"
-        ))
-        .size(BAR_TEXT_SIZE)
-        .style(faded_text);
-        let load = theme::button("載入網路圖片", Shape::Small, Kind::Secondary)
+        let note = text(words::Bar::Blocked { count })
+            .size(BAR_TEXT_SIZE)
+            .style(faded_text);
+        let load = theme::button(words::Bar::Load, Shape::Small, Kind::Secondary)
             .on_press(Message::Images(ImageMessage::LoadAll));
         let mut actions = row![].spacing(8).align_y(Center);
         let hosts = self.blocked_hosts(tab.id);
         if let (1, Some(host)) = (hosts.len(), hosts.first()) {
-            let trust = theme::button("一律信任這個網域", Shape::Small, Kind::Text)
+            let trust = theme::button(words::Bar::Trust, Shape::Small, Kind::Text)
                 .on_press(Message::Settings(SettingsMessage::TrustHost(host.clone())));
-            let tip = format!("之後 {host} 的網路圖片不必點就會載入；可在設定的「網路圖片」移除");
+            let tip = words::Bar::TrustNote { host: host.clone() };
             actions = actions.push(tooltip(trust, hint(tip), tooltip::Position::Bottom));
         }
-        let actions = actions.push(tooltip(load, hint(LOAD_HINT), tooltip::Position::Bottom));
+        let actions = actions.push(tooltip(
+            load,
+            hint(words::Bar::LoadNote),
+            tooltip::Position::Bottom,
+        ));
         let note = container(note).width(Fill);
         let bar: Element<'_, Message> = if self.split.is_some() {
             column![note, actions.wrap().vertical_spacing(4)]

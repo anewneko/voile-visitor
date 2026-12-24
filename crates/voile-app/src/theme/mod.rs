@@ -93,9 +93,9 @@ pub(crate) const LIGHT: Scheme = Scheme {
     dark: false,
 };
 
-static DARK_THEME: LazyLock<Theme> = LazyLock::new(|| palette::theme(&DARK, "Voile Visitor 深色"));
+static DARK_THEME: LazyLock<Theme> = LazyLock::new(|| palette::theme(&DARK, "Voile Visitor Dark"));
 static LIGHT_THEME: LazyLock<Theme> =
-    LazyLock::new(|| palette::theme(&LIGHT, "Voile Visitor 淺色"));
+    LazyLock::new(|| palette::theme(&LIGHT, "Voile Visitor Light"));
 
 pub(crate) fn theme(dark: bool) -> Theme {
     if dark {
