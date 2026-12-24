@@ -95,6 +95,8 @@ cargo xtask style
 | 整行縮排 | `editor::Message::Indent` | app 模組 `editor/indent.rs` |
 | 行內所見即所得（段落與標題） | `InlineEditor`（元件）、`Inline`（狀態）、`Markup`（行內標記解析）、`Display`、`Chunk`、`Bias`（顯示字串與原文位置對照）、`Effect`（行內動作的結果：`Moved`／`Edited`／`Leave`）、`Leave`（離開區塊：跨到相鄰區塊或合併）、`Body`（編輯 session 的本體：`Source`／`Inline`／`Whole`）、`adapt`（`text_editor` 動作轉成行內動作） | app 模組 `editor/inline/`、`editor/body.rs`（WP I-a）；Ctrl+B 分流用 `browser/update.rs` 的 `unless_editor_focused` |
 | 防窺標記 `>!…!<` | `PrivateSpan`、`private_spans`、`mark_private`、`toggle_private`、`redact`、`in_headings`、`restore_plain`、`REDACTED`、`search_concealed` | core 模組 `privacy/`，`search_concealed` 在 core `search/`；渲染與 MCP 共用同一套判斷；標題裡的不算防窺 |
+| 給 MCP 的局部修改 | `amend`（`replace_text`、`append_to_section`、`create`、`new_path`）、`AmendError`、`Stamp`（一版檔案）、`Snapshot` | core 模組 `amend/`；mcp 的 `edit_book`、`insert_section`、`create_book`，結果是 `Written`，`Versions` 把給 AI 的隨機代碼對到 `Stamp` |
+| 遮蔽後的文字、修改時的防窺保護 | `Masked`、`PrivacyChanged`、`keeps_private`、`guard::is_safe` | core `privacy/masked.rs`、`guard.rs`；mcp `guarding.rs` |
 | 沒有生效的防窺 | `exposed_spans`、`count_exposed`；`Privacy`（`None`、`Private`、`Exposed`）、`Exposure`、`Scheme.warning` | core `privacy/exposed.rs`；app `render/exposure.rs`、`render/model.rs`、`theme/`；只提醒，不影響遮蔽 |
 | 行內標記的編輯 | `TextEdit`、`apply_edits`、`Style`、`toggle_style`、`Marker`、`Toggled`、`toggle_marker` | core 模組 `markup/`；粗體、斜體、防窺共用 |
 | 文字右鍵選單 | `MarkMessage`、`TextActions`、`Browser::text_entries`、`Page::selection_sources`、`Run.source`、`Run.privacy`、`Ends`、`private_ends`；編輯框用 `EditCommand`、`MarkMessage::InEditor`、`Browser::editor_entries`、`State::has_selection`、`State::selected_text` | app 模組 `browser/marking/`，編輯框的剪下、複製、貼上、全選在 `marking/command.rs`；`selection_sources` 把選取換回原文範圍，`Ends` 是防窺底色的圓角（`render/view/inline.rs`） |
@@ -123,7 +125,7 @@ cargo xtask style
 | 品牌色表與主題 | `Scheme`（`DARK`、`LIGHT`）、`theme::scheme`、`theme::style::*` | app 模組 `theme/`；色值和 `assets/theme.json` 一致，新元件從這裡取色 |
 | 焦點外框 | `FocusRing`、`focus_ring` | app `theme/focus.rs`；輸入框、編輯區外面包一層 |
 | 彈出選單（「⋯」選單、右鍵選單） | `Popup`、`popup`、`Placement`（`BelowEnd`、`At`）、`Entry`（`item`、`Separator`）、`panel`（回傳 `Panel`）、`Browser::with_menu`、`Browser.highlight`、`MenuMessage`（`Key`、`Highlight`） | app 模組 `browser/menu/`；`Popup` 是自製 overlay，開著時接走所有滑鼠事件與選單的按鍵 |
-| 共用彈窗 | `Dialog`（`Settings`、`Library`、`Search`、`Bookmarks`、`Outline`、`Organize`、`CloseTabs`、`Create`、`Rename`、`Delete`、`RemoveLibrary`）、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Browser::is_showing`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個，`show_dialog` 直接取代目前的彈窗；彈窗狀態放在 `Dialog` 外面（`Searches.page`、`Bookmarks.pane`、`Browser.outline`） |
+| 共用彈窗 | `Dialog`（`Settings`、`Library`、`Search`、`Bookmarks`、`Outline`、`Organize`、`CloseTabs`、`Create`、`Rename`、`Delete`、`Repair`、`RemoveLibrary`）、`DialogSize`（`Medium`、`Large`）、`frame`、`show_dialog`、`close_dialog`、`Browser::is_showing`、`Message::CloseDialog` | app 模組 `browser/dialog/`；`Browser::dialog` 同時只開一個，`show_dialog` 直接取代目前的彈窗；彈窗狀態放在 `Dialog` 外面（`Searches.page`、`Bookmarks.pane`、`Browser.outline`） |
 | 檔案樹右鍵選單 | `TreeMenu`、`TreeTarget`、`TreeMenuMessage`、`with_tree_menu`、`tree_entries` | app `browser/sidebar/context.rs`；`TreeTarget` 是被右鍵的項目（`Blank` 是空白處）；所有選單由 `close_menus`（`browser/menu/`）一起關 |
 | 新增檔案與資料夾 | `create_document`、`create_document_at`、`create_folder`、`document_name`、`folder_name`、`CreateError`、`NameError`；`CreateMessage`、`CreateForm`、`NewKind`、`Dialog::Create` | core 模組 `create/`、app 模組 `browser/create/`；名稱只檢查、不改寫 |
 | 程式裡新增的資料夾 | `SidebarState.created`、`Folder::add_folders`、`vanished_folders`；`Created`、`watch_created`、`folder_created` | core `session/`、`library/tree.rs`；app `browser/sidebar/created.rs`；讓空資料夾出現在檔案樹 |
@@ -178,6 +180,8 @@ cargo xtask style
 | 以書庫根目錄解析的連結目標 | `LinkTarget::resolve_in` | `/` 開頭的連結以書庫根目錄為基準 |
 | 反向連結 | `Backlink`、`backlinks` | |
 | 斷鏈 | `BrokenLink`、`BrokenReason`、`broken_links`、`check`、`Page::set_broken`、`Colors.broken` | `check` 檢查目前的原文（含未存的編輯） |
+| 斷鏈修復（core） | `BrokenTarget`、`RepairOptions`、`Candidates`、`DocumentCandidate`、`HeadingCandidate`、`Replacement`、`RepairPlan`、`RepairEdit`、`RepairReport`、`RepairError`、`Creation`、`Created`、`repair_options`、`plan_repair`、`repair`、`plan_creation`、`create_missing` | core `graph/repair/` |
+| 修復彈窗（app） | `Dialog::Repair`、`RepairForm`、`RepairMessage`、`Stage`、`Review`、`Outcome`、`Browser::repair_entries`；滑鼠下的連結 `link_under` | app `browser/links/repair/`、`render/select/locate.rs` |
 | 連結改寫 | `Rewrite`、`retarget`、`rebase` | `retarget` 改連到被移動文件的連結；`rebase` 改被移動文件自己的相對連結 |
 | 移動文件（改名／移動） | `MovePlan`、`PlannedEdit`、`MoveReport`、`plan_move`、`execute`、`move_document`、`GraphError`；app 的 `RelocateMessage`、`Prompt::Move`、`Choice::Move` | |
 | 移動紀錄 | `MoveRecord`、`find_move`、`moves_after`、`Library::record_move` | core `library/moves.rs`；`graph::execute` 搬檔前寫入 |
