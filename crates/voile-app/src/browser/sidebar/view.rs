@@ -12,7 +12,7 @@ use super::chosen::{TreeItem, choosable};
 use super::context::{TreeMenuMessage, TreeTarget};
 use super::reveal::{current_id, goal_id, tree_id};
 use super::{SIDEBAR_WIDTH, SidebarMessage};
-use crate::browser::library::{LibraryMessage, Status};
+use crate::browser::library::{LibraryMessage, Status, beside};
 use crate::browser::tab::Tab;
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
@@ -94,7 +94,8 @@ impl Browser {
     ) -> Column<'a, Message> {
         let open = self.sidebar.is_shelf_open(entry.root());
         let toggle = SidebarMessage::Shelf(entry.root().to_path_buf());
-        let root = folder_row(entry.name(), toggle, open, 0, true, false);
+        let mark = self.access_mark(entry);
+        let root = folder_row(entry.name(), toggle, open, 0, (true, mark), false);
         let root = self.outline_entry(root, entry.root());
         let rows = rows.push(with_context(root, TreeTarget::Shelf(entry.id().clone())));
         if !open {
@@ -130,7 +131,14 @@ impl Browser {
             let open = self.sidebar.is_folder_open(&child.path);
             let toggle = SidebarMessage::Expand(child.path.clone());
             let chosen = self.sidebar.is_chosen(&child.path);
-            let item = folder_row(child.name.clone(), toggle, open, depth, false, chosen);
+            let item = folder_row(
+                child.name.clone(),
+                toggle,
+                open,
+                depth,
+                (false, None),
+                chosen,
+            );
             let item = self.outline_entry(item, &child.path);
             let item = with_context(item, TreeTarget::Folder(child.path.clone()));
             let item = choosable(item, TreeItem::Folder(child.path.clone()));
@@ -179,6 +187,7 @@ fn tree_row<'a>(
     name: impl text::IntoFragment<'a>,
     font: Font,
     depth: u16,
+    mark: Option<Element<'a, Message>>,
 ) -> Element<'a, Message> {
     let caret: Element<'a, Message> = match caret {
         Some(caret) => glyph(caret).into(),
@@ -187,13 +196,17 @@ fn tree_row<'a>(
     let name = theme::label(name, Shape::Tree)
         .font(font)
         .wrapping(Wrapping::None);
+    let name: Element<'a, Message> = match mark {
+        Some(mark) => beside(container(name).clip(true), mark).into(),
+        None => container(name).width(Fill).clip(true).into(),
+    };
     row![
         space().width(indent(depth)),
         caret,
         space().width(CARET_GAP),
         glyph(icon),
         space().width(Shape::Tree.gap()),
-        container(name).width(Fill).clip(true),
+        name,
     ]
     .align_y(Center)
     .into()
@@ -210,14 +223,14 @@ fn tree_button(content: Element<'_, Message>, kind: Kind, chosen: bool) -> Butto
     })
 }
 
-fn folder_row<'a>(
+fn folder_row(
     name: String,
     toggle: SidebarMessage,
     open: bool,
     depth: u16,
-    root: bool,
+    (root, mark): (bool, Option<Element<'_, Message>>),
     chosen: bool,
-) -> Element<'a, Message> {
+) -> Element<'_, Message> {
     let caret = if open {
         Icon::ChevronDown
     } else {
@@ -228,7 +241,7 @@ fn folder_row<'a>(
         (false, true) => (Icon::FolderOpen, render::ui_font()),
         (false, false) => (Icon::Folder, render::ui_font()),
     };
-    let content = tree_row(Some(caret), icon, name, font, depth);
+    let content = tree_row(Some(caret), icon, name, font, depth, mark);
     tree_button(content, Kind::Text, chosen)
         .on_press(sidebar(toggle))
         .width(Fill)
@@ -247,7 +260,7 @@ fn document_row<'a>(
     } else {
         render::ui_font()
     };
-    let content = tree_row(None, Icon::Document, name, font, depth);
+    let content = tree_row(None, Icon::Document, name, font, depth, None);
     let item = tree_button(content, Kind::row(selected), chosen)
         .on_press(sidebar(SidebarMessage::Open(path.to_path_buf())))
         .width(Fill);

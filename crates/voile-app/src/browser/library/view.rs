@@ -3,7 +3,7 @@ use iced::{Center, Element, Fill, Shrink};
 use voile_core::library::LibraryEntry;
 
 use super::access::ACCESS_NOTE;
-use super::{LibraryMessage, Status};
+use super::{LibraryMessage, Status, beside};
 use crate::browser::search::SearchMessage;
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
@@ -74,8 +74,13 @@ impl Browser {
         } else {
             state
         };
+        let name = text(entry.name()).size(18);
+        let name: Element<'_, Message> = match self.access_mark(entry) {
+            Some(mark) => beside(name, mark).into(),
+            None => name.into(),
+        };
         let details = column![
-            text(entry.name()).size(18),
+            name,
             text(entry.root().display().to_string())
                 .size(13)
                 .style(faded_text),
