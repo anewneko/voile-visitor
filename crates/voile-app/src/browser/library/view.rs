@@ -2,6 +2,7 @@ use iced::widget::{Column, column, container, row, scrollable, text, text_input,
 use iced::{Center, Element, Fill, Shrink};
 use voile_core::library::LibraryEntry;
 
+use super::access::ACCESS_NOTE;
 use super::{LibraryMessage, Status};
 use crate::browser::search::SearchMessage;
 use crate::browser::view::{faded_text, hint};
@@ -38,7 +39,9 @@ impl Browser {
                 body = body.push(tags);
             }
             let rows = entries.iter().map(|entry| self.library_row(entry));
-            body = body.push(Column::with_children(rows).spacing(10));
+            body = body
+                .push(Column::with_children(rows).spacing(10))
+                .push(text(ACCESS_NOTE).size(13).style(faded_text));
         }
         let add = theme::button("新增書庫…", Shape::Medium, Kind::Primary)
             .on_press_maybe(libraries.can_add().then_some(library(LibraryMessage::Add)));
@@ -77,6 +80,7 @@ impl Browser {
                 .size(13)
                 .style(faded_text),
             row![text(self.count_label(entry)).size(13), state].spacing(16),
+            self.access_switch(entry),
         ]
         .spacing(4)
         .width(Fill);

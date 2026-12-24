@@ -1,3 +1,4 @@
+mod access;
 mod dialog;
 mod removal;
 mod view;
@@ -8,7 +9,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use iced::{Subscription, Task};
-use voile_core::library::{LibraryEntry, LibraryId, Registry};
+use voile_core::library::{Access, LibraryEntry, LibraryId, Registry};
 
 use super::dialog::Dialog;
 use super::timer::after;
@@ -24,6 +25,7 @@ pub(crate) enum LibraryMessage {
     Add,
     Chosen(Option<PathBuf>),
     Rescan(LibraryId),
+    SetAccess(LibraryId, Access),
     AskRemove(LibraryId),
     Remove(LibraryId),
     Discard(LibraryEntry),
@@ -130,6 +132,10 @@ impl Browser {
             LibraryMessage::Chosen(None) => Task::none(),
             LibraryMessage::Rescan(id) => {
                 self.rescan_library(id);
+                Task::none()
+            }
+            LibraryMessage::SetAccess(id, access) => {
+                self.set_library_access(&id, access);
                 Task::none()
             }
             LibraryMessage::AskRemove(id) => self.ask_to_remove(&id),
