@@ -13,6 +13,7 @@ use super::search::in_background;
 use super::sidebar::chosen::TreeItem;
 use super::watching::is_within;
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 pub(super) use view::delete_view;
 
 const FAILED: &str = "無法啟動背景工作";
@@ -81,7 +82,7 @@ impl Browser {
         }
         self.close_menus();
         if let Some(problem) = self.refuses_change(&item, DELETING) {
-            self.status = Some(problem);
+            self.status = Some(Phrase::pending(problem));
             return Task::none();
         }
         let Some(registry) = self.libraries.registry().cloned() else {
@@ -154,7 +155,10 @@ impl Browser {
                 let later = index_problem.as_ref().map_or_else(String::new, |problem| {
                     format!("；書庫索引稍後才會更新（{problem}）")
                 });
-                self.status = Some(format!("已移到資源回收筒：{}{later}", path.display()));
+                self.status = Some(Phrase::pending(format!(
+                    "已移到資源回收筒：{}{later}",
+                    path.display()
+                )));
             }
             Err(problem) => {
                 let problem = format!("沒有刪除：{problem}");
@@ -163,7 +167,7 @@ impl Browser {
                         form.running = false;
                         form.problem = Some(problem);
                     }
-                    None => self.status = Some(problem),
+                    None => self.status = Some(Phrase::pending(problem)),
                 }
             }
         }

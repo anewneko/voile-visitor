@@ -60,6 +60,7 @@ use voile_core::link::HistoryEntry;
 use voile_core::preferences::{PreferenceStore, Preferences};
 use voile_core::session::SessionStore;
 
+use crate::i18n::Phrase;
 use crate::render::{self, PageLayout};
 use crate::{conflict, editor};
 use session::{Resume, SessionMessage, SessionState};
@@ -92,7 +93,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
             browser.load_preferences();
             browser.recycle = recycle;
             if !fonts_loaded {
-                browser.status = Some(FONT_FALLBACK.to_owned());
+                browser.status = Some(Phrase::pending(FONT_FALLBACK));
             }
             let searched = browser.refresh_search();
             let tagged = browser.refresh_tags();
@@ -128,7 +129,7 @@ pub(crate) struct Browser {
     next_id: u64,
     next_serial: u64,
     address: String,
-    status: Option<String>,
+    status: Option<Phrase>,
     status_timer: status::StatusTimer,
     copied_timer: copying::CopiedTimer,
     dark: bool,

@@ -25,6 +25,7 @@ use voile_core::watch::same_path;
 use super::dialog::Dialog;
 use super::mode::Mode;
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 use crate::render::PageLayout;
 use context::chosen_blocks;
 use form::{Kind, Listed, MergeForm, MoveForm, SplitForm, Step};
@@ -186,7 +187,7 @@ impl Browser {
         match opened {
             Ok(organize) => self.show_dialog(Dialog::Organize(Box::new(organize))),
             Err(reason) => {
-                self.status = Some(reason);
+                self.status = Some(Phrase::pending(reason));
                 Task::none()
             }
         }

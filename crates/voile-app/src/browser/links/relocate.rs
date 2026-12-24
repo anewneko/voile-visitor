@@ -14,6 +14,7 @@ use crate::browser::tab::TabId;
 use crate::browser::watching::refresh;
 use crate::browser::{Browser, Message};
 use crate::conflict::Prompt;
+use crate::i18n::Phrase;
 
 const NO_DOCUMENT: &str = "沒有開啟的文件可以改名或移動";
 const NOT_LOADED: &str = "這一頁沒有載入文件，無法改名或移動";
@@ -51,7 +52,9 @@ impl Browser {
             RelocateMessage::Planned(tab, plan) => {
                 match plan.as_ref() {
                     Ok(plan) => self.ask_to_move(tab, plan),
-                    Err(error) => self.status = Some(format!("無法改名／移動：{error}")),
+                    Err(error) => {
+                        self.status = Some(Phrase::pending(format!("無法改名／移動：{error}")));
+                    }
                 }
                 Task::none()
             }
@@ -83,12 +86,12 @@ impl Browser {
         let (tab, from) = match self.movable() {
             Ok(found) => found,
             Err(reason) => {
-                self.status = Some(reason.to_owned());
+                self.status = Some(Phrase::pending(reason.to_owned()));
                 return Task::none();
             }
         };
         if let Some(problem) = self.unsaved(std::slice::from_ref(&from), MOVING) {
-            self.status = Some(problem);
+            self.status = Some(Phrase::pending(problem));
             return Task::none();
         }
         let mut dialog = rfd::AsyncFileDialog::new()
@@ -132,7 +135,7 @@ impl Browser {
 
     fn ask_to_move(&mut self, id: TabId, plan: &MovePlan) {
         if let Some(problem) = self.unsaved(&touched(plan), MOVING) {
-            self.status = Some(problem);
+            self.status = Some(Phrase::pending(problem));
             return;
         }
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
@@ -152,7 +155,7 @@ impl Browser {
         match self.carry_out(Relocation::Document(Box::new(plan))) {
             Ok(task) => task,
             Err(problem) => {
-                self.status = Some(problem);
+                self.status = Some(Phrase::pending(problem));
                 Task::none()
             }
         }

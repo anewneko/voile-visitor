@@ -8,6 +8,7 @@ use super::confirm::{Pending, Work};
 use super::{Action, BatchMessage, Panel, batch};
 use crate::browser::search::in_background;
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
 
 const NO_WORKER: &str = "無法啟動背景工作";
 
@@ -132,7 +133,7 @@ impl Browser {
             }
         }
         if let Some(error) = problem {
-            self.status = Some(format!("無法預覽取代：{error}"));
+            self.status = Some(Phrase::pending(format!("無法預覽取代：{error}")));
         }
     }
 

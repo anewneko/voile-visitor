@@ -5,6 +5,7 @@ use super::Change;
 use crate::browser::tab::{Tab, TabId};
 use crate::browser::{Browser, Message};
 use crate::editor;
+use crate::i18n::Phrase;
 use crate::render::PageLayout;
 
 pub(in crate::browser) const HELD_BY_TWIN: &str =
@@ -37,7 +38,7 @@ impl Browser {
     ) -> bool {
         let held = message.changes_text() && self.is_held_by_twin(id);
         if held {
-            self.status = Some(HELD_BY_TWIN.to_owned());
+            self.status = Some(Phrase::pending(HELD_BY_TWIN));
         }
         held
     }

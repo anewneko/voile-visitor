@@ -12,6 +12,7 @@ use super::tab::{Restore, Tab, TabId};
 use super::zoom::anchor_of;
 use super::{Browser, Message};
 use crate::editor::EDITOR_ID;
+use crate::i18n::Phrase;
 use crate::render::PageLayout;
 
 pub(super) use twin::HELD_BY_TWIN;
@@ -287,7 +288,9 @@ impl Browser {
         match self.tab(id).map(Tab::restore) {
             Some(Restore::Scrolled(task)) => task,
             Some(Restore::MissingAnchor(anchor)) => {
-                self.status = Some(format!("這份文件裡找不到標題「#{anchor}」"));
+                self.status = Some(Phrase::pending(format!(
+                    "這份文件裡找不到標題「#{anchor}」"
+                )));
                 Task::none()
             }
             Some(Restore::Nothing) | None => Task::none(),

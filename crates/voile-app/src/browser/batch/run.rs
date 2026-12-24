@@ -12,6 +12,7 @@ use super::{Action, BatchMessage, Outcome, Panel, batch};
 use crate::browser::search::in_background;
 use crate::browser::watching::refresh;
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
 
 const NO_WORKER: &str = "無法啟動背景工作";
 
@@ -65,14 +66,14 @@ impl Browser {
         let report = match report {
             Ok(report) => report,
             Err(error) => {
-                self.status = Some(format!("無法{}：{error}", action.label()));
+                self.status = Some(Phrase::pending(format!("無法{}：{error}", action.label())));
                 return;
             }
         };
         for path in &report.changed {
             self.refresh_open(path);
         }
-        self.status = Some(summary(action, report));
+        self.status = Some(Phrase::pending(summary(action, report)));
         let page = self.search_page_mut();
         page.batch.panel = Panel::Closed;
         page.batch.outcome = Some(Outcome {

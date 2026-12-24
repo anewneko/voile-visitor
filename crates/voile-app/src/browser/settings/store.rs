@@ -1,6 +1,8 @@
 use voile_core::preferences::{PreferenceError, PreferenceStore, Preferences};
 
 use crate::browser::Browser;
+use crate::i18n::settings as words;
+use crate::i18n::{self, Phrase};
 
 impl Browser {
     pub(in crate::browser) fn load_preferences(&mut self) {
@@ -16,15 +18,15 @@ impl Browser {
                 Ok(aside) => (
                     Preferences::default(),
                     Some(store),
-                    Some(format!(
-                        "偏好設定檔已損毀，已改名為 {} 保留，並改用預設值。",
-                        aside.display()
-                    )),
+                    Some(Phrase::from(words::Notice::FileSetAside {
+                        path: aside.display().to_string(),
+                    })),
                 ),
-                Err(_) => (Preferences::default(), None, Some(frozen(&error))),
+                Err(_) => (Preferences::default(), None, Some(frozen(error))),
             },
-            Err(error) => (Preferences::default(), None, Some(frozen(&error))),
+            Err(error) => (Preferences::default(), None, Some(frozen(error))),
         };
+        i18n::apply(preferences.language);
         self.preferences = preferences;
         self.preference_store = store;
         if self.status.is_none() {
@@ -37,11 +39,19 @@ impl Browser {
             return;
         };
         if let Err(error) = store.save(&self.preferences) {
-            self.status = Some(format!("無法寫入偏好設定：{error}"));
+            self.status = Some(
+                words::Notice::SaveFailed {
+                    error: error.into(),
+                }
+                .into(),
+            );
         }
     }
 }
 
-fn frozen(error: &PreferenceError) -> String {
-    format!("偏好設定無法讀取，這次改用預設值、不會寫入：{error}")
+fn frozen(error: PreferenceError) -> Phrase {
+    words::Notice::FileUnreadable {
+        error: error.into(),
+    }
+    .into()
 }

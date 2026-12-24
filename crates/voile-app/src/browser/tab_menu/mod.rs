@@ -8,6 +8,7 @@ use super::menu::{Entry, Placement};
 use super::sidebar::SidebarMessage;
 use super::tab::{Content, Tab, TabId};
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 use pointer::right_pointer;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,7 +72,7 @@ impl Browser {
             }
             TabMenuMessage::Explored(result) => {
                 if let Err(error) = result {
-                    self.status = Some(format!("無法開啟檔案總管：{error}"));
+                    self.status = Some(Phrase::pending(format!("無法開啟檔案總管：{error}")));
                 }
             }
         }
@@ -173,7 +174,7 @@ impl Browser {
         };
         let document = tab.content.loaded().map(|loaded| &loaded.document);
         let link = markdown_link(tab.path(), document, self.library_root(tab).as_deref());
-        self.status = Some(format!("已複製連結：{link}"));
+        self.status = Some(Phrase::pending(format!("已複製連結：{link}")));
         clipboard::write(link)
     }
 
@@ -183,7 +184,7 @@ impl Browser {
         };
         let path = tab.path().to_path_buf();
         if !path.exists() {
-            self.status = Some(format!("檔案已不存在：{}", path.display()));
+            self.status = Some(Phrase::pending(format!("檔案已不存在：{}", path.display())));
             return Task::none();
         }
         Task::perform(async move { explorer::show(&path) }, |result| {

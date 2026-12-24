@@ -14,6 +14,7 @@ use super::tab::{Tab, TabId};
 use super::timer::after;
 use super::{Browser, Message};
 use crate::editor::EDITOR_ID;
+use crate::i18n::Phrase;
 use crate::render::PageLayout;
 
 pub(crate) const DEFAULT_WINDOW: (f32, f32) = (1100.0, 850.0);
@@ -123,7 +124,7 @@ impl Browser {
             None => {}
         }
         if let Some(problem) = resume.problem {
-            self.status = Some(problem);
+            self.status = Some(Phrase::pending(problem));
         }
         self.session.pinned = self.active;
         let shown = self.show_active(true);
@@ -317,7 +318,7 @@ impl Browser {
             }
             Err(error) => {
                 if !self.session.failed {
-                    self.status = Some(error.to_string());
+                    self.status = Some(Phrase::pending(error.to_string()));
                 }
                 self.session.failed = true;
             }

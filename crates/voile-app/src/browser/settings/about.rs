@@ -8,16 +8,13 @@ use iced::{Color, Element};
 use super::SettingsMessage;
 use crate::browser::view::faded_text;
 use crate::browser::{APP_NAME, JAPANESE_NAME, Message};
+use crate::i18n::settings as words;
 use crate::render;
 
 const ICON: &[u8] = include_bytes!("../../../assets/icon-32.png");
 const ICON_SIZE: f32 = 96.0;
-pub(in crate::browser) const TAGLINE: &str = "像逛書庫一樣，瀏覽 Markdown。";
 pub(in crate::browser) const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 pub(in crate::browser) const REPOSITORY_ID: &str = "about-repository";
-const DESCRIPTION: &str =
-    "在本機 Markdown 文件之間透過分頁和連結瀏覽，\n並直接在排版後的畫面上編輯。";
-const FONTS: &str = "字型：Noto Sans TC、Noto Serif TC（SIL OFL 1.1）、DejaVu Sans Mono";
 
 static ICON_HANDLE: LazyLock<Option<Handle>> = LazyLock::new(|| decode(ICON));
 
@@ -42,7 +39,7 @@ pub(super) fn about(link: Color) -> Element<'static, Message> {
         None => Space::new().width(ICON_SIZE).height(ICON_SIZE).into(),
     };
     let repository = rich_text![
-        span("原始碼："),
+        span(words::About::Repository.to_string()),
         span(REPOSITORY).color(link).underline(true).link(()),
     ]
     .size(12)
@@ -51,13 +48,17 @@ pub(super) fn about(link: Color) -> Element<'static, Message> {
     let details = column![
         text(APP_NAME).size(40).font(render::heading_font()),
         text(JAPANESE_NAME).size(13).style(faded_text),
-        text(TAGLINE).size(19).font(render::heading_font()),
-        text(DESCRIPTION).size(14).line_height(1.7),
-        text(format!("版本 {}", env!("CARGO_PKG_VERSION")))
-            .size(12)
-            .style(faded_text),
+        text(words::About::Tagline)
+            .size(19)
+            .font(render::heading_font()),
+        text(words::About::Description).size(14).line_height(1.7),
+        text(words::About::Version {
+            version: env!("CARGO_PKG_VERSION"),
+        })
+        .size(12)
+        .style(faded_text),
         container(repository).id(REPOSITORY_ID),
-        text(FONTS).size(12).style(faded_text),
+        text(words::About::Fonts).size(12).style(faded_text),
     ]
     .spacing(10);
     container(row![icon, details].spacing(36))

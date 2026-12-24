@@ -2,6 +2,7 @@ use voile_core::bookmarks::{BookmarkError, BookmarkList, BookmarkStore, VisitLog
 
 use super::Bookmarks;
 use crate::browser::Browser;
+use crate::i18n::Phrase;
 
 impl Bookmarks {
     pub(crate) fn open(store: BookmarkStore) -> Self {
@@ -55,7 +56,7 @@ impl Browser {
             self.bookmarks = Bookmarks::open(store);
         }
         if self.status.is_none() {
-            self.status = self.bookmarks.problem().map(str::to_owned);
+            self.status = self.bookmarks.problem().map(Phrase::pending);
         }
     }
 
@@ -65,7 +66,7 @@ impl Browser {
             return;
         };
         if let Err(error) = store.save_bookmarks(&bookmarks.list) {
-            self.status = Some(format!("無法寫入書籤：{error}"));
+            self.status = Some(Phrase::pending(format!("無法寫入書籤：{error}")));
         }
     }
 
@@ -75,7 +76,7 @@ impl Browser {
             return;
         };
         if let Err(error) = store.save_visits(&bookmarks.visits) {
-            self.status = Some(format!("無法寫入閱讀紀錄：{error}"));
+            self.status = Some(Phrase::pending(format!("無法寫入閱讀紀錄：{error}")));
         }
     }
 }

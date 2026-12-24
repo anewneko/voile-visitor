@@ -7,6 +7,7 @@ use thiserror::Error;
 
 use super::Preferences;
 use crate::draft::{config_dir, write_atomically};
+use crate::language::Localized;
 
 const FORMAT_VERSION: u32 = 1;
 const FILE_NAME: &str = "preferences.json";
@@ -46,6 +47,8 @@ pub enum PreferenceError {
         version: u32,
     },
 }
+
+impl Localized for PreferenceError {}
 
 #[derive(Serialize)]
 struct PreferencesRef<'a> {

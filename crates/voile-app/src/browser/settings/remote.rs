@@ -6,11 +6,10 @@ use super::view::{TEXT_SIZE, setting};
 use super::{CacheSize, Settings, SettingsMessage};
 use crate::browser::view::faded_text;
 use crate::browser::{Browser, Message};
+use crate::i18n::settings as words;
 use crate::images::{CACHE_DAYS, CACHE_LIMIT};
 use crate::theme::{self, Icon, Kind, Shape};
 
-const PRIVACY: &str = "載入網路圖片時，圖片所在的伺服器會得知你的 IP 位址與開啟時間。";
-const SESSION_NOTE: &str = "點了才載入時：在文件裡點一下圖片只載入那一張，按標籤列下方的「載入網路圖片」載入這份文件全部的網路圖片；這兩種允許只記到關閉程式為止。";
 const HOST_INPUT: &str = "settings-host";
 
 fn settings(message: SettingsMessage) -> Message {
@@ -20,35 +19,35 @@ fn settings(message: SettingsMessage) -> Message {
 impl Browser {
     pub(super) fn image_settings<'a>(&'a self, state: &'a Settings) -> Element<'a, Message> {
         let policy = self.preferences.remote_images;
-        let choice = |label: &'static str, value: RemoteImages| {
+        let choice = |label: words::Images, value: RemoteImages| {
             theme::button(label, Shape::Medium, Kind::chosen(policy == value))
                 .on_press(settings(SettingsMessage::RemoteImages(value)))
         };
         column![
             setting(
-                "預設載入方式",
-                PRIVACY,
+                words::Images::Policy,
+                words::Images::PolicyNote,
                 column![
                     row![
-                        choice("點了才載入", RemoteImages::Ask),
-                        choice("一律載入", RemoteImages::Always),
+                        choice(words::Images::Ask, RemoteImages::Ask),
+                        choice(words::Images::Always, RemoteImages::Always),
                     ]
                     .spacing(8),
-                    text(SESSION_NOTE).size(13).style(faded_text),
+                    text(words::Images::AskNote).size(13).style(faded_text),
                 ]
                 .spacing(8),
             ),
             setting(
-                "信任的網域",
-                "這些網域（含子網域）的圖片不必點就會載入。",
+                words::Images::Hosts,
+                words::Images::HostsNote,
                 self.trusted_hosts(state),
             ),
             setting(
-                "圖片快取",
-                format!(
-                    "下載過的圖片保留 {CACHE_DAYS} 天、上限 {}；快取裡有的圖片不必允許也會直接顯示（不連網）。",
-                    size_label(CACHE_LIMIT)
-                ),
+                words::Images::Cache,
+                words::Images::CacheNote {
+                    days: CACHE_DAYS,
+                    limit: size_label(CACHE_LIMIT),
+                },
                 cache_row(state.cache),
             ),
         ]
@@ -59,12 +58,15 @@ impl Browser {
     fn trusted_hosts<'a>(&'a self, state: &'a Settings) -> Element<'a, Message> {
         let hosts = &self.preferences.trusted_hosts;
         let list: Element<'a, Message> = if hosts.is_empty() {
-            text("還沒有信任的網域。").size(13).style(faded_text).into()
+            text(words::Images::NoHosts)
+                .size(13)
+                .style(faded_text)
+                .into()
         } else {
             Column::with_children(hosts.iter().map(|host| {
                 row![
                     text(host.as_str()).size(TEXT_SIZE).width(Fill),
-                    theme::button("移除", Shape::Small, Kind::Text)
+                    theme::button(words::Images::RemoveHost, Shape::Small, Kind::Text)
                         .on_press(settings(SettingsMessage::RemoveHost(host.clone()))),
                 ]
                 .align_y(Center)
@@ -74,7 +76,7 @@ impl Browser {
             .max_width(480)
             .into()
         };
-        let input = text_input("輸入網域或網址，例如 example.com", &state.host)
+        let input = text_input(&words::Images::HostInput.to_string(), &state.host)
             .id(HOST_INPUT)
             .on_input(|host| settings(SettingsMessage::HostChanged(host)))
             .on_submit(settings(SettingsMessage::AddHost))
@@ -82,10 +84,15 @@ impl Browser {
             .padding(6)
             .width(320)
             .style(theme::style::input);
-        let add = theme::button_with(Icon::Plus, "加入", Shape::Medium, Kind::Secondary)
-            .on_press_maybe(
-                (!state.host.trim().is_empty()).then_some(settings(SettingsMessage::AddHost)),
-            );
+        let add = theme::button_with(
+            Icon::Plus,
+            words::Images::AddHost,
+            Shape::Medium,
+            Kind::Secondary,
+        )
+        .on_press_maybe(
+            (!state.host.trim().is_empty()).then_some(settings(SettingsMessage::AddHost)),
+        );
         let mut body = column![
             list,
             row![theme::focus_ring(input), add]
@@ -94,7 +101,7 @@ impl Browser {
         ]
         .spacing(10);
         if let Some(error) = &state.host_error {
-            body = body.push(text(error.as_str()).size(13).style(danger_text));
+            body = body.push(text(error).size(13).style(danger_text));
         }
         body.into()
     }
@@ -102,12 +109,17 @@ impl Browser {
 
 fn cache_row<'a>(cache: CacheSize) -> Element<'a, Message> {
     let (label, clearable) = match cache {
-        CacheSize::Unavailable => ("找不到設定資料夾，沒有圖片快取。".to_owned(), false),
-        CacheSize::Measuring => ("目前大小：計算中…".to_owned(), false),
-        CacheSize::Known(size) => (format!("目前大小：{}", size_label(size)), size > 0),
-        CacheSize::Clearing => ("清除中…".to_owned(), false),
+        CacheSize::Unavailable => (words::Images::CacheUnavailable, false),
+        CacheSize::Measuring => (words::Images::CacheMeasuring, false),
+        CacheSize::Known(size) => (
+            words::Images::CacheSize {
+                size: size_label(size),
+            },
+            size > 0,
+        ),
+        CacheSize::Clearing => (words::Images::CacheClearing, false),
     };
-    let clear = theme::button("清除快取", Shape::Medium, Kind::Secondary)
+    let clear = theme::button(words::Images::ClearCache, Shape::Medium, Kind::Secondary)
         .on_press_maybe(clearable.then_some(settings(SettingsMessage::ClearCache)));
     container(
         row![text(label).size(TEXT_SIZE), clear]

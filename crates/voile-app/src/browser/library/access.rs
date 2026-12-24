@@ -5,6 +5,7 @@ use voile_core::library::{Access, LibraryEntry, LibraryId};
 use super::{Libraries, LibraryMessage};
 use crate::browser::view::hint;
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
 use crate::theme;
 
 pub(super) const ACCESS_NOTE: &str = "「AI 權限」決定 AI 透過 MCP 能對書庫做什麼，改了立即生效，不影響你自己的操作。\
@@ -67,19 +68,19 @@ impl Browser {
         match registry.set_access(id, access) {
             Ok(Some(entry)) => {
                 libraries.problem = None;
-                self.status = Some(format!(
+                self.status = Some(Phrase::pending(format!(
                     "書庫「{}」的 AI 權限是「{}」",
                     entry.name(),
                     registry.access(&entry)
-                ));
+                )));
             }
             Ok(None) => {
-                self.status = Some("這個書庫已經不在清單中，沒有變更 AI 權限".to_owned());
+                self.status = Some(Phrase::pending("這個書庫已經不在清單中，沒有變更 AI 權限"));
             }
             Err(error) => {
                 let message = format!("無法變更 AI 權限，維持原本的設定：{error}");
                 libraries.problem = Some(message.clone());
-                self.status = Some(message);
+                self.status = Some(Phrase::pending(message));
             }
         }
     }

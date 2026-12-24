@@ -10,6 +10,7 @@ use super::chosen::TreeItem;
 use super::reveal::{goal_id, show_row};
 use super::{Sidebar, SidebarMessage, folders_to};
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
 
 #[derive(Debug, Default)]
 pub(crate) struct Created {
@@ -135,7 +136,10 @@ impl Browser {
     }
 
     pub(in crate::browser) fn folder_created(&mut self, folder: PathBuf) -> Task<Message> {
-        self.status = Some(format!("已新增資料夾：{}", folder.display()));
+        self.status = Some(Phrase::pending(format!(
+            "已新增資料夾：{}",
+            folder.display()
+        )));
         let root = self
             .libraries
             .registry()

@@ -14,6 +14,7 @@ use super::tab::Tab;
 use super::tabs::absolute_path;
 use super::{Browser, Message};
 use crate::editor::{self, EDITOR_ID};
+use crate::i18n::Phrase;
 pub(super) use view::create_view;
 
 const SUGGESTED_NAME: &str = "未命名.md";
@@ -110,7 +111,7 @@ impl Browser {
                 self.open_new_file(&path)
             }
             Err(error) => {
-                self.status = Some(format!("沒有新增檔案：{error}"));
+                self.status = Some(Phrase::pending(format!("沒有新增檔案：{error}")));
                 Task::none()
             }
         }
@@ -135,7 +136,7 @@ impl Browser {
             .map(|tab| (tab.id, tab.mode, tab.content.loaded().is_some()));
         let Some((id, mode, true)) = opened else {
             let reason = notice.map_or_else(String::new, |notice| format!("：{notice}"));
-            self.status = Some(format!("{created}，但沒有開啟{reason}"));
+            self.status = Some(Phrase::pending(format!("{created}，但沒有開啟{reason}")));
             return Task::none();
         };
         let task = match mode {
@@ -145,8 +146,8 @@ impl Browser {
         };
         self.status = Some(match notice {
             Some(notice) => notice,
-            None if mode == Mode::Locked => format!("{created}。{LOCKED}"),
-            None => created,
+            None if mode == Mode::Locked => Phrase::pending(format!("{created}。{LOCKED}")),
+            None => Phrase::pending(created),
         });
         task
     }

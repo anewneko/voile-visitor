@@ -128,8 +128,8 @@ fn invalid_domains_stay_in_the_box_with_a_reason() {
     assert!(
         state
             .host_error
-            .as_deref()
-            .is_some_and(|error| error.contains("a b.com"))
+            .as_ref()
+            .is_some_and(|error| error.to_string().contains("a b.com"))
     );
     assert_eq!(
         harness.browser.preferences.trusted_hosts,

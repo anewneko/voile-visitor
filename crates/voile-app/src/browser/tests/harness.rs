@@ -334,8 +334,11 @@ impl Harness {
         matches!(self.active().content, Content::Missing { .. })
     }
 
-    pub(super) fn status(&self) -> &str {
-        self.browser.status.as_deref().unwrap_or("")
+    pub(super) fn status(&self) -> String {
+        self.browser
+            .status
+            .as_ref()
+            .map_or_else(String::new, ToString::to_string)
     }
 
     pub(super) fn heading_block(&self, heading: &str) -> usize {

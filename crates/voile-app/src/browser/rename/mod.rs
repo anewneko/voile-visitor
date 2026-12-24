@@ -13,6 +13,7 @@ use super::links::Relocation;
 use super::search::in_background;
 use super::sidebar::chosen::TreeItem;
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 pub(super) use view::{problem_text, rename_view};
 
 const RENAMING: &str = "重新命名";
@@ -114,7 +115,7 @@ impl Browser {
         }
         self.close_menus();
         if let Some(problem) = self.refuses_change(&item, RENAMING) {
-            self.status = Some(problem);
+            self.status = Some(Phrase::pending(problem));
             return Task::none();
         }
         let name = item.name();

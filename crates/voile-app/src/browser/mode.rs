@@ -7,6 +7,7 @@ use super::tab::{Loaded, Tab, TabId};
 use super::view::hint;
 use super::{Browser, Message, lock};
 use crate::editor::{self, EDITOR_ID};
+use crate::i18n::Phrase;
 use crate::render::PageLayout;
 use crate::theme;
 
@@ -105,7 +106,7 @@ impl Browser {
             Some(loaded) => switch(loaded, from, mode, place, layout).map(wrap),
             None => Task::none(),
         };
-        self.status = Some(match (active, mode) {
+        self.status = Some(Phrase::pending(match (active, mode) {
             (true, Mode::Locked) => lock::LOCKED.to_owned(),
             (true, Mode::Edit) if from == Mode::Locked => lock::UNLOCKED.to_owned(),
             (true, Mode::Edit) => EDITING.to_owned(),
@@ -113,7 +114,7 @@ impl Browser {
             (false, Mode::Locked) => format!("已鎖定分頁「{title}」的編輯"),
             (false, Mode::Edit) => format!("已解除分頁「{title}」的鎖定"),
             (false, Mode::Source) => format!("分頁「{title}」已切到原始文字"),
-        });
+        }));
         if active && mode == Mode::Source {
             entered.chain(operation::focus(EDITOR_ID))
         } else {

@@ -15,7 +15,7 @@ fn cache_sizes_read_in_kilobytes_or_megabytes() {
 
 #[test]
 fn the_key_list_has_the_six_groups_in_order() {
-    let titles: Vec<_> = KEYS.iter().map(|group| group.title).collect();
+    let titles: Vec<_> = KEYS.iter().map(|group| group.title.clone()).collect();
     assert_eq!(
         titles,
         [
@@ -40,11 +40,15 @@ fn every_row_has_keys_and_names_are_unique_within_a_group() {
                     .keys
                     .iter()
                     .all(|alternatives| !alternatives.is_empty()
-                        && alternatives.iter().all(|key| !key.is_empty())),
+                        && alternatives.iter().all(|key| !key.to_string().is_empty())),
                 "{}",
                 shortcut.action
             );
-            assert!(names.insert(shortcut.action), "{}", shortcut.action);
+            assert!(
+                names.insert(shortcut.action.to_string()),
+                "{}",
+                shortcut.action
+            );
         }
     }
 }

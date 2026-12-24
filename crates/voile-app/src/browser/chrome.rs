@@ -86,7 +86,10 @@ impl Browser {
     }
 
     pub(super) fn status_bar(&self) -> Element<'_, Message> {
-        let message = self.status.as_deref().unwrap_or("");
+        let message = self
+            .status
+            .as_ref()
+            .map_or_else(String::new, ToString::to_string);
         let format = self
             .active_document()
             .and_then(|tab| tab.content.loaded())

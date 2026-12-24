@@ -1,11 +1,14 @@
-use iced::widget::{Column, column, container, row, scrollable, text, tooltip};
+use iced::widget::{Column, Row, column, container, row, scrollable, text, tooltip};
 use iced::{Center, Element, Fill};
+use voile_core::language::{Language, LanguageChoice};
 
 use super::{Section, Settings, SettingsMessage, about, keys};
 use crate::browser::dialog::{DialogSize, frame};
 use crate::browser::view::{faded_text, hint};
 use crate::browser::zoom::ZoomMessage;
 use crate::browser::{Browser, Message};
+use crate::i18n;
+use crate::i18n::settings as words;
 use crate::render::Zoom;
 use crate::theme::{self, Icon, IconShape, Kind, Shape};
 
@@ -55,11 +58,11 @@ impl Browser {
                 .height(Fill),
         ]
         .height(Fill);
-        frame("設定", body, DialogSize::Large)
+        frame(words::Dialog::Title, body, DialogSize::Large)
     }
 
     fn appearance(&self) -> Element<'_, Message> {
-        let choice = |label: &'static str, dark: bool| {
+        let choice = |label: words::Appearance, dark: bool| {
             theme::button(label, Shape::Medium, Kind::chosen(self.dark == dark))
                 .on_press(Message::Settings(SettingsMessage::Dark(dark)))
         };
@@ -70,41 +73,83 @@ impl Browser {
         };
         let smaller = step(Icon::Minus, ZoomMessage::Smaller, zoom.smaller() != zoom);
         let larger = step(Icon::Plus, ZoomMessage::Larger, zoom.larger() != zoom);
-        let reset = theme::button("回到 100%", Shape::Medium, Kind::Secondary)
+        let reset = theme::button(words::Appearance::ResetZoom, Shape::Medium, Kind::Secondary)
             .on_press_maybe((!zoom.is_default()).then_some(Message::Zoom(ZoomMessage::Reset)));
         let zoom_row = row![
-            tooltip(smaller, hint("縮小（Ctrl+－）"), tooltip::Position::Bottom),
+            tooltip(
+                smaller,
+                hint(words::Appearance::Smaller),
+                tooltip::Position::Bottom
+            ),
             container(text(zoom.label()).size(TEXT_SIZE))
                 .width(64)
                 .center_x(64),
-            tooltip(larger, hint("放大（Ctrl+＝）"), tooltip::Position::Bottom),
+            tooltip(
+                larger,
+                hint(words::Appearance::Larger),
+                tooltip::Position::Bottom
+            ),
             reset,
         ]
         .spacing(8)
         .align_y(Center);
         column![
             setting(
-                "主題",
-                "介面與閱讀區的配色。",
-                row![choice("淺色", false), choice("深色", true)].spacing(8),
+                words::Appearance::Theme,
+                words::Appearance::ThemeNote,
+                row![
+                    choice(words::Appearance::Light, false),
+                    choice(words::Appearance::Dark, true)
+                ]
+                .spacing(8),
             ),
             setting(
-                "字級",
-                format!(
-                    "閱讀區的字級倍率（{}%～{}%），和 Ctrl＋＝／－ 是同一個值；介面不跟著縮放。",
-                    Zoom::MIN,
-                    Zoom::MAX
-                ),
+                words::Appearance::Zoom,
+                words::Appearance::ZoomNote {
+                    min: Zoom::MIN,
+                    max: Zoom::MAX,
+                },
                 zoom_row,
+            ),
+            setting(
+                words::Appearance::Language,
+                words::Appearance::LanguageNote,
+                self.languages()
             ),
         ]
         .spacing(24)
         .into()
     }
+
+    fn languages(&self) -> Element<'_, Message> {
+        let choice = |label: String, value: LanguageChoice| {
+            theme::button(
+                label,
+                Shape::Medium,
+                Kind::chosen(self.preferences.language == value),
+            )
+            .on_press(Message::Settings(SettingsMessage::Language(value)))
+            .into()
+        };
+        let system = choice(
+            words::Appearance::FollowSystem.to_string(),
+            LanguageChoice::System,
+        );
+        let fixed = Language::ALL.map(|language| {
+            choice(
+                i18n::native_name(language).to_owned(),
+                LanguageChoice::Fixed(language),
+            )
+        });
+        Row::with_children([system].into_iter().chain(fixed))
+            .spacing(8)
+            .wrap()
+            .into()
+    }
 }
 
 pub(super) fn setting<'a>(
-    title: &'a str,
+    title: impl text::IntoFragment<'a>,
     note: impl text::IntoFragment<'a>,
     control: impl Into<Element<'a, Message>>,
 ) -> Element<'a, Message> {

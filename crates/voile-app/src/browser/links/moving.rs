@@ -11,6 +11,7 @@ use crate::browser::search::in_background;
 use crate::browser::tab::TabId;
 use crate::browser::watching::is_within;
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
 
 pub(super) const MOVING: &str = "改名／移動";
 pub(in crate::browser) const DELETING: &str = "刪除";
@@ -153,7 +154,7 @@ impl Browser {
         let report = match report {
             Ok(report) => report,
             Err(error) => {
-                self.status = Some(format!("無法改名／移動：{error}"));
+                self.status = Some(Phrase::pending(format!("無法改名／移動：{error}")));
                 return self.check_within(plan.from());
             }
         };
@@ -173,7 +174,7 @@ impl Browser {
         if let Some(tab) = self.active_tab() {
             self.address = tab.address();
         }
-        self.status = Some(summary(plan, report));
+        self.status = Some(Phrase::pending(summary(plan, report)));
         let checked = self.check_within(plan.to());
         Task::batch([checked, self.index_changed(plan.library().id())])
     }

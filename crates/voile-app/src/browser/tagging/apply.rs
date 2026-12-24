@@ -6,6 +6,7 @@ use crate::browser::split::HELD_BY_TWIN;
 use crate::browser::tab::{Loaded, Tab};
 use crate::browser::{Browser, Message};
 use crate::editor;
+use crate::i18n::Phrase;
 
 pub(in crate::browser) struct Target {
     pub(in crate::browser) metadata: Metadata,
@@ -83,24 +84,24 @@ impl Browser {
         }
         let id = tab.id;
         if self.is_held_by_twin(id) {
-            self.status = Some(HELD_BY_TWIN.to_owned());
+            self.status = Some(Phrase::pending(HELD_BY_TWIN));
             return Task::none();
         }
         let unsaved = loaded.editor.is_modified();
         let text = match change(loaded.document.source()) {
             Ok(Some(text)) => text,
             Ok(None) => {
-                self.status = Some(unchanged.to_owned());
+                self.status = Some(Phrase::pending(unchanged.to_owned()));
                 return Task::none();
             }
             Err(error) => {
-                self.status = Some(format!("無法修改：{error}"));
+                self.status = Some(Phrase::pending(format!("無法修改：{error}")));
                 return Task::none();
             }
         };
         let edited = self.edit(editor::Message::Retext(text));
         if unsaved {
-            self.status = Some(format!("{done}，儲存後才會寫入檔案"));
+            self.status = Some(Phrase::pending(format!("{done}，儲存後才會寫入檔案")));
             return edited;
         }
         let saved = self.save(id, false);
@@ -110,7 +111,7 @@ impl Browser {
             .find(|tab| tab.id == id)
             .is_some_and(|tab| !tab.is_modified());
         if written {
-            self.status = Some(format!("{done}並寫入檔案"));
+            self.status = Some(Phrase::pending(format!("{done}並寫入檔案")));
         }
         Task::batch([edited, saved])
     }

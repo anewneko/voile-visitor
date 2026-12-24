@@ -8,6 +8,7 @@ use super::tab::{Content, Tab, TabId};
 use super::view::faded_text;
 use super::{Browser, Message};
 use crate::conflict::Prompt;
+use crate::i18n::Phrase;
 use crate::theme::{self, Kind, Shape};
 
 const TEXT_SIZE: f32 = 14.0;
@@ -108,7 +109,9 @@ impl Browser {
         for id in modified {
             self.mark_dirty(id);
             if let Err(error) = self.persist(id) {
-                self.status = Some(format!("無法保留草稿，沒有關閉任何分頁：{error}"));
+                self.status = Some(Phrase::pending(format!(
+                    "無法保留草稿，沒有關閉任何分頁：{error}"
+                )));
                 return Task::none();
             }
         }
@@ -126,9 +129,9 @@ impl Browser {
         let Some(name) = self.clashing_draft(closing) else {
             return false;
         };
-        self.status = Some(format!(
+        self.status = Some(Phrase::pending(format!(
             "沒有關閉任何分頁：「{name}」開在多個分頁、內容不同，草稿只能保留一份。請先儲存或個別關閉"
-        ));
+        )));
         true
     }
 

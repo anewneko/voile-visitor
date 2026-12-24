@@ -11,6 +11,7 @@ use super::lock::LOCKED;
 use super::update::unless_typing;
 use super::{Browser, Message};
 use crate::editor;
+use crate::i18n::Phrase;
 
 pub(crate) use command::EditCommand;
 
@@ -113,7 +114,7 @@ impl Browser {
         };
         if loaded.editor.is_editing() {
             if !self.active_locked() && loaded.editor.is_in_heading(&loaded.document) {
-                self.status = Some(HEADING_PRIVATE.to_owned());
+                self.status = Some(Phrase::pending(HEADING_PRIVATE));
                 return Task::none();
             }
             return self.edit(editor::Message::TogglePrivate);
@@ -134,13 +135,13 @@ impl Browser {
             return Task::none();
         };
         if self.active_locked() {
-            self.status = Some(LOCKED.to_owned());
+            self.status = Some(Phrase::pending(LOCKED));
             return Task::none();
         }
         if let Some(edits) = toggle(&text, &ranges) {
             self.edit(editor::Message::Retext(apply_edits(&text, &edits)))
         } else {
-            self.status = Some(refusal.to_owned());
+            self.status = Some(Phrase::pending(refusal.to_owned()));
             Task::none()
         }
     }

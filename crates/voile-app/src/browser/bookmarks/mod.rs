@@ -16,6 +16,7 @@ use voile_core::link::find_anchor;
 
 use super::tab::{Tab, TabId};
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 use crate::render::PageLayout;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -114,7 +115,7 @@ impl Browser {
                 if confirmed {
                     self.bookmarks.visits.clear();
                     self.save_visits();
-                    self.status = Some("已清除閱讀紀錄".to_owned());
+                    self.status = Some(Phrase::pending("已清除閱讀紀錄"));
                 }
                 Task::none()
             }
@@ -157,14 +158,17 @@ impl Browser {
             return Task::none();
         };
         let Some(loaded) = tab.content.loaded() else {
-            self.status = Some("這份文件沒有開啟，無法加入書籤".to_owned());
+            self.status = Some(Phrase::pending("這份文件沒有開啟，無法加入書籤"));
             return Task::none();
         };
         let path = tab.path().to_path_buf();
         if let Some(removed) = self.bookmarks.list.get(&path).cloned() {
             self.bookmarks.list.remove(&path);
             self.save_bookmarks();
-            self.status = Some(format!("已移除書籤：{}", removed.display_title()));
+            self.status = Some(Phrase::pending(format!(
+                "已移除書籤：{}",
+                removed.display_title()
+            )));
             return Task::none();
         }
         loaded
@@ -194,7 +198,7 @@ impl Browser {
         self.bookmarks.missing.remove(&added.path);
         self.bookmarks.list.add(added);
         self.save_bookmarks();
-        self.status = Some(format!("已加入書籤：{name}"));
+        self.status = Some(Phrase::pending(format!("已加入書籤：{name}")));
     }
 
     fn show_pane(&mut self, pane: Pane) {

@@ -16,6 +16,7 @@ use voile_core::library::{Access, LibraryEntry, LibraryId, Registry};
 use super::dialog::Dialog;
 use super::timer::after;
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 pub(super) use beside::beside;
 #[cfg(test)]
 pub(super) use mark::{EDITABLE_MARK, READ_ONLY_MARK};
@@ -190,12 +191,15 @@ impl Browser {
         match registry.add(root) {
             Ok(entry) => {
                 libraries.problem = None;
-                self.status = Some(format!("已新增書庫「{}」，開始掃描", entry.name()));
+                self.status = Some(Phrase::pending(format!(
+                    "已新增書庫「{}」，開始掃描",
+                    entry.name()
+                )));
             }
             Err(error) => {
                 let message = format!("無法新增書庫：{error}");
                 libraries.problem = Some(message.clone());
-                self.status = Some(message);
+                self.status = Some(Phrase::pending(message));
             }
         }
     }
@@ -205,7 +209,10 @@ impl Browser {
         let Some(entry) = libraries.registry.as_ref().and_then(|r| r.get(&id)) else {
             return;
         };
-        self.status = Some(format!("開始重新掃描書庫「{}」", entry.name()));
+        self.status = Some(Phrase::pending(format!(
+            "開始重新掃描書庫「{}」",
+            entry.name()
+        )));
         libraries.next_generation += 1;
         libraries
             .jobs
@@ -224,10 +231,10 @@ impl Browser {
                 libraries.counts.remove(id);
                 libraries.archived.remove(id);
                 libraries.jobs.remove(id);
-                self.status = Some(format!(
+                self.status = Some(Phrase::pending(format!(
                     "已移除書庫「{}」（資料夾內的檔案不受影響）",
                     entry.name()
-                ));
+                )));
                 let discard = after(
                     DISCARD_DELAY,
                     Message::Library(LibraryMessage::Discard(entry)),
@@ -241,7 +248,7 @@ impl Browser {
             }
             Ok(None) => Task::none(),
             Err(error) => {
-                self.status = Some(format!("無法移除書庫：{error}"));
+                self.status = Some(Phrase::pending(format!("無法移除書庫：{error}")));
                 Task::none()
             }
         }
@@ -259,10 +266,16 @@ impl Browser {
         }
         match &status {
             Status::Ready { rebuilt: true, .. } => {
-                self.status = Some(format!("書庫「{}」的索引已損毀，已重新建立", entry.name()));
+                self.status = Some(Phrase::pending(format!(
+                    "書庫「{}」的索引已損毀，已重新建立",
+                    entry.name()
+                )));
             }
             Status::Failed(reason) => {
-                self.status = Some(format!("書庫「{}」無法建立索引：{reason}", entry.name()));
+                self.status = Some(Phrase::pending(format!(
+                    "書庫「{}」無法建立索引：{reason}",
+                    entry.name()
+                )));
             }
             _ => {}
         }

@@ -16,6 +16,7 @@ use voile_core::watch::same_path;
 use super::batch::{Batch, BatchMessage};
 use super::dialog::Dialog;
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 pub(crate) use address::search_text;
 
 const LIMIT: usize = 200;
@@ -190,7 +191,7 @@ impl Browser {
 
     fn start_search_with(&mut self, text: String, tags: Vec<String>) -> Task<Message> {
         if self.libraries.entries().is_empty() {
-            self.status = Some(NO_LIBRARY.to_owned());
+            self.status = Some(Phrase::pending(NO_LIBRARY));
             return Task::none();
         }
         let shown = self.open_search_dialog(text, tags);

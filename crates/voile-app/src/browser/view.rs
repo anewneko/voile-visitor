@@ -9,9 +9,10 @@ use super::create::CreateMessage;
 use super::find;
 use super::middle_click::middle_click;
 use super::mode::Mode;
-use super::settings::{Section, SettingsMessage, TAGLINE};
+use super::settings::{Section, SettingsMessage};
 use super::tab::{Content, Tab};
 use super::{APP_NAME, Browser, JAPANESE_NAME, Message, artwork, zoom};
+use crate::i18n::settings as words;
 pub(super) use crate::theme::hint;
 use crate::theme::{self, Icon, IconShape, Kind, Shape};
 use crate::{conflict, editor, render};
@@ -177,7 +178,9 @@ impl Browser {
             ]
             .spacing(LOGO_CLEARANCE)
             .align_x(Center),
-            text(TAGLINE).size(17).font(render::heading_font()),
+            text(words::About::Tagline)
+                .size(17)
+                .font(render::heading_font()),
             text("按「開啟檔案…」（Ctrl+O）、把 .md 檔拖進視窗，或在上方網址列輸入路徑。").size(15),
             row![
                 theme::button_with(Icon::OpenFile, "開啟檔案…", Shape::Large, Kind::Primary)

@@ -6,6 +6,7 @@ use voile_core::link::{HistoryEntry, LinkTarget, ScrollPosition};
 use super::search;
 use super::tab::{Restore, TabId};
 use super::{Browser, Go, Message};
+use crate::i18n::Phrase;
 use crate::render::PageLayout;
 
 impl Browser {
@@ -52,7 +53,7 @@ impl Browser {
         let entry = match target {
             LinkTarget::External(url) => return self.open_external(url),
             LinkTarget::Unsupported(url) => {
-                self.status = Some(format!("不支援這種連結，未開啟：{url}"));
+                self.status = Some(Phrase::pending(format!("不支援這種連結，未開啟：{url}")));
                 return Task::none();
             }
             LinkTarget::SameDocument { anchor } => match self.active_document() {
@@ -72,7 +73,10 @@ impl Browser {
         if self.active_document().is_none() {
             return self.open_tab(entry, true);
         }
-        self.status = Some(format!("已在新分頁開啟：{}", entry.path.display()));
+        self.status = Some(Phrase::pending(format!(
+            "已在新分頁開啟：{}",
+            entry.path.display()
+        )));
         self.open_tab(entry, false)
     }
 
@@ -143,7 +147,9 @@ impl Browser {
             return Task::none();
         };
         if let Err(error) = self.persist(id) {
-            self.status = Some(format!("無法寫入草稿，未離開這一頁：{error}"));
+            self.status = Some(Phrase::pending(format!(
+                "無法寫入草稿，未離開這一頁：{error}"
+            )));
             return Task::none();
         }
         let Some(tab) = self.active_tab_mut() else {
@@ -189,14 +195,16 @@ impl Browser {
             Restore::Nothing => Task::none(),
             Restore::Scrolled(task) => task,
             Restore::MissingAnchor(anchor) => {
-                self.status = Some(format!("這份文件裡找不到標題「#{anchor}」"));
+                self.status = Some(Phrase::pending(format!(
+                    "這份文件裡找不到標題「#{anchor}」"
+                )));
                 Task::none()
             }
         }
     }
 
     pub(super) fn open_external(&mut self, url: String) -> Task<Message> {
-        self.status = Some(format!("以系統預設程式開啟：{url}"));
+        self.status = Some(Phrase::pending(format!("以系統預設程式開啟：{url}")));
         let opened = url.clone();
         Task::perform(
             async move { open::that_detached(&opened).map_err(|error| error.to_string()) },

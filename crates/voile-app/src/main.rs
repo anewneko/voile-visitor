@@ -3,6 +3,7 @@
 mod browser;
 mod conflict;
 mod editor;
+mod i18n;
 mod images;
 mod render;
 mod theme;

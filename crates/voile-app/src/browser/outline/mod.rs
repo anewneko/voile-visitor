@@ -14,6 +14,7 @@ use voile_core::session::OutlineNode;
 use super::dialog::Dialog;
 use super::search::in_background;
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 
 const NOT_IN_LIBRARY: &str = "這個資料夾不在任何書庫中（書庫可能已被移除）";
 
@@ -169,10 +170,10 @@ impl Browser {
         background: bool,
     ) -> Task<Message> {
         if !path.is_file() {
-            self.status = Some(format!(
+            self.status = Some(Phrase::pending(format!(
                 "找不到這份文件，可能已被移動、改名或刪除：{}",
                 path.display()
-            ));
+            )));
             return Task::none();
         }
         self.open_at_anchor(path, anchor, background || self.modifiers.command())

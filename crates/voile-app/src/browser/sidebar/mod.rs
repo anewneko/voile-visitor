@@ -17,6 +17,7 @@ use voile_core::watch::same_path;
 
 use super::search::in_background;
 use super::{Browser, Go, Message};
+use crate::i18n::Phrase;
 use chosen::{Chosen, TreeItem};
 use context::{TreeMenu, TreeMenuMessage};
 use created::Created;
@@ -306,7 +307,10 @@ impl Browser {
             if self.find_open(&path).is_none() {
                 let _ = self.insert_tab(HistoryEntry::new(path.clone(), None));
             }
-            self.status = Some(format!("已在背景分頁開啟：{}", path.display()));
+            self.status = Some(Phrase::pending(format!(
+                "已在背景分頁開啟：{}",
+                path.display()
+            )));
             return Task::none();
         }
         self.sidebar.opens(&path);

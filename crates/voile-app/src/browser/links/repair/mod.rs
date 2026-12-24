@@ -17,6 +17,7 @@ use super::{LinkMessage, links};
 use crate::browser::dialog::Dialog;
 use crate::browser::search::in_background;
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
 pub(crate) use review::{Outcome, Review};
 pub(in crate::browser) use view::repair_view;
 
@@ -253,7 +254,7 @@ impl Browser {
             Err(problem) => {
                 match self.repair_form(serial) {
                     Some(form) => form.stop(Some(problem.clone())),
-                    None => self.status = Some(format!("沒有修復連結：{problem}")),
+                    None => self.status = Some(Phrase::pending(format!("沒有修復連結：{problem}"))),
                 }
                 return Task::none();
             }
@@ -266,7 +267,7 @@ impl Browser {
             .collect();
         self.refresh_written(&written);
         let summary = outcome.summary();
-        self.status = Some(summary.clone());
+        self.status = Some(Phrase::pending(summary.clone()));
         let notes = outcome.notes();
         if let Some(form) = self.repair_form(serial) {
             if notes.is_empty() {
@@ -307,7 +308,7 @@ impl Browser {
             Err(problem) => {
                 match self.repair_form(serial) {
                     Some(form) => form.stop(Some(problem.clone())),
-                    None => self.status = Some(format!("沒有建立文件：{problem}")),
+                    None => self.status = Some(Phrase::pending(format!("沒有建立文件：{problem}"))),
                 }
                 Task::none()
             }

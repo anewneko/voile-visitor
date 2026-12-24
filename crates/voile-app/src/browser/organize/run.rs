@@ -16,6 +16,7 @@ use crate::browser::search::in_background;
 use crate::browser::tab::TabId;
 use crate::browser::watching::refresh;
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
 
 const NO_WORKER: &str = "無法啟動背景工作";
 
@@ -77,7 +78,7 @@ impl Browser {
         if let Some(tab) = self.active_tab() {
             self.address = tab.address();
         }
-        self.status = Some(summary(plan, report));
+        self.status = Some(Phrase::pending(summary(plan, report)));
         let problems = problems(report);
         if problems.is_empty() {
             self.dialog = None;
