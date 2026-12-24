@@ -1,8 +1,11 @@
+mod picture;
+
 use pulldown_cmark::Event;
 
 use super::{Builder, Parsed};
 use crate::render::model::{Node, Run};
 use crate::render::picture::ImageSpec;
+use picture::Candidate;
 
 const WRAPPERS: [&str; 5] = ["p", "div", "center", "span", "br"];
 
@@ -57,7 +60,7 @@ impl Builder<'_> {
     }
 
     pub(super) fn html_block_images(&mut self, html: &str) -> Option<Vec<Run>> {
-        let tags = tags(html);
+        let tags = picture::choose(tags(html), self.dark);
         if !tags.iter().any(|tag| matches!(tag, Tag::Image(_)))
             || tags.iter().any(|tag| matches!(tag, Tag::Other))
         {
@@ -84,7 +87,11 @@ impl Builder<'_> {
                         let _ = self.inlines.links.pop();
                     }
                 }
-                Tag::Wrapper | Tag::Other => {}
+                Tag::Wrapper
+                | Tag::PictureStart
+                | Tag::PictureEnd
+                | Tag::Source(_)
+                | Tag::Other => {}
             }
         }
         if link.is_some() {
@@ -114,6 +121,9 @@ enum Tag {
     Image(ImageSpec),
     Anchor(Option<String>),
     Wrapper,
+    PictureStart,
+    PictureEnd,
+    Source(Option<Candidate>),
     Other,
 }
 
@@ -178,6 +188,14 @@ fn classify(tag: &str) -> Tag {
         },
         "a" if closing => Tag::Anchor(None),
         "a" => Tag::Anchor(attribute("href")),
+        "picture" if closing => Tag::PictureEnd,
+        "picture" => Tag::PictureStart,
+        "source" if !closing => Tag::Source(match (attribute("media"), attribute("type")) {
+            (Some(media), None) => {
+                attribute("srcset").and_then(|srcset| Candidate::new(&media, &srcset))
+            }
+            _ => None,
+        }),
         name if WRAPPERS.contains(&name) => Tag::Wrapper,
         _ => Tag::Other,
     }

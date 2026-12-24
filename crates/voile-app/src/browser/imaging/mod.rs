@@ -29,7 +29,7 @@ pub(crate) struct Images {
     pending: HashSet<ImageKey>,
     refresh: HashSet<ImageKey>,
     users: HashMap<ImageKey, Vec<(TabId, String)>>,
-    synced: HashMap<TabId, u64>,
+    synced: HashMap<TabId, (u64, bool)>,
     arrived: Vec<(ImageKey, Picture)>,
     measuring: bool,
     allowed: HashSet<ImageKey>,
@@ -84,16 +84,20 @@ impl Browser {
         let mut requests = Vec::new();
         for index in 0..self.tabs.len() {
             let tab = &self.tabs[index];
-            let Some(revision) = tab.content.loaded().map(|loaded| loaded.page.revision()) else {
+            let Some(version) = tab
+                .content
+                .loaded()
+                .map(|loaded| (loaded.page.revision(), loaded.page.is_dark()))
+            else {
                 continue;
             };
-            if self.images.synced.get(&tab.id) == Some(&revision) {
+            if self.images.synced.get(&tab.id) == Some(&version) {
                 continue;
             }
             let id = tab.id;
             let root = self.library_root(tab);
             let images = &mut self.images;
-            images.synced.insert(id, revision);
+            images.synced.insert(id, version);
             for users in images.users.values_mut() {
                 users.retain(|(tab, _)| *tab != id);
             }

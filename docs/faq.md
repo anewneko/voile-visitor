@@ -14,7 +14,7 @@
 
 ### 支援哪些 Markdown 語法？
 
-CommonMark，加上表格、刪除線、核取清單和腳註。除了圖片，HTML 會以原文顯示。還不支援數學式和 Mermaid 圖表。
+CommonMark，加上表格、刪除線、核取清單和腳註。除了圖片（`<img>`、`<picture>`），HTML 會以原文顯示。還不支援數學式和 Mermaid 圖表。
 
 ### 為什麼不支援 `[[wiki]]` 連結？
 
