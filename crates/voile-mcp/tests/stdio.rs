@@ -351,7 +351,7 @@ fn bad_arguments_stop_the_server_with_a_reason() {
             .output()
             .unwrap();
         assert_eq!(output.status.code(), Some(2), "{arguments:?}");
-        assert!(output.stdout.is_empty());
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), "");
         let explained = String::from_utf8(output.stderr).unwrap();
         assert!(explained.contains(reason), "{explained}");
     }
