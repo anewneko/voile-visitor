@@ -23,11 +23,11 @@ pub(crate) struct Organize {
     pub(super) source: PathBuf,
     pub(super) root: PathBuf,
     pub(super) kind: Kind,
-    pub(super) step: Step,
+    pub(crate) step: Step,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(super) enum Step {
+pub(crate) enum Step {
     Choose,
     Planning,
     Confirm(Arc<Reorganization>),

@@ -29,10 +29,10 @@ use crate::i18n::Phrase;
 use crate::i18n::organize::Refusal;
 use crate::render::PageLayout;
 use context::chosen_blocks;
-use form::{Kind, Listed, MergeForm, MoveForm, SplitForm, Step};
+use form::{Kind, Listed, MergeForm, MoveForm, SplitForm};
 
 pub(crate) use area::context_area;
-pub(crate) use form::Organize;
+pub(crate) use form::{Organize, Step};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Start {
