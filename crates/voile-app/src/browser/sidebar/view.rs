@@ -97,7 +97,6 @@ impl Browser {
         let toggle = SidebarMessage::Shelf(entry.root().to_path_buf());
         let mark = self.access_mark(entry);
         let root = folder_row(entry.name(), toggle, open, 0, (true, mark), false);
-        let root = self.outline_entry(root, entry.root());
         let rows = rows.push(with_context(root, TreeTarget::Shelf(entry.id().clone())));
         if !open {
             return rows;
@@ -149,7 +148,6 @@ impl Browser {
                 (false, None),
                 chosen,
             );
-            let item = self.outline_entry(item, &child.path);
             let item = with_context(item, TreeTarget::Folder(child.path.clone()));
             let item = choosable(item, TreeItem::Folder(child.path.clone()));
             rows = rows.push(if self.sidebar.is_goal(&child.path) {

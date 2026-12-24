@@ -36,7 +36,6 @@ pub(crate) enum SidebarMessage {
     Listed(u64, Arc<Shelves>, Vec<PathBuf>),
     Vanished,
     Menu(TreeMenuMessage),
-    Hover(PathBuf, bool),
     Choose(TreeItem),
     Unchoose,
     DeleteKey,
@@ -55,7 +54,6 @@ pub(crate) struct Sidebar {
     revealed: Option<PathBuf>,
     followed: Vec<PathBuf>,
     pending: bool,
-    hovered: Option<PathBuf>,
     created: Created,
     chosen: Chosen,
     pub(in crate::browser) menu: TreeMenu,
@@ -99,18 +97,6 @@ impl Sidebar {
 
     pub(crate) fn is_folder_open(&self, folder: &Path) -> bool {
         self.expanded.contains(folder)
-    }
-
-    pub(crate) fn is_hovered(&self, folder: &Path) -> bool {
-        self.hovered.as_deref() == Some(folder)
-    }
-
-    fn hover(&mut self, folder: PathBuf, entered: bool) {
-        if entered {
-            self.hovered = Some(folder);
-        } else if self.hovered.as_ref() == Some(&folder) {
-            self.hovered = None;
-        }
     }
 
     fn toggle_shelf(&mut self, root: PathBuf) {
@@ -236,10 +222,6 @@ impl Browser {
             }
             SidebarMessage::Open(path) => self.open_from_tree(path, false),
             SidebarMessage::OpenInBackground(path) => self.open_from_tree(path, true),
-            SidebarMessage::Hover(folder, entered) => {
-                self.sidebar.hover(folder, entered);
-                Task::none()
-            }
             SidebarMessage::Reveal(path) => self.reveal_document(&path),
             SidebarMessage::Listed(serial, shelves, vanished) => {
                 if serial != self.sidebar.serial {

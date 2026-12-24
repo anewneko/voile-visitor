@@ -119,7 +119,7 @@ fn changing_the_access_updates_both_marks_at_once() {
 
 #[test]
 fn a_long_library_name_gives_way_to_the_mark() {
-    let (files, mut harness, _) = shelves(&[LONG]);
+    let (_files, mut harness, _) = shelves(&[LONG]);
     let (_short_files, short, _) = shelves(&["筆記"]);
     let full = marks(&short.browser).0[0].size();
     assert!((full.height - MARK_HEIGHT).abs() < f32::EPSILON, "{full:?}");
@@ -127,14 +127,9 @@ fn a_long_library_name_gives_way_to_the_mark() {
         let place = marks[0];
         assert_eq!(place.size(), full);
         assert!(place.x + place.width <= right, "{place:?}");
-        place.x
     };
     let (tree, _) = marks(&harness.browser);
-    let resting = inside(&tree, SIDEBAR_WIDTH);
-    let hover = SidebarMessage::Hover(files.path(LONG), true);
-    harness.send(Message::Sidebar(hover));
-    let (hovered, _) = marks(&harness.browser);
-    assert!(inside(&hovered, SIDEBAR_WIDTH) < resting);
+    inside(&tree, SIDEBAR_WIDTH);
     harness.send(Message::Library(LibraryMessage::Open));
     let (_, dialog) = marks(&harness.browser);
     inside(&dialog, WINDOW.0);

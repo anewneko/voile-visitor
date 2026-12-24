@@ -1,5 +1,4 @@
 mod dialog;
-mod entry;
 mod view;
 
 use std::collections::HashSet;

@@ -121,7 +121,12 @@ impl Browser {
                 .shelf(id)
                 .map_or_else(Vec::new, |entry| self.shelf_entries(entry)),
             TreeTarget::Folder(path) => {
-                item_entries(create_entries(path), &TreeItem::Folder(path.clone()))
+                let mut entries = create_entries(path);
+                entries.extend([
+                    Entry::Separator,
+                    Entry::item(TreeMenuItem::Outline, None, Some(outline(path))),
+                ]);
+                item_entries(entries, &TreeItem::Folder(path.clone()))
             }
             TreeTarget::Document(path) => item_entries(
                 path.parent().map_or_else(Vec::new, create_entries),
@@ -142,12 +147,7 @@ impl Browser {
                 TreeMenuItem::Search,
                 Message::Search(SearchMessage::ShowIn(id.clone())),
             ),
-            when_listed(
-                TreeMenuItem::Outline,
-                pick(Message::Outline(OutlineMessage::Open(
-                    entry.root().to_path_buf(),
-                ))),
-            ),
+            when_listed(TreeMenuItem::Outline, outline(entry.root())),
             when_listed(
                 TreeMenuItem::CollapseAll,
                 pick(Message::Sidebar(SidebarMessage::CollapseAll(id.clone()))),
@@ -181,6 +181,10 @@ impl Browser {
             ),
         ]
     }
+}
+
+fn outline(folder: &Path) -> Message {
+    pick(Message::Outline(OutlineMessage::Open(folder.to_path_buf())))
 }
 
 fn item(label: TreeMenuItem, message: Message) -> Entry<Message> {

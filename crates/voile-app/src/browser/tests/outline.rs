@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use iced::keyboard::Modifiers;
+use iced::{Event, Point, Rectangle, mouse};
+use iced_test::selector::Candidate;
 use iced_test::simulator::Simulator;
 use voile_core::library::Registry;
 use voile_core::session::OutlineNode;
@@ -10,8 +12,7 @@ use super::search::{index, library_id, settings, with_libraries};
 use crate::browser::dialog::Dialog;
 use crate::browser::library::{Libraries, LibraryMessage, Status};
 use crate::browser::outline::{Listing, OutlineMessage, OutlinePage};
-use crate::browser::sidebar::SidebarMessage;
-use crate::browser::sidebar::chosen::TreeItem;
+use crate::browser::sidebar::SIDEBAR_WIDTH;
 use crate::browser::{Browser, Message};
 
 const WINDOW: (f32, f32) = (1000.0, 900.0);
@@ -80,29 +81,42 @@ fn pick(harness: &mut Harness, path: &Path, anchor: Option<&str>, background: bo
     );
 }
 
+fn rows(browser: &Browser, pointer: Option<Point>) -> (Vec<(String, Rectangle)>, Vec<Message>) {
+    let mut ui = Simulator::with_size(settings(), WINDOW, browser.view());
+    if let Some(at) = pointer {
+        ui.point_at(at);
+        let _ = ui.simulate([Event::Mouse(mouse::Event::CursorMoved { position: at })]);
+    }
+    let mut found = Vec::new();
+    let _ = ui.find(|candidate: Candidate<'_>| -> Option<()> {
+        if let Candidate::Text {
+            content, bounds, ..
+        } = candidate
+        {
+            found.push((content.to_owned(), bounds));
+        }
+        None
+    });
+    (found, ui.into_messages().collect())
+}
+
 #[test]
-fn hovering_a_folder_in_the_tree_offers_its_outline() {
+fn hovering_the_tree_adds_nothing_to_the_row() {
     let files = shelf();
     let mut harness = with_libraries(&files, &[], &["books"]);
     let task = harness.browser.refresh_tree();
     harness.drive(task);
-    let root = files.path("books");
+    let (resting, _) = rows(&harness.browser, None);
+    for name in ["books", "notes"] {
+        let (_, row) = resting
+            .iter()
+            .find(|(text, row)| text == name && row.x < SIDEBAR_WIDTH)
+            .expect("檔案樹有這一列");
+        let (hovered, messages) = rows(&harness.browser, Some(row.center()));
+        assert_eq!(hovered, resting, "{name}");
+        assert_eq!(messages, [], "{name}");
+    }
     assert!(!shows(&harness.browser, "大綱"));
-    harness.send(Message::Sidebar(SidebarMessage::Hover(root.clone(), true)));
-    assert_eq!(
-        clicked(&harness.browser, "大綱"),
-        [Message::Outline(OutlineMessage::Open(root.clone()))]
-    );
-    let notes = files.path("books/notes");
-    harness.send(Message::Sidebar(SidebarMessage::Hover(notes.clone(), true)));
-    harness.send(Message::Sidebar(SidebarMessage::Hover(root, false)));
-    assert_eq!(
-        clicked(&harness.browser, "大綱"),
-        [
-            Message::Sidebar(SidebarMessage::Choose(TreeItem::Folder(notes.clone()))),
-            Message::Outline(OutlineMessage::Open(notes))
-        ]
-    );
 }
 
 #[test]
