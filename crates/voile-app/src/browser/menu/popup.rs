@@ -99,6 +99,11 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Popup<'_, M> {
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
+        operation.custom(
+            None,
+            layout.bounds(),
+            tree.state.downcast_mut::<Composition>(),
+        );
         self.anchor
             .as_widget_mut()
             .operate(&mut tree.children[0], layout, renderer, operation);

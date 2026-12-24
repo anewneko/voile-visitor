@@ -66,6 +66,8 @@ fn the_conflict_card_opens_the_comparison_and_cancel_goes_back_to_the_card() {
         Some(Prompt::SaveConflict { closing: false })
     );
     harness.send(Message::Escape);
+    assert!(!harness.loaded().editor.is_editing());
+    harness.send(Message::Escape);
     assert_eq!(harness.prompt(), None);
     assert!(harness.active().is_modified());
 }

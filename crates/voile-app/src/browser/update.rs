@@ -175,6 +175,7 @@ impl Browser {
             message @ (Message::Save
             | Message::Prompt(..)
             | Message::Escape
+            | Message::EscapeFrom { .. }
             | Message::DraftDue) => self.saving(&message),
             Message::CloseRequested => self.capture_session(true),
             Message::Session(message) => self.session(message),

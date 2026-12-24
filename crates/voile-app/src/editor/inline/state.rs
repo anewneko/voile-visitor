@@ -46,7 +46,6 @@ pub(crate) enum Action {
     Preedit(String, Option<Range<usize>>),
     Commit(String),
     Format(Marker),
-    Escape,
     Indent {
         outdent: bool,
     },
@@ -246,7 +245,7 @@ impl Inline {
                 self.paste(&text)
             }
             Action::Format(marker) => self.format(marker),
-            Action::Escape | Action::Indent { .. } | Action::Scroll(_) => Effect::None,
+            Action::Indent { .. } | Action::Scroll(_) => Effect::None,
         }
     }
 

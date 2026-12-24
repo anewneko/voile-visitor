@@ -8,6 +8,7 @@ mod completion;
 mod create;
 mod delete;
 mod dialog;
+mod escape;
 mod find;
 mod icon;
 mod imaging;
@@ -194,6 +195,7 @@ pub(crate) enum Message {
     Save,
     Prompt(TabId, conflict::Choice),
     Escape,
+    EscapeFrom { editor: bool },
     DraftDue,
     CloseRequested,
     Session(SessionMessage),

@@ -14,6 +14,7 @@ mod create_snapshots;
 mod drafts;
 mod editing;
 mod enter_folder;
+mod escape;
 mod find;
 mod follow;
 mod harness;

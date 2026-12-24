@@ -6,6 +6,7 @@ use iced::{Event, Point, Settings, Size, mouse};
 use iced_test::core::input_method;
 use iced_test::simulator::Simulator;
 
+use super::completion::press;
 use super::harness::{Files, Harness, double_click_elapsed, long_document};
 use crate::browser::Message;
 use crate::browser::sidebar::SidebarMessage;
@@ -135,12 +136,8 @@ fn escape_closes_the_editor_and_keeps_every_byte() {
     let path = files.write("a.md", original);
     let mut harness = Harness::new(&[path]);
     open_block(&mut harness, 1);
-    let mut ui = simulator(&harness);
-    ui.click(Id::new(EDITOR_ID)).expect("找得到編輯框");
-    let _ = ui.tap_key(Named::Escape);
-    let messages: Vec<Message> = ui.into_messages().collect();
-    assert!(messages.contains(&Message::Editor(editor::Message::Close)));
-    send_all(&mut harness, messages);
+    harness.drive(iced::widget::operation::focus(Id::new(EDITOR_ID)));
+    press(&mut harness, Named::Escape, Modifiers::empty());
     assert!(editing(&harness).is_none());
     assert_eq!(harness.loaded().document.source(), original);
 }
