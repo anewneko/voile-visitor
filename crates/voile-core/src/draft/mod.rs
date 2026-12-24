@@ -16,6 +16,7 @@ use std::path::PathBuf;
 pub use hash::ContentHash;
 pub use save::{SaveError, current_hash, save, save_anyway};
 pub use store::{Draft, DraftError, DraftStore, Recovery};
+pub(crate) use write::replace_with;
 pub use write::write_atomically;
 
 /// 覆寫設定目錄的環境變數（測試、可攜版使用）。

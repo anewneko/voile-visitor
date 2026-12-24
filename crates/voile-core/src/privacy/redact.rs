@@ -13,8 +13,24 @@ use crate::document::{Document, SourceRange};
 /// - 畫面是逐區塊解析的，所以除了整份文件，也把每個區塊單獨解析一次，兩者取聯集：
 ///   只要畫面上會顯示成防窺，這裡一定遮蔽。
 pub fn redact(text: &str) -> Cow<'_, str> {
-    if !has_markers(text) {
+    let hidden = concealed(text);
+    if hidden.is_empty() {
         return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    for range in hidden {
+        out.push_str(&text[at..range.start]);
+        out.push_str(REDACTED);
+        at = range.end;
+    }
+    out.push_str(&text[at..]);
+    Cow::Owned(out)
+}
+
+pub(super) fn concealed(text: &str) -> Vec<SourceRange> {
+    if !has_markers(text) {
+        return Vec::new();
     }
     let mut hidden = hidden_ranges(text, 0);
     for block in Document::new(text).blocks() {
@@ -24,7 +40,7 @@ pub fn redact(text: &str) -> Cow<'_, str> {
             hidden.extend(hidden_ranges(source, range.start));
         }
     }
-    replace(text, hidden)
+    merge(hidden)
 }
 
 fn hidden_ranges(text: &str, offset: usize) -> Vec<SourceRange> {
@@ -72,22 +88,14 @@ fn verbatim_close(line: &str, start: usize) -> Option<usize> {
         .or_else(|| closes().last())
 }
 
-fn replace(text: &str, mut hidden: Vec<SourceRange>) -> Cow<'_, str> {
-    if hidden.is_empty() {
-        return Cow::Borrowed(text);
-    }
+fn merge(mut hidden: Vec<SourceRange>) -> Vec<SourceRange> {
     hidden.sort_by_key(|range| range.start);
-    let mut out = String::with_capacity(text.len());
-    let mut at = 0;
-    let mut ranges = hidden.into_iter().peekable();
-    while let Some(mut range) = ranges.next() {
-        while let Some(next) = ranges.next_if(|next| next.start < range.end) {
-            range.end = range.end.max(next.end);
+    let mut merged: Vec<SourceRange> = Vec::with_capacity(hidden.len());
+    for range in hidden {
+        match merged.last_mut() {
+            Some(last) if range.start < last.end => last.end = last.end.max(range.end),
+            _ => merged.push(range),
         }
-        out.push_str(&text[at..range.start]);
-        out.push_str(REDACTED);
-        at = range.end;
     }
-    out.push_str(&text[at..]);
-    Cow::Owned(out)
+    merged
 }
