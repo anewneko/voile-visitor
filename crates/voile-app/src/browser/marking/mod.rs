@@ -3,6 +3,7 @@ mod entries;
 
 use iced::{Task, clipboard};
 use voile_core::document::SourceRange;
+use voile_core::graph::BrokenTarget;
 use voile_core::markup::{self, Style, TextEdit, apply_edits};
 use voile_core::privacy;
 
@@ -44,6 +45,7 @@ pub(crate) struct TextActions {
 #[derive(Debug, Default)]
 pub(crate) struct Marking {
     actions: Option<TextActions>,
+    broken: Option<BrokenTarget>,
 }
 
 pub(crate) fn marking(message: MarkMessage) -> Message {
@@ -70,6 +72,14 @@ impl Browser {
             },
             MarkMessage::InEditor(command) => self.run_in_editor(command),
         }
+    }
+
+    pub(super) fn prepare_repair(&mut self, link: Option<(usize, usize)>) {
+        self.marking.broken = link.and_then(|(block, link)| {
+            let tab = self.active_tab()?;
+            let dest = tab.content.loaded()?.page.links(block).get(link)?;
+            self.broken_target(tab.id, dest)
+        });
     }
 
     pub(super) fn prepare_text_actions(&mut self) {

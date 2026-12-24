@@ -116,7 +116,7 @@ impl Browser {
         }
     }
 
-    fn open_new_file(&mut self, path: &Path) -> Task<Message> {
+    pub(super) fn open_new_file(&mut self, path: &Path) -> Task<Message> {
         self.status = None;
         self.sidebar.expect(path);
         let checked = self.check(path, 0);

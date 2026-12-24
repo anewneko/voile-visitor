@@ -40,8 +40,8 @@ pub(super) struct PieceState {
 }
 
 impl PieceState {
-    pub(super) fn links(&self) -> Vec<bool> {
-        self.spans.iter().map(|span| span.link.is_some()).collect()
+    pub(super) fn links(&self) -> Vec<Option<usize>> {
+        self.spans.iter().map(|span| span.link).collect()
     }
 }
 

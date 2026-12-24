@@ -176,6 +176,7 @@ fn shortcuts_close_the_context_menu() {
     let mut harness = Harness::new(&[path]);
     let open_context = OrganizeMessage::Measured {
         on_editor: false,
+        link: None,
         at: Point::new(100.0, 200.0),
         y: 20.0,
         by_key: false,

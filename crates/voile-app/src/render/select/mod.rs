@@ -22,7 +22,7 @@ pub(crate) use decorate::{Decor, decorate};
 pub(crate) use figure::{Figure, FigureStyle, initial_span};
 pub(crate) use geometry::{Extent, Hit, cursor_at, highlights, hit};
 pub(crate) use gesture::DRAG_DISTANCE;
-pub(crate) use locate::selection_lines;
+pub(crate) use locate::{link_under, selection_lines};
 pub(crate) use piece::{Piece, piece};
 pub(crate) use probe::copy_button_id;
 pub(crate) use scroll::{distance as edge_distance, inside as edge_inside, speed as edge_speed};

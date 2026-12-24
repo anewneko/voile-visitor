@@ -19,7 +19,7 @@ pub(super) struct Found {
     key: PieceKey,
     bounds: Rectangle,
     paragraph: Paragraph,
-    links: Vec<bool>,
+    links: Vec<Option<usize>>,
 }
 
 impl Found {
@@ -78,11 +78,9 @@ impl Found {
             .collect()
     }
 
-    pub(super) fn link_at(&self, at: Point) -> bool {
-        self.paragraph
-            .hit_span(self.local(at))
-            .and_then(|span| self.links.get(span).copied())
-            .unwrap_or(false)
+    pub(super) fn link_at(&self, at: Point) -> Option<usize> {
+        let span = self.paragraph.hit_span(self.local(at))?;
+        self.links.get(span).copied().flatten()
     }
 
     fn spans_row(&self, y: f32) -> bool {
@@ -131,6 +129,11 @@ impl Probe {
             .into_iter()
             .flat_map(|found| found.selected(selection))
             .collect()
+    }
+
+    pub(super) fn link_at(&self, at: Point) -> Option<(usize, usize)> {
+        let found = self.found.iter().find(|found| found.bounds.contains(at))?;
+        Some((found.key.block, found.link_at(at)?))
     }
 
     fn shift(&self) -> Vector {

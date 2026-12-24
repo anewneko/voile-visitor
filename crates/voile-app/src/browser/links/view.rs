@@ -1,8 +1,9 @@
 use iced::widget::{Column, column, container, mouse_area, row, rule, text};
-use iced::{Center, Element, Fill, mouse};
+use iced::{Center, Element, Fill, FillPortion, mouse};
 use voile_core::graph::{Backlink, BrokenLink, BrokenReason};
 use voile_core::library::LibraryEntry;
 
+use super::repair::{RepairMessage, repairing};
 use super::{LinkMessage, links};
 use crate::browser::tab::Tab;
 use crate::browser::view::faded_text;
@@ -128,15 +129,21 @@ fn broken_row<'a>(
     let document: Element<'a, Message> = match &link.title {
         Some(title) => column![
             text(title).size(14),
-            text(&link.relative).size(12).style(faded_text),
+            text(&link.relative)
+                .size(12)
+                .wrapping(text::Wrapping::WordOrGlyph)
+                .style(faded_text),
         ]
         .spacing(2)
         .into(),
         None => text(&link.relative).size(14).into(),
     };
     let content = row![
-        document,
-        text(format!("→ {}", link.dest)).size(13),
+        container(document).width(FillPortion(3)),
+        text(format!("→ {}", link.dest))
+            .size(13)
+            .wrapping(text::Wrapping::WordOrGlyph)
+            .width(FillPortion(2)),
         text(reason).size(12).style(text::danger),
     ]
     .spacing(12)
@@ -149,9 +156,15 @@ fn broken_row<'a>(
             background,
         })
     };
-    mouse_area(card)
+    let open = mouse_area(card)
         .on_press(pick(false))
         .on_middle_press(pick(true))
-        .interaction(mouse::Interaction::Pointer)
-        .into()
+        .interaction(mouse::Interaction::Pointer);
+    let repair = theme::button("修復…", Shape::Small, Kind::Secondary).on_press(repairing(
+        RepairMessage::Open {
+            target: link.target.clone(),
+            from_list: true,
+        },
+    ));
+    row![open, repair].spacing(8).align_y(Center).into()
 }

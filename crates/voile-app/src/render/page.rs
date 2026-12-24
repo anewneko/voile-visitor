@@ -212,7 +212,6 @@ impl Page {
         self.blocks.get(index).map_or(&[], RenderedBlock::shown)
     }
 
-    #[cfg(test)]
     pub(crate) fn links(&self, index: usize) -> &[String] {
         self.blocks
             .get(index)
