@@ -13,6 +13,7 @@ mod folder;
 mod locate;
 mod query;
 mod relocate;
+mod repair;
 mod rewrite;
 
 #[cfg(test)]
@@ -33,8 +34,13 @@ pub(crate) use dest::{Written, resolve, same_path};
 pub use extract::{Link, LinkKind, links};
 pub(crate) use folder::documents_into;
 pub use folder::{FolderPlan, plan_rename_folder, rename_folder};
-pub use query::{Backlink, BrokenLink, BrokenReason, backlinks, broken_links, check};
+pub use query::{Backlink, BrokenLink, BrokenReason, BrokenTarget, backlinks, broken_links, check};
 pub use relocate::{MovePlan, MoveReport, PlannedEdit, execute, move_document, plan_move};
+pub use repair::{
+    Candidates, Created, Creation, DocumentCandidate, HeadingCandidate, RepairEdit, RepairError,
+    RepairOptions, RepairPlan, RepairReport, Replacement, create_missing, plan_creation,
+    plan_repair, repair, repair_options,
+};
 pub use rewrite::{Rewrite, rebase, retarget};
 
 /// 連結關係操作的錯誤。
@@ -112,20 +118,7 @@ pub(crate) fn index_entries(
 ) -> (Vec<LinkRecord>, Vec<HeadingRecord>) {
     let document = Document::new(text);
     let path = join(root, relative);
-    let names = anchors(&document)
-        .into_iter()
-        .filter_map(|anchor| {
-            let block = document.blocks().get(anchor.block)?;
-            let BlockKind::Heading { level } = block.kind() else {
-                return None;
-            };
-            Some(HeadingRecord {
-                level,
-                text: block.heading_text().unwrap_or_default().to_owned(),
-                name: anchor.name,
-            })
-        })
-        .collect();
+    let names = headings(&document);
     let records = links(&document)
         .into_iter()
         .filter(|link| link.kind != LinkKind::Image)
@@ -141,6 +134,23 @@ pub(crate) fn index_entries(
         })
         .collect();
     (records, names)
+}
+
+fn headings(document: &Document) -> Vec<HeadingRecord> {
+    anchors(document)
+        .into_iter()
+        .filter_map(|anchor| {
+            let block = document.blocks().get(anchor.block)?;
+            let BlockKind::Heading { level } = block.kind() else {
+                return None;
+            };
+            Some(HeadingRecord {
+                level,
+                text: block.heading_text().unwrap_or_default().to_owned(),
+                name: anchor.name,
+            })
+        })
+        .collect()
 }
 
 fn has_anchor(names: &[String], fragment: &str) -> bool {
