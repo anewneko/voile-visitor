@@ -255,6 +255,12 @@ fn counterexamples_found_at_length_stay_refused() {
             "- |---|",
         ),
         (">!|!<\n> >!`[!<w字`", ">!`!<\n> >!`[!<w字`", ">!", "\n>>!"),
+        (
+            "w\n\n[a]: b\n![w>!p!<\n",
+            "w\n\n[a]: b\n![w>!][a][!<\n",
+            "\n\n[",
+            "\n- [",
+        ),
         ("字 >!p!<\n\r尾\n", "字 >!`!<\n\r尾\n", "尾", "w"),
     ];
     for (source, other, old, new) in cases {

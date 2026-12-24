@@ -4,7 +4,7 @@ use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 
 use super::redact::concealed;
 use super::{CLOSE, OPEN, REDACTED, mark_private};
-use crate::document::{Document, SourceRange, content_start, markdown_options};
+use crate::document::{Block, Document, SourceRange, content_start, markdown_options};
 
 const CODE_INDENT: usize = 4;
 const DELIMITERS: [char; 7] = ['|', '-', ':', '>', ' ', '\t', '\r'];
@@ -44,8 +44,10 @@ struct Holder<'a> {
 struct Shape<'a> {
     holders: Vec<Holder<'a>>,
     definitions: Definitions,
+    blocks: Vec<Definitions>,
 }
 
+#[derive(PartialEq, Eq)]
 struct Definitions {
     links: Vec<String>,
     footnotes: Vec<String>,
@@ -60,6 +62,8 @@ impl<'a> Shape<'a> {
         let (leaves, definitions) = parse(text);
         let document = Document::new(text);
         let mut holders = Vec::new();
+        let mut blocks = Vec::new();
+        let mut parsed = None;
         let mut rest = private.as_slice();
         while let Some(first) = rest.first() {
             let outer = first.start - OPEN.len()..first.end + CLOSE.len();
@@ -73,18 +77,25 @@ impl<'a> Shape<'a> {
             let (inside, after) = rest.split_at(count);
             let block = document
                 .block_at(outer.start)
-                .map_or(text, |block| surroundings(text, block.range()));
+                .map_or(SourceRange::new(0, text.len()), Block::range);
+            if leaf.kind != Kind::CodeLine && parsed != Some(block) {
+                blocks.push(parse(&text[block.to_range()]).1);
+                parsed = Some(block);
+            }
+            let block = surroundings(text, block);
             holders.push(Holder::new(text, leaf, inside, block));
             rest = after;
         }
         Some(Self {
             holders,
             definitions,
+            blocks,
         })
     }
 
     fn allows(&self, after: &Shape<'_>) -> bool {
         self.holders.len() == after.holders.len()
+            && self.blocks == after.blocks
             && self
                 .holders
                 .iter()
