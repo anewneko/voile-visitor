@@ -72,7 +72,7 @@ pub enum Role {
     Absorbs(usize),
     /// 被併入、內容換成一行轉址的原檔。
     Redirect,
-    /// 被併入、會刪除的原檔。
+    /// 被併入、會移到資源回收筒的原檔。
     Deleted,
 }
 
@@ -144,7 +144,7 @@ pub struct Reorganization {
     pub library: LibraryEntry,
     /// 操作的種類與規模。
     pub operation: Operation,
-    /// 內容會變的檔案，依寫入順序（先寫新內容所在的地方，再改來源，最後刪除）。
+    /// 內容會變的檔案，依寫入順序（先寫新內容所在的地方，再改來源，最後移走原檔）。
     pub changes: Vec<FileChange>,
     /// 只改連結的其他文件，依路徑排序。
     pub others: Vec<PlannedEdit>,

@@ -29,7 +29,7 @@ pub(super) fn confirm<'a>(
             Role::Lists(sections) => format!("{sections} 節換成連到新文件的清單"),
             Role::Absorbs(documents) => format!("併入 {documents} 份文件"),
             Role::Redirect => "內容換成轉址".to_owned(),
-            Role::Deleted => "刪除".to_owned(),
+            Role::Deleted => "移到資源回收筒".to_owned(),
         };
         let rewritten = if change.links > 0 {
             format!("，改 {} 個連結", change.links)

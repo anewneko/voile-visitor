@@ -1,5 +1,4 @@
-use super::{SearchQuery, Shelf, search};
-use crate::search::search_concealed;
+use super::{SearchQuery, Shelf, search, search_concealed};
 
 #[test]
 fn concealed_search_ignores_private_content_but_normal_search_finds_it() {

@@ -25,7 +25,7 @@ pub struct MergeOptions {
 ///
 /// 被併入文件開頭（frontmatter 之後）不是標題時，自動補一個標題（frontmatter `title`，沒有時用檔名）。
 /// 被併入文件的 `tags` 併入第一份的 frontmatter，其他欄位捨棄。連到被併入文件的連結改到
-/// 第一份文件中對應的錨點；被併入的原檔刪除（記一筆移動紀錄），或依選項改成轉址。
+/// 第一份文件中對應的錨點；被併入的原檔移到資源回收筒（記一筆移動紀錄），或依選項改成轉址。
 pub fn plan_merge(
     registry: &Registry,
     paths: &[PathBuf],

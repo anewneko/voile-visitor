@@ -1,6 +1,6 @@
 use std::fs;
 
-use super::Fixture;
+use super::{Fixture, aside};
 use crate::organize::{
     Destination, Insertion, OrganizeError, Role, Target, Warning, execute, plan_move_blocks,
 };
@@ -39,7 +39,7 @@ fn moving_to_the_end_keeps_other_bytes_and_updates_links() {
     .unwrap();
     assert_eq!(plan.changes[0].role, Role::Receives(2));
     assert_eq!(plan.changes[1].role, Role::Gives(2));
-    let report = execute(&fixture.registry, &plan).unwrap();
+    let report = execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(
         fixture.read("a.md"),
         "# 甲\r\n\r\n段一 [看](b.md#範例-1)\r\n\r\n## 尾\r\n"
@@ -66,7 +66,7 @@ fn inserting_before_a_namesake_renames_the_existing_anchor() {
         &existing(&fixture, Insertion::AfterHeading(0)),
     )
     .unwrap();
-    execute(&fixture.registry, &plan).unwrap();
+    execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(
         fixture.read("b.md"),
         "# 乙\n\n## 範例\n\n內容 [回](a.md#尾) ![圖](pic.png)\n\n## 範例\n\n原有 [x](#範例)\n"
@@ -87,7 +87,7 @@ fn moving_into_a_new_document_rebases_relative_links() {
     let target = Target::New(fixture.path("子/新.md"));
     let plan = plan_move_blocks(&fixture.registry, &fixture.path("a.md"), 2..4, &target).unwrap();
     assert_eq!(plan.changes[0].role, Role::Created);
-    execute(&fixture.registry, &plan).unwrap();
+    execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(
         fixture.read("子/新.md"),
         "## 範例\r\n\r\n內容 [回](../a.md#尾) ![圖](../pic.png)\r\n"
@@ -108,7 +108,7 @@ fn moving_the_last_block_drops_the_blank_line_before_it() {
         &existing(&fixture, Insertion::SectionEnd(1)),
     )
     .unwrap();
-    execute(&fixture.registry, &plan).unwrap();
+    execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(
         fixture.read("a.md"),
         "# 甲\r\n\r\n段一 [看](#範例)\r\n\r\n## 範例\r\n\r\n內容 [回](b.md#尾) ![圖](pic.png)\r\n"
@@ -134,7 +134,7 @@ fn frontmatter_cannot_be_moved() {
         Err(OrganizeError::NothingToMove)
     ));
     let plan = plan_move_blocks(&fixture.registry, &source, 0..2, &target).unwrap();
-    execute(&fixture.registry, &plan).unwrap();
+    execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(fixture.read("a.md"), "---\ntitle: 甲\n---\n");
     assert_eq!(fixture.read("b.md"), "內容\n\n乙\n");
 }
@@ -165,7 +165,7 @@ fn a_document_changed_after_planning_stops_everything() {
     fs::write(fixture.path("a.md"), "改過了\n").unwrap();
     let before = fixture.read("b.md");
     assert!(matches!(
-        execute(&fixture.registry, &plan),
+        execute(&fixture.registry, &plan, aside),
         Err(OrganizeError::Changed { .. })
     ));
     assert_eq!(fixture.read("b.md"), before);

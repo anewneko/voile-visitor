@@ -1,15 +1,23 @@
 mod merge;
 mod moves;
+mod originals;
 mod split;
 mod units;
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::delete::RecycleError;
 use crate::library::{Library, LibraryEntry, Registry};
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
+
+fn aside(path: &Path) -> Result<PathBuf, RecycleError> {
+    let bin = path.with_extension("recycled");
+    fs::rename(path, &bin).map_err(|error| RecycleError::Failed(error.to_string()))?;
+    Ok(bin)
+}
 
 struct TempDir(PathBuf);
 
