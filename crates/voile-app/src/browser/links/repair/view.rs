@@ -9,13 +9,14 @@ use crate::browser::Message;
 use crate::browser::dialog::{DialogSize, frame};
 use crate::browser::rename::problem_text;
 use crate::browser::view::faded_text;
+use crate::i18n::Details;
+use crate::i18n::common::Common;
+use crate::i18n::repair::Repair;
 use crate::theme::{self, Kind, Shape};
 
 pub(super) const TEXT_SIZE: f32 = 14.0;
 pub(super) const NOTE_SIZE: f32 = 13.0;
 const LIST_HEIGHT: f32 = 280.0;
-const NO_DOCUMENTS: &str = "書庫裡沒有檔名相同或相近的文件。要改連到別的檔案，請直接編輯連結。";
-const NO_HEADINGS: &str = "這份文件裡沒有相近的標題。要改連到別的標題，請直接編輯連結。";
 
 pub(in crate::browser) fn repair_view(form: &RepairForm) -> Element<'_, Message> {
     let mut body = column![].spacing(14);
@@ -34,28 +35,22 @@ pub(in crate::browser) fn repair_view(form: &RepairForm) -> Element<'_, Message>
                 .style(problem_text),
         );
     }
-    if let Some(busy) = form.busy {
+    if let Some(busy) = form.busy.clone() {
         body = body.push(faded(busy));
     }
     body = body.push(buttons(form));
     let body = scrollable(container(body).padding(24).width(Fill)).height(Shrink);
-    frame("修復連結", body, DialogSize::Medium)
+    frame(Repair::Title, body, DialogSize::Medium)
 }
 
 fn buttons(form: &RepairForm) -> Element<'_, Message> {
     let idle = form.busy.is_none();
-    let button = |label: String, kind, message| {
+    let button = |label: Repair, kind, message| {
         theme::button(label, Shape::Medium, kind)
             .on_press_maybe(idle.then_some(message).flatten().map(repairing))
     };
-    let back = || {
-        button(
-            "返回".to_owned(),
-            Kind::Secondary,
-            Some(RepairMessage::Back),
-        )
-    };
-    let cancel = theme::button("取消", Shape::Medium, Kind::Secondary)
+    let back = || button(Repair::Back, Kind::Secondary, Some(RepairMessage::Back));
+    let cancel = theme::button(Common::Cancel, Shape::Medium, Kind::Secondary)
         .on_press(repairing(RepairMessage::Leave));
     let actions = match &form.stage {
         Stage::Choosing => row![cancel],
@@ -63,14 +58,14 @@ fn buttons(form: &RepairForm) -> Element<'_, Message> {
             let (_, links, _) = review.totals();
             let run = (links > 0).then_some(RepairMessage::Run);
             row![
-                button(format!("修復 {links} 個連結"), Kind::Primary, run),
+                button(Repair::Submit { links }, Kind::Primary, run),
                 back(),
                 cancel
             ]
         }
         Stage::Creating => row![
             button(
-                "建立並開啟".to_owned(),
+                Repair::CreateAndOpen,
                 Kind::Primary,
                 Some(RepairMessage::Create)
             ),
@@ -78,7 +73,7 @@ fn buttons(form: &RepairForm) -> Element<'_, Message> {
             cancel
         ],
         Stage::Finished { .. } => row![button(
-            "完成".to_owned(),
+            Repair::Finish,
             Kind::Primary,
             Some(RepairMessage::Leave)
         )],
@@ -88,15 +83,14 @@ fn buttons(form: &RepairForm) -> Element<'_, Message> {
 
 fn choose(options: &RepairOptions, idle: bool) -> Element<'_, Message> {
     let (question, nothing) = match options.candidates {
-        Candidates::Documents(_) => ("改連到哪一份文件？", NO_DOCUMENTS),
-        Candidates::Headings(_) => ("改連到哪一個標題？", NO_HEADINGS),
+        Candidates::Documents(_) => (Repair::PickDocument, Repair::NoDocuments),
+        Candidates::Headings(_) => (Repair::PickHeading, Repair::NoHeadings),
     };
     let intro = column![
         label(lost_target(Some(&options.library), &options.target)),
-        faded(format!(
-            "書庫裡有 {} 個連結連到這裡，會一起修復。寫入前會先列出來讓你確認。",
-            options.links
-        )),
+        faded(Repair::Note {
+            links: options.links,
+        }),
     ]
     .spacing(4);
     let mut content = column![intro].spacing(12);
@@ -108,18 +102,19 @@ fn choose(options: &RepairOptions, idle: bool) -> Element<'_, Message> {
             .push(listed(candidate_rows(options, idle)));
     }
     if options.omitted > 0 {
-        content = content.push(faded(format!(
-            "另外還有 {} 個比較不像的沒有列出。",
-            options.omitted
-        )));
+        content = content.push(faded(Repair::Omitted {
+            count: options.omitted,
+        }));
     }
     if let Some(creation) = &options.creation {
         let ask = repairing(RepairMessage::AskCreate);
-        let create = theme::button("建立缺少的文件…", Shape::Small, Kind::Secondary)
+        let create = theme::button(Repair::Create, Shape::Small, Kind::Secondary)
             .on_press_maybe((idle && creation.is_ok()).then_some(ask));
         let note = match creation {
-            Ok(_) => "在連結指向的位置建立空白文件，連結不用改。".to_owned(),
-            Err(reason) => format!("不能建立：{reason}"),
+            Ok(_) => Repair::CreateNote,
+            Err(reason) => Repair::CannotCreate {
+                error: reason.clone().into(),
+            },
         };
         content = content.push(rule::horizontal(1)).push(
             row![create, container(faded(note)).width(Fill)]
@@ -136,8 +131,11 @@ fn candidate_rows(options: &RepairOptions, idle: bool) -> Vec<Element<'_, Messag
         Candidates::Headings(found) => found
             .iter()
             .map(|heading| {
-                let place = format!("H{}　#{}", heading.level, heading.anchor);
-                (heading.text.clone(), place)
+                let place = vec![
+                    format!("H{}", heading.level),
+                    format!("#{}", heading.anchor),
+                ];
+                (heading.text.clone(), Details(place).to_string())
             })
             .collect(),
     };
@@ -160,14 +158,14 @@ fn candidate_rows(options: &RepairOptions, idle: bool) -> Vec<Element<'_, Messag
 }
 
 fn document_label(found: &DocumentCandidate) -> (String, String) {
-    let mut place = found.document.relative.clone();
+    let mut place = vec![found.document.relative.clone()];
     if found.same_name {
-        place.push_str("　檔名相同");
+        place.push(Repair::SameName.to_string());
     }
     if found.document.archived {
-        place.push_str("　已歸檔");
+        place.push(Common::Archived.to_string());
     }
-    (found.document.display_title(), place)
+    (found.document.display_title(), Details(place).to_string())
 }
 
 pub(super) fn listed(rows: Vec<Element<'_, Message>>) -> Element<'_, Message> {
@@ -179,13 +177,16 @@ pub(super) fn listed(rows: Vec<Element<'_, Message>>) -> Element<'_, Message> {
         .into()
 }
 
-pub(super) fn lost_target(library: Option<&LibraryEntry>, target: &BrokenTarget) -> String {
+pub(super) fn lost_target(library: Option<&LibraryEntry>, target: &BrokenTarget) -> Repair {
     let name = library
         .and_then(|library| library.relative(&target.path))
         .unwrap_or_else(|| target.path.display().to_string());
     match &target.heading {
-        None => format!("找不到檔案「{name}」"),
-        Some(heading) => format!("在「{name}」裡找不到標題「{heading}」"),
+        None => Repair::FileLost { name },
+        Some(heading) => Repair::HeadingLost {
+            name,
+            heading: heading.clone(),
+        },
     }
 }
 

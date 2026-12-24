@@ -19,6 +19,7 @@ use super::search::in_background;
 use super::tab::{Tab, TabId};
 use super::{Browser, Message};
 use crate::i18n::Phrase;
+use crate::i18n::common::Common;
 use crate::i18n::completion::Fault;
 use query::{Place, Query};
 use source::{Candidate, Listed, Section};
@@ -299,7 +300,7 @@ fn read(serial: u64, work: impl FnOnce() -> Listed + Send + 'static) -> Task<Mes
     Task::perform(
         in_background(move || source::within(TIMEOUT, work)),
         move |listed| {
-            let listed = listed.unwrap_or_else(|| Err(Fault::NoBackground.into()));
+            let listed = listed.unwrap_or_else(|| Err(Common::NoBackground.into()));
             Message::Completion(CompletionMessage::Listed(serial, listed))
         },
     )

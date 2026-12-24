@@ -2,10 +2,13 @@ use std::fmt;
 
 use voile_core::language::Language;
 
-use super::{language, shown};
+use super::{Phrase, language, shown};
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct List<T>(pub(crate) Vec<T>);
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Clauses(pub(crate) Vec<Phrase>);
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Details(pub(crate) Vec<String>);
@@ -19,6 +22,21 @@ impl<T: fmt::Display> fmt::Display for List<T> {
             Language::TraditionalChinese => "、",
         };
         joined(f, &self.0, separator)
+    }
+}
+
+impl fmt::Display for Clauses {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let separator = match language() {
+            Language::TraditionalChinese => "；",
+        };
+        joined(f, &self.0, separator)
+    }
+}
+
+impl From<Clauses> for Phrase {
+    fn from(clauses: Clauses) -> Self {
+        Self::message(clauses)
     }
 }
 

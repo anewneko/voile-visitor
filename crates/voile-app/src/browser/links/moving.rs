@@ -1,4 +1,3 @@
-use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -12,8 +11,9 @@ use crate::browser::search::in_background;
 use crate::browser::tab::TabId;
 use crate::browser::watching::is_within;
 use crate::browser::{Browser, Message};
-use crate::i18n::Phrase;
 use crate::i18n::common::{Blocked, Common};
+use crate::i18n::links::Moving;
+use crate::i18n::{Clauses, List, Phrase};
 
 #[derive(Debug, Clone, Copy)]
 pub(in crate::browser) enum Change {
@@ -175,7 +175,8 @@ impl Browser {
         let report = match report {
             Ok(report) => report,
             Err(error) => {
-                self.status = Some(Phrase::pending(format!("無法改名／移動：{error}")));
+                let error = error.clone();
+                self.status = Some(Moving::Failed { error }.into());
                 return self.check_within(plan.from());
             }
         };
@@ -195,7 +196,7 @@ impl Browser {
         if let Some(tab) = self.active_tab() {
             self.address = tab.address();
         }
-        self.status = Some(Phrase::pending(summary(plan, report)));
+        self.status = Some(summary(plan, report).into());
         let checked = self.check_within(plan.to());
         Task::batch([checked, self.index_changed(plan.library().id())])
     }
@@ -237,36 +238,42 @@ impl Browser {
     }
 }
 
-fn summary(plan: &Relocation, report: &MoveReport) -> String {
+fn summary(plan: &Relocation, report: &MoveReport) -> Clauses {
     let to = plan.to();
     let name = plan
         .library()
         .relative(to)
         .unwrap_or_else(|| to.display().to_string());
     let links: usize = report.updated.iter().map(|(_, count)| count).sum();
+    let documents = report.updated.len();
     let done = match plan {
-        Relocation::Document(_) => format!("已移到 {name}"),
-        Relocation::Folder(_) => format!("資料夾已改名為 {name}"),
+        Relocation::Document(_) => Moving::DocumentMoved {
+            name,
+            documents,
+            links,
+        },
+        Relocation::Folder(_) => Moving::FolderRenamed {
+            name,
+            documents,
+            links,
+        },
     };
-    let mut message = format!(
-        "{done}，更新了 {} 份文件中的 {links} 個連結",
-        report.updated.len()
-    );
+    let mut clauses = vec![done.into()];
     if !report.skipped.is_empty() {
         let skipped: Vec<String> = report
             .skipped
             .iter()
             .map(|(path, _)| path.display().to_string())
             .collect();
-        let _ = write!(
-            message,
-            "；{} 份文件在移動途中被其他程式修改，沒有更新：{}",
-            skipped.len(),
-            skipped.join("、")
-        );
+        let skipped = Moving::Skipped {
+            count: skipped.len(),
+            names: List(skipped),
+        };
+        clauses.push(skipped.into());
     }
-    if let Some(problem) = &report.index_problem {
-        let _ = write!(message, "；書庫索引稍後才會更新（{problem}）");
+    if let Some(problem) = report.index_problem.clone() {
+        let error = problem.into();
+        clauses.push(Common::IndexLater { error }.into());
     }
-    message
+    Clauses(clauses)
 }

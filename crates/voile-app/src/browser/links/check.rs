@@ -11,6 +11,8 @@ use super::{Checked, LinkMessage, links};
 use crate::browser::search::in_background;
 use crate::browser::tab::{Tab, TabId};
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
+use crate::i18n::common::Common;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Subject {
@@ -82,7 +84,7 @@ impl Browser {
         Task::perform(
             in_background(move || {
                 let document = Document::new(source);
-                let found = backlinks(&registry, &path).map_err(|error| error.to_string());
+                let found = backlinks(&registry, &path).map_err(Phrase::from);
                 let broken = check(&document, &path, &registry).map_or_else(
                     |_| HashMap::new(),
                     |list| {
@@ -105,7 +107,7 @@ impl Browser {
                     Arc::new(Checked {
                         serial,
                         path: PathBuf::new(),
-                        backlinks: Err("無法啟動背景工作".to_owned()),
+                        backlinks: Err(Common::NoBackground.into()),
                         broken: HashMap::new(),
                     }),
                 )),

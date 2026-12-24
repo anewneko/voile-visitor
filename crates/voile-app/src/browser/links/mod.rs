@@ -17,6 +17,7 @@ use voile_core::library::LibraryId;
 
 use super::tab::TabId;
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 pub(super) use moving::Change;
 pub(crate) use moving::Relocation;
 pub(crate) use relocate::RelocateMessage;
@@ -30,7 +31,7 @@ pub(crate) enum LinkMessage {
     Checked(TabId, Arc<Checked>),
     ToggleBacklinks,
     Backlink(usize),
-    Listed(LibraryId, u64, Arc<Result<Vec<BrokenLink>, String>>),
+    Listed(LibraryId, u64, Arc<Result<Vec<BrokenLink>, Phrase>>),
     ToggleBroken(LibraryId),
     Broken {
         library: LibraryId,
@@ -45,7 +46,7 @@ pub(crate) enum LinkMessage {
 pub(crate) struct Checked {
     pub(crate) serial: u64,
     pub(crate) path: PathBuf,
-    pub(crate) backlinks: Result<Option<Vec<Backlink>>, String>,
+    pub(crate) backlinks: Result<Option<Vec<Backlink>>, Phrase>,
     pub(crate) broken: HashMap<String, BrokenTarget>,
 }
 

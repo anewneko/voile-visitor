@@ -1,12 +1,12 @@
-use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use voile_core::batch::{SkipReason, Skipped};
 use voile_core::graph::{RepairEdit, RepairPlan, RepairReport};
 use voile_core::watch::same_path;
 
-const UNCHECKED: &str = "沒有勾選";
-const UNWRITABLE: &str = "的寫法無法自動改寫，請自己修改";
+use crate::i18n::Phrase;
+use crate::i18n::common::Common;
+use crate::i18n::repair as words;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Row {
@@ -25,7 +25,7 @@ pub(crate) struct Review {
 pub(crate) struct Outcome {
     pub(super) plan: RepairPlan,
     pub(super) report: RepairReport,
-    pub(super) left: Vec<(PathBuf, String)>,
+    pub(super) left: Vec<(PathBuf, Phrase)>,
 }
 
 impl Review {
@@ -72,80 +72,83 @@ impl Review {
     pub(super) fn split(
         self,
         holds: impl Fn(&Path) -> bool,
-    ) -> (RepairPlan, Vec<(PathBuf, String)>) {
+    ) -> (RepairPlan, Vec<(PathBuf, Phrase)>) {
         let mut plan = self.plan;
         let mut left = Vec::new();
         for Row { edit, include } in self.rows {
             if !include {
-                left.push((edit.edit.path, UNCHECKED.to_owned()));
+                left.push((edit.edit.path, words::Outcome::Unchecked.into()));
             } else if holds(&edit.edit.path) {
-                left.push((edit.edit.path, SkipReason::Unsaved.to_string()));
+                left.push((edit.edit.path, SkipReason::Unsaved.into()));
             } else {
                 plan.edits.push(edit);
             }
         }
         let held = self.held.into_iter();
-        left.extend(held.map(|path| (path, SkipReason::Unsaved.to_string())));
+        left.extend(held.map(|path| (path, SkipReason::Unsaved.into())));
         (plan, left)
     }
 
-    pub(crate) fn warnings(&self) -> Vec<String> {
+    pub(crate) fn warnings(&self) -> Vec<Phrase> {
         let held = self
             .held
             .iter()
-            .map(|path| note(&self.plan, path, &SkipReason::Unsaved.to_string()));
+            .map(|path| note(&self.plan, path, SkipReason::Unsaved.into()));
         held.chain(remaining(&self.plan)).collect()
     }
 }
 
 impl Outcome {
-    pub(super) fn summary(&self) -> String {
+    pub(super) fn summary(&self) -> words::Outcome {
         let links: usize = self.report.updated.iter().map(|(_, count)| count).sum();
-        let mut message = format!(
-            "已修復 {} 份文件中的 {links} 個連結",
-            self.report.updated.len()
-        );
+        let documents = self.report.updated.len();
         let skipped = self.left.len() + self.report.skipped.len();
         if skipped > 0 {
-            let _ = write!(message, "；{skipped} 份沒有更新");
+            words::Outcome::PartlyRepaired {
+                documents,
+                links,
+                skipped,
+            }
+        } else {
+            words::Outcome::Repaired { documents, links }
         }
-        message
     }
 
-    pub(super) fn notes(&self) -> Vec<String> {
+    pub(super) fn notes(&self) -> Vec<Phrase> {
         let skipped = self
             .report
             .skipped
             .iter()
-            .map(|Skipped { path, reason }| note(&self.plan, path, &reason.to_string()));
+            .map(|Skipped { path, reason }| note(&self.plan, path, reason.clone().into()));
         let left = self
             .left
             .iter()
-            .map(|(path, reason)| note(&self.plan, path, reason));
-        let mut notes: Vec<String> = skipped.chain(left).chain(remaining(&self.plan)).collect();
+            .map(|(path, reason)| note(&self.plan, path, reason.clone()));
+        let mut notes: Vec<Phrase> = skipped.chain(left).chain(remaining(&self.plan)).collect();
         if let Some(problem) = &self.report.index_problem {
-            notes.push(format!("書庫索引稍後才會更新：{problem}"));
+            let error = problem.clone().into();
+            notes.push(Common::IndexLaterNote { error }.into());
         }
         notes
     }
 }
 
-fn remaining(plan: &RepairPlan) -> impl Iterator<Item = String> {
-    let unwritable = plan
-        .unwritable
-        .iter()
-        .map(|(path, count)| note(plan, path, &format!("有 {count} 個連結{UNWRITABLE}")));
+fn remaining(plan: &RepairPlan) -> impl Iterator<Item = Phrase> {
+    let unwritable = plan.unwritable.iter().map(|(path, count)| {
+        let count = *count;
+        note(plan, path, words::Outcome::Unwritable { count }.into())
+    });
     let unreadable = plan
         .unreadable
         .iter()
-        .map(|(path, reason)| note(plan, path, &reason.to_string()));
+        .map(|(path, reason)| note(plan, path, reason.clone().into()));
     unwritable.chain(unreadable)
 }
 
-fn note(plan: &RepairPlan, path: &Path, reason: &str) -> String {
+fn note(plan: &RepairPlan, path: &Path, reason: Phrase) -> Phrase {
     let name = plan
         .library
         .relative(path)
         .unwrap_or_else(|| path.display().to_string());
-    format!("{name}：{reason}")
+    Common::Because { name, reason }.into()
 }

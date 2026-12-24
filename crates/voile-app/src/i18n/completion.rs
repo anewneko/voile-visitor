@@ -9,7 +9,6 @@ messages! {
 
     pub(crate) enum Fault {
         NoDocument => "目前沒有開啟的文件，「#」前面要先寫檔案路徑",
-        NoBackground => "無法啟動背景工作",
         BackgroundFailed { error: Phrase } => "無法啟動背景工作：{error}",
         TimedOut { seconds: u64 } => "讀取超過 {seconds} 秒沒有回應，再按一次 Tab 重試",
         Interrupted => "讀取時發生錯誤",

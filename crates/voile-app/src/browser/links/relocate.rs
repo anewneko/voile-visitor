@@ -15,12 +15,9 @@ use crate::browser::watching::refresh;
 use crate::browser::{Browser, Message};
 use crate::conflict::Prompt;
 use crate::i18n::Phrase;
+use crate::i18n::common::Common;
+use crate::i18n::links::Moving;
 
-const NO_DOCUMENT: &str = "沒有開啟的文件可以改名或移動";
-const NOT_LOADED: &str = "這一頁沒有載入文件，無法改名或移動";
-const PROMPT_OPEN: &str = "請先處理分頁上的詢問卡片，再改名或移動";
-const NOT_IN_LIBRARY: &str = "只有書庫內的文件可以改名或移動（在「⋯」選單的「書庫」新增書庫）";
-pub(super) const NO_WORKER: &str = "無法啟動背景工作";
 const MARKDOWN: [&str; 2] = ["md", "markdown"];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -31,7 +28,7 @@ pub(crate) enum RelocateMessage {
         from: PathBuf,
         to: Option<PathBuf>,
     },
-    Planned(TabId, Arc<Result<MovePlan, String>>),
+    Planned(TabId, Arc<Result<MovePlan, Phrase>>),
     Done(Arc<Relocation>, Arc<Result<MoveReport, Phrase>>),
 }
 
@@ -53,7 +50,8 @@ impl Browser {
                 match plan.as_ref() {
                     Ok(plan) => self.ask_to_move(tab, plan),
                     Err(error) => {
-                        self.status = Some(Phrase::pending(format!("無法改名／移動：{error}")));
+                        let error = error.clone();
+                        self.status = Some(Moving::Failed { error }.into());
                     }
                 }
                 Task::none()
@@ -71,14 +69,16 @@ impl Browser {
         self.movable().is_ok()
     }
 
-    fn movable(&self) -> Result<(TabId, PathBuf), &'static str> {
-        let tab = self.active_document().ok_or(NO_DOCUMENT)?;
-        let loaded = tab.content.loaded().ok_or(NOT_LOADED)?;
+    fn movable(&self) -> Result<(TabId, PathBuf), Moving> {
+        let tab = self.active_document().ok_or(Moving::NoDocument)?;
+        let loaded = tab.content.loaded().ok_or(Moving::NotLoaded)?;
         if loaded.prompt.is_some() {
-            return Err(PROMPT_OPEN);
+            return Err(Moving::PromptOpen);
         }
-        let registry = self.libraries.registry().ok_or(NOT_IN_LIBRARY)?;
-        registry.library_of(tab.path()).ok_or(NOT_IN_LIBRARY)?;
+        let registry = self.libraries.registry().ok_or(Moving::NotInLibrary)?;
+        registry
+            .library_of(tab.path())
+            .ok_or(Moving::NotInLibrary)?;
         Ok((tab.id, tab.path().to_path_buf()))
     }
 
@@ -86,7 +86,7 @@ impl Browser {
         let (tab, from) = match self.movable() {
             Ok(found) => found,
             Err(reason) => {
-                self.status = Some(Phrase::pending(reason.to_owned()));
+                self.status = Some(reason.into());
                 return Task::none();
             }
         };
@@ -95,7 +95,7 @@ impl Browser {
             return Task::none();
         }
         let mut dialog = rfd::AsyncFileDialog::new()
-            .set_title("改名／移動到…（只能在同一個書庫內）")
+            .set_title(Moving::Picker.to_string())
             .add_filter("Markdown", &MARKDOWN);
         if let Some(folder) = from.parent() {
             dialog = dialog.set_directory(folder);
@@ -125,9 +125,9 @@ impl Browser {
             return Task::none();
         };
         Task::perform(
-            in_background(move || plan_move(&registry, &from, &to).map_err(|e| e.to_string())),
+            in_background(move || plan_move(&registry, &from, &to).map_err(Phrase::from)),
             move |plan| {
-                let plan = plan.unwrap_or_else(|| Err(NO_WORKER.to_owned()));
+                let plan = plan.unwrap_or_else(|| Err(Common::NoBackground.into()));
                 relocating(RelocateMessage::Planned(tab, Arc::new(plan)))
             },
         )

@@ -12,12 +12,13 @@ use voile_core::graph::{
 };
 use voile_core::library::Registry;
 
-use super::relocate::NO_WORKER;
 use super::{LinkMessage, links};
 use crate::browser::dialog::Dialog;
 use crate::browser::search::in_background;
 use crate::browser::{Browser, Message};
 use crate::i18n::Phrase;
+use crate::i18n::common::Common;
+use crate::i18n::repair::{self as words, Busy};
 pub(crate) use review::{Outcome, Review};
 pub(in crate::browser) use view::repair_view;
 
@@ -27,16 +28,16 @@ pub(crate) enum RepairMessage {
         target: BrokenTarget,
         from_list: bool,
     },
-    Listed(u64, Arc<Result<RepairOptions, String>>),
+    Listed(u64, Arc<Result<RepairOptions, Phrase>>),
     Pick(usize),
-    Planned(u64, Arc<Result<RepairPlan, String>>),
+    Planned(u64, Arc<Result<RepairPlan, Phrase>>),
     Include(usize, bool),
     Back,
     Run,
-    Done(u64, Arc<Result<Outcome, String>>),
+    Done(u64, Arc<Result<Outcome, Phrase>>),
     AskCreate,
     Create,
-    Created(u64, Arc<Result<Created, String>>),
+    Created(u64, Arc<Result<Created, Phrase>>),
     Leave,
 }
 
@@ -45,7 +46,7 @@ pub(crate) enum Stage {
     Choosing,
     Confirming(Box<Review>),
     Creating,
-    Finished { summary: String, notes: Vec<String> },
+    Finished { summary: Phrase, notes: Vec<Phrase> },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -56,17 +57,17 @@ pub(crate) struct RepairForm {
     page: Option<PathBuf>,
     pub(crate) options: Option<RepairOptions>,
     pub(crate) stage: Stage,
-    pub(crate) busy: Option<&'static str>,
-    pub(crate) problem: Option<String>,
+    pub(crate) busy: Option<Busy>,
+    pub(crate) problem: Option<Phrase>,
 }
 
 impl RepairForm {
-    fn start(&mut self, work: &'static str) {
+    fn start(&mut self, work: Busy) {
         self.busy = Some(work);
         self.problem = None;
     }
 
-    fn stop(&mut self, problem: Option<String>) {
+    fn stop(&mut self, problem: Option<Phrase>) {
         self.busy = None;
         self.problem = problem;
     }
@@ -81,11 +82,11 @@ pub(super) fn repairing(message: RepairMessage) -> Message {
 }
 
 fn work<T: Send + 'static>(
-    run: impl FnOnce() -> Result<T, String> + Send + 'static,
-    done: impl Fn(Arc<Result<T, String>>) -> RepairMessage + Send + 'static,
+    run: impl FnOnce() -> Result<T, Phrase> + Send + 'static,
+    done: impl Fn(Arc<Result<T, Phrase>>) -> RepairMessage + Send + 'static,
 ) -> Task<Message> {
     Task::perform(in_background(run), move |result| {
-        let result = result.unwrap_or_else(|| Err(NO_WORKER.to_owned()));
+        let result = result.unwrap_or_else(|| Err(Common::NoBackground.into()));
         repairing(done(Arc::new(result)))
     })
 }
@@ -177,12 +178,12 @@ impl Browser {
             page: page.filter(|_| !from_list),
             options: None,
             stage: Stage::Choosing,
-            busy: Some("正在找相近的檔案或標題…"),
+            busy: Some(Busy::Listing),
             problem: None,
         };
         let shown = self.show_dialog(Dialog::Repair(Box::new(form)));
         let listing = work(
-            move || repair_options(&registry, &target).map_err(|error| error.to_string()),
+            move || repair_options(&registry, &target).map_err(Phrase::from),
             move |result| RepairMessage::Listed(serial, result),
         );
         shown.chain(listing)
@@ -196,17 +197,15 @@ impl Browser {
         let (Some(registry), Some(replacement)) = (registry, form.picked(index)) else {
             return Task::none();
         };
-        form.start("正在找出要更新的連結…");
+        form.start(Busy::Planning);
         let (serial, target) = (form.serial, form.target.clone());
         work(
-            move || {
-                plan_repair(&registry, &target, &replacement).map_err(|error| error.to_string())
-            },
+            move || plan_repair(&registry, &target, &replacement).map_err(Phrase::from),
             move |result| RepairMessage::Planned(serial, result),
         )
     }
 
-    fn repair_planned(&mut self, serial: u64, result: &Result<RepairPlan, String>) {
+    fn repair_planned(&mut self, serial: u64, result: &Result<RepairPlan, Phrase>) {
         let Some(form) = self.repair_form(serial) else {
             return;
         };
@@ -237,24 +236,25 @@ impl Browser {
             return Task::none();
         }
         if let Some(form) = self.form() {
-            form.start("正在更新連結…");
+            form.start(Busy::Repairing);
         }
         work(
             move || {
-                let report = repair(&registry, &plan).map_err(|error| error.to_string())?;
+                let report = repair(&registry, &plan).map_err(Phrase::from)?;
                 Ok(Outcome { plan, report, left })
             },
             move |result| RepairMessage::Done(serial, result),
         )
     }
 
-    fn repaired(&mut self, serial: u64, result: &Result<Outcome, String>) -> Task<Message> {
+    fn repaired(&mut self, serial: u64, result: &Result<Outcome, Phrase>) -> Task<Message> {
         let outcome = match result {
             Ok(outcome) => outcome,
-            Err(problem) => {
+            Err(error) => {
+                let error = error.clone();
                 match self.repair_form(serial) {
-                    Some(form) => form.stop(Some(problem.clone())),
-                    None => self.status = Some(Phrase::pending(format!("沒有修復連結：{problem}"))),
+                    Some(form) => form.stop(Some(error)),
+                    None => self.status = Some(words::Outcome::NotRepaired { error }.into()),
                 }
                 return Task::none();
             }
@@ -266,8 +266,8 @@ impl Browser {
             .map(|(path, _)| path.clone())
             .collect();
         self.refresh_written(&written);
-        let summary = outcome.summary();
-        self.status = Some(Phrase::pending(summary.clone()));
+        let summary = Phrase::from(outcome.summary());
+        self.status = Some(summary.clone());
         let notes = outcome.notes();
         if let Some(form) = self.repair_form(serial) {
             if notes.is_empty() {
@@ -288,15 +288,15 @@ impl Browser {
         let Some(registry) = registry.filter(|_| form.stage == Stage::Creating) else {
             return Task::none();
         };
-        form.start("正在建立…");
+        form.start(Busy::Creating);
         let (serial, path) = (form.serial, form.target.path.clone());
         work(
-            move || create_missing(&registry, &path).map_err(|error| error.to_string()),
+            move || create_missing(&registry, &path).map_err(Phrase::from),
             move |result| RepairMessage::Created(serial, result),
         )
     }
 
-    fn target_created(&mut self, serial: u64, result: &Result<Created, String>) -> Task<Message> {
+    fn target_created(&mut self, serial: u64, result: &Result<Created, Phrase>) -> Task<Message> {
         match result {
             Ok(created) => {
                 if self.repair_form(serial).is_some() {
@@ -305,10 +305,11 @@ impl Browser {
                 let indexed = self.index_changed(created.library.id());
                 Task::batch([indexed, self.open_new_file(&created.path)])
             }
-            Err(problem) => {
+            Err(error) => {
+                let error = error.clone();
                 match self.repair_form(serial) {
-                    Some(form) => form.stop(Some(problem.clone())),
-                    None => self.status = Some(Phrase::pending(format!("沒有建立文件：{problem}"))),
+                    Some(form) => form.stop(Some(error)),
+                    None => self.status = Some(words::Outcome::NotCreated { error }.into()),
                 }
                 Task::none()
             }

@@ -9,12 +9,14 @@ use crate::browser::dialog::Dialog;
 use crate::browser::library::Status;
 use crate::browser::search::in_background;
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
+use crate::i18n::common::Common;
 
 #[derive(Debug, Default)]
 pub(super) struct BrokenList {
     requested: Option<u64>,
     pending: bool,
-    pub(super) result: Option<Arc<Result<Vec<BrokenLink>, String>>>,
+    pub(super) result: Option<Arc<Result<Vec<BrokenLink>, Phrase>>>,
 }
 
 impl Browser {
@@ -41,11 +43,9 @@ impl Browser {
             let registry = registry.clone();
             let entry = entry.clone();
             tasks.push(Task::perform(
-                in_background(move || {
-                    broken_links(&registry, &entry).map_err(|error| error.to_string())
-                }),
+                in_background(move || broken_links(&registry, &entry).map_err(Phrase::from)),
                 move |result| {
-                    let result = result.unwrap_or_else(|| Err("無法啟動背景工作".to_owned()));
+                    let result = result.unwrap_or_else(|| Err(Common::NoBackground.into()));
                     links(LinkMessage::Listed(id.clone(), revision, Arc::new(result)))
                 },
             ));
@@ -57,7 +57,7 @@ impl Browser {
         &mut self,
         library: &LibraryId,
         revision: u64,
-        result: Arc<Result<Vec<BrokenLink>, String>>,
+        result: Arc<Result<Vec<BrokenLink>, Phrase>>,
     ) {
         let list = self.links.lists.entry(library.clone()).or_default();
         if list.requested == Some(revision) {
@@ -94,7 +94,7 @@ impl Browser {
     pub(in crate::browser) fn broken_result(
         &self,
         library: &LibraryId,
-    ) -> Option<&Result<Vec<BrokenLink>, String>> {
+    ) -> Option<&Result<Vec<BrokenLink>, Phrase>> {
         self.links
             .lists
             .get(library)

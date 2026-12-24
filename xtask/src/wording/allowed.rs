@@ -86,7 +86,6 @@ pub(super) const PENDING: [&[&str]; 2] = [LINKS, RENDERING];
 
 const LINKS: &[&str] = &[
     "crates/voile-app/src/browser/batch/",
-    "crates/voile-app/src/browser/links/",
     "crates/voile-app/src/browser/organize/",
 ];
 

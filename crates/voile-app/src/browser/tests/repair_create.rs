@@ -78,6 +78,6 @@ fn a_file_that_appeared_in_the_meantime_is_not_overwritten() {
     repair(&mut harness, RepairMessage::Create);
     assert_eq!(fs::read_to_string(path).unwrap(), "別人先建立的\n");
     let problem = form(&harness).problem.clone().expect("有說明");
-    assert!(problem.contains("已經存在"), "{problem}");
+    assert!(problem.to_string().contains("已經存在"), "{problem}");
     assert!(!harness.browser.is_showing(&Dialog::Library));
 }

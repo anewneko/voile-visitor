@@ -1,4 +1,4 @@
-use super::messages;
+use super::{Phrase, messages};
 
 messages! {
     pub(crate) enum Common {
@@ -7,6 +7,10 @@ messages! {
         Archived => "已歸檔",
         IncludeArchived => "包含已歸檔",
         NoBackground => "無法啟動背景工作",
+        IndexLater { error: Phrase } => "書庫索引稍後才會更新（{error}）",
+        IndexLaterNote { error: Phrase } => "書庫索引稍後才會更新：{error}",
+        Because { name: String, reason: Phrase } => "{name}：{reason}",
+        Bullet { line: Phrase } => "・{line}",
     }
 
     pub(crate) enum Notice {
