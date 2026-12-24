@@ -6,7 +6,8 @@ use voile_core::graph;
 use voile_core::tags;
 
 use crate::books::Book;
-use crate::libraries;
+use crate::libraries::Purpose;
+use crate::options::Options;
 use crate::reading::{self, OpenBook, ReadParams};
 use crate::retagging;
 
@@ -66,12 +67,16 @@ pub(crate) struct Archived {
     pub(crate) written: bool,
 }
 
-pub(crate) fn move_book(config: &Path, params: &MoveParams) -> Result<Moved, String> {
-    let mut open = reading::open_book(config, &params.path, params.library.as_deref())?;
+pub(crate) fn move_book(options: &Options, params: &MoveParams) -> Result<Moved, String> {
+    let mut open = reading::open_book(
+        options,
+        Purpose::Write,
+        &params.path,
+        params.library.as_deref(),
+    )?;
     let to = destination(&open, &params.to)?;
-    let registry = libraries::load(config)?;
     let (plan, report) =
-        graph::move_document(&registry, &open.path, &to).map_err(|error| error.to_string())?;
+        graph::move_document(&open.registry, &open.path, &to).map_err(|error| error.to_string())?;
     open.library
         .apply(&[plan.from.clone(), plan.to.clone()])
         .map_err(|error| format!("已移到 {}，但更新索引失敗：{error}", plan.to.display()))?;
@@ -100,11 +105,16 @@ pub(crate) fn move_book(config: &Path, params: &MoveParams) -> Result<Moved, Str
 }
 
 pub(crate) fn set_archived(
-    config: &Path,
+    options: &Options,
     params: &ReadParams,
     archived: bool,
 ) -> Result<Archived, String> {
-    let mut open = reading::open_book(config, &params.path, params.library.as_deref())?;
+    let mut open = reading::open_book(
+        options,
+        Purpose::Write,
+        &params.path,
+        params.library.as_deref(),
+    )?;
     let path = open.path.clone();
     let written = tags::set_archived_in_file(&path, archived)
         .map_err(|error| retagging::explain(&path, error))?;
@@ -130,11 +140,13 @@ fn destination(open: &OpenBook, wanted: &str) -> Result<PathBuf, String> {
         return Err("請給新位置（to）".to_owned());
     }
     let given = Path::new(wanted);
-    if given.is_absolute() {
-        Ok(given.to_path_buf())
+    let path = if given.is_absolute() {
+        given.to_path_buf()
     } else {
-        Ok(open.entry.root().join(wanted))
-    }
+        open.entry.root().join(wanted)
+    };
+    reading::refuse_links(&open.entry, &path)?;
+    Ok(path)
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use serde_json::{Value, json};
-use voile_core::library::Registry;
+use voile_core::library::{Access, Registry};
 
 struct TempDir(PathBuf);
 
@@ -32,8 +32,13 @@ struct Client {
 
 impl Client {
     fn start(config: &Path) -> Self {
+        Self::start_with(config, &[])
+    }
+
+    fn start_with(config: &Path, arguments: &[&str]) -> Self {
         let mut child = Command::new(env!("CARGO_BIN_EXE_vwv-mcp"))
             .env("VOILE_CONFIG_DIR", config)
+            .args(arguments)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -267,4 +272,87 @@ fn organizes_books_over_stdio() {
     );
     assert_eq!(refused["isError"], true);
     assert!(text(&refused, 0).contains("已經存在"));
+}
+
+#[test]
+fn a_changed_access_applies_to_the_next_call_of_a_running_server() {
+    let base = TempDir::new("stdio-access");
+    let config = base.0.join("config");
+    let books = base.0.join("books");
+    fs::create_dir_all(&config).unwrap();
+    fs::create_dir_all(&books).unwrap();
+    let book = books.join("書.md");
+    fs::write(&book, "內文\n").unwrap();
+    let mut gui = Registry::load(&config).unwrap();
+    let entry = gui.add(&books).unwrap();
+    let mut client = Client::start(&config);
+    let tagging = json!({ "path": book, "tags": ["新"] });
+
+    gui.set_access(entry.id(), Access::ReadOnly).unwrap();
+    let refused = client.call("tag_book", &tagging);
+    assert_eq!(refused["isError"], true);
+    assert!(text(&refused, 0).contains("唯讀"));
+    assert_eq!(fs::read_to_string(&book).unwrap(), "內文\n");
+    let read = client.call("read_book", &json!({ "path": book }));
+    assert_eq!(text(&read, 1), "內文\n");
+
+    gui.set_access(entry.id(), Access::Hidden).unwrap();
+    let gone = client.call("read_book", &json!({ "path": book }));
+    assert!(text(&gone, 0).contains("還沒有新增任何書庫"));
+
+    gui.set_access(entry.id(), Access::Editable).unwrap();
+    let added = client.call("tag_book", &tagging);
+    assert_eq!(added["structuredContent"]["written"], true, "{added}");
+}
+
+#[test]
+fn the_arguments_choose_the_folder_and_forbid_writing() {
+    let base = TempDir::new("stdio-arguments");
+    let [usual, sandbox] = ["usual", "sand box"].map(|name| base.0.join(name));
+    let [mine, shared] = ["mine", "shared"].map(|name| base.0.join(name));
+    for (config, books) in [(&usual, &mine), (&sandbox, &shared)] {
+        fs::create_dir_all(config).unwrap();
+        fs::create_dir_all(books).unwrap();
+        fs::write(books.join("書.md"), "內文\n").unwrap();
+        Registry::load(config).unwrap().add(books).unwrap();
+    }
+    let folder = sandbox.display().to_string();
+    let mut client = Client::start_with(&usual, &["--config-dir", &folder, "--read-only"]);
+
+    let listed = client.call("catalog", &json!({}));
+    let libraries = listed["structuredContent"]["libraries"].as_array().unwrap();
+    assert_eq!(libraries.len(), 1);
+    assert_eq!(libraries[0]["name"], "shared");
+    let outside = client.call("read_book", &json!({ "path": mine.join("書.md") }));
+    assert!(text(&outside, 0).contains("不在任何書庫內"));
+    assert!(!usual.join("libraries").exists());
+
+    let refused = client.call("archive_book", &json!({ "path": "書.md" }));
+    assert_eq!(refused["isError"], true);
+    assert!(text(&refused, 0).contains("--read-only"));
+    assert_eq!(fs::read_to_string(shared.join("書.md")).unwrap(), "內文\n");
+}
+
+#[test]
+fn bad_arguments_stop_the_server_with_a_reason() {
+    let base = TempDir::new("stdio-mistakes");
+    let missing = base.0.join("沒有").display().to_string();
+    for (arguments, reason) in [
+        (vec!["--readonly"], "不認識的參數"),
+        (vec!["多餘"], "多餘的參數"),
+        (vec!["--config-dir"], "沒有指定資料夾"),
+        (vec!["--config-dir", "相對"], "絕對路徑"),
+        (vec!["--config-dir", &missing], "無法使用"),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_vwv-mcp"))
+            .env("VOILE_CONFIG_DIR", &base.0)
+            .args(&arguments)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{arguments:?}");
+        assert!(output.stdout.is_empty());
+        let explained = String::from_utf8(output.stderr).unwrap();
+        assert!(explained.contains(reason), "{explained}");
+    }
 }

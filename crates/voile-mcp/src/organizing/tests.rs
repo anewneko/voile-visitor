@@ -25,7 +25,7 @@ fn listed(fixture: &Fixture, include_archived: bool) -> Vec<String> {
         include_archived,
         ..CatalogParams::default()
     };
-    catalog(fixture.config(), &params)
+    catalog(fixture.options(), &params)
         .unwrap()
         .books
         .into_iter()
@@ -38,7 +38,7 @@ fn moves_a_book_and_rewrites_the_links_to_it() {
     let fixture = Fixture::new("move");
     let from = fixture.write("舊.md", "# 舊\n\n[圖](圖.png)\n");
     let referrer = fixture.write("目錄.md", "[看](舊.md#舊)\n[別的](別的.md)\n");
-    let result = move_book(fixture.config(), &moving("舊.md", "整理/新 檔.md")).unwrap();
+    let result = move_book(fixture.options(), &moving("舊.md", "整理/新 檔.md")).unwrap();
     let to = fixture.books().join("整理").join("新 檔.md");
     assert!(!from.exists());
     assert_eq!(result.from, from);
@@ -66,7 +66,7 @@ fn renames_with_an_absolute_destination() {
     let from = fixture.write("a.md", "內文\n");
     let to = fixture.books().join("b.md");
     let result = move_book(
-        fixture.config(),
+        fixture.options(),
         &moving(&from.display().to_string(), &to.display().to_string()),
     )
     .unwrap();
@@ -92,7 +92,7 @@ fn refuses_destinations_the_core_does_not_allow() {
         "書.md",
         &elsewhere,
     ] {
-        let error = move_book(fixture.config(), &moving("書.md", to)).unwrap_err();
+        let error = move_book(fixture.options(), &moving("書.md", to)).unwrap_err();
         assert!(!error.is_empty(), "{to}");
     }
     assert_eq!(fs::read_to_string(&from).unwrap(), "內文\n");
@@ -107,7 +107,7 @@ fn refuses_to_move_files_the_library_does_not_hold() {
     let fixture = Fixture::new("move-outside");
     let outside = write_under(fixture.config(), "外.md", "外\n");
     let wanted = moving(&outside.display().to_string(), "外.md");
-    assert!(move_book(fixture.config(), &wanted).is_err());
+    assert!(move_book(fixture.options(), &wanted).is_err());
     assert!(outside.exists());
     assert!(!fixture.books().join("外.md").exists());
 }
@@ -118,7 +118,7 @@ fn archives_and_unarchives_a_book() {
     let original = "---\ntitle: 書\n---\n內文\n";
     let path = fixture.write("書.md", original);
     fixture.write("別的.md", "別的\n");
-    let archived = set_archived(fixture.config(), &book("書.md"), true).unwrap();
+    let archived = set_archived(fixture.options(), &book("書.md"), true).unwrap();
     assert!(archived.written);
     assert!(archived.book.archived);
     assert_eq!(
@@ -127,9 +127,9 @@ fn archives_and_unarchives_a_book() {
     );
     assert_eq!(listed(&fixture, false), ["別的.md"]);
     assert_eq!(listed(&fixture, true), ["別的.md", "書.md"]);
-    let again = set_archived(fixture.config(), &book("書.md"), true).unwrap();
+    let again = set_archived(fixture.options(), &book("書.md"), true).unwrap();
     assert!(!again.written);
-    let restored = set_archived(fixture.config(), &book("書.md"), false).unwrap();
+    let restored = set_archived(fixture.options(), &book("書.md"), false).unwrap();
     assert!(restored.written);
     assert!(!restored.book.archived);
     assert_eq!(fs::read_to_string(&path).unwrap(), original);
@@ -141,7 +141,7 @@ fn explains_why_an_archive_mark_cannot_be_written() {
     let fixture = Fixture::new("archive-invalid");
     let text = "---\ntitle: [壞\n---\n";
     let path = fixture.write("書.md", text);
-    let error = set_archived(fixture.config(), &book("書.md"), true).unwrap_err();
+    let error = set_archived(fixture.options(), &book("書.md"), true).unwrap_err();
     assert!(error.contains("不是有效的 YAML"), "{error}");
     assert!(error.contains("書.md"), "{error}");
     assert_eq!(fs::read_to_string(&path).unwrap(), text);
@@ -152,10 +152,10 @@ fn a_book_without_frontmatter_returns_to_its_original_text() {
     let fixture = Fixture::new("archive-round-trip");
     let original = "# 書\r\n內文\r\n";
     let path = fixture.write("書.md", original);
-    set_archived(fixture.config(), &book("書.md"), true).unwrap();
-    set_archived(fixture.config(), &book("書.md"), false).unwrap();
+    set_archived(fixture.options(), &book("書.md"), true).unwrap();
+    set_archived(fixture.options(), &book("書.md"), false).unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), original);
-    set_archived(fixture.config(), &book("書.md"), true).unwrap();
+    set_archived(fixture.options(), &book("書.md"), true).unwrap();
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
         "---\r\narchived: true\r\n---\r\n# 書\r\n內文\r\n"
