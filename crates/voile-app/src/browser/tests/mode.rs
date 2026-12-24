@@ -52,7 +52,9 @@ fn every_part_of_the_switch_leads_to_its_mode() {
         Mode::Edit,
     ] {
         let mut ui = Simulator::with_size(settings(), (1000.0, 700.0), harness.browser.view());
-        let _ = ui.click(mode.label()).expect("找得到這一段");
+        let _ = ui
+            .click(mode.label().to_string().as_str())
+            .expect("找得到這一段");
         let messages: Vec<Message> = ui.into_messages().collect();
         assert!(messages.contains(&Message::SetMode(mode)), "{messages:?}");
         harness.send(Message::SetMode(mode));

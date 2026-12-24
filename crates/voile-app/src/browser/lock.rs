@@ -4,10 +4,7 @@ use super::mode::Mode;
 use super::tab::TabId;
 use super::{Browser, Message};
 use crate::editor;
-use crate::i18n::Phrase;
-
-pub(super) const LOCKED: &str = "此分頁已鎖定編輯（Ctrl+E 解除）";
-pub(super) const UNLOCKED: &str = "已解除鎖定，點區塊即可編輯";
+use crate::i18n::mode::Notice;
 
 impl Browser {
     pub(super) fn toggle_lock(&mut self, id: TabId) -> Task<Message> {
@@ -32,7 +29,7 @@ impl Browser {
                 | editor::Message::ToggleTask { .. }
                 | editor::Message::TogglePrivate
         ) {
-            self.status = Some(Phrase::pending(LOCKED));
+            self.status = Some(Notice::Locked.into());
         }
         true
     }

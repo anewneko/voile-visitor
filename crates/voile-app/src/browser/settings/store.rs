@@ -4,6 +4,11 @@ use crate::browser::Browser;
 use crate::i18n::settings as words;
 use crate::i18n::{self, Phrase};
 
+pub(in crate::browser) fn apply_saved_language() {
+    let saved = PreferenceStore::in_config_dir().and_then(|store| store.load().ok());
+    i18n::apply(saved.unwrap_or_default().language);
+}
+
 impl Browser {
     pub(in crate::browser) fn load_preferences(&mut self) {
         if let Some(store) = PreferenceStore::in_config_dir() {

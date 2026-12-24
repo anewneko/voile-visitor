@@ -18,6 +18,7 @@ use super::tab::TabId;
 use super::update::unless_editor_focused;
 use super::view::hint;
 use super::{Browser, Message};
+use crate::i18n::window::Bar;
 use crate::theme::{self, Icon, IconShape, Kind};
 
 const MEDIUM_WIDTH: f32 = 720.0;
@@ -149,7 +150,7 @@ pub(crate) fn frame<'a>(
 ) -> Element<'a, Message> {
     let close = theme::icon_button(Icon::Close, IconShape::Small, Kind::Icon)
         .on_press(Message::CloseDialog);
-    let close = tooltip(close, hint("關閉（Esc）"), tooltip::Position::Bottom);
+    let close = tooltip(close, hint(Bar::CloseDialog), tooltip::Position::Bottom);
     let header = row![text(title).size(TITLE_SIZE).width(Fill), close].align_y(Center);
     let divider = container(column![])
         .width(Fill)

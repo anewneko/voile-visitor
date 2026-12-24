@@ -7,6 +7,7 @@ use voile_core::watch::same_path;
 
 use super::tab::{Tab, TabId};
 use super::{Browser, Go, Message};
+use crate::i18n::window::FilePicker;
 
 impl Browser {
     pub(super) fn open_tab(&mut self, entry: HistoryEntry, activate: bool) -> Task<Message> {
@@ -160,10 +161,10 @@ impl Browser {
 
     pub(super) fn open_dialog(&self) -> Task<Message> {
         let mut dialog = rfd::AsyncFileDialog::new()
-            .set_title("開啟檔案（一律以 Markdown 顯示）")
+            .set_title(FilePicker::Title.to_string())
             .add_filter("Markdown", &MARKDOWN_EXTENSIONS)
-            .add_filter("文字檔", &["txt"])
-            .add_filter("所有檔案", &["*"]);
+            .add_filter(FilePicker::Text.to_string(), &["txt"])
+            .add_filter(FilePicker::All.to_string(), &["*"]);
         if let Some(tab) = self.active_document() {
             dialog = dialog.set_directory(tab.base_dir());
         }

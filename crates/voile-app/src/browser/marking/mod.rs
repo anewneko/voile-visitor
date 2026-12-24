@@ -7,7 +7,6 @@ use voile_core::graph::BrokenTarget;
 use voile_core::markup::{self, Style, TextEdit, apply_edits};
 use voile_core::privacy;
 
-use super::lock::LOCKED;
 use super::update::unless_typing;
 use super::{Browser, Message};
 use crate::editor;
@@ -135,7 +134,7 @@ impl Browser {
             return Task::none();
         };
         if self.active_locked() {
-            self.status = Some(Phrase::pending(LOCKED));
+            self.status = Some(crate::i18n::mode::Notice::Locked.into());
             return Task::none();
         }
         if let Some(edits) = toggle(&text, &ranges) {

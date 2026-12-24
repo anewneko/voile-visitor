@@ -28,7 +28,7 @@ impl Operation for Texts {
     }
 }
 
-pub(super) fn texts(view: Element<'_, Message>) -> Vec<String> {
+pub(super) fn texts<M>(view: Element<'_, M>) -> Vec<String> {
     let mut renderer = block_on(iced::Renderer::new(DEFAULT_FONT, Pixels(16.0), None))
         .expect("可建立無視窗渲染器");
     let mut ui = UserInterface::build(view, TALL, Cache::new(), &mut renderer);
@@ -37,7 +37,11 @@ pub(super) fn texts(view: Element<'_, Message>) -> Vec<String> {
     texts.0
 }
 
-fn leftovers(view: Element<'_, Message>) -> Vec<String> {
+pub(super) fn assert_translated<M>(what: &str, view: Element<'_, M>) {
+    assert_eq!(leftovers(view), Vec::<String>::new(), "{what}");
+}
+
+fn leftovers<M>(view: Element<'_, M>) -> Vec<String> {
     let names = Language::ALL.map(native_name);
     texts(view)
         .into_iter()

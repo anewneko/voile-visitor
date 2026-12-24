@@ -11,6 +11,7 @@ use super::timer::after;
 use super::{Browser, Message};
 use crate::conflict::{Choice, Prompt};
 use crate::i18n::Phrase;
+use crate::i18n::saving as words;
 
 impl Browser {
     pub(super) fn saving(&mut self, message: &Message) -> Task<Message> {
@@ -52,7 +53,7 @@ impl Browser {
         }
     }
 
-    pub(super) fn persist(&mut self, id: TabId) -> Result<(), String> {
+    pub(super) fn persist(&mut self, id: TabId) -> Result<(), Phrase> {
         let store = self.drafts.clone();
         let Some((path, loaded)) = self.loaded_tab_mut(id) else {
             return Ok(());
@@ -61,7 +62,7 @@ impl Browser {
             return Ok(());
         }
         let Some(store) = store else {
-            return Err("找不到應用程式設定目錄，無法寫入草稿".to_owned());
+            return Err(words::Draft::NoFolder.into());
         };
         loaded.draft_dirty = false;
         let result = if loaded.editor.is_modified() {
@@ -75,8 +76,9 @@ impl Browser {
         };
         result.map_err(|error| {
             self.mark_dirty(id);
-            self.status = Some(Phrase::pending(error.to_string()));
-            error.to_string()
+            let error = Phrase::from(error);
+            self.status = Some(error.clone());
+            error
         })
     }
 
@@ -100,22 +102,24 @@ impl Browser {
             Ok(Some(draft)) => draft,
             Ok(None) => return,
             Err(error) => {
-                self.status = Some(Phrase::pending(error.to_string()));
+                self.status = Some(error.into());
                 return;
             }
         };
         match draft.recovery(loaded.document.source()) {
             Recovery::Restore => {
                 loaded.replace_text(draft.text);
-                self.status = Some(Phrase::pending(format!(
-                    "已還原上次未存的變更：{}",
-                    path.display()
-                )));
+                self.status = Some(
+                    words::Draft::Restored {
+                        path: path.display().to_string(),
+                    }
+                    .into(),
+                );
             }
             Recovery::Conflict => loaded.prompt = Some(Prompt::DraftConflict { draft: draft.text }),
             Recovery::Obsolete => {
                 if let Err(error) = self.remove_draft(&path, id) {
-                    self.status = Some(Phrase::pending(error.to_string()));
+                    self.status = Some(error.into());
                 }
             }
         }
@@ -174,7 +178,12 @@ impl Browser {
             Err(SaveError::Conflict { .. }) => Some(Prompt::SaveConflict { closing }),
             Err(SaveError::Missing { .. }) => Some(Prompt::SaveMissing { closing }),
             Err(error) => {
-                self.status = Some(Phrase::pending(format!("儲存失敗：{error}")));
+                self.status = Some(
+                    words::Save::Failed {
+                        error: error.into(),
+                    }
+                    .into(),
+                );
                 None
             }
         };
@@ -192,14 +201,16 @@ impl Browser {
         loaded.editor.mark_saved(&loaded.document);
         loaded.draft_dirty = false;
         loaded.prompt = None;
-        let saved = match count_exposed(&loaded.document) {
-            0 => "已儲存".to_owned(),
-            count => format!("已儲存，有 {count} 處防窺沒有生效"),
+        let exposed = count_exposed(&loaded.document);
+        let removed = self.remove_draft(&path, id).map_err(Phrase::from);
+        let path = path.display().to_string();
+        let saved = match (exposed, removed) {
+            (0, Ok(())) => words::Save::Done { path },
+            (0, Err(error)) => words::Save::DraftLeft { error },
+            (count, Ok(())) => words::Save::DoneExposed { count, path },
+            (count, Err(error)) => words::Save::DraftLeftExposed { count, error },
         };
-        self.status = Some(Phrase::pending(match self.remove_draft(&path, id) {
-            Ok(()) => format!("{saved}：{}", path.display()),
-            Err(error) => format!("{saved}，但{error}"),
-        }));
+        self.status = Some(saved.into());
     }
 
     pub(super) fn choose(&mut self, id: TabId, choice: Choice) -> Task<Message> {
@@ -222,9 +233,7 @@ impl Browser {
                 match self.persist(id) {
                     Ok(()) => self.close(id),
                     Err(error) => {
-                        self.status = Some(Phrase::pending(format!(
-                            "無法保留草稿，分頁未關閉：{error}"
-                        )));
+                        self.status = Some(words::Draft::NotClosed { error }.into());
                         Task::none()
                     }
                 }
@@ -249,7 +258,7 @@ impl Browser {
             }
             (Prompt::DraftConflict { .. }, Choice::TakeFile) => {
                 if let Err(error) = self.remove_draft(&path, id) {
-                    self.status = Some(Phrase::pending(error.to_string()));
+                    self.status = Some(error.into());
                 }
                 Task::none()
             }
@@ -263,7 +272,7 @@ impl Browser {
 
     fn discard(&mut self, path: &Path, id: TabId, closing: bool) -> Task<Message> {
         if let Err(error) = self.remove_draft(path, id) {
-            self.status = Some(Phrase::pending(error.to_string()));
+            self.status = Some(error.into());
         }
         if closing {
             return self.close(id);
@@ -294,12 +303,11 @@ impl Browser {
             return iced::exit();
         }
         self.exit_blocked = true;
-        self.status = Some(Phrase::pending(format!(
-            "{}。再關閉一次會直接結束，未存的變更將遺失。",
-            self.status
-                .as_ref()
-                .map_or_else(|| "無法寫入草稿".to_owned(), ToString::to_string)
-        )));
+        let problem = self
+            .status
+            .take()
+            .unwrap_or_else(|| words::Draft::CannotWrite.into());
+        self.status = Some(words::Draft::ExitBlocked { problem }.into());
         Task::none()
     }
 

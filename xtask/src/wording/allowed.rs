@@ -65,31 +65,14 @@ pub(super) const ALLOWED: &[Allowed] = &[
 pub(super) const PENDING: [&[&str]; 4] = [WINDOW, LIBRARY, LINKS, RENDERING];
 
 const WINDOW: &[&str] = &[
-    "crates/voile-app/src/browser/chrome.rs",
-    "crates/voile-app/src/browser/closing.rs",
-    "crates/voile-app/src/browser/comparing.rs",
     "crates/voile-app/src/browser/completion/",
     "crates/voile-app/src/browser/dialog/",
     "crates/voile-app/src/browser/find/",
-    "crates/voile-app/src/browser/instance.rs",
-    "crates/voile-app/src/browser/lock.rs",
     "crates/voile-app/src/browser/marking/",
     "crates/voile-app/src/browser/menu/",
-    "crates/voile-app/src/browser/mod.rs",
-    "crates/voile-app/src/browser/mode.rs",
-    "crates/voile-app/src/browser/navigation.rs",
-    "crates/voile-app/src/browser/saving.rs",
-    "crates/voile-app/src/browser/session.rs",
     "crates/voile-app/src/browser/sidebar/",
     "crates/voile-app/src/browser/split/",
-    "crates/voile-app/src/browser/tab.rs",
     "crates/voile-app/src/browser/tab_menu/",
-    "crates/voile-app/src/browser/tabs.rs",
-    "crates/voile-app/src/browser/update.rs",
-    "crates/voile-app/src/browser/view.rs",
-    "crates/voile-app/src/browser/watching.rs",
-    "crates/voile-app/src/browser/zoom/",
-    "crates/voile-app/src/conflict/",
 ];
 
 const LIBRARY: &[&str] = &[

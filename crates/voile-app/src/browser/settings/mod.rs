@@ -20,6 +20,7 @@ use crate::images::{cache_size, clear_cache};
 use about::REPOSITORY;
 #[cfg(test)]
 pub(super) use about::REPOSITORY_ID;
+pub(super) use store::apply_saved_language;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Section {

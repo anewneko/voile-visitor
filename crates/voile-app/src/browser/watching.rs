@@ -12,7 +12,7 @@ use voile_core::watch::{self, Depth, Reaction, WatchError, Watcher};
 use super::tab::{Loaded, TabId};
 use super::{Browser, Message};
 use crate::conflict::Prompt;
-use crate::i18n::Phrase;
+use crate::i18n::saving::Outside;
 use crate::render::PageLayout;
 
 const RETRY_DELAY: Duration = Duration::from_millis(300);
@@ -119,19 +119,23 @@ impl Browser {
                         .position
                         .map(|position| (position.block, position.within))
                 });
-                self.status = Some(Phrase::pending(format!(
-                    "檔案已被外部修改，已重新載入：{}",
-                    path.display()
-                )));
+                self.status = Some(
+                    Outside::Reloaded {
+                        path: path.display().to_string(),
+                    }
+                    .into(),
+                );
                 Some(self.reload_in_place(id, text, top))
             }
             Ok(Reaction::Conflict) => {
                 if loaded.prompt.is_none() {
                     loaded.prompt = Some(Prompt::SaveConflict { closing: false });
-                    self.status = Some(Phrase::pending(format!(
-                        "檔案已被外部修改，但有未存的變更：{}",
-                        path.display()
-                    )));
+                    self.status = Some(
+                        Outside::Unsaved {
+                            path: path.display().to_string(),
+                        }
+                        .into(),
+                    );
                 }
                 Some(Task::none())
             }
@@ -154,15 +158,15 @@ impl Browser {
                 if let Some(loaded) = self.loaded(id) {
                     loaded.prompt = Some(Prompt::SaveMissing { closing: false });
                 }
-                self.status = Some(Phrase::pending(format!(
-                    "檔案已不存在，且無法保留草稿：{error}"
-                )));
+                self.status = Some(Outside::GoneWithoutDraft { error }.into());
                 return Task::none();
             }
-            self.status = Some(Phrase::pending(format!(
-                "檔案已不存在，未存的變更已保留為草稿：{}",
-                path.display()
-            )));
+            self.status = Some(
+                Outside::GoneWithDraft {
+                    path: path.display().to_string(),
+                }
+                .into(),
+            );
         }
         self.reload_tab(id)
     }

@@ -8,7 +8,7 @@ use super::tab::{Content, Tab, TabId};
 use super::view::faded_text;
 use super::{Browser, Message};
 use crate::conflict::Prompt;
-use crate::i18n::Phrase;
+use crate::i18n::saving as words;
 use crate::theme::{self, Kind, Shape};
 
 const TEXT_SIZE: f32 = 14.0;
@@ -109,9 +109,7 @@ impl Browser {
         for id in modified {
             self.mark_dirty(id);
             if let Err(error) = self.persist(id) {
-                self.status = Some(Phrase::pending(format!(
-                    "無法保留草稿，沒有關閉任何分頁：{error}"
-                )));
+                self.status = Some(words::Draft::NoneClosed { error }.into());
                 return Task::none();
             }
         }
@@ -129,9 +127,7 @@ impl Browser {
         let Some(name) = self.clashing_draft(closing) else {
             return false;
         };
-        self.status = Some(Phrase::pending(format!(
-            "沒有關閉任何分頁：「{name}」開在多個分頁、內容不同，草稿只能保留一份。請先儲存或個別關閉"
-        )));
+        self.status = Some(words::Draft::Clashing { name }.into());
         true
     }
 
@@ -157,21 +153,27 @@ impl Browser {
     pub(super) fn close_tabs_view(&self, closing: &[TabId]) -> Element<'_, Message> {
         let unsaved = self.count_unsaved(closing);
         let actions = row![
-            theme::button("關閉", Shape::Medium, Kind::Primary)
+            theme::button(words::Closing::Close, Shape::Medium, Kind::Primary)
                 .on_press(Message::CloseTabs(closing.to_vec())),
-            theme::button("取消", Shape::Medium, Kind::Secondary).on_press(Message::CloseDialog),
+            theme::button(words::Closing::Cancel, Shape::Medium, Kind::Secondary)
+                .on_press(Message::CloseDialog),
         ]
         .spacing(8);
         let body = column![
-            text(format!("要關閉 {} 個分頁嗎？", closing.len())).size(TEXT_SIZE),
-            text(format!(
-                "{unsaved} 個分頁有未存的變更，草稿會保留，重開檔案時會還原。"
-            ))
-            .size(TEXT_SIZE)
-            .style(faded_text),
+            text(words::Closing::Question {
+                count: closing.len()
+            })
+            .size(TEXT_SIZE),
+            text(words::Closing::Unsaved { count: unsaved })
+                .size(TEXT_SIZE)
+                .style(faded_text),
             actions,
         ]
         .spacing(14);
-        frame("關閉分頁", container(body).padding(24), DialogSize::Medium)
+        frame(
+            words::Closing::Title,
+            container(body).padding(24),
+            DialogSize::Medium,
+        )
     }
 }

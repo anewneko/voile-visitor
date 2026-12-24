@@ -5,14 +5,11 @@ use voile_core::link::find_anchor;
 use super::split::Change;
 use super::tab::{Loaded, Tab, TabId};
 use super::view::hint;
-use super::{Browser, Message, lock};
+use super::{Browser, Message};
 use crate::editor::{self, EDITOR_ID};
-use crate::i18n::Phrase;
+use crate::i18n::mode::{Label, Notice, Tip};
 use crate::render::PageLayout;
 use crate::theme;
-
-const EDITING: &str = "已切回編輯，點區塊即可編輯";
-const SOURCE: &str = "原始文字：直接修改整份 Markdown（Ctrl+E 切到鎖定）";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Mode {
@@ -33,19 +30,19 @@ impl Mode {
         }
     }
 
-    pub(super) fn label(self) -> &'static str {
+    pub(super) fn label(self) -> Label {
         match self {
-            Self::Edit => "編輯",
-            Self::Locked => "鎖定",
-            Self::Source => "原始文字",
+            Self::Edit => Label::Edit,
+            Self::Locked => Label::Locked,
+            Self::Source => Label::Source,
         }
     }
 
-    fn tip(self) -> &'static str {
+    fn tip(self) -> Tip {
         match self {
-            Self::Edit => "點區塊就能編輯（鎖定時按 Ctrl+E 切回）",
-            Self::Locked => "點區塊不會進入編輯（Ctrl+E）",
-            Self::Source => "直接修改整份 Markdown 原文",
+            Self::Edit => Tip::Edit,
+            Self::Locked => Tip::Locked,
+            Self::Source => Tip::Source,
         }
     }
 }
@@ -106,15 +103,16 @@ impl Browser {
             Some(loaded) => switch(loaded, from, mode, place, layout).map(wrap),
             None => Task::none(),
         };
-        self.status = Some(Phrase::pending(match (active, mode) {
-            (true, Mode::Locked) => lock::LOCKED.to_owned(),
-            (true, Mode::Edit) if from == Mode::Locked => lock::UNLOCKED.to_owned(),
-            (true, Mode::Edit) => EDITING.to_owned(),
-            (true, Mode::Source) => SOURCE.to_owned(),
-            (false, Mode::Locked) => format!("已鎖定分頁「{title}」的編輯"),
-            (false, Mode::Edit) => format!("已解除分頁「{title}」的鎖定"),
-            (false, Mode::Source) => format!("分頁「{title}」已切到原始文字"),
-        }));
+        let notice = match (active, mode) {
+            (true, Mode::Locked) => Notice::Locked,
+            (true, Mode::Edit) if from == Mode::Locked => Notice::Unlocked,
+            (true, Mode::Edit) => Notice::Editing,
+            (true, Mode::Source) => Notice::Source,
+            (false, Mode::Locked) => Notice::OtherLocked { title },
+            (false, Mode::Edit) => Notice::OtherUnlocked { title },
+            (false, Mode::Source) => Notice::OtherSource { title },
+        };
+        self.status = Some(notice.into());
         if active && mode == Mode::Source {
             entered.chain(operation::focus(EDITOR_ID))
         } else {
