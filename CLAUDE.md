@@ -141,7 +141,7 @@ cargo xtask style
 | 在檔案樹中顯示 | `SidebarMessage::Reveal`、`reveal_document` | app `browser/sidebar/reveal.rs`；展開並捲到該檔 |
 | 網址列 Tab 補完 | `Completion`、`Round`（一輪補完）、`Query`、`Place`、`Candidate`、`Section`、`CompletionMessage`、`Dropdown`、`with_completion`、`sync_completion`、`enter_folder`、`address_base` | app 模組 `browser/completion/`；`Dropdown` 是開著時仍能打字的疊層清單；`address_base` 在 `navigation.rs`，和 Enter 共用；`enter_folder` 是在資料夾上按 Enter，開一輪不預選的補完 |
 | 鍵盤來源的訊息 | `Message::Shortcut`、`Browser::shortcut` | `input::to_message` 把鍵盤與滑鼠側鍵訊息包成 `Message::Shortcut`；`Browser::shortcut`（`browser/dialog/mod.rs`）在彈窗開著時只放行 Esc 與開關設定的鍵 |
-| 設定彈窗 | `Settings`、`Section`、`SettingsMessage`、`CacheSize` | app 模組 `browser/settings/`；關於在 `settings/about.rs`，快捷鍵一覽 `KEYS` 在 `settings/keys.rs` |
+| 設定彈窗 | `Settings`、`Section`、`SettingsMessage`、`CacheSize` | app 模組 `browser/settings/`；關於在 `settings/about.rs`，快捷鍵一覽 `KEYS`（`Group`、`Shortcut`）在 `settings/keys.rs`，和 `docs/shortcuts.md` 一致，按鍵外框是 `theme::style::keycap` |
 | 偏好設定 | `Preferences`、`RemoteImages`、`PreferenceStore`、`PreferenceError` | core 模組 `preferences/`；`PreferenceStore` 讀寫 `preferences.json`（網路圖片的載入方式與信任網域）。主題、字級倍率在 `session.json` |
 | 信任網域的主機名稱 | `host_of`、`normalize_host`、`HostError` | core `preferences/host.rs`；信任一個網域也含子網域 |
 | 書庫檔案樹 | `Folder`、`TreeDocument`、`document_tree` | core `library/tree.rs`；讀索引，不掃磁碟 |
