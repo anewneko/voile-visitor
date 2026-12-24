@@ -1,15 +1,18 @@
+use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
-use super::LibraryError;
 use super::paths::{contains, id_of, normalize_root, relative_to};
+use super::{Access, LibraryError};
 use crate::draft::{config_dir, write_atomically};
 
-const FORMAT_VERSION: u32 = 1;
+const OPEN_VERSION: u32 = 1;
+const RESTRICTED_VERSION: u32 = 2;
 const FILE_NAME: &str = "libraries.json";
 const INDEX_DIR: &str = "libraries";
 const INDEX_FILE: &str = "index.sqlite";
@@ -71,6 +74,19 @@ impl LibraryEntry {
     pub fn relative(&self, path: &Path) -> Option<String> {
         relative_to(&self.root, path)
     }
+
+    /// `path` 在根目錄之下是否經過捷徑（符號連結、junction），包含 `path` 自己。書庫不跟進捷徑，
+    /// 經過捷徑的檔案實際上可能在別的書庫或書庫之外。不在書庫內時為 `false`。
+    pub fn crosses_link(&self, path: &Path) -> bool {
+        let Some(relative) = self.relative(path) else {
+            return false;
+        };
+        let mut at = self.root.clone();
+        relative.split('/').any(|part| {
+            at.push(part);
+            fs::symlink_metadata(&at).is_ok_and(|meta| meta.file_type().is_symlink())
+        })
+    }
 }
 
 pub(crate) fn library_within<'a>(
@@ -114,10 +130,13 @@ impl fmt::Display for Overlap {
 }
 
 /// 書庫的登錄清單（設定目錄的 `libraries.json`）與各書庫索引的存放位置。
+///
+/// 有書庫不是可編輯時，清單檔寫成格式版本 2：只認得版本 1 的舊程式會拒絕讀取，不會忽略限制。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registry {
     dir: PathBuf,
-    entries: Vec<LibraryEntry>,
+    pub(super) entries: Vec<LibraryEntry>,
+    pub(super) limits: BTreeMap<LibraryId, Access>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -129,6 +148,16 @@ struct RegistryFile {
 #[derive(Serialize, Deserialize)]
 struct StoredEntry {
     root: PathBuf,
+    #[serde(
+        default,
+        deserialize_with = "written_access",
+        skip_serializing_if = "Option::is_none"
+    )]
+    access: Option<Access>,
+}
+
+fn written_access<'de, D: Deserializer<'de>>(source: D) -> Result<Option<Access>, D::Error> {
+    Access::deserialize(source).map(Some)
 }
 
 impl Registry {
@@ -137,6 +166,7 @@ impl Registry {
         let mut registry = Self {
             dir: dir.to_path_buf(),
             entries: Vec::new(),
+            limits: BTreeMap::new(),
         };
         registry.reload()?;
         Ok(registry)
@@ -154,27 +184,38 @@ impl Registry {
             Ok(bytes) => bytes,
             Err(source) if source.kind() == io::ErrorKind::NotFound => {
                 self.entries.clear();
+                self.limits.clear();
                 return Ok(());
             }
             Err(source) => return Err(LibraryError::Io { path: file, source }),
         };
-        let parsed: RegistryFile =
-            serde_json::from_slice(&bytes).map_err(|source| LibraryError::CorruptRegistry {
-                path: file.clone(),
-                source,
-            })?;
-        if parsed.version != FORMAT_VERSION {
+        let corrupt = |source| LibraryError::CorruptRegistry {
+            path: file.clone(),
+            source,
+        };
+        let parsed: RegistryFile = serde_json::from_slice(&bytes).map_err(corrupt)?;
+        if ![OPEN_VERSION, RESTRICTED_VERSION].contains(&parsed.version) {
             return Err(LibraryError::UnknownVersion {
                 path: file,
                 version: parsed.version,
             });
         }
-        self.entries = parsed
-            .libraries
-            .into_iter()
-            .filter(|stored| stored.root.is_absolute())
-            .map(|stored| LibraryEntry::new(stored.root))
-            .collect();
+        let unmarked = |stored: &StoredEntry| stored.access.is_none();
+        if parsed.version == RESTRICTED_VERSION && parsed.libraries.iter().any(unmarked) {
+            return Err(corrupt(serde_json::Error::missing_field("access")));
+        }
+        self.entries.clear();
+        self.limits.clear();
+        for stored in parsed.libraries {
+            if !stored.root.is_absolute() {
+                continue;
+            }
+            let entry = LibraryEntry::new(stored.root);
+            let access = stored.access.unwrap_or_default();
+            let access = access.min(self.stored_access(&entry.id));
+            self.limit(&entry.id, access);
+            self.entries.push(entry);
+        }
         Ok(())
     }
 
@@ -266,6 +307,9 @@ impl Registry {
             return Ok(None);
         };
         let entry = self.entries.remove(position);
+        if self.get(id).is_none() {
+            self.limits.remove(id);
+        }
         self.save()?;
         Ok(Some(entry))
     }
@@ -281,20 +325,26 @@ impl Registry {
         }
     }
 
-    fn save(&self) -> Result<(), LibraryError> {
+    pub(super) fn save(&self) -> Result<(), LibraryError> {
         let file = self.file();
         let io_error = |source| LibraryError::Io {
             path: file.clone(),
             source,
         };
         fs::create_dir_all(&self.dir).map_err(io_error)?;
+        let restricted = !self.limits.is_empty();
         let stored = RegistryFile {
-            version: FORMAT_VERSION,
+            version: if restricted {
+                RESTRICTED_VERSION
+            } else {
+                OPEN_VERSION
+            },
             libraries: self
                 .entries
                 .iter()
                 .map(|entry| StoredEntry {
                     root: entry.root.clone(),
+                    access: restricted.then(|| self.stored_access(&entry.id)),
                 })
                 .collect(),
         };

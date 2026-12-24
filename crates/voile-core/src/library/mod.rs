@@ -4,6 +4,7 @@
 //! 索引放在應用程式設定目錄，不放進書庫資料夾。索引只是快取：標籤等中繼資料寫在文件的
 //! frontmatter，索引損毀時刪掉重新掃描即可。掃描只讀取檔案，不搬動、不改寫。
 
+mod access;
 mod fulltext;
 mod index;
 mod links;
@@ -25,6 +26,7 @@ use std::path::PathBuf;
 
 use thiserror::Error;
 
+pub use access::Access;
 pub(crate) use fulltext::{Candidate, Filter, FulltextReader, Shard};
 pub(crate) use links::{HeadingRecord, LinkRecord};
 pub use metadata::{Metadata, tag_key, tag_matches};

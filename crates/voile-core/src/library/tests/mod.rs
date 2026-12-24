@@ -1,3 +1,4 @@
+mod access;
 mod index;
 mod metadata;
 mod outline;
