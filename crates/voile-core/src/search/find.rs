@@ -4,7 +4,7 @@ use crate::document::SourceRange;
 ///
 /// 位置是 `text` 的位元組範圍，都落在字元邊界上。
 pub fn find_terms(text: &str, terms: &[String]) -> Vec<SourceRange> {
-    let mut ranges: Vec<SourceRange> = terms
+    let ranges = terms
         .iter()
         .flat_map(|term| {
             occurrences(text, term)
@@ -12,6 +12,10 @@ pub fn find_terms(text: &str, terms: &[String]) -> Vec<SourceRange> {
                 .map(move |start| SourceRange::new(start, start + term.len()))
         })
         .collect();
+    merge(ranges)
+}
+
+pub(crate) fn merge(mut ranges: Vec<SourceRange>) -> Vec<SourceRange> {
     ranges.sort_by_key(|range| (range.start, range.end));
     let mut merged: Vec<SourceRange> = Vec::with_capacity(ranges.len());
     for range in ranges {

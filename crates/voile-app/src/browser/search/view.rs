@@ -1,10 +1,12 @@
+use std::ops::Range;
+
 use iced::font::Weight;
 use iced::widget::text::Span;
 use iced::widget::{
     Column, Row, checkbox, column, combo_box, container, mouse_area, rich_text, row, scrollable,
     span, text, text_input,
 };
-use iced::{Center, Color, Element, Fill, Font, mouse};
+use iced::{Center, Element, Fill, Font, mouse};
 use voile_core::search::{SearchHit, SearchResults, Snippet};
 use voile_core::watch::same_path;
 
@@ -127,7 +129,7 @@ impl Browser {
         page: &'a SearchPage,
         results: &'a SearchResults,
     ) -> Element<'a, Message> {
-        let accent = render::Colors::from_theme(&self.theme()).emphasis;
+        let colors = render::Colors::from_theme(&self.theme());
         let mut list = Column::new().spacing(8);
         for (entry, problem) in &results.problems {
             list = list.push(
@@ -138,7 +140,7 @@ impl Browser {
         }
         for (index, hit) in results.hits.iter().enumerate() {
             let checked = page.batch.selection.contains(&hit.document.path);
-            list = list.push(result_card(index, hit, accent, checked));
+            list = list.push(result_card(index, hit, &colors, checked));
         }
         if results.total > results.hits.len() {
             list = list.push(
@@ -187,12 +189,12 @@ fn summary(page: &SearchPage) -> String {
     }
 }
 
-fn result_card(
+fn result_card<'a>(
     index: usize,
-    hit: &SearchHit,
-    accent: Color,
+    hit: &'a SearchHit,
+    colors: &render::Colors,
     checked: bool,
-) -> Element<'_, Message> {
+) -> Element<'a, Message> {
     let head = row![
         text(hit.document.display_title()).size(17),
         text(hit.library.name()).size(12).style(faded_text),
@@ -210,7 +212,7 @@ fn result_card(
     if let Some(labels) = labels(hit) {
         card = card.push(labels);
     }
-    let card = card.push(rich_text(snippet_spans(&hit.snippet, accent)).size(14));
+    let card = card.push(rich_text(snippet_spans(&hit.snippet, colors)).size(14));
     let card = container(card)
         .padding([10, 14])
         .width(Fill)
@@ -250,23 +252,31 @@ fn labels(hit: &SearchHit) -> Option<Element<'_, Message>> {
     Some(labels.into())
 }
 
-fn snippet_spans(snippet: &Snippet, accent: Color) -> Vec<Span<'_, ()>> {
+fn snippet_spans<'a>(snippet: &'a Snippet, colors: &render::Colors) -> Vec<Span<'a, ()>> {
     let text = snippet.text.as_str();
-    let mut spans = Vec::with_capacity(snippet.marks.len() * 2 + 1);
-    let mut at = 0;
-    for mark in &snippet.marks {
-        let (Some(before), Some(marked)) = (text.get(at..mark.start), text.get(mark.clone()))
-        else {
-            continue;
-        };
-        if !before.is_empty() {
-            spans.push(span(before));
-        }
-        spans.push(span(marked).font(MARK_FONT).color(accent));
-        at = mark.end;
-    }
-    if let Some(rest) = text.get(at..).filter(|rest| !rest.is_empty()) {
-        spans.push(span(rest));
-    }
-    spans
+    let ranges = || snippet.marks.iter().chain(&snippet.private);
+    let mut cuts: Vec<usize> = ranges()
+        .flat_map(|range| [range.start, range.end])
+        .chain([0, text.len()])
+        .collect();
+    cuts.sort_unstable();
+    cuts.dedup();
+    cuts.windows(2)
+        .filter_map(|cut| {
+            let (start, end) = (cut[0], cut[1]);
+            let within = |ranges: &[Range<usize>]| {
+                ranges
+                    .iter()
+                    .any(|range| range.start <= start && end <= range.end)
+            };
+            let mut piece = span(text.get(start..end)?);
+            if within(&snippet.marks) {
+                piece = piece.font(MARK_FONT).color(colors.emphasis);
+            }
+            if within(&snippet.private) {
+                piece = piece.background(colors.private);
+            }
+            Some(piece)
+        })
+        .collect()
 }

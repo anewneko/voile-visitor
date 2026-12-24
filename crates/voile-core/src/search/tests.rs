@@ -2,13 +2,14 @@ mod archived;
 mod concealed;
 mod matching;
 mod perf;
+mod plain;
 mod tagging;
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::{SearchQuery, SearchResults, search};
+use super::{SearchQuery, SearchResults, search, search_concealed};
 use crate::library::{Library, LibraryEntry, Registry, Scope};
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
