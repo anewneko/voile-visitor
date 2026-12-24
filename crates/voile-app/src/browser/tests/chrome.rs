@@ -65,7 +65,6 @@ fn f1_opens_about_in_the_settings_and_escape_or_the_close_button_closes_it() {
     assert!(!shows(&harness.browser, "關於 Voile Visitor"));
     harness.send(about.clone());
     assert!(shows(&harness.browser, "設定"));
-    assert!(shows(&harness.browser, "開發中"));
     assert!(shows(&harness.browser, "像逛書庫一樣，瀏覽 Markdown。"));
     harness.send(Message::Escape);
     assert!(harness.browser.dialog.is_none());

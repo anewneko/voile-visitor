@@ -3,13 +3,12 @@ use std::sync::LazyLock;
 
 use iced::widget::image::{FilterMethod, Handle};
 use iced::widget::{Space, column, container, image, rich_text, row, span, text};
-use iced::{Color, Element, Theme, border};
+use iced::{Color, Element};
 
 use super::SettingsMessage;
 use crate::browser::view::faded_text;
 use crate::browser::{APP_NAME, JAPANESE_NAME, Message};
 use crate::render;
-use crate::theme;
 
 const ICON: &[u8] = include_bytes!("../../../assets/icon-32.png");
 const ICON_SIZE: f32 = 96.0;
@@ -18,7 +17,6 @@ pub(in crate::browser) const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 pub(in crate::browser) const REPOSITORY_ID: &str = "about-repository";
 const DESCRIPTION: &str =
     "在本機 Markdown 文件之間透過分頁和連結瀏覽，\n並直接在排版後的畫面上編輯。";
-const STATE: &str = "開發中";
 const FONTS: &str = "字型：Noto Sans TC、Noto Serif TC（SIL OFL 1.1）、DejaVu Sans Mono";
 
 static ICON_HANDLE: LazyLock<Option<Handle>> = LazyLock::new(|| decode(ICON));
@@ -43,9 +41,6 @@ pub(super) fn about(link: Color) -> Element<'static, Message> {
             .into(),
         None => Space::new().width(ICON_SIZE).height(ICON_SIZE).into(),
     };
-    let badge = container(text(STATE).size(14).font(render::ui_bold_font()))
-        .padding([6, 14])
-        .style(badge_style);
     let repository = rich_text![
         span("原始碼："),
         span(REPOSITORY).color(link).underline(true).link(()),
@@ -58,7 +53,6 @@ pub(super) fn about(link: Color) -> Element<'static, Message> {
         text(JAPANESE_NAME).size(13).style(faded_text),
         text(TAGLINE).size(19).font(render::heading_font()),
         text(DESCRIPTION).size(14).line_height(1.7),
-        badge,
         text(format!("版本 {}", env!("CARGO_PKG_VERSION")))
             .size(12)
             .style(faded_text),
@@ -69,14 +63,6 @@ pub(super) fn about(link: Color) -> Element<'static, Message> {
     container(row![icon, details].spacing(36))
         .padding([16, 8])
         .into()
-}
-
-fn badge_style(theme: &Theme) -> container::Style {
-    let scheme = theme::scheme(theme);
-    container::Style::default()
-        .background(scheme.selection)
-        .color(scheme.selection_text)
-        .border(border::rounded(6))
 }
 
 #[cfg(test)]
