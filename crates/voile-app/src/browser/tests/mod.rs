@@ -11,6 +11,7 @@ mod comparing;
 mod completion;
 mod create;
 mod create_snapshots;
+mod dialog_frame;
 mod drafts;
 mod editing;
 mod enter_folder;
