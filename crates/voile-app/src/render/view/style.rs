@@ -1,6 +1,6 @@
 use iced::{Color, Theme, color};
 
-use crate::theme;
+use crate::theme::{self, Scheme};
 
 pub(crate) const TEXT_SIZE: f32 = 16.0;
 pub(crate) const SMALL_SIZE: f32 = 14.0;
@@ -24,7 +24,7 @@ pub(crate) struct Colors {
     pub mark: Color,
     pub mark_current: Color,
     pub selection: Color,
-    pub private: Color,
+    scheme: &'static Scheme,
 }
 
 impl Colors {
@@ -33,6 +33,14 @@ impl Colors {
             a: 0.6,
             ..self.quote_bar
         }
+    }
+
+    pub(crate) fn private(&self) -> Color {
+        self.scheme.private
+    }
+
+    pub(crate) fn exposed(&self) -> Color {
+        self.scheme.warning
     }
 
     pub(crate) fn from_theme(theme: &Theme) -> Self {
@@ -50,14 +58,13 @@ impl Colors {
             mark: text,
             mark_current: text,
             selection: scheme.selection,
-            private: color!(0xdd_e3_f0),
+            scheme,
         };
         if scheme.dark {
             Self {
                 emphasis: color!(0xc9_b3_f5),
                 mark: color!(0x4a_3b_1c),
                 mark_current: color!(0x6b_4c_10),
-                private: color!(0x33_40_5e),
                 ..base
             }
         } else {

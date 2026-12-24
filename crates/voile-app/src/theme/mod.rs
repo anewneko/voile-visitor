@@ -44,6 +44,8 @@ pub(crate) struct Scheme {
     pub selection_text: Color,
     pub focus: Color,
     pub danger: Color,
+    pub private: Color,
+    pub warning: Color,
     pub dark: bool,
 }
 
@@ -60,6 +62,8 @@ pub(crate) const DARK: Scheme = Scheme {
     selection_text: color!(0xfb_f7_ee),
     focus: color!(0xf3_cf_72),
     danger: color!(0xff_8a_80),
+    private: color!(0x33_40_5e),
+    warning: color!(0x63_2d_14),
     dark: true,
 };
 
@@ -76,6 +80,8 @@ pub(crate) const LIGHT: Scheme = Scheme {
     selection_text: color!(0x42_20_36),
     focus: color!(0x74_23_3d),
     danger: color!(0xa3_26_1e),
+    private: color!(0xdd_e3_f0),
+    warning: color!(0xff_da_bc),
     dark: false,
 };
 

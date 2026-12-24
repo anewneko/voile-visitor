@@ -1,12 +1,15 @@
 use std::fs;
 
+use iced::widget::text_editor::{Action, Motion};
 use iced::{Settings, keyboard};
 use iced_test::simulator::Simulator;
 
 use super::harness::{Files, Harness};
+use super::mode::{act, insert};
 use crate::browser::Message;
 use crate::browser::input::shortcut;
 use crate::browser::menu::MenuMessage;
+use crate::browser::mode::Mode;
 use crate::conflict::{Choice, Prompt};
 use crate::render::DEFAULT_FONT;
 
@@ -63,6 +66,39 @@ fn ctrl_s_writes_crlf_files_and_clears_the_marker_and_draft() {
     assert_eq!(harness.browser.title(), "a.md — Voile Visitor");
     assert_eq!(harness.store().load(&path).unwrap(), None);
     assert!(harness.status().starts_with("已儲存"));
+}
+
+#[test]
+fn saving_reports_privacy_markers_that_do_not_work() {
+    let files = Files::new();
+    let path = files.write(
+        "a.md",
+        "段落\n\n>!hunter2!<\n---\n\n- 密碼 >!hunter3\n- >!hunter4!<\n",
+    );
+    let mut harness = Harness::new(std::slice::from_ref(&path));
+    let name = path.display();
+    harness.type_at_start(0, "改");
+    ctrl_s(&mut harness);
+    assert_eq!(
+        harness.status(),
+        format!("已儲存，有 2 處防窺沒有生效：{name}")
+    );
+    harness.send(Message::SetMode(Mode::Source));
+    act(&mut harness, Action::Move(Motion::DocumentEnd));
+    insert(&mut harness, "\n# 標題 >!hunter5!<\n");
+    ctrl_s(&mut harness);
+    assert_eq!(
+        harness.status(),
+        format!("已儲存，有 3 處防窺沒有生效：{name}")
+    );
+    act(&mut harness, Action::SelectAll);
+    insert(&mut harness, "密碼 >!hunter2!<\n\n---\n");
+    ctrl_s(&mut harness);
+    assert_eq!(harness.status(), format!("已儲存：{name}"));
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "密碼 >!hunter2!<\n\n---\n"
+    );
 }
 
 #[test]

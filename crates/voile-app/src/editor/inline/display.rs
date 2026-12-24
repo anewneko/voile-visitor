@@ -77,7 +77,7 @@ impl Display {
             let range = start..end;
             let shown = &source[range.clone()];
             let marker = Style {
-                private: markup.is_private(&range),
+                privacy: markup.privacy(&range),
                 ..Style::default()
             };
             match span {

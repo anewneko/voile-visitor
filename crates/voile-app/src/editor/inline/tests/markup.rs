@@ -1,7 +1,7 @@
 use crate::editor::inline::display::Display;
 use crate::editor::inline::markup::{Kind, Markup};
 use crate::editor::inline::runs::pieces;
-use crate::render::{Context, Node, Page, Run};
+use crate::render::{Context, Node, Page, Privacy, Run};
 
 fn parse(source: &str) -> Markup {
     Markup::parse(source, &Context::default())
@@ -79,9 +79,13 @@ fn strikethrough_and_nested_emphasis_style_their_text() {
 }
 
 fn private_text(source: &str) -> Vec<String> {
+    text_with(source, Privacy::Private)
+}
+
+fn text_with(source: &str, privacy: Privacy) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for run in parse(source).runs {
-        if run.style.private {
+        if run.style.privacy == privacy {
             found.push(run.shown);
         }
     }
@@ -121,6 +125,24 @@ fn a_line_starting_with_the_marker_is_private_but_a_heading_is_not() {
 }
 
 #[test]
+fn markers_that_do_not_work_are_exposed_until_fixed() {
+    let exposed = |source: &str| text_with(source, Privacy::Exposed).concat();
+    assert_eq!(exposed("密碼 >!pw 尾\n下一行"), ">!pw 尾");
+    assert_eq!(exposed("密碼 >!pw!< 尾\n下一行"), "");
+    assert_eq!(exposed("# 主機 >!pw!< 尾"), ">!pw!<");
+    assert_eq!(exposed(">!pw!<\n---"), ">!pw!<");
+    assert_eq!(exposed(r"\>!pw 與 `>!pw`"), "");
+    let source = "密碼 >!**粗** 尾";
+    let display = Display::build(source, &parse(source), Some("密碼 >!**".len()));
+    let shown: String = pieces(&display, false)
+        .into_iter()
+        .filter(|piece| piece.run.privacy == Privacy::Exposed)
+        .map(|piece| piece.run.text)
+        .collect();
+    assert_eq!(shown, ">!**粗** 尾");
+}
+
+#[test]
 fn styles_inside_and_around_privacy_reveal_together() {
     let inside = ">!a **b** `c`!< d **e**";
     assert_eq!(shown(inside, None), "a b c d e");
@@ -153,6 +175,9 @@ fn private_text_matches_the_rendered_page() {
         "# 主機 >!a **b!< c** `>!d!<`",
         "# 帳密>!pw!<b>x",
         ">!pw!<\n===",
+        "密碼 >!a **b** `c` &amp; d  \n下一行 >!e!< 和 >!f",
+        "# 主機 >!pw ##",
+        "帳號\n>!pw!< 尾\n---",
     ] {
         let page = Page::new(
             &voile_core::document::Document::new(source),
@@ -164,9 +189,14 @@ fn private_text_matches_the_rendered_page() {
         };
         let display = Display::build(source, &parse(source), None);
         let edited = pieces(&display, false);
-        let letters = |runs: Vec<&Run>| -> Vec<(char, bool)> {
+        let letters = |runs: Vec<&Run>| -> Vec<(char, Privacy)> {
             runs.into_iter()
-                .flat_map(|run| run.text.chars().map(|letter| (letter, run.private)))
+                .flat_map(|run| {
+                    run.text
+                        .chars()
+                        .map(|letter| if letter == '\n' { ' ' } else { letter })
+                        .map(|letter| (letter, run.privacy))
+                })
                 .collect()
         };
         assert_eq!(

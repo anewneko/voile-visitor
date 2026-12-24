@@ -3,8 +3,9 @@ use std::ops::Range;
 use pulldown_cmark::Event;
 use voile_core::privacy::{self, CLOSE_SENTINEL, OPEN_SENTINEL};
 
+use crate::render::exposure::Exposure;
 use crate::render::font::{self, Face, Spacing, Weighting};
-use crate::render::model::{Highlight, Mark, Run};
+use crate::render::model::{Highlight, Mark, Privacy, Run};
 use crate::render::picture::PLACEHOLDER;
 
 #[derive(Debug, Default)]
@@ -17,11 +18,19 @@ pub(super) struct Inlines {
     pub links: Vec<usize>,
     soft_break: bool,
     private: bool,
+    exposure: Exposure,
     at: Range<usize>,
     exact: Option<usize>,
 }
 
 impl Inlines {
+    pub fn new(source: &str) -> Self {
+        Self {
+            exposure: Exposure::of(source),
+            ..Self::default()
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.runs.is_empty()
     }
@@ -40,27 +49,28 @@ impl Inlines {
     }
 
     pub fn text(&mut self, text: &str) {
-        if self.exact.is_none() || !text.contains([OPEN_SENTINEL, CLOSE_SENTINEL]) {
+        let Some(base) = self.exact else {
             self.push(&privacy::restore_markers(text), Mark::Plain);
             return;
-        }
+        };
         let mut start = 0;
         let markers = text
             .char_indices()
             .filter(|(_, ch)| matches!(*ch, OPEN_SENTINEL | CLOSE_SENTINEL));
         for (index, marker) in markers {
-            self.push_part(text, start..index);
+            self.push_part(text, base, start..index);
             self.private = marker == OPEN_SENTINEL;
             start = index + marker.len_utf8();
         }
-        self.push_part(text, start..text.len());
+        self.push_part(text, base, start..text.len());
     }
 
-    fn push_part(&mut self, text: &str, part: Range<usize>) {
-        if let Some(base) = self.exact {
-            self.at = base + part.start..base + part.end;
+    fn push_part(&mut self, text: &str, base: usize, part: Range<usize>) {
+        for at in self.exposure.split(base + part.start..base + part.end) {
+            let shown = privacy::restore_markers(&text[at.start - base..at.end - base]);
+            self.at = at;
+            self.push(&shown, Mark::Plain);
         }
-        self.push(&text[part], Mark::Plain);
     }
 
     pub fn faded(&mut self, text: &str) {
@@ -146,8 +156,10 @@ impl Inlines {
             matches!((before, after), (Some(a), Some(b)) if font::is_wide(a) && font::is_wide(b));
         if !joins_wide_text {
             let weighting = self.weighting();
+            let start = self.at.start..self.at.start;
             let run = Run {
-                source: self.at.start..self.at.start,
+                privacy: self.privacy(&start),
+                source: start,
                 ..self.prose_run(" ", weighting, false, Mark::Plain)
             };
             self.append(run);
@@ -163,8 +175,18 @@ impl Inlines {
             link: self.links.last().copied(),
             strikethrough: self.strikethrough > 0,
             highlight: Highlight::None,
-            private: self.private,
+            privacy: self.privacy(&self.at),
             source: self.at.clone(),
+        }
+    }
+
+    fn privacy(&self, source: &Range<usize>) -> Privacy {
+        if self.private {
+            Privacy::Private
+        } else if self.exposure.covers(source) {
+            Privacy::Exposed
+        } else {
+            Privacy::None
         }
     }
 
@@ -176,7 +198,7 @@ impl Inlines {
             && last.mark == run.mark
             && last.link == run.link
             && last.strikethrough == run.strikethrough
-            && last.private == run.private
+            && last.privacy == run.privacy
         {
             last.text.push_str(&run.text);
             last.source =

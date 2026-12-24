@@ -175,7 +175,7 @@ fn line_candidates(
     }
 }
 
-fn is_escaped(line: &str, position: usize) -> bool {
+pub(super) fn is_escaped(line: &str, position: usize) -> bool {
     let backslashes = line.as_bytes()[..position]
         .iter()
         .rev()

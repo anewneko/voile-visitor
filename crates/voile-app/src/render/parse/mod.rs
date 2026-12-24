@@ -26,7 +26,7 @@ pub(crate) struct Parsed {
 pub(crate) fn parse(text: &str, kind: BlockKind, context: &Context, dark: bool) -> Parsed {
     match kind {
         BlockKind::Html => {
-            image::html(text, Builder::new(context, dark)).unwrap_or_else(|| raw(text))
+            image::html(text, Builder::new(text, context, dark)).unwrap_or_else(|| raw(text))
         }
         BlockKind::Frontmatter | BlockKind::LinkDefinitions | BlockKind::Other => raw(text),
         _ => markdown(text, kind, context, dark),
@@ -52,7 +52,7 @@ fn markdown(text: &str, kind: BlockKind, context: &Context, dark: bool) -> Parse
     let marked = privacy::mark_private(text);
     let parser =
         Parser::new_with_broken_link_callback(&marked, context::options(kind), Some(callback));
-    let mut builder = Builder::new(context, dark);
+    let mut builder = Builder::new(text, context, dark);
     for (event, range) in parser.into_offset_iter() {
         if matches!(event, Event::TaskListMarker(_)) {
             builder.marker = text
@@ -107,13 +107,13 @@ struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
-    fn new(context: &'a Context, dark: bool) -> Self {
+    fn new(source: &str, context: &'a Context, dark: bool) -> Self {
         Self {
             context,
             dark,
             links: Vec::new(),
             frames: vec![(Frame::Root, Vec::new())],
-            inlines: Inlines::default(),
+            inlines: Inlines::new(source),
             heading: None,
             code: None,
             html: None,

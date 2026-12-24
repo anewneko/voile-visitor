@@ -5,7 +5,7 @@ use voile_core::library::Metadata;
 use voile_core::privacy::redact;
 
 use super::page;
-use crate::render::model::{Node, Run};
+use crate::render::model::{Mark, Node, Privacy, Run};
 
 const PIECES: [&str; 37] = [
     ">!",
@@ -60,7 +60,7 @@ impl Dice {
     }
 }
 
-fn random_document(seed: u64) -> String {
+pub(super) fn random_document(seed: u64) -> String {
     let mut dice = Dice(seed);
     let mut text = String::new();
     if dice.roll(4) == 0 {
@@ -76,7 +76,7 @@ fn random_document(seed: u64) -> String {
     text
 }
 
-fn words(text: &str) -> BTreeSet<String> {
+pub(super) fn words(text: &str) -> BTreeSet<String> {
     text.split('w')
         .filter_map(|part| part.split_once('x'))
         .filter(|(digits, _)| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
@@ -84,9 +84,19 @@ fn words(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
-fn private_words(nodes: &[Node], out: &mut BTreeSet<String>) {
+pub(super) fn exposed_words_outside_code(nodes: &[Node]) -> BTreeSet<String> {
+    let mut words = BTreeSet::new();
+    words_with(
+        |run| run.privacy == Privacy::Exposed && !matches!(run.mark, Mark::Code { .. }),
+        nodes,
+        &mut words,
+    );
+    words
+}
+
+fn words_with(wanted: fn(&Run) -> bool, nodes: &[Node], out: &mut BTreeSet<String>) {
     let mut collect = |runs: &[Run]| {
-        for run in runs.iter().filter(|run| run.private) {
+        for run in runs.iter().filter(|run| wanted(run)) {
             out.extend(words(&run.text));
         }
     };
@@ -103,10 +113,10 @@ fn private_words(nodes: &[Node], out: &mut BTreeSet<String>) {
     }
     for node in nodes {
         match node {
-            Node::Quote(body) | Node::Footnote { body, .. } => private_words(body, out),
+            Node::Quote(body) | Node::Footnote { body, .. } => words_with(wanted, body, out),
             Node::List { items, .. } => {
                 for item in items {
-                    private_words(&item.body, out);
+                    words_with(wanted, &item.body, out);
                 }
             }
             _ => {}
@@ -127,7 +137,11 @@ fn everything_shown_as_private_is_redacted_for_ai() {
         let document = Document::new(text.as_str());
         for (block, source) in document.blocks().iter().enumerate() {
             let mut private = BTreeSet::new();
-            private_words(page.nodes(block), &mut private);
+            words_with(
+                |run| run.privacy == Privacy::Private,
+                page.nodes(block),
+                &mut private,
+            );
             seen += private.len();
             if matches!(source.kind(), BlockKind::Heading { .. }) {
                 headings += 1;

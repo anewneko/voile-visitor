@@ -6,7 +6,7 @@ use iced::{Fill, Padding};
 use super::Look;
 use super::style::{CODE_LINE_HEIGHT, Colors};
 use crate::render::Message;
-use crate::render::model::{Code, Highlight, Mark, Run};
+use crate::render::model::{Code, Highlight, Mark, Privacy, Run};
 use crate::render::picture::{ImageSpec, Shown};
 use crate::render::select::{Figure, FigureStyle, Piece, initial_span, piece};
 use crate::render::zoom::Zoom;
@@ -89,7 +89,7 @@ fn spans<'a>(runs: &'a [Run], look: Look<'a>, line: f32) -> Vec<Span<'a, usize>>
                 };
             }
             let broken = run.link.is_some_and(|link| look.is_broken(link));
-            let ends = private_ends(runs, index, |run| run.private);
+            let ends = private_ends(runs, index, |run| run.privacy);
             text_span(run, &look.colors, look.zoom, broken, ends)
         })
         .collect()
@@ -101,10 +101,12 @@ pub(crate) struct Ends {
     pub(crate) last: bool,
 }
 
-pub(crate) fn private_ends<T>(items: &[T], index: usize, private: impl Fn(&T) -> bool) -> Ends {
+pub(crate) fn private_ends<T>(items: &[T], index: usize, privacy: impl Fn(&T) -> Privacy) -> Ends {
+    let own = items.get(index).map(&privacy);
+    let differs = |other: Option<&T>| other.map(&privacy) != own;
     Ends {
-        first: index == 0 || items.get(index - 1).is_none_or(|item| !private(item)),
-        last: items.get(index + 1).is_none_or(|item| !private(item)),
+        first: index == 0 || differs(items.get(index - 1)),
+        last: differs(items.get(index + 1)),
     }
 }
 
@@ -142,8 +144,13 @@ pub(crate) fn text_span<'a>(
         let color = if broken { colors.broken } else { colors.link };
         piece = piece.color(color).underline(true).link(link);
     }
-    if run.private {
-        piece = piece.background(colors.private).border(code_border(
+    let background = match run.privacy {
+        Privacy::None => None,
+        Privacy::Private => Some(colors.private()),
+        Privacy::Exposed => Some(colors.exposed()),
+    };
+    if let Some(background) = background {
+        piece = piece.background(background).border(code_border(
             ends.first,
             ends.last,
             zoom.scale(PRIVATE_RADIUS),

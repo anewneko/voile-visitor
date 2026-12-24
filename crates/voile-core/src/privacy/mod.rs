@@ -10,6 +10,8 @@
 //!   段落或表格儲存格的一般文字裡。這些地方的標記不參與配對，不會搶走後面真正防窺的
 //!   另一個標記。給 MCP 的 [`redact`] 另外遮蔽程式碼與圖片說明裡同一行成對的標記。
 //!
+//! 寫了標記卻不算防窺、MCP 讀得到的地方由 [`exposed_spans`] 找出來，讓畫面提醒使用者。
+//!
 //! 判斷方式是把成對的標記換成兩個同樣佔 2 位元組的控制字元（[`OPEN_SENTINEL`]、
 //! [`CLOSE_SENTINEL`]）再交給 pulldown-cmark 解析，所以位元組偏移不變；渲染時也用同樣的
 //! 替換（[`mark_private`]），控制字元在解析結果裡是一般文字。標題裡成對的標記也要換，才不會影響
@@ -17,6 +19,7 @@
 //! [`PLAIN_CLOSE_SENTINEL`]），顯示前用 [`restore_plain`] 換回來。
 
 mod edit;
+mod exposed;
 mod places;
 mod redact;
 mod scan;
@@ -29,6 +32,7 @@ use std::borrow::Cow;
 use crate::document::SourceRange;
 
 pub use edit::{in_headings, is_private, toggle_private};
+pub use exposed::{count_exposed, exposed_spans};
 pub use redact::redact;
 
 /// 防窺的開頭標記。
