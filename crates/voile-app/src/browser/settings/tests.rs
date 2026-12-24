@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::keys::KEYS;
 use super::remote::size_label;
 
@@ -12,18 +14,56 @@ fn cache_sizes_read_in_kilobytes_or_megabytes() {
 }
 
 #[test]
-fn the_key_list_covers_the_new_entry_points() {
-    let keys = |action: &str| {
-        KEYS.iter()
-            .find(|(name, _)| *name == action)
-            .map_or_else(|| panic!("快捷鍵一覽有「{action}」"), |(_, keys)| *keys)
-    };
-    assert!(keys("設定").contains("Ctrl+,"));
-    assert!(keys("關於").contains("F1"));
-    assert!(keys("鎖定／解除鎖定目前分頁的編輯").contains("Ctrl+E"));
-    assert!(keys("Esc").starts_with("依序：關閉彈窗、「⋯」選單或右鍵選單 →"));
-    assert!(
-        KEYS.iter()
-            .all(|(_, keys)| !keys.contains("工具列「") || keys.contains("工具列「檔案樹」"))
+fn the_key_list_has_the_six_groups_in_order() {
+    let titles: Vec<_> = KEYS.iter().map(|group| group.title).collect();
+    assert_eq!(
+        titles,
+        [
+            "檔案與分頁",
+            "瀏覽與搜尋",
+            "編輯",
+            "編輯框內",
+            "書庫與檔案樹",
+            "選單與介面",
+        ]
     );
+}
+
+#[test]
+fn every_row_has_keys_and_names_are_unique_within_a_group() {
+    for group in KEYS {
+        let mut names = HashSet::new();
+        for shortcut in group.shortcuts {
+            assert!(!shortcut.keys.is_empty(), "{}", shortcut.action);
+            assert!(
+                shortcut
+                    .keys
+                    .iter()
+                    .all(|alternatives| !alternatives.is_empty()
+                        && alternatives.iter().all(|key| !key.is_empty())),
+                "{}",
+                shortcut.action
+            );
+            assert!(names.insert(shortcut.action), "{}", shortcut.action);
+        }
+    }
+}
+
+#[test]
+fn the_key_list_covers_the_new_entry_points() {
+    let keys = |title: &str, action: &str| {
+        KEYS.iter()
+            .filter(|group| group.title == title)
+            .flat_map(|group| group.shortcuts)
+            .find(|shortcut| shortcut.action == action)
+            .map_or_else(
+                || panic!("快捷鍵一覽有「{action}」"),
+                |shortcut| shortcut.keys.concat(),
+            )
+    };
+    assert_eq!(keys("選單與介面", "設定"), ["Ctrl+,"]);
+    assert_eq!(keys("選單與介面", "關於"), ["F1"]);
+    assert_eq!(keys("編輯", "編輯與鎖定切換"), ["Ctrl+E"]);
+    assert_eq!(keys("選單與介面", "關閉彈窗或選單"), ["Esc"]);
+    assert_eq!(keys("編輯", "離開編輯"), ["Esc"]);
 }

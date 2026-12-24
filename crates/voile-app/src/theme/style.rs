@@ -131,6 +131,14 @@ pub(crate) fn card_dialog(theme: &Theme) -> container::Style {
     })
 }
 
+pub(crate) fn keycap(theme: &Theme) -> container::Style {
+    let scheme = scheme(theme);
+    container::Style::default()
+        .background(scheme.window)
+        .color(scheme.text)
+        .border(outline(scheme.muted))
+}
+
 pub(crate) fn badge(theme: &Theme) -> container::Style {
     let scheme = scheme(theme);
     container::Style::default()
