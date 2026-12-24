@@ -19,6 +19,7 @@ impl Browser {
                 .map_or_else(Task::none, |id| self.save(id, false)),
             &Message::Prompt(id, choice) => self.choose(id, choice),
             Message::Escape => self.escape(),
+            &Message::EscapeFrom { editor } => self.escape_from(editor),
             Message::DraftDue => self.draft_due(),
             Message::CloseRequested => self.exit(),
             _ => Task::none(),
@@ -197,7 +198,7 @@ impl Browser {
         });
     }
 
-    fn choose(&mut self, id: TabId, choice: Choice) -> Task<Message> {
+    pub(super) fn choose(&mut self, id: TabId, choice: Choice) -> Task<Message> {
         let Some((path, loaded)) = self.loaded_tab_mut(id) else {
             return Task::none();
         };
@@ -267,23 +268,6 @@ impl Browser {
             tab.reload(&theme, serial);
         }
         self.refresh_shown(id)
-    }
-
-    fn escape(&mut self) -> Task<Message> {
-        let cancellable = self
-            .active_tab()
-            .and_then(|tab| tab.content.loaded())
-            .and_then(|loaded| loaded.prompt.as_ref())
-            .is_some_and(Prompt::cancellable);
-        match self.active {
-            Some(id) if cancellable => self.choose(id, Choice::Cancel),
-            _ => {
-                if !self.close_find() && !self.clear_selection() {
-                    self.clear_active_marks();
-                }
-                Task::none()
-            }
-        }
     }
 
     fn draft_due(&mut self) -> Task<Message> {

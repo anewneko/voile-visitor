@@ -13,6 +13,7 @@ mod gather;
 mod query;
 mod rank;
 mod snippet;
+mod visible;
 
 #[cfg(test)]
 mod tests;
@@ -39,7 +40,7 @@ pub struct SearchHit {
     pub first: Option<SourceRange>,
     /// 第一個命中處所在的章節：由外到內的標題文字。不在任何標題下時為空。
     pub section: Vec<String>,
-    /// 第一個命中處附近的片段；本文沒有命中時是文件開頭。
+    /// 第一個命中處附近的片段（見 [`Snippet`]）；本文沒有命中時是文件開頭。
     pub snippet: Snippet,
     /// 排序分數，越大越前面。
     pub score: f64,
@@ -116,7 +117,7 @@ fn run(registry: &Registry, query: &SearchQuery, limit: usize, conceal: bool) ->
     scored.truncate(limit);
     for (slot, scored) in scored {
         let (entry, reader) = &readers[slot];
-        let mut hit = finish(entry, scored, &terms);
+        let mut hit = finish(entry, scored, &terms, conceal);
         match reader.tags(hit.1) {
             Ok(tags) => hit.0.document.tags = tags,
             Err(error) => results.problems.push((entry.clone(), error.to_string())),
@@ -126,7 +127,12 @@ fn run(registry: &Registry, query: &SearchQuery, limit: usize, conceal: bool) ->
     results
 }
 
-fn finish(entry: &LibraryEntry, scored: rank::Scored, terms: &[String]) -> (SearchHit, i64) {
+fn finish(
+    entry: &LibraryEntry,
+    scored: rank::Scored,
+    terms: &[String],
+    conceal: bool,
+) -> (SearchHit, i64) {
     let rank::Scored {
         candidate,
         score,
@@ -140,13 +146,18 @@ fn finish(entry: &LibraryEntry, scored: rank::Scored, terms: &[String]) -> (Sear
     } else {
         Vec::new()
     };
+    let snippet = if conceal {
+        Snippet::around(document.source(), at, terms)
+    } else {
+        Snippet::plain(document.source(), at, first, terms)
+    };
     let hit = SearchHit {
         library: entry.clone(),
         document: candidate.document,
         matches,
         first,
         section,
-        snippet: Snippet::around(document.source(), at, terms),
+        snippet,
         score,
     };
     (hit, candidate.id)

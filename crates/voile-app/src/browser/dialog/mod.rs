@@ -23,6 +23,7 @@ const MEDIUM_WIDTH: f32 = 720.0;
 const LARGE_WIDTH: f32 = 960.0;
 const LARGE_HEIGHT: f32 = 720.0;
 const TITLE_SIZE: f32 = 15.0;
+const BORDER_WIDTH: f32 = 1.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Dialog {
@@ -164,6 +165,7 @@ pub(crate) fn frame<'a>(
         .width(Fill)
         .height(height),
     )
+    .padding(BORDER_WIDTH)
     .max_width(width)
     .max_height(max_height)
     .height(height)

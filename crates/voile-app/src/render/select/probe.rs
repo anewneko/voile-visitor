@@ -11,6 +11,10 @@ use super::piece::PieceState;
 use super::{PieceKey, Selection, Spot};
 use super::{geometry, word};
 
+pub(crate) fn copy_button_id() -> Id {
+    Id::new("code-copy")
+}
+
 pub(super) struct Found {
     key: PieceKey,
     bounds: Rectangle,
@@ -99,12 +103,16 @@ pub(super) struct Probe {
     found: Vec<Found>,
     shifts: Vec<Vector>,
     pending: Vector,
+    buttons: Vec<Rectangle>,
 }
 
 impl Probe {
     pub(super) fn into_pieces(mut self) -> Pieces {
         self.found.sort_by_key(|found| found.key);
-        Pieces(self.found)
+        Pieces {
+            found: self.found,
+            buttons: self.buttons,
+        }
     }
 
     pub(super) fn enter(&mut self) {
@@ -137,7 +145,10 @@ impl Operation for Probe {
         self.leave();
     }
 
-    fn container(&mut self, _id: Option<&Id>, _bounds: Rectangle) {
+    fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
+        if id == Some(&copy_button_id()) {
+            self.buttons.push(bounds - self.shift());
+        }
         self.pending = Vector::ZERO;
     }
 
@@ -164,11 +175,18 @@ impl Operation for Probe {
     }
 }
 
-pub(super) struct Pieces(Vec<Found>);
+pub(super) struct Pieces {
+    found: Vec<Found>,
+    buttons: Vec<Rectangle>,
+}
 
 impl Pieces {
+    pub(super) fn on_button(&self, at: Point) -> bool {
+        self.buttons.iter().any(|bounds| bounds.contains(at))
+    }
+
     pub(super) fn find(&self, at: Point) -> Option<&Found> {
-        self.0.iter().find(|found| found.bounds.contains(at))
+        self.found.iter().find(|found| found.bounds.contains(at))
     }
 
     pub(super) fn nearest(&self, at: Point) -> Option<Spot> {
@@ -176,16 +194,16 @@ impl Pieces {
             return Some(found.spot(at));
         }
         let beside = self
-            .0
+            .found
             .iter()
             .filter(|found| found.spans_row(at.y))
             .min_by(|a, b| a.distance_x(at.x).total_cmp(&b.distance_x(at.x)));
         if let Some(found) = beside {
             return Some(found.spot(at));
         }
-        match self.0.iter().find(|found| found.bounds.y > at.y) {
+        match self.found.iter().find(|found| found.bounds.y > at.y) {
             Some(below) => Some(below.start()),
-            None => self.0.last().map(Found::end),
+            None => self.found.last().map(Found::end),
         }
     }
 }

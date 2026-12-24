@@ -54,7 +54,6 @@ fn named_key(named: Named, select: bool, word: bool) -> Option<Key> {
         Named::Delete if word => Key::Action(Action::DeleteWord { backward: false }),
         Named::Backspace => Key::Action(Action::Backspace),
         Named::Delete => Key::Action(Action::Delete),
-        Named::Escape => Key::Action(Action::Escape),
         Named::Tab if !word => Key::Action(Action::Indent { outdent: select }),
         Named::Enter => Key::Action(Action::Insert("\n".to_owned())),
         Named::Space => Key::Action(Action::Insert(" ".to_owned())),

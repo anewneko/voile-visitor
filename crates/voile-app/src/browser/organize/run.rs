@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use iced::Task;
+use voile_core::delete::RecycleError;
 use voile_core::draft::ContentHash;
 use voile_core::organize::{AnchorMap, Operation, OrganizeReport, Reorganization, execute};
 use voile_core::watch::same_path;
@@ -41,8 +42,9 @@ impl Browser {
         }
         self.set_step(Step::Running);
         let running = Arc::clone(&plan);
+        let bin = self.recycle;
         Task::perform(
-            in_background(move || execute(&registry, &running).map_err(|e| e.to_string())),
+            in_background(move || execute(&registry, &running, bin).map_err(|e| e.to_string())),
             move |report| {
                 let report = report.unwrap_or_else(|| Err(NO_WORKER.to_owned()));
                 organizing(OrganizeMessage::Done(Arc::clone(&plan), Arc::new(report)))
@@ -145,18 +147,34 @@ fn summary(plan: &Reorganization, report: &OrganizeReport) -> String {
         Operation::Merge { documents } => format!("已把 {documents} 份文件合成一份"),
     };
     let mut message = format!("{done}，更新了 {documents} 份文件中的 {links} 個連結");
-    if !report.skipped.is_empty() {
-        let _ = write!(message, "；{} 份文件沒有更新", report.skipped.len());
+    let recycled = report.deleted.len() - report.destroyed.len();
+    for (count, what) in [
+        (recycled, "原檔已移到資源回收筒"),
+        (report.kept.len(), "原檔還在原處"),
+        (report.destroyed.len(), "原檔已直接刪除"),
+        (report.skipped.len(), "文件沒有更新"),
+    ] {
+        if count > 0 {
+            let _ = write!(message, "；{count} 份{what}");
+        }
     }
     message
 }
 
 fn problems(report: &OrganizeReport) -> Vec<String> {
-    let mut lines: Vec<String> = report
+    let kept = report
+        .kept
+        .iter()
+        .map(|(path, reason)| format!("原檔還在 {}：{reason}", path.display()));
+    let destroyed = report
+        .destroyed
+        .iter()
+        .map(|path| format!("{}：{}", path.display(), RecycleError::Destroyed));
+    let skipped = report
         .skipped
         .iter()
-        .map(|(path, reason)| format!("沒有更新 {}：{reason}", path.display()))
-        .collect();
+        .map(|(path, reason)| format!("沒有更新 {}：{reason}", path.display()));
+    let mut lines: Vec<String> = kept.chain(destroyed).chain(skipped).collect();
     if let Some(problem) = &report.index_problem {
         lines.push(format!("書庫索引稍後才會更新：{problem}"));
     }

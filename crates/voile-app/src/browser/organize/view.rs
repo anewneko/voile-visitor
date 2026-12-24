@@ -116,7 +116,7 @@ impl Browser {
             Step::Running => label("正在寫入…"),
             Step::Confirm(plan) => confirm(organize, plan),
             Step::Finished(lines) => column![
-                heading("已完成，但有些文件沒有更新："),
+                heading("已完成，但有些項目沒有處理完："),
                 Column::with_children(lines.iter().map(|line| label(line.as_str()))).spacing(4),
                 action("關閉", Some(Message::CloseDialog), true),
             ]
@@ -327,7 +327,7 @@ fn merge_view(form: &MergeForm) -> Element<'_, Message> {
             .on_toggle(|value| edit(Edit::Demote(value)))
             .text_size(TEXT_SIZE),
         checkbox(form.redirect)
-            .label("保留被併入的原檔，內容換成一行連到新位置的轉址（不勾則刪除原檔）")
+            .label("保留被併入的原檔，內容換成一行連到新位置的轉址（不勾則把原檔移到資源回收筒）")
             .on_toggle(|value| edit(Edit::Redirect(value)))
             .text_size(TEXT_SIZE),
         Space::new().height(4),

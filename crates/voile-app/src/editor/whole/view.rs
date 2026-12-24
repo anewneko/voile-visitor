@@ -54,7 +54,6 @@ fn keys(key: KeyPress) -> Option<Binding<Message>> {
     let plain = focused && !key.modifiers.command() && !key.modifiers.alt();
     let select = key.modifiers.shift();
     match key.key {
-        Key::Named(Named::Escape) => None,
         Key::Named(Named::PageUp) if plain => Some(Binding::Custom(Message::PageKey {
             down: false,
             select,

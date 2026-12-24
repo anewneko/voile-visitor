@@ -140,6 +140,12 @@ fn external_changes_ask_before_saving_and_cancel_keeps_everything() {
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "AI 改過\n");
     harness.send(Message::Escape);
+    assert!(!harness.loaded().editor.is_editing());
+    assert_eq!(
+        harness.prompt(),
+        Some(Prompt::SaveConflict { closing: false })
+    );
+    harness.send(Message::Escape);
     assert_eq!(harness.prompt(), None);
     assert!(harness.active().is_modified());
     assert!(harness.store().load(&path).unwrap().is_some());
@@ -218,6 +224,9 @@ fn closing_a_modified_tab_asks_and_escape_cancels() {
     ] {
         assert_eq!(clicks(&harness, label), [Message::Prompt(id, choice)]);
     }
+    harness.send(Message::Escape);
+    assert!(!harness.loaded().editor.is_editing());
+    assert_eq!(harness.prompt(), Some(Prompt::Close));
     harness.send(Message::Escape);
     assert_eq!(harness.prompt(), None);
     assert!(harness.active().is_modified());

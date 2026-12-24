@@ -106,7 +106,7 @@ cargo xtask style
 | MCP 的啟動參數與權限檢查 | `Options`、`Purpose`（`Read`、`Write`）、`authorize`、`refuse_links` | mcp `options.rs`、`libraries.rs`、`reading.rs`；寫入類工具一律用 `Purpose::Write` |
 | frontmatter 中繼資料 | `Metadata` | `title`、`tags`、`archived` |
 | 書庫彈窗 | `Dialog::Library`、`LibraryMessage`、`open_library_dialog`；`Dialog::RemoveLibrary`、`LibraryMessage::AskRemove`、`remove_view` | app 模組 `browser/library/`，彈窗在 `library/dialog.rs`，移除的確認彈窗在 `library/removal.rs`；Ctrl+Shift+L 開關 |
-| 檢索 | `SearchQuery`、`SearchHit`、`SearchResults`、`Snippet` | core 模組 `search/` |
+| 檢索 | `SearchQuery`、`SearchHit`、`SearchResults`、`Snippet`（`plain`、`around`、`private`） | core 模組 `search/`；GUI 的片段是 `Snippet::plain`（只有看得到的文字，`private` 是防窺的範圍），MCP 的是 `Snippet::around`（遮蔽後的原文） |
 | 搜尋彈窗 | `Dialog::Search`、`Searches.page`、`SearchPage`、`SearchMessage`（`Show` 回到上次的結果、`ShowIn` 把範圍設為指定的書庫再開、`Scrolled` 記捲動位置）、`results_id`、`open_search_dialog`、`SearchDialogState`、`Session.search_dialog` | app 模組 `browser/search/`，彈窗在 `search/dialog.rs`，`search_page()` 回傳 `&SearchPage`；`SearchDialogState` 在 core `session/`，serde alias 讀舊鍵 `search` |
 | 文字標示（檢索命中與頁內搜尋共用） | `Highlight`、`Marks`、`MarkTarget`、`Page::set_marks`、`Page::mark_targets`、`Page::set_current_mark`、`Page::marked_terms` | app 模組 `render/marks.rs` |
 | 標誌 | `artwork::logo` | app 模組 `browser/artwork.rs`；素材是 `assets/logo-*.svg` |
@@ -141,7 +141,7 @@ cargo xtask style
 | 在檔案樹中顯示 | `SidebarMessage::Reveal`、`reveal_document` | app `browser/sidebar/reveal.rs`；展開並捲到該檔 |
 | 網址列 Tab 補完 | `Completion`、`Round`（一輪補完）、`Query`、`Place`、`Candidate`、`Section`、`CompletionMessage`、`Dropdown`、`with_completion`、`sync_completion`、`enter_folder`、`address_base` | app 模組 `browser/completion/`；`Dropdown` 是開著時仍能打字的疊層清單；`address_base` 在 `navigation.rs`，和 Enter 共用；`enter_folder` 是在資料夾上按 Enter，開一輪不預選的補完 |
 | 鍵盤來源的訊息 | `Message::Shortcut`、`Browser::shortcut` | `input::to_message` 把鍵盤與滑鼠側鍵訊息包成 `Message::Shortcut`；`Browser::shortcut`（`browser/dialog/mod.rs`）在彈窗開著時只放行 Esc 與開關設定的鍵 |
-| 設定彈窗 | `Settings`、`Section`、`SettingsMessage`、`CacheSize` | app 模組 `browser/settings/`；關於在 `settings/about.rs`，快捷鍵一覽 `KEYS` 在 `settings/keys.rs` |
+| 設定彈窗 | `Settings`、`Section`、`SettingsMessage`、`CacheSize` | app 模組 `browser/settings/`；關於在 `settings/about.rs`，快捷鍵一覽 `KEYS`（`Group`、`Shortcut`）在 `settings/keys.rs`，和 `docs/shortcuts.md` 一致，按鍵外框是 `theme::style::keycap` |
 | 偏好設定 | `Preferences`、`RemoteImages`、`PreferenceStore`、`PreferenceError` | core 模組 `preferences/`；`PreferenceStore` 讀寫 `preferences.json`（網路圖片的載入方式與信任網域）。主題、字級倍率在 `session.json` |
 | 信任網域的主機名稱 | `host_of`、`normalize_host`、`HostError` | core `preferences/host.rs`；信任一個網域也含子網域 |
 | 書庫檔案樹 | `Folder`、`TreeDocument`、`document_tree` | core `library/tree.rs`；讀索引，不掃磁碟 |
@@ -156,6 +156,9 @@ cargo xtask style
 | 渲染畫面的選取與位置 | `Selection`、`Spot`、`PieceKey`、`selection_lines` | app 模組 `render/select/`；`Spot` 是「區塊序號＋片段序號＋片段內位元組偏移」，`selection_lines`（`locate.rs`）是選取每一行在視窗中的位置 |
 | 可選取的渲染文字、頁面選取面 | `Piece`、`Surface` | `Piece` 取代 `rich_text`，渲染層的文字一律用它（`inline::rich`／`inline::code`） |
 | 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |
+| 程式碼複製按鈕 | `render::Message::CopyCode`、`Page::piece_text`、`Page.copied`、`CopiedTimer`、`Message::CopyExpired`、`copy_button_id`、`Icon::Copy` | app `render/view/copy.rs`、`browser/copying.rs`；打勾只在最後按的那一塊，2 秒後消失 |
+| 提示文字 | `theme::hint` | app `theme/mod.rs`；滑鼠停留提示的外框，`render/` 與 `browser/` 共用 |
+| Esc 的分層 | `Browser::escape`、`escape_from`、`Message::EscapeFrom` | app `browser/escape.rs`；順序見 `docs/shortcuts.md` |
 | 全選整頁 | `Message::SelectAllKey`、`Page::whole_selection` | Ctrl+A；app 模組 `browser/selection.rs` |
 | 選取面的手勢狀態 | `Gesture`、`Drag`、`Pending` | app 模組 `render/select/gesture.rs`；`Pending` 是等 `CLICK_DELAY`（200 ms）的單擊 |
 | 表格元件與欄寬量測 | `Grid`、`Extent`、`Piece::extent` | app `render/view/grid/`、`render/select/geometry.rs` |
@@ -181,7 +184,7 @@ cargo xtask style
 | 歷史中的路徑改成新路徑 | `History::relocate` | |
 | 移動後跟到新路徑（app） | `moved_away`、`follow_moves`、`relocate_histories`、`relocate_bookmarks` | app `browser/links/follow.rs` |
 | 連結關係的 app 狀態與訊息 | `Links`、`LinkMessage` | app 模組 `browser/links/` |
-| 段落搬移、拆分、合併（core） | `Reorganization`、`FileChange`、`Role`、`Operation`、`Warning`、`OrganizeError`、`OrganizeReport`、`plan_move_blocks`、`plan_split`、`plan_merge`、`execute` | core 模組 `organize/`；`plan_*` 只算計畫不寫檔，確認後 `execute` 寫入 |
+| 段落搬移、拆分、合併（core） | `Reorganization`、`FileChange`、`Role`、`Operation`、`Warning`、`OrganizeError`、`OrganizeReport`、`plan_move_blocks`、`plan_split`、`plan_merge`、`execute`；`OrganizeReport.kept`、`OrganizeReport.destroyed` | core 模組 `organize/`；`plan_*` 只算計畫不寫檔，確認後 `execute` 寫入；`kept` 是沒放進資源回收筒、留在原處的原檔，`destroyed` 是被系統直接刪除的 |
 | 搬移的目標與位置、拆分與合併的選項 | `Target`、`Insertion`、`MergeOptions`、`SplitSection` | core `organize/`；`Insertion::AfterHeading(n)`／`SectionEnd(n)` 用「第幾個標題」指定，不用區塊序號 |
 | 錨點對照表 | `AnchorMap`、`DocumentMap`、`Destination`、`Lookup`（`Unchanged`／`Moved`／`Unknown`） | core `organize/map.rs`；舊 (路徑, 錨點) → 新 (路徑, 錨點) |
 | 標題、節的範圍、拆分檔名 | `section`、`enclosing_heading`、`heading_levels`、`default_split_level`、`split_sections`、`default_split_paths`、`file_name_for`、`unique_path` | core `organize/heading.rs`、`split.rs`、`names.rs` |

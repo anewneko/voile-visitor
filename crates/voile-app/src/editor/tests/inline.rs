@@ -75,15 +75,6 @@ fn italic_wraps_the_selection_and_keeps_it_selected() {
 }
 
 #[test]
-fn escape_from_the_inline_editor_closes_it() {
-    let mut fixture = Fixture::new("段落\n");
-    fixture.open("段落");
-    inline(&mut fixture, Action::Escape);
-    assert!(fixture.state.editing().is_none());
-    assert_eq!(fixture.source(), "段落\n");
-}
-
-#[test]
 fn opening_by_click_waits_for_the_editor_to_place_the_cursor() {
     let mut fixture = Fixture::new("a **b** c\n");
     fixture.open("a **b**");

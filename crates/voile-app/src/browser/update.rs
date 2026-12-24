@@ -52,6 +52,7 @@ impl Browser {
                 | Message::TabHovered(_)
                 | Message::Menu(MenuMessage::Highlight(_))
                 | Message::StatusExpired(_)
+                | Message::CopyExpired(_)
                 | Message::Links(LinkMessage::Checked(..) | LinkMessage::Listed(..))
                 | Message::Tagging(TagMessage::Listed(..))
                 | Message::Sidebar(SidebarMessage::Listed(..) | SidebarMessage::Vanished)
@@ -78,6 +79,7 @@ impl Browser {
             Message::Page(render::Message::LoadImage(src)) => self.load_image(&src),
             Message::Page(render::Message::Select(selection)) => self.select(selection),
             Message::Page(render::Message::ToggleTask { block, at }) => self.toggle_task(block, at),
+            Message::Page(render::Message::CopyCode(key)) => self.copy_code(key),
             Message::CopyKey => self.copy_key(),
             Message::Mark(message) => self.mark(message),
             Message::SelectAllKey => self.select_all_key(),
@@ -175,6 +177,7 @@ impl Browser {
             message @ (Message::Save
             | Message::Prompt(..)
             | Message::Escape
+            | Message::EscapeFrom { .. }
             | Message::DraftDue) => self.saving(&message),
             Message::CloseRequested => self.capture_session(true),
             Message::Session(message) => self.session(message),
@@ -184,6 +187,10 @@ impl Browser {
             Message::Search(message) => self.search(message),
             Message::StatusExpired(serial) => {
                 self.expire_status(serial);
+                Task::none()
+            }
+            Message::CopyExpired(serial) => {
+                self.expire_copied(serial);
                 Task::none()
             }
             Message::ToggleLock => self

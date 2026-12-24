@@ -1,4 +1,4 @@
-use super::Fixture;
+use super::{Fixture, aside};
 use crate::draft::ContentHash;
 use crate::library::find_move;
 use crate::organize::{MergeOptions, OrganizeError, Role, Warning, execute, plan_merge};
@@ -22,7 +22,7 @@ fn library(name: &str) -> Fixture {
 }
 
 #[test]
-fn merging_appends_documents_and_deletes_the_originals() {
+fn merging_appends_documents_and_recycles_the_originals() {
     let fixture = library("merge");
     let paths = [
         fixture.path("a.md"),
@@ -39,14 +39,17 @@ fn merging_appends_documents_and_deletes_the_originals() {
             fields: vec!["title".to_owned(), "author".to_owned()],
         }]
     );
-    let report = execute(&fixture.registry, &plan).unwrap();
+    let report = execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(report.deleted.len(), 2);
     assert_eq!(
         fixture.read("a.md"),
         "---\ntags: [甲, 乙]\n---\n\n# 甲\n\n## 範例\n\n甲文\n\n# 乙篇\n\n乙文 [範](#範例-1) [甲](a.md#範例)\n\n## 範例\n\n乙例\n\n# 丙\n\n丙文 ![p](sub/p.png)\n"
     );
+    assert_eq!((report.kept.len(), report.destroyed.len()), (0, 0));
     assert!(!fixture.path("b.md").exists());
     assert!(!fixture.path("sub/c.md").exists());
+    assert_eq!(fixture.read("b.recycled"), B);
+    assert_eq!(fixture.read("sub/c.recycled"), C);
     assert_eq!(
         fixture.read("o.md"),
         "[1](a.md#乙篇) [2](a.md#範例-1) [3](a.md#丙) [4](a.md#範例)\n"
@@ -70,7 +73,7 @@ fn markers_in_titles_are_plain_text_in_the_redirect() {
         redirect: true,
     };
     let plan = plan_merge(&fixture.registry, &paths, options).unwrap();
-    execute(&fixture.registry, &plan).unwrap();
+    execute(&fixture.registry, &plan, aside).unwrap();
     let redirect = fixture.read("b.md");
     assert!(
         redirect.contains("[帳密 \\>!pw\\!<](a.md#乙)"),
@@ -89,7 +92,7 @@ fn redirects_and_demotion_are_optional() {
     };
     let plan = plan_merge(&fixture.registry, &paths, options).unwrap();
     assert_eq!(plan.changes[1].role, Role::Redirect);
-    execute(&fixture.registry, &plan).unwrap();
+    execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(
         fixture.read("a.md"),
         "---\ntags: [甲, 乙]\n---\n\n# 甲\n\n## 範例\n\n甲文\n\n## 乙篇\n\n乙文 [範](#範例-1) [甲](a.md#範例)\n\n### 範例\n\n乙例\n"
