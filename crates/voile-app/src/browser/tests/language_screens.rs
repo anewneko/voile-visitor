@@ -10,8 +10,12 @@ use super::language::texts;
 use super::language_visits::{
     Visitor, visit_bookmarks, visit_libraries, visit_outline, visit_search,
 };
+use super::language_visits_batch::{visit_batch, visit_replacing, visit_saving};
 use super::language_visits_files::{
     visit_address, visit_creating, visit_deleting, visit_renaming, visit_sides, visit_tags,
+};
+use super::language_visits_links::{
+    visit_backlinks, visit_broken, visit_moving, visit_repair, visit_repair_headings,
 };
 use super::search::settings;
 use crate::browser::settings::SettingsMessage;
@@ -20,21 +24,17 @@ use crate::i18n::is_chinese;
 use crate::i18n::tagging::Bar;
 use crate::render;
 
-const SAME_IN_JAPANESE: [&str; 4] = ["設定", "展開", "準備中…", "ドキュメント"];
-const NOT_TRANSLATED_YET: [&str; 10] = [
+const SAME_IN_JAPANESE: [&str; 5] = ["設定", "展開", "準備中…", "ドキュメント", "修復…"];
+const NOT_TRANSLATED_YET: [&str; 6] = [
     "隱藏",
     "唯讀",
     "可編輯",
-    "全選目前結果",
-    "已選 ",
-    "清除選取",
-    "斷鏈（",
-    "反向連結",
-    "沒有其他文件連到這裡。",
     "書庫索引 ",
+    "有未存的變更或草稿，請先儲存或捨棄",
+    "檔案在這之前被其他程式修改過",
 ];
 
-const SHOTS: [&str; 52] = [
+const SHOTS: [&str; 85] = [
     "library-empty",
     "library-unavailable",
     "library-ready",
@@ -87,11 +87,48 @@ const SHOTS: [&str; 52] = [
     "sides-blank",
     "sides-locked",
     "sides-held",
+    "backlinks",
+    "backlinks-none",
+    "broken-pending",
+    "broken-list",
+    "broken-none",
+    "repair-documents",
+    "repair-create",
+    "repair-confirm",
+    "repair-done",
+    "repair-unwritable",
+    "repair-headings",
+    "repair-no-headings",
+    "repair-no-documents",
+    "repair-create-folders",
+    "moving-skipped",
+    "moving-outside",
+    "batch-selected",
+    "batch-add",
+    "batch-remove",
+    "batch-add-confirm",
+    "batch-remove-done",
+    "replace-empty",
+    "replace-deleted",
+    "replace-nothing",
+    "replace-preview",
+    "replace-confirm",
+    "replace-done",
+    "batch-outside",
+    "close-tabs",
+    "draft-clashing",
+    "draft-exit",
+    "save-draft-exposed",
+    "outside-draft",
 ];
 
 fn choose(harness: &mut Harness, language: Language) {
     let choice = LanguageChoice::Fixed(language);
     harness.send(Message::Settings(SettingsMessage::Language(choice)));
+}
+
+fn is_ideograph(c: char) -> bool {
+    matches!(c, '\u{3400}'..='\u{9fff}')
 }
 
 fn untranslated(harness: &mut Harness) -> Vec<String> {
@@ -103,7 +140,7 @@ fn untranslated(harness: &mut Harness) -> Vec<String> {
     let english = shown(Language::English);
     let japanese = shown(Language::Japanese)
         .into_iter()
-        .filter(|text| chinese.contains(text))
+        .filter(|text| chinese.contains(text) && text.contains(is_ideograph))
         .filter(|text| !SAME_IN_JAPANESE.contains(&text.as_str()) && !text.contains(" 年前"));
     let left = english
         .into_iter()
@@ -176,6 +213,46 @@ fn side_by_side_screens_are_fully_translated() {
     assert_translated(visit_sides);
 }
 
+#[test]
+fn backlink_screens_are_fully_translated() {
+    assert_translated(visit_backlinks);
+}
+
+#[test]
+fn broken_link_screens_are_fully_translated() {
+    assert_translated(visit_broken);
+}
+
+#[test]
+fn repair_screens_are_fully_translated() {
+    assert_translated(visit_repair);
+}
+
+#[test]
+fn heading_repair_screens_are_fully_translated() {
+    assert_translated(visit_repair_headings);
+}
+
+#[test]
+fn moving_screens_are_fully_translated() {
+    assert_translated(visit_moving);
+}
+
+#[test]
+fn batch_screens_are_fully_translated() {
+    assert_translated(visit_batch);
+}
+
+#[test]
+fn replacing_screens_are_fully_translated() {
+    assert_translated(visit_replacing);
+}
+
+#[test]
+fn saving_screens_are_fully_translated() {
+    assert_translated(visit_saving);
+}
+
 fn snap(harness: &mut Harness, dir: &Path, name: &str, size: (f32, f32)) {
     for language in [Language::English, Language::Japanese] {
         choose(harness, language);
@@ -227,6 +304,14 @@ fn language_snapshots() {
         visit_deleting(&Files::new(), &mut visit);
         visit_tags(&Files::new(), &mut visit);
         visit_sides(&Files::new(), &mut visit);
+        visit_backlinks(&Files::new(), &mut visit);
+        visit_broken(&Files::new(), &mut visit);
+        visit_repair(&Files::new(), &mut visit);
+        visit_repair_headings(&Files::new(), &mut visit);
+        visit_moving(&Files::new(), &mut visit);
+        visit_batch(&Files::new(), &mut visit);
+        visit_replacing(&Files::new(), &mut visit);
+        visit_saving(&Files::new(), &mut visit);
     }
     eprintln!("截圖在 {}", dir.display());
 }

@@ -124,7 +124,7 @@ messages! {
     }
 }
 
-fn named(tags: &Quoted) -> String {
+pub(super) fn named(tags: &Quoted) -> String {
     let noun = if tags.0.len() == 1 { "tag" } else { "tags" };
     format!("the {noun} {tags}")
 }
