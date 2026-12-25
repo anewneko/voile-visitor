@@ -14,6 +14,8 @@ use super::tab::{Tab, TabId};
 use super::timer::after;
 use super::{Browser, Message};
 use crate::editor::EDITOR_ID;
+use crate::i18n::Phrase;
+use crate::i18n::window::Notice;
 use crate::render::PageLayout;
 
 pub(crate) const DEFAULT_WINDOW: (f32, f32) = (1100.0, 850.0);
@@ -33,7 +35,7 @@ pub(crate) enum SessionMessage {
 pub(crate) struct Resume {
     pub(crate) store: Option<SessionStore>,
     pub(crate) previous: Session,
-    pub(crate) problem: Option<String>,
+    pub(crate) problem: Option<Phrase>,
 }
 
 impl Resume {
@@ -42,7 +44,12 @@ impl Resume {
             Some(Ok(Some(session))) => (session, None),
             Some(Err(error)) => (
                 Session::default(),
-                Some(format!("上次的瀏覽狀態無法讀取，以空白狀態開啟。{error}")),
+                Some(
+                    Notice::SessionUnreadable {
+                        error: error.into(),
+                    }
+                    .into(),
+                ),
             ),
             Some(Ok(None)) | None => (Session::default(), None),
         };
@@ -317,7 +324,7 @@ impl Browser {
             }
             Err(error) => {
                 if !self.session.failed {
-                    self.status = Some(error.to_string());
+                    self.status = Some(error.into());
                 }
                 self.session.failed = true;
             }

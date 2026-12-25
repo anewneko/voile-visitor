@@ -1,40 +1,25 @@
-use iced::widget::{container, tooltip};
-use iced::{Color, Element, Theme};
+use iced::widget::{container, text, tooltip};
+use iced::{Element, Pixels};
 use voile_core::library::{Access, LibraryEntry};
 
 use crate::browser::view::hint;
 use crate::browser::{Browser, Message};
-use crate::theme::{self, Icon, Scheme, Shape, glyph};
+use crate::i18n::library::AccessMark;
+use crate::render::ui_bold_font;
+use crate::theme;
 
-const INSET: f32 = 2.0;
-pub(crate) const EDITABLE_MARK: &str = "ai-mark-editable";
-pub(crate) const READ_ONLY_MARK: &str = "ai-mark-read-only";
+const SIZE: f32 = 10.0;
+const LINE: f32 = 14.0;
+const PADDING: [f32; 2] = [1.0, 4.0];
+#[cfg(test)]
+pub(crate) const HEIGHT: f32 = LINE + 2.0 * PADDING[0];
+pub(crate) const ACCESS_MARK: &str = "ai-mark";
 
-pub(crate) const fn mark_hint(access: Access) -> Option<&'static str> {
+pub(crate) const fn mark_hint(access: Access) -> Option<AccessMark> {
     match access {
         Access::Hidden => None,
-        Access::ReadOnly => Some("AI 可以經 MCP 讀取這個書庫，不能修改"),
-        Access::Editable => Some("AI 可以經 MCP 讀取和修改這個書庫"),
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Paint {
-    ink: Color,
-    plate: Option<Color>,
-}
-
-fn paint(access: Access, scheme: &Scheme) -> Paint {
-    if access == Access::Editable {
-        Paint {
-            ink: scheme.window,
-            plate: Some(scheme.focus),
-        }
-    } else {
-        Paint {
-            ink: scheme.muted,
-            plate: None,
-        }
+        Access::ReadOnly => Some(AccessMark::ReadOnlyTip),
+        Access::Editable => Some(AccessMark::EditableTip),
     }
 }
 
@@ -43,28 +28,16 @@ impl Browser {
         &self,
         entry: &LibraryEntry,
     ) -> Option<Element<'_, Message>> {
-        let access = self.libraries.access(entry);
-        let tip = mark_hint(access)?;
-        let id = if access == Access::Editable {
-            EDITABLE_MARK
-        } else {
-            READ_ONLY_MARK
-        };
-        let icon = glyph(Icon::Ai).tint(move |theme| paint(access, theme::scheme(theme)).ink);
-        let plate = container(icon)
-            .id(id)
-            .padding(INSET)
-            .style(move |theme: &Theme| {
-                let style = container::Style::default().border(iced::Border {
-                    radius: Shape::Tree.radius(),
-                    ..iced::Border::default()
-                });
-                match paint(access, theme::scheme(theme)).plate {
-                    Some(plate) => style.background(plate),
-                    None => style,
-                }
-            });
-        Some(tooltip(plate, hint(tip), tooltip::Position::Bottom).into())
+        let tip = mark_hint(self.libraries.access(entry))?;
+        let label = text(AccessMark::Label)
+            .size(SIZE)
+            .line_height(Pixels(LINE))
+            .font(ui_bold_font());
+        let frame = container(label)
+            .id(ACCESS_MARK)
+            .padding(PADDING)
+            .style(theme::style::mark);
+        Some(tooltip(frame, hint(tip), tooltip::Position::Bottom).into())
     }
 }
 
@@ -72,35 +45,17 @@ impl Browser {
 mod tests {
     use voile_core::library::Access;
 
-    use super::{mark_hint, paint};
-    use crate::theme::tests::assert_contrast;
-    use crate::theme::{DARK, LIGHT};
+    use super::mark_hint;
 
     #[test]
     fn each_access_has_its_own_hint_and_hidden_has_no_mark() {
         assert_eq!(
-            Access::ALL.map(mark_hint),
+            Access::ALL.map(|access| mark_hint(access).map(|hint| hint.to_string())),
             [
                 None,
-                Some("AI 可以經 MCP 讀取這個書庫，不能修改"),
-                Some("AI 可以經 MCP 讀取和修改這個書庫"),
+                Some("AI 可以經 MCP 讀取這個書庫，不能修改".to_owned()),
+                Some("AI 可以經 MCP 讀取和修改這個書庫".to_owned()),
             ]
         );
-    }
-
-    #[test]
-    fn the_editable_mark_is_a_filled_plate_and_the_read_only_mark_a_bare_icon() {
-        for scheme in [&DARK, &LIGHT] {
-            let editable = paint(Access::Editable, scheme);
-            let read_only = paint(Access::ReadOnly, scheme);
-            assert_eq!(editable.plate, Some(scheme.focus));
-            assert_eq!(read_only.plate, None);
-            assert_eq!(read_only.ink, scheme.muted);
-            assert_contrast(editable.ink, scheme.focus, 4.5, "可編輯圖示／強調色底");
-            for background in [scheme.window, scheme.reading] {
-                assert_contrast(scheme.focus, background, 3.0, "強調色底／背景");
-                assert_contrast(read_only.ink, background, 3.0, "唯讀圖示／背景");
-            }
-        }
     }
 }

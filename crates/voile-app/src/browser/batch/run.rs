@@ -12,17 +12,29 @@ use super::{Action, BatchMessage, Outcome, Panel, batch};
 use crate::browser::search::in_background;
 use crate::browser::watching::refresh;
 use crate::browser::{Browser, Message};
-
-const NO_WORKER: &str = "無法啟動背景工作";
+use crate::i18n::batch::{self as words, Count};
+use crate::i18n::common::Common;
+use crate::i18n::{List, Phrase};
 
 impl Action {
-    pub(crate) fn label(self) -> &'static str {
+    fn finished(self, counts: Vec<Count>) -> words::Outcome {
+        let counts = List(counts);
         match self {
-            Self::AddTags => "新增標籤",
-            Self::RemoveTags => "移除標籤",
-            Self::Archive => "歸檔",
-            Self::Unarchive => "取消歸檔",
-            Self::Replace => "取代文字",
+            Self::AddTags => words::Outcome::AddedTags { counts },
+            Self::RemoveTags => words::Outcome::RemovedTags { counts },
+            Self::Archive => words::Outcome::Archived { counts },
+            Self::Unarchive => words::Outcome::Unarchived { counts },
+            Self::Replace => words::Outcome::Replaced { counts },
+        }
+    }
+
+    fn failed(self, error: Phrase) -> words::Outcome {
+        match self {
+            Self::AddTags => words::Outcome::CannotAddTags { error },
+            Self::RemoveTags => words::Outcome::CannotRemoveTags { error },
+            Self::Archive => words::Outcome::CannotArchive { error },
+            Self::Unarchive => words::Outcome::CannotUnarchive { error },
+            Self::Replace => words::Outcome::CannotReplace { error },
         }
     }
 }
@@ -54,25 +66,25 @@ impl Browser {
                 Ok(report)
             }),
             move |report| {
-                let report = report.unwrap_or_else(|| Err(NO_WORKER.to_owned()));
+                let report = report.unwrap_or_else(|| Err(Common::NoBackground.into()));
                 batch(BatchMessage::Done(action, Arc::new(report)))
             },
         )
     }
 
-    pub(super) fn batch_done(&mut self, action: Action, report: &Result<BatchReport, String>) {
+    pub(super) fn batch_done(&mut self, action: Action, report: &Result<BatchReport, Phrase>) {
         self.search_page_mut().batch.running = false;
         let report = match report {
             Ok(report) => report,
             Err(error) => {
-                self.status = Some(format!("無法{}：{error}", action.label()));
+                self.status = Some(action.failed(error.clone()).into());
                 return;
             }
         };
         for path in &report.changed {
             self.refresh_open(path);
         }
-        self.status = Some(summary(action, report));
+        self.status = Some(summary(action, report).into());
         let page = self.search_page_mut();
         page.batch.panel = Panel::Closed;
         page.batch.outcome = Some(Outcome {
@@ -101,9 +113,9 @@ impl Browser {
     }
 }
 
-fn execute(work: &Work, paths: &[PathBuf]) -> Result<BatchReport, String> {
+fn execute(work: &Work, paths: &[PathBuf]) -> Result<BatchReport, Phrase> {
     match work {
-        Work::Tags(change) => apply_tags(paths, change).map_err(|error| error.to_string()),
+        Work::Tags(change) => apply_tags(paths, change).map_err(Phrase::from),
         Work::Replace {
             find,
             with,
@@ -115,25 +127,30 @@ fn execute(work: &Work, paths: &[PathBuf]) -> Result<BatchReport, String> {
                 .filter(|(path, _)| paths.iter().any(|free| same_path(free, path)))
                 .cloned()
                 .collect();
-            apply_replace(&targets, find, with).map_err(|error| error.to_string())
+            apply_replace(&targets, find, with).map_err(Phrase::from)
         }
     }
 }
 
-pub(crate) fn summary(action: Action, report: &BatchReport) -> String {
-    let mut parts = vec![format!("成功 {} 份", report.changed.len())];
-    if action == Action::Replace && report.occurrences > 0 {
-        parts[0] = format!(
-            "成功 {} 份（共 {} 處）",
-            report.changed.len(),
-            report.occurrences
-        );
-    }
+pub(crate) fn summary(action: Action, report: &BatchReport) -> words::Outcome {
+    let documents = report.changed.len();
+    let occurrences = report.occurrences;
+    let changed = if action == Action::Replace && occurrences > 0 {
+        Count::Replaced {
+            documents,
+            occurrences,
+        }
+    } else {
+        Count::Changed { documents }
+    };
+    let mut counts = vec![changed];
     if !report.unchanged.is_empty() {
-        parts.push(format!("沒有變動 {} 份", report.unchanged.len()));
+        let documents = report.unchanged.len();
+        counts.push(Count::Unchanged { documents });
     }
     if !report.skipped.is_empty() {
-        parts.push(format!("跳過 {} 份", report.skipped.len()));
+        let documents = report.skipped.len();
+        counts.push(Count::Skipped { documents });
     }
-    format!("{}：{}", action.label(), parts.join("、"))
+    action.finished(counts)
 }

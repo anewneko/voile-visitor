@@ -2,14 +2,22 @@ use iced::Task;
 use voile_core::library::Metadata;
 use voile_core::tags::{self, TagError};
 
-use crate::browser::split::HELD_BY_TWIN;
 use crate::browser::tab::{Loaded, Tab};
 use crate::browser::{Browser, Message};
 use crate::editor;
+use crate::i18n::Quoted;
+use crate::i18n::split::Split;
+use crate::i18n::tagging::Notice;
 
 pub(in crate::browser) struct Target {
     pub(in crate::browser) metadata: Metadata,
     pub(in crate::browser) enabled: bool,
+}
+
+struct Outcome {
+    written: Notice,
+    unsaved: Notice,
+    unchanged: Notice,
 }
 
 impl Browser {
@@ -28,21 +36,27 @@ impl Browser {
     }
 
     pub(super) fn add_tags(&mut self, tags: &[String]) -> Task<Message> {
-        let names = quoted(tags);
+        let names = || Quoted(tags.to_vec());
         self.retag(
             |source| tags::add(source, tags).map(|retagged| retagged.text),
-            &format!("已新增標籤{names}"),
-            &format!("已經有標籤{names}"),
+            Outcome {
+                written: Notice::Added { tags: names() },
+                unsaved: Notice::AddedUnsaved { tags: names() },
+                unchanged: Notice::AlreadyAdded { tags: names() },
+            },
         )
     }
 
     pub(super) fn remove_tag(&mut self, tag: &str) -> Task<Message> {
         let tag = [tag.to_owned()];
-        let names = quoted(&tag);
+        let tags = Quoted(tag.to_vec());
         self.retag(
             |source| tags::remove(source, &tag).map(|retagged| retagged.text),
-            &format!("已移除標籤{names}"),
-            &format!("沒有標籤{names}"),
+            Outcome {
+                written: Notice::Removed { tags: tags.clone() },
+                unsaved: Notice::RemovedUnsaved { tags: tags.clone() },
+                unchanged: Notice::NothingToRemove { tags },
+            },
         )
     }
 
@@ -54,23 +68,26 @@ impl Browser {
         else {
             return Task::none();
         };
-        let (done, unchanged) = if archived {
-            ("已取消歸檔", "這份文件沒有歸檔")
+        let outcome = if archived {
+            Outcome {
+                written: Notice::Unarchived,
+                unsaved: Notice::UnarchivedUnsaved,
+                unchanged: Notice::NotArchived,
+            }
         } else {
-            ("已歸檔", "這份文件已經歸檔")
+            Outcome {
+                written: Notice::Archived,
+                unsaved: Notice::ArchivedUnsaved,
+                unchanged: Notice::AlreadyArchived,
+            }
         };
-        self.retag(
-            |source| tags::set_archived(source, !archived),
-            done,
-            unchanged,
-        )
+        self.retag(|source| tags::set_archived(source, !archived), outcome)
     }
 
     fn retag(
         &mut self,
         change: impl FnOnce(&str) -> Result<Option<String>, TagError>,
-        done: &str,
-        unchanged: &str,
+        outcome: Outcome,
     ) -> Task<Message> {
         let Some((tab, loaded)) = self
             .active_tab()
@@ -83,24 +100,25 @@ impl Browser {
         }
         let id = tab.id;
         if self.is_held_by_twin(id) {
-            self.status = Some(HELD_BY_TWIN.to_owned());
+            self.status = Some(Split::HeldByTwin.into());
             return Task::none();
         }
         let unsaved = loaded.editor.is_modified();
         let text = match change(loaded.document.source()) {
             Ok(Some(text)) => text,
             Ok(None) => {
-                self.status = Some(unchanged.to_owned());
+                self.status = Some(outcome.unchanged.into());
                 return Task::none();
             }
             Err(error) => {
-                self.status = Some(format!("無法修改：{error}"));
+                let error = error.into();
+                self.status = Some(Notice::Failed { error }.into());
                 return Task::none();
             }
         };
         let edited = self.edit(editor::Message::Retext(text));
         if unsaved {
-            self.status = Some(format!("{done}，儲存後才會寫入檔案"));
+            self.status = Some(outcome.unsaved.into());
             return edited;
         }
         let saved = self.save(id, false);
@@ -110,14 +128,8 @@ impl Browser {
             .find(|tab| tab.id == id)
             .is_some_and(|tab| !tab.is_modified());
         if written {
-            self.status = Some(format!("{done}並寫入檔案"));
+            self.status = Some(outcome.written.into());
         }
         Task::batch([edited, saved])
     }
-}
-
-pub(super) fn quoted(tags: &[String]) -> String {
-    tags.iter()
-        .flat_map(|tag| ["「", tag.as_str(), "」"])
-        .collect()
 }

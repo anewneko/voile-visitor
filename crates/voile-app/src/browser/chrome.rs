@@ -7,6 +7,7 @@ use super::tab::Tab;
 use super::tab_menu::TabMenuMessage;
 use super::view::{faded_text, hint};
 use super::{Browser, Message};
+use crate::i18n::window::Bar;
 use crate::render;
 use crate::theme::{self, Icon, IconShape, Kind};
 
@@ -40,7 +41,7 @@ impl Browser {
             .width(Shrink);
         let bar = row![
             tabs,
-            tooltip(add, hint("新分頁（Ctrl+T）"), tooltip::Position::Bottom),
+            tooltip(add, hint(Bar::NewTabTip), tooltip::Position::Bottom),
         ]
         .spacing(2)
         .align_y(Center);
@@ -62,7 +63,7 @@ impl Browser {
             tooltip::Position::Bottom,
         )
         .gap(TAB_PADDING);
-        let close = tooltip(close, hint("關閉分頁"), tooltip::Position::Bottom).gap(TAB_PADDING);
+        let close = tooltip(close, hint(Bar::CloseTab), tooltip::Position::Bottom).gap(TAB_PADDING);
         let body = row![label, close].spacing(4).align_y(Center);
         let accent = container(column![])
             .width(Fill)
@@ -86,7 +87,10 @@ impl Browser {
     }
 
     pub(super) fn status_bar(&self) -> Element<'_, Message> {
-        let message = self.status.as_deref().unwrap_or("");
+        let message = self
+            .status
+            .as_ref()
+            .map_or_else(String::new, ToString::to_string);
         let format = self
             .active_document()
             .and_then(|tab| tab.content.loaded())

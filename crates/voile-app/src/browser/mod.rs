@@ -60,6 +60,7 @@ use voile_core::link::HistoryEntry;
 use voile_core::preferences::{PreferenceStore, Preferences};
 use voile_core::session::SessionStore;
 
+use crate::i18n::{Phrase, window as words};
 use crate::render::{self, PageLayout};
 use crate::{conflict, editor};
 use session::{Resume, SessionMessage, SessionState};
@@ -68,9 +69,9 @@ use tab::{Tab, TabId};
 const APP_NAME: &str = "Voile Visitor";
 const JAPANESE_NAME: &str = "ヴワルビジター";
 const DRAFT_DELAY: Duration = Duration::from_secs(1);
-const FONT_FALLBACK: &str = "內建字型無法載入，改用微軟正黑體與 Consolas";
 
 pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
+    settings::apply_saved_language();
     let lock = match instance::launch(&paths) {
         instance::Launch::Window(lock) => lock,
         instance::Launch::HandedOver => return Ok(()),
@@ -92,7 +93,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
             browser.load_preferences();
             browser.recycle = recycle;
             if !fonts_loaded {
-                browser.status = Some(FONT_FALLBACK.to_owned());
+                browser.status = Some(words::Notice::FontFallback.into());
             }
             let searched = browser.refresh_search();
             let tagged = browser.refresh_tags();
@@ -128,7 +129,7 @@ pub(crate) struct Browser {
     next_id: u64,
     next_serial: u64,
     address: String,
-    status: Option<String>,
+    status: Option<Phrase>,
     status_timer: status::StatusTimer,
     copied_timer: copying::CopiedTimer,
     dark: bool,
@@ -193,7 +194,7 @@ pub(crate) enum Message {
     ToggleTheme,
     Remember(TabId, Option<PageLayout>),
     Go(Go),
-    ExternalOpened(String, Result<(), String>),
+    ExternalOpened(String, Result<(), Phrase>),
     Save,
     Prompt(TabId, conflict::Choice),
     Escape,

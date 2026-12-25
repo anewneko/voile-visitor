@@ -119,7 +119,10 @@ fn hashes_in_names_are_escaped_so_that_enter_opens_the_file() {
 fn unreadable_folders_explain_why_and_urls_have_no_candidates() {
     let shelf = Shelf::new(&["a.md"]);
     let error = list_folder(r"沒有\", "", '\\', &shelf.0).unwrap_err();
-    assert!(error.starts_with("找不到這個資料夾："), "{error}");
+    assert!(
+        error.to_string().starts_with("找不到這個資料夾："),
+        "{error}"
+    );
     assert!(list_folder(r"a.md\", "", '\\', &shelf.0).is_err());
     assert_eq!(shelf.list("https://example.com/", ""), [""; 0]);
 }
@@ -142,7 +145,7 @@ fn sections_of_a_closed_document_are_read_from_the_file() {
     let sections = read_sections("a.md", &shelf.0, None).unwrap();
     assert_eq!(sections[0].anchor, "標題");
     let error = read_sections("b.md", &shelf.0, None).unwrap_err();
-    assert!(error.starts_with("找不到這份文件："), "{error}");
+    assert!(error.to_string().starts_with("找不到這份文件："), "{error}");
     assert!(read_sections("https://a.b/c", Path::new("."), None).is_ok_and(|all| all.is_empty()));
 }
 
@@ -152,6 +155,6 @@ fn slow_reads_give_up_after_the_limit() {
         thread::sleep(Duration::from_secs(2));
         Ok(())
     });
-    assert!(slow.unwrap_err().contains("沒有回應"));
+    assert!(slow.unwrap_err().to_string().contains("沒有回應"));
     assert_eq!(within(Duration::from_secs(5), || Ok(7)), Ok(7));
 }

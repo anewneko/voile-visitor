@@ -12,6 +12,8 @@ use voile_core::organize::{
 use voile_core::watch::same_path;
 
 use crate::browser::tab::TabId;
+use crate::i18n;
+use crate::i18n::Phrase;
 
 pub(super) const LIST_LIMIT: usize = 200;
 
@@ -21,17 +23,17 @@ pub(crate) struct Organize {
     pub(super) source: PathBuf,
     pub(super) root: PathBuf,
     pub(super) kind: Kind,
-    pub(super) step: Step,
+    pub(crate) step: Step,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(super) enum Step {
+pub(crate) enum Step {
     Choose,
     Planning,
     Confirm(Arc<Reorganization>),
     Running,
-    Finished(Vec<String>),
-    Failed(String),
+    Finished(Vec<Phrase>),
+    Failed(Phrase),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -113,7 +115,7 @@ impl MoveForm {
             .find_map(|block| block.heading_text())
             .unwrap_or_default();
         let dir = source.parent().unwrap_or(Path::new(""));
-        let new_path = unique_path(dir, &file_name_for(title), &[]);
+        let new_path = unique_path(dir, &file_name_for(title, i18n::language()), &[]);
         let new_path = new_path
             .strip_prefix(root)
             .map_or_else(|_| new_path.display().to_string(), slashed);
@@ -190,7 +192,7 @@ impl SplitForm {
 
     pub(super) fn set_level(&mut self, document: &Document, source: &Path, level: u8) {
         let sections = split_sections(document, level);
-        let paths = default_split_paths(source, &sections);
+        let paths = default_split_paths(source, &sections, i18n::language());
         self.level = level;
         self.titles = sections.into_iter().map(|section| section.title).collect();
         self.folder = paths
@@ -209,7 +211,10 @@ impl SplitForm {
     pub(super) fn paths(&self) -> Vec<PathBuf> {
         self.names
             .iter()
-            .map(|name| self.folder.join(format!("{}.md", file_name_for(name))))
+            .map(|name| {
+                self.folder
+                    .join(format!("{}.md", file_name_for(name, i18n::language())))
+            })
             .collect()
     }
 }

@@ -8,16 +8,21 @@ mod view;
 mod tests;
 
 use iced::Task;
+use voile_core::language::LanguageChoice;
 use voile_core::preferences::RemoteImages;
 
 use super::dialog::Dialog;
 use super::{Browser, Message};
+use crate::i18n::settings as words;
+use crate::i18n::{self, Phrase};
 use crate::images::{cache_size, clear_cache};
 
 use about::REPOSITORY;
 #[cfg(test)]
 pub(super) use about::REPOSITORY_ID;
-pub(super) use about::TAGLINE;
+#[cfg(test)]
+pub(super) use keys::KEYS;
+pub(super) use store::apply_saved_language;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Section {
@@ -30,12 +35,12 @@ pub(crate) enum Section {
 impl Section {
     pub(crate) const ALL: [Self; 4] = [Self::Appearance, Self::Images, Self::Keys, Self::About];
 
-    pub(crate) fn title(self) -> &'static str {
+    pub(crate) fn title(self) -> words::Dialog {
         match self {
-            Self::Appearance => "外觀",
-            Self::Images => "網路圖片",
-            Self::Keys => "快捷鍵",
-            Self::About => "關於",
+            Self::Appearance => words::Dialog::Appearance,
+            Self::Images => words::Dialog::Images,
+            Self::Keys => words::Dialog::Keys,
+            Self::About => words::Dialog::About,
         }
     }
 }
@@ -52,7 +57,7 @@ pub(crate) enum CacheSize {
 pub(crate) struct Settings {
     pub(crate) section: Section,
     pub(crate) host: String,
-    pub(crate) host_error: Option<String>,
+    pub(crate) host_error: Option<Phrase>,
     pub(crate) cache: CacheSize,
 }
 
@@ -62,6 +67,7 @@ pub(crate) enum SettingsMessage {
     Toggle(Section),
     Show(Section),
     Dark(bool),
+    Language(LanguageChoice),
     RemoteImages(RemoteImages),
     HostChanged(String),
     AddHost,
@@ -102,6 +108,14 @@ impl Browser {
                 self.preferences_changed()
             }
             SettingsMessage::Dark(_) | SettingsMessage::RemoteImages(_) => Task::none(),
+            SettingsMessage::Language(choice) => {
+                i18n::apply(choice);
+                if choice != self.preferences.language {
+                    self.preferences.language = choice;
+                    self.save_preferences();
+                }
+                Task::none()
+            }
             SettingsMessage::AddHost => self.add_host(),
             SettingsMessage::RemoveHost(host) => {
                 if self.preferences.distrust(&host) {
@@ -117,7 +131,7 @@ impl Browser {
             }
             SettingsMessage::CacheCleared(size) => {
                 self.set_cache_size(CacheSize::Known(size));
-                self.status = Some("已清除圖片快取".to_owned());
+                self.status = Some(words::Notice::CacheCleared.into());
                 Task::none()
             }
             SettingsMessage::OpenRepository => self.open_external(REPOSITORY.to_owned()),
@@ -180,7 +194,7 @@ impl Browser {
             Err(error) => {
                 if let Some(settings) = self.settings_state_mut() {
                     settings.host = input;
-                    settings.host_error = Some(error.to_string());
+                    settings.host_error = Some(error.into());
                 }
                 Task::none()
             }
@@ -190,13 +204,11 @@ impl Browser {
     fn trust_host(&mut self, host: &str) -> Task<Message> {
         match self.preferences.trust(host) {
             Ok(host) => {
-                self.status = Some(format!(
-                    "已信任 {host}，這個網域的網路圖片之後會直接載入（可在設定中移除）"
-                ));
+                self.status = Some(words::Notice::HostTrusted { host }.into());
                 self.preferences_changed()
             }
             Err(error) => {
-                self.status = Some(error.to_string());
+                self.status = Some(error.into());
                 Task::none()
             }
         }

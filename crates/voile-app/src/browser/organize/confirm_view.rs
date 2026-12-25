@@ -9,6 +9,9 @@ use super::view::{TEXT_SIZE, action, heading, label};
 use super::{OrganizeMessage, organizing};
 use crate::browser::Message;
 use crate::browser::view::faded_text;
+use crate::i18n::List;
+use crate::i18n::common::Common;
+use crate::i18n::organize::{self as words, Confirm, Effect};
 
 pub(super) fn confirm<'a>(
     organize: &'a Organize,
@@ -23,30 +26,28 @@ pub(super) fn confirm<'a>(
     let mut rows: Vec<Element<'a, Message>> = Vec::new();
     for change in &plan.changes {
         let what = match change.role {
-            Role::Created => "建立".to_owned(),
-            Role::Receives(blocks) => format!("移入 {blocks} 個區塊"),
-            Role::Gives(blocks) => format!("移出 {blocks} 個區塊"),
-            Role::Lists(sections) => format!("{sections} 節換成連到新文件的清單"),
-            Role::Absorbs(documents) => format!("併入 {documents} 份文件"),
-            Role::Redirect => "內容換成轉址".to_owned(),
-            Role::Deleted => "移到資源回收筒".to_owned(),
+            Role::Created => Effect::Created,
+            Role::Receives(blocks) => Effect::Receives { blocks },
+            Role::Gives(blocks) => Effect::Gives { blocks },
+            Role::Lists(sections) => Effect::Lists { sections },
+            Role::Absorbs(documents) => Effect::Absorbs { documents },
+            Role::Redirect => Effect::Redirect,
+            Role::Deleted => Effect::Deleted,
         };
-        let rewritten = if change.links > 0 {
-            format!("，改 {} 個連結", change.links)
+        let (path, links) = (shown(&change.path), change.links);
+        rows.push(label(if links > 0 {
+            Confirm::ChangeAndRelink { path, what, links }
         } else {
-            String::new()
-        };
-        rows.push(label(format!(
-            "・{}：{what}{rewritten}",
-            shown(&change.path)
-        )));
+            Confirm::Change { path, what }
+        }));
     }
     for edit in &plan.others {
-        rows.push(label(format!(
-            "・{}：改 {} 個連結",
-            shown(&edit.path),
-            edit.rewrite.count
-        )));
+        rows.push(label(Confirm::Change {
+            path: shown(&edit.path),
+            what: Effect::Relinked {
+                links: edit.rewrite.count,
+            },
+        }));
     }
     let (link_total, document_total) = plan.link_totals();
     let mut notes: Vec<Element<'a, Message>> = plan
@@ -54,70 +55,69 @@ pub(super) fn confirm<'a>(
         .iter()
         .map(|warning| label(warning_text(warning, &shown)))
         .collect();
-    notes.extend(
-        plan.unreadable.iter().map(|(path, reason)| {
-            label(format!("・無法讀取、不會更新：{}（{reason}）", shown(path)))
-        }),
-    );
+    notes.extend(plan.unreadable.iter().map(|(path, reason)| {
+        label(Confirm::Unreadable {
+            path: shown(path),
+            reason: reason.clone().into(),
+        })
+    }));
     let verb = match plan.operation {
-        Operation::Move { .. } => "搬移",
-        Operation::Split { .. } => "拆分",
-        Operation::Merge { .. } => "合併",
+        Operation::Move { .. } => Confirm::Move,
+        Operation::Split { .. } => Confirm::Split,
+        Operation::Merge { .. } => Confirm::Merge,
     };
     let mut body = column![
-        heading("會改動這些檔案"),
+        heading(Confirm::Changes),
         Column::with_children(rows).spacing(4),
     ]
     .spacing(10);
     if link_total > 0 {
-        body = body.push(label(format!(
-            "總計更新 {document_total} 份文件中的 {link_total} 個連結。"
-        )));
+        body = body.push(label(Confirm::Total {
+            documents: document_total,
+            links: link_total,
+        }));
     }
     if !notes.is_empty() {
         body = body
-            .push(heading("請注意"))
+            .push(heading(Confirm::Warnings))
             .push(Column::with_children(notes).spacing(4));
     }
-    body.push(
-        text("這個操作無法用 Ctrl+Z 復原；已開分頁的復原紀錄會因重新載入而清掉。")
-            .size(TEXT_SIZE)
-            .style(faded_text),
-    )
-    .push(
-        row![
-            action(verb, Some(organizing(OrganizeMessage::Run)), true),
-            action("返回", Some(organizing(OrganizeMessage::Back)), false),
-            action("取消", Some(Message::CloseDialog), false),
-        ]
-        .spacing(8),
-    )
-    .into()
+    body.push(text(Confirm::NoUndo).size(TEXT_SIZE).style(faded_text))
+        .push(
+            row![
+                action(verb, Some(organizing(OrganizeMessage::Run)), true),
+                action(
+                    words::Organize::Back,
+                    Some(organizing(OrganizeMessage::Back)),
+                    false
+                ),
+                action(Common::Cancel, Some(Message::CloseDialog), false),
+            ]
+            .spacing(8),
+        )
+        .into()
 }
 
-fn warning_text(warning: &Warning, shown: &impl Fn(&Path) -> String) -> String {
+fn warning_text(warning: &Warning, shown: &impl Fn(&Path) -> String) -> words::Warning {
     match warning {
         Warning::Dangling { path, labels } => {
-            let labels: Vec<String> = labels.iter().map(|label| format!("[{label}]")).collect();
-            format!(
-                "・被搬走的段落用到 {} 的定義，但定義留在 {}（不會自動處理）",
-                labels.join("、"),
-                shown(path)
-            )
+            let labels = labels.iter().map(|label| format!("[{label}]")).collect();
+            words::Warning::Dangling {
+                path: shown(path),
+                labels: List(labels),
+            }
         }
-        Warning::DroppedFields { path, fields } => format!(
-            "・{} 的 frontmatter 欄位 {} 會被捨棄（標籤會併入第一份）",
-            shown(path),
-            fields.join("、")
-        ),
-        Warning::TagsNotMerged { reason } => format!("・標籤無法併入第一份文件：{reason}"),
-        Warning::LowestLevel { path } => {
-            format!("・{} 有六級標題，下移後仍是六級", shown(path))
-        }
-        Warning::UnknownAnchors { path, dests } => format!(
-            "・{} 的連結 {} 找不到對應的標題，只更新路徑",
-            shown(path),
-            dests.join("、")
-        ),
+        Warning::DroppedFields { path, fields } => words::Warning::DroppedFields {
+            path: shown(path),
+            fields: List(fields.clone()),
+        },
+        Warning::TagsNotMerged { reason } => words::Warning::TagsNotMerged {
+            reason: reason.clone().into(),
+        },
+        Warning::LowestLevel { path } => words::Warning::LowestLevel { path: shown(path) },
+        Warning::UnknownAnchors { path, dests } => words::Warning::UnknownAnchors {
+            path: shown(path),
+            dests: List(dests.clone()),
+        },
     }
 }

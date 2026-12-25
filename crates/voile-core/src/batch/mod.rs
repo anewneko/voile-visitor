@@ -15,6 +15,7 @@ use std::io;
 use std::path::PathBuf;
 
 use crate::draft::SaveError;
+use crate::language::{Localized, Reason};
 use crate::tags::TagError;
 
 pub use replace::{
@@ -62,7 +63,7 @@ pub enum SkipReason {
     /// 檔案已不存在。
     Missing,
     /// 讀寫失敗，或 frontmatter 無法修改；附說明。
-    Failed(String),
+    Failed(Reason),
 }
 
 impl fmt::Display for SkipReason {
@@ -71,10 +72,12 @@ impl fmt::Display for SkipReason {
             Self::Unsaved => formatter.write_str("有未存的變更或草稿，請先儲存或捨棄"),
             Self::Changed => formatter.write_str("檔案在這之前被其他程式修改過"),
             Self::Missing => formatter.write_str("檔案已不存在"),
-            Self::Failed(reason) => formatter.write_str(reason),
+            Self::Failed(reason) => reason.fmt(formatter),
         }
     }
 }
+
+impl Localized for SkipReason {}
 
 impl From<TagError> for SkipReason {
     fn from(error: TagError) -> Self {
@@ -83,7 +86,7 @@ impl From<TagError> for SkipReason {
             TagError::Read { source, .. } if source.kind() == io::ErrorKind::NotFound => {
                 Self::Missing
             }
-            error => Self::Failed(error.to_string()),
+            error => Self::Failed(Reason::new(error)),
         }
     }
 }
@@ -93,7 +96,7 @@ impl From<SaveError> for SkipReason {
         match error {
             SaveError::Conflict { .. } => Self::Changed,
             SaveError::Missing { .. } => Self::Missing,
-            error => Self::Failed(error.to_string()),
+            error => Self::Failed(Reason::new(error)),
         }
     }
 }

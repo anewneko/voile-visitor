@@ -6,6 +6,7 @@ use super::watching::refresh;
 use super::{Browser, Message};
 use crate::conflict::{Choice, Compare, Prompt};
 use crate::editor;
+use crate::i18n::conflict::Notice;
 
 impl Browser {
     pub(super) fn compare(&mut self, id: TabId, back: Prompt) -> Task<Message> {
@@ -20,7 +21,12 @@ impl Browser {
             Ok(diff) => loaded.prompt = Some(Prompt::Compare(Box::new(Compare::new(diff, back)))),
             Err(error) => {
                 loaded.prompt = Some(back);
-                self.status = Some(format!("無法比對：{error}"));
+                self.status = Some(
+                    Notice::CannotCompare {
+                        error: error.into(),
+                    }
+                    .into(),
+                );
             }
         }
         Task::none()
@@ -67,9 +73,15 @@ impl Browser {
         let modified = loaded.editor.is_modified();
         let persisted = self.persist(id);
         self.status = Some(match (modified, persisted) {
-            (_, Err(error)) => format!("已套用合併結果，但{error}"),
-            (true, Ok(())) => format!("已套用合併結果，確認後按 Ctrl+S 儲存：{}", path.display()),
-            (false, Ok(())) => format!("合併結果和檔案相同，不必儲存：{}", path.display()),
+            (_, Err(error)) => Notice::MergedWithoutDraft { error }.into(),
+            (true, Ok(())) => Notice::Merged {
+                path: path.display().to_string(),
+            }
+            .into(),
+            (false, Ok(())) => Notice::MergedSame {
+                path: path.display().to_string(),
+            }
+            .into(),
         });
         task.map(Message::Editor)
     }

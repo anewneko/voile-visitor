@@ -6,6 +6,7 @@
 
 mod dist;
 mod licenses;
+mod wording;
 
 use std::fs;
 use std::io;
@@ -39,13 +40,22 @@ fn run_style() -> ExitCode {
     files.sort();
 
     let mut violations = Vec::new();
+    let mut sources = Vec::new();
     for file in &files {
         let shown = file.strip_prefix(&root).unwrap_or(file);
         match fs::read_to_string(file) {
-            Ok(source) => violations.extend(check_source(shown, &source)),
+            Ok(text) => {
+                violations.extend(check_source(shown, &text));
+                sources.push(wording::Source {
+                    path: shown.to_string_lossy().replace('\\', "/"),
+                    text,
+                });
+            }
             Err(err) => violations.push(format!("{}：無法讀取（{err}）", shown.display())),
         }
     }
+
+    violations.extend(wording::check(&sources));
 
     if violations.is_empty() {
         println!("風格檢查通過（{} 個檔案）", files.len());

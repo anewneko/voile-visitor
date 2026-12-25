@@ -17,6 +17,8 @@ use voile_core::watch::same_path;
 
 use super::search::in_background;
 use super::{Browser, Go, Message};
+use crate::i18n::Phrase;
+use crate::i18n::common;
 use chosen::{Chosen, TreeItem};
 use context::{TreeMenu, TreeMenuMessage};
 use created::Created;
@@ -34,14 +36,13 @@ pub(crate) enum SidebarMessage {
     Listed(u64, Arc<Shelves>, Vec<PathBuf>),
     Vanished,
     Menu(TreeMenuMessage),
-    Hover(PathBuf, bool),
     Choose(TreeItem),
     Unchoose,
     DeleteKey,
     Reveal(PathBuf),
 }
 
-pub(crate) type Shelves = HashMap<LibraryId, Result<Folder, String>>;
+pub(crate) type Shelves = HashMap<LibraryId, Result<Folder, Phrase>>;
 
 #[derive(Debug, Default)]
 pub(crate) struct Sidebar {
@@ -53,7 +54,6 @@ pub(crate) struct Sidebar {
     revealed: Option<PathBuf>,
     followed: Vec<PathBuf>,
     pending: bool,
-    hovered: Option<PathBuf>,
     created: Created,
     chosen: Chosen,
     pub(in crate::browser) menu: TreeMenu,
@@ -87,7 +87,7 @@ impl Sidebar {
         !self.hidden
     }
 
-    pub(crate) fn tree(&self, id: &LibraryId) -> Option<&Result<Folder, String>> {
+    pub(crate) fn tree(&self, id: &LibraryId) -> Option<&Result<Folder, Phrase>> {
         self.shelves.get(id)
     }
 
@@ -97,18 +97,6 @@ impl Sidebar {
 
     pub(crate) fn is_folder_open(&self, folder: &Path) -> bool {
         self.expanded.contains(folder)
-    }
-
-    pub(crate) fn is_hovered(&self, folder: &Path) -> bool {
-        self.hovered.as_deref() == Some(folder)
-    }
-
-    fn hover(&mut self, folder: PathBuf, entered: bool) {
-        if entered {
-            self.hovered = Some(folder);
-        } else if self.hovered.as_ref() == Some(&folder) {
-            self.hovered = None;
-        }
     }
 
     fn toggle_shelf(&mut self, root: PathBuf) {
@@ -234,10 +222,6 @@ impl Browser {
             }
             SidebarMessage::Open(path) => self.open_from_tree(path, false),
             SidebarMessage::OpenInBackground(path) => self.open_from_tree(path, true),
-            SidebarMessage::Hover(folder, entered) => {
-                self.sidebar.hover(folder, entered);
-                Task::none()
-            }
             SidebarMessage::Reveal(path) => self.reveal_document(&path),
             SidebarMessage::Listed(serial, shelves, vanished) => {
                 if serial != self.sidebar.serial {
@@ -270,7 +254,7 @@ impl Browser {
                 let vanished = vanished_folders(&registry, &created);
                 created.retain(|folder| !vanished.contains(folder));
                 let list = |entry| {
-                    let mut tree = document_tree(&registry, entry).map_err(|e| e.to_string())?;
+                    let mut tree = document_tree(&registry, entry).map_err(Phrase::from)?;
                     tree.add_folders(&created);
                     Ok(tree)
                 };
@@ -306,7 +290,12 @@ impl Browser {
             if self.find_open(&path).is_none() {
                 let _ = self.insert_tab(HistoryEntry::new(path.clone(), None));
             }
-            self.status = Some(format!("已在背景分頁開啟：{}", path.display()));
+            self.status = Some(
+                common::Notice::OpenedInBackground {
+                    path: path.display().to_string(),
+                }
+                .into(),
+            );
             return Task::none();
         }
         self.sidebar.opens(&path);

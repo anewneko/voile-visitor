@@ -6,9 +6,12 @@ use iced::{Color, Element, Fill, Theme};
 use voile_core::diff::Side;
 use voile_core::graph::MovePlan;
 
+use crate::i18n::Phrase;
+use crate::i18n::conflict as words;
 use crate::render::Zoom;
 use crate::theme::{self, Kind, Shape};
 pub(crate) use compare::Compare;
+use words::Answer;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Prompt {
@@ -38,10 +41,10 @@ pub(crate) enum Choice {
 }
 
 struct Card {
-    title: String,
-    detail: String,
-    note: Option<String>,
-    choices: Vec<(&'static str, Choice)>,
+    title: Phrase,
+    detail: Phrase,
+    note: Option<Phrase>,
+    choices: Vec<(Answer, Choice)>,
 }
 
 impl Prompt {
@@ -50,46 +53,47 @@ impl Prompt {
     }
 
     fn card(&self, name: &str) -> Option<Card> {
+        let name = name.to_owned();
         Some(match self {
             Self::Close => Card {
-                title: format!("「{name}」有未存的變更"),
-                detail: "關閉前要怎麼處理？".to_owned(),
-                note: Some("保留草稿：下次開啟這個檔案時還原。捨棄：未存的變更會消失。".to_owned()),
+                title: words::Unsaved::Title { name }.into(),
+                detail: words::Unsaved::Detail.into(),
+                note: Some(words::Unsaved::Note.into()),
                 choices: vec![
-                    ("儲存", Choice::Save),
-                    ("保留草稿", Choice::KeepDraft),
-                    ("捨棄", Choice::Discard),
-                    ("取消", Choice::Cancel),
+                    (Answer::Save, Choice::Save),
+                    (Answer::KeepDraft, Choice::KeepDraft),
+                    (Answer::Discard, Choice::Discard),
+                    (Answer::Cancel, Choice::Cancel),
                 ],
             },
             Self::SaveConflict { .. } => Card {
-                title: "檔案在你編輯期間被修改過".to_owned(),
-                detail: format!("「{name}」已被其他程式（例如 AI）修改。要保留哪一份？"),
+                title: words::Changed::Title.into(),
+                detail: words::Changed::Detail { name }.into(),
                 note: None,
                 choices: vec![
-                    ("保留我的（覆蓋檔案）", Choice::KeepMine),
-                    ("採用檔案的（捨棄我的編輯）", Choice::TakeFile),
-                    ("比對…", Choice::Compare),
-                    ("取消", Choice::Cancel),
+                    (Answer::KeepMine, Choice::KeepMine),
+                    (Answer::TakeFile, Choice::TakeFile),
+                    (Answer::Compare, Choice::Compare),
+                    (Answer::Cancel, Choice::Cancel),
                 ],
             },
             Self::SaveMissing { .. } => Card {
-                title: "檔案已不存在".to_owned(),
-                detail: format!("「{name}」可能已被移動、改名或刪除。"),
+                title: words::Gone::Title.into(),
+                detail: words::Gone::Detail { name }.into(),
                 note: None,
                 choices: vec![
-                    ("在原路徑重新建立", Choice::Recreate),
-                    ("取消", Choice::Cancel),
+                    (Answer::Recreate, Choice::Recreate),
+                    (Answer::Cancel, Choice::Cancel),
                 ],
             },
             Self::DraftConflict { .. } => Card {
-                title: "上次未存的變更與檔案不符".to_owned(),
-                detail: format!("「{name}」在你上次編輯後被其他程式修改過。"),
-                note: Some("目前顯示的是檔案現在的內容，選擇之前不能編輯。".to_owned()),
+                title: words::StaleDraft::Title.into(),
+                detail: words::StaleDraft::Detail { name }.into(),
+                note: Some(words::StaleDraft::Note.into()),
                 choices: vec![
-                    ("使用我的草稿", Choice::UseDraft),
-                    ("採用檔案的（刪除草稿）", Choice::TakeFile),
-                    ("比對…", Choice::Compare),
+                    (Answer::UseDraft, Choice::UseDraft),
+                    (Answer::DropDraft, Choice::TakeFile),
+                    (Answer::Compare, Choice::Compare),
                 ],
             },
             Self::Move(plan) => moving::card(plan),
@@ -128,11 +132,11 @@ fn card_view<'a>(card: Card) -> Element<'a, Choice> {
                 .into()
         });
     let mut body: Column<'a, Choice> =
-        column![text(card.title).size(20), text(card.detail).size(15),]
+        column![text(&card.title).size(20), text(&card.detail).size(15),]
             .spacing(12)
             .max_width(560);
     if let Some(note) = card.note {
-        body = body.push(text(note).size(13).style(faded_text));
+        body = body.push(text(&note).size(13).style(faded_text));
     }
     body = body.push(row(buttons).spacing(8).wrap());
     let dialog = container(body).padding(24).style(theme::style::card_dialog);

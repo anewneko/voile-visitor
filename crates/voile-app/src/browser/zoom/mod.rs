@@ -9,13 +9,12 @@ use super::split::Change;
 use super::tab::TabId;
 use super::view::hint;
 use super::{Browser, Message};
+use crate::i18n::window::Bar;
 use crate::render::{PageLayout, Zoom};
 use crate::theme::{self, Kind, Shape};
 
 pub(super) use keys::key;
 pub(super) use wheel::wheel;
-
-const INDICATOR_TIP: &str = "閱讀區的字級（Ctrl+＝ 放大、Ctrl+－ 縮小）；按一下回到 100%";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum ZoomMessage {
@@ -94,7 +93,7 @@ impl Browser {
         }
         let label = theme::button(zoom.label(), Shape::Small, Kind::Text)
             .on_press(Message::Zoom(ZoomMessage::Reset));
-        Some(tooltip(label, hint(INDICATOR_TIP), tooltip::Position::Top).into())
+        Some(tooltip(label, hint(Bar::ZoomTip), tooltip::Position::Top).into())
     }
 }
 

@@ -4,6 +4,8 @@ use iced::Size;
 use iced::advanced::image::Handle;
 
 use super::page::Page;
+use crate::i18n::Phrase;
+use crate::i18n::images as words;
 
 pub(crate) const PLACEHOLDER: &str = concat!(
     "\u{200B}",
@@ -11,8 +13,6 @@ pub(crate) const PLACEHOLDER: &str = concat!(
     "\u{200B}"
 );
 pub(crate) const PLACEHOLDER_GLYPHS: u16 = 64;
-const LOADING: &str = "載入中…";
-const BLOCKED: &str = "網路圖片，點一下載入";
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ImageSpec {
@@ -26,7 +26,7 @@ pub(crate) struct ImageSpec {
 pub(crate) enum Picture {
     Loading,
     Ready { handle: Handle, size: Size },
-    Failed(String),
+    Failed(words::Failure),
     Blocked,
 }
 
@@ -55,23 +55,28 @@ impl Media<'_> {
             Some(Picture::Ready { handle, size }) => {
                 Shown::Image(handle.clone(), spec.sized(*size))
             }
-            Some(Picture::Failed(reason)) => Shown::Label(spec.label(reason)),
-            Some(Picture::Blocked) => Shown::Blocked(spec.label(BLOCKED)),
+            Some(Picture::Failed(reason)) => Shown::Label(spec.label(reason.clone())),
+            Some(Picture::Blocked) => Shown::Blocked(spec.label(words::Waiting::Blocked)),
             Some(Picture::Loading) | None => match spec.declared() {
                 Some(size) => Shown::Frame(size),
-                None => Shown::Label(spec.label(LOADING)),
+                None => Shown::Label(spec.label(words::Waiting::Loading)),
             },
         }
     }
 }
 
 impl ImageSpec {
-    pub(crate) fn label(&self, reason: &str) -> String {
+    pub(crate) fn label(&self, reason: impl Into<Phrase>) -> String {
+        let reason = reason.into();
         let alt = self.alt.trim();
         if alt.is_empty() {
-            format!("圖片（{reason}）")
+            words::Caption::Nameless { reason }.to_string()
         } else {
-            format!("{alt}（{reason}）")
+            words::Caption::Named {
+                alt: alt.to_owned(),
+                reason,
+            }
+            .to_string()
         }
     }
 
@@ -172,6 +177,7 @@ pub(crate) fn fit(size: Size, room: f32) -> Size {
 mod tests {
     use iced::Size;
 
+    use super::words::Failure;
     use super::{ImageSpec, PLACEHOLDER, PLACEHOLDER_GLYPHS, fit};
 
     fn spec(width: Option<f32>, height: Option<f32>) -> ImageSpec {
@@ -220,9 +226,12 @@ mod tests {
 
     #[test]
     fn label_names_alt_and_reason() {
-        assert_eq!(spec(None, None).label("找不到檔案"), "圖說（找不到檔案）");
+        assert_eq!(
+            spec(None, None).label(Failure::NotFound),
+            "圖說（找不到檔案）"
+        );
         let mut nameless = spec(None, None);
         nameless.alt = " ".to_owned();
-        assert_eq!(nameless.label("找不到檔案"), "圖片（找不到檔案）");
+        assert_eq!(nameless.label(Failure::NotFound), "圖片（找不到檔案）");
     }
 }

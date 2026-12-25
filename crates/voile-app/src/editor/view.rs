@@ -11,11 +11,9 @@ use super::click::click;
 use super::inline::{self, Look, inline_editor};
 use super::session::contained;
 use super::{EDITOR_ID, Message, OTHER_EDITOR_ID, PADDING_X, PADDING_Y, State};
+use crate::i18n::editor as words;
 use crate::render::{self, DEFAULT_FONT, LINE_HEIGHT, MAX_WIDTH, Page, TEXT_SIZE, Zoom};
 use crate::theme;
-
-const EMPTY_HINT: &str = "空白文件，點這裡開始輸入";
-const LOCKED_HINT: &str = "空白文件。此分頁已鎖定編輯（Ctrl+E 解除）";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Placement {
@@ -151,7 +149,11 @@ fn frame<'a, M: 'a>(
 }
 
 fn empty_hint<'a>(locked: bool, zoom: Zoom) -> Element<'a, Message> {
-    let label = if locked { LOCKED_HINT } else { EMPTY_HINT };
+    let label = if locked {
+        words::Empty::Locked
+    } else {
+        words::Empty::Start
+    };
     let hint = container(text(label).size(zoom.scale(TEXT_SIZE)).style(faded))
         .padding([PADDING_Y, PADDING_X])
         .width(Fill);

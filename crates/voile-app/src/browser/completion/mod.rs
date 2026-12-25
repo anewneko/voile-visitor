@@ -18,13 +18,15 @@ use voile_core::watch::same_path;
 use super::search::in_background;
 use super::tab::{Tab, TabId};
 use super::{Browser, Message};
+use crate::i18n::Phrase;
+use crate::i18n::common::Common;
+use crate::i18n::completion::Fault;
 use query::{Place, Query};
 use source::{Candidate, Listed, Section};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 const ROW_HEIGHT: f32 = 28.0;
 const LIST_HEIGHT: f32 = ROW_HEIGHT * 10.0;
-const NO_DOCUMENT: &str = "目前沒有開啟的文件，「#」前面要先寫檔案路徑";
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum CompletionMessage {
@@ -57,7 +59,7 @@ struct Round {
 enum Listing {
     Loading,
     Ready(Vec<Candidate>),
-    Failed(String),
+    Failed(Phrase),
 }
 
 impl Completion {
@@ -216,7 +218,7 @@ impl Browser {
                 let sections = self
                     .active_document()
                     .and_then(open_sections)
-                    .ok_or_else(|| NO_DOCUMENT.to_owned());
+                    .ok_or_else(|| Fault::NoDocument.into());
                 let listed = sections.map(|sections| source::match_sections(sections, &stem));
                 self.list_candidates(serial, listed)
             }
@@ -298,7 +300,7 @@ fn read(serial: u64, work: impl FnOnce() -> Listed + Send + 'static) -> Task<Mes
     Task::perform(
         in_background(move || source::within(TIMEOUT, work)),
         move |listed| {
-            let listed = listed.unwrap_or_else(|| Err("無法啟動背景工作".to_owned()));
+            let listed = listed.unwrap_or_else(|| Err(Common::NoBackground.into()));
             Message::Completion(CompletionMessage::Listed(serial, listed))
         },
     )

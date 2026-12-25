@@ -8,6 +8,7 @@ use thiserror::Error;
 
 use super::hash::ContentHash;
 use super::write::write_atomically;
+use crate::language::Localized;
 
 const FORMAT_VERSION: u32 = 1;
 const EXTENSION: &str = "json";
@@ -88,6 +89,8 @@ pub enum DraftError {
         source: serde_json::Error,
     },
 }
+
+impl Localized for DraftError {}
 
 #[derive(Serialize, Deserialize)]
 struct DraftFile {

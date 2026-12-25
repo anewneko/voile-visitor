@@ -18,6 +18,7 @@ pulldown-cmark.workspace = true
 resvg.workspace = true
 rfd.workspace = true
 sha2.workspace = true
+sys-locale.workspace = true
 two-face.workspace = true
 ureq.workspace = true
 voile-core.workspace = true

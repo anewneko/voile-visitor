@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use super::paths::{contains, id_of, normalize_root, relative_to};
 use super::{Access, LibraryError};
 use crate::draft::{config_dir, write_atomically};
+use crate::language::{Localized, PathFault};
 
 const OPEN_VERSION: u32 = 1;
 const RESTRICTED_VERSION: u32 = 2;
@@ -128,6 +129,8 @@ impl fmt::Display for Overlap {
         })
     }
 }
+
+impl Localized for Overlap {}
 
 /// 書庫的登錄清單（設定目錄的 `libraries.json`）與各書庫索引的存放位置。
 ///
@@ -265,10 +268,7 @@ impl Registry {
         let normalized = normalize_root(root).map_err(invalid)?;
         let meta = fs::metadata(&normalized).map_err(invalid)?;
         if !meta.is_dir() {
-            return Err(invalid(io::Error::new(
-                io::ErrorKind::NotADirectory,
-                "不是資料夾",
-            )));
+            return Err(invalid(PathFault::NotAFolder.into()));
         }
         for entry in &self.entries {
             let overlap = match (

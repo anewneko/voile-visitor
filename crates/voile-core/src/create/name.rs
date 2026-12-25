@@ -1,5 +1,6 @@
 use thiserror::Error;
 
+use crate::language::Localized;
 use crate::library::{is_indexed_name, is_skipped_dir};
 use crate::organize::FORBIDDEN;
 
@@ -45,6 +46,8 @@ pub enum NameError {
     #[error("名稱太長（含副檔名最多 {MAX_UNITS} 個字）")]
     TooLong,
 }
+
+impl Localized for NameError {}
 
 /// 檢查使用者輸入的檔名；沒有 `.md`、`.markdown`（不分大小寫）時補上 `.md`，其餘原樣回傳。
 pub fn document_name(input: &str) -> Result<String, NameError> {

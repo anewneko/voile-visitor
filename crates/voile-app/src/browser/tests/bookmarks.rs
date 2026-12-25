@@ -239,7 +239,7 @@ fn a_corrupt_bookmark_file_is_set_aside() {
     let bad = files.write("config/bookmarks.json", "{ 壞掉");
     let bookmarks = Bookmarks::open(BookmarkStore::new(files.path("config")));
     assert!(bookmarks.list.is_empty());
-    let problem = bookmarks.problem().unwrap();
+    let problem = bookmarks.problem().unwrap().to_string();
     assert!(problem.contains("bookmarks.json.bad"), "{problem}");
     assert!(!bad.exists());
 }

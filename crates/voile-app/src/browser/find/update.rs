@@ -6,9 +6,8 @@ use crate::browser::mode::Mode;
 use crate::browser::tab::Loaded;
 use crate::browser::{Browser, Message};
 use crate::editor;
+use crate::i18n::find::Find;
 use crate::render::{MarkTarget, Page};
-
-const NOT_IN_SOURCE: &str = "原始文字不能頁內搜尋，請先切回「編輯」或「鎖定」";
 
 impl Browser {
     pub(in crate::browser) fn find(&mut self, message: FindMessage) -> Task<Message> {
@@ -66,7 +65,7 @@ impl Browser {
             .active_tab()
             .is_some_and(|tab| tab.mode == Mode::Source)
         {
-            self.status = Some(NOT_IN_SOURCE.to_owned());
+            self.status = Some(Find::NotInSource.into());
             return Task::none();
         }
         let leave = if editing {

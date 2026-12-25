@@ -7,11 +7,11 @@ use iced_test::simulator::Simulator;
 
 use super::harness::{Files, Harness};
 use crate::browser::input::shortcut;
-use crate::browser::lock::LOCKED;
 use crate::browser::mode::Mode;
 use crate::browser::tab::Tab;
 use crate::browser::{Browser, Message};
 use crate::editor;
+use crate::i18n::mode::Notice;
 use crate::render::{self, DEFAULT_FONT};
 
 fn settings() -> Settings {
@@ -58,7 +58,7 @@ fn a_locked_tab_does_not_enter_editing_but_still_follows_links() {
     assert!(harness.active().is_locked());
     open_first_block(&mut harness);
     assert!(!editing(&harness));
-    assert_eq!(harness.status(), LOCKED);
+    assert_eq!(harness.status(), Notice::Locked.to_string());
     harness.send(Message::Page(render::Message::LinkClicked(
         "b.md".to_owned(),
     )));
@@ -89,7 +89,7 @@ fn locking_while_editing_leaves_the_editor_and_keeps_the_unsaved_edit() {
 
     harness.send(Message::Editor(editor::Message::Undo));
     assert_eq!(harness.loaded().document.source(), "新第一段\n");
-    assert_eq!(harness.status(), LOCKED);
+    assert_eq!(harness.status(), Notice::Locked.to_string());
 
     harness.send(Message::Save);
     assert_eq!(fs::read_to_string(&a).unwrap(), "新第一段\n");

@@ -1,52 +1,63 @@
 use voile_core::bookmarks::{BookmarkError, BookmarkList, BookmarkStore, VisitLog};
 
-use super::Bookmarks;
+use super::{Bookmarks, Pane};
 use crate::browser::Browser;
+use crate::i18n::{Phrase, bookmarks as words};
 
 impl Bookmarks {
     pub(crate) fn open(store: BookmarkStore) -> Self {
-        let mut problems = Vec::new();
-        let (list, frozen_list) = match store.load_bookmarks() {
-            Ok(list) => (list, false),
-            Err(error) => (
-                BookmarkList::default(),
-                recover(&error, "書籤", &mut problems),
-            ),
+        let (list, frozen_list, list_problem) = match store.load_bookmarks() {
+            Ok(list) => (list, false, None),
+            Err(error) => {
+                let (frozen, problem) = recover(error, Pane::Bookmarks);
+                (BookmarkList::default(), frozen, Some(problem))
+            }
         };
-        let (visits, frozen_visits) = match store.load_visits() {
-            Ok(visits) => (visits, false),
-            Err(error) => (
-                VisitLog::default(),
-                recover(&error, "閱讀紀錄", &mut problems),
-            ),
+        let (visits, frozen_visits, visits_problem) = match store.load_visits() {
+            Ok(visits) => (visits, false, None),
+            Err(error) => {
+                let (frozen, problem) = recover(error, Pane::Visits);
+                (VisitLog::default(), frozen, Some(problem))
+            }
+        };
+        let problem = match (list_problem, visits_problem) {
+            (Some(bookmarks), Some(visits)) => {
+                Some(words::Problem::Both { bookmarks, visits }.into())
+            }
+            (bookmarks, visits) => bookmarks.or(visits),
         };
         Self {
             list_store: (!frozen_list).then(|| store.clone()),
             visits_store: (!frozen_visits).then_some(store),
             list,
             visits,
-            problem: (!problems.is_empty()).then(|| problems.join("\n")),
+            problem,
             ..Self::default()
         }
     }
 
-    pub(crate) fn problem(&self) -> Option<&str> {
-        self.problem.as_deref()
+    pub(crate) fn problem(&self) -> Option<&Phrase> {
+        self.problem.as_ref()
     }
 }
 
-fn recover(error: &BookmarkError, what: &str, problems: &mut Vec<String>) -> bool {
+fn recover(error: BookmarkError, pane: Pane) -> (bool, Phrase) {
     if matches!(error, BookmarkError::Corrupt { .. })
         && let Ok(aside) = BookmarkStore::set_aside(error.path())
     {
-        problems.push(format!(
-            "{what}檔已損毀，已改名為 {} 保留，並從空白開始。",
-            aside.display()
-        ));
-        return false;
+        let path = aside.display().to_string();
+        let problem = match pane {
+            Pane::Bookmarks => words::Problem::BookmarksCorrupt { path },
+            Pane::Visits => words::Problem::VisitsCorrupt { path },
+        };
+        return (false, problem.into());
     }
-    problems.push(format!("{what}無法讀取，這次不會寫入{what}：{error}"));
-    true
+    let error = error.into();
+    let problem = match pane {
+        Pane::Bookmarks => words::Problem::BookmarksUnreadable { error },
+        Pane::Visits => words::Problem::VisitsUnreadable { error },
+    };
+    (true, problem.into())
 }
 
 impl Browser {
@@ -55,7 +66,7 @@ impl Browser {
             self.bookmarks = Bookmarks::open(store);
         }
         if self.status.is_none() {
-            self.status = self.bookmarks.problem().map(str::to_owned);
+            self.status = self.bookmarks.problem().cloned();
         }
     }
 
@@ -65,7 +76,12 @@ impl Browser {
             return;
         };
         if let Err(error) = store.save_bookmarks(&bookmarks.list) {
-            self.status = Some(format!("無法寫入書籤：{error}"));
+            self.status = Some(
+                words::Notice::BookmarksNotSaved {
+                    error: error.into(),
+                }
+                .into(),
+            );
         }
     }
 
@@ -75,7 +91,12 @@ impl Browser {
             return;
         };
         if let Err(error) = store.save_visits(&bookmarks.visits) {
-            self.status = Some(format!("無法寫入閱讀紀錄：{error}"));
+            self.status = Some(
+                words::Notice::VisitsNotSaved {
+                    error: error.into(),
+                }
+                .into(),
+            );
         }
     }
 }

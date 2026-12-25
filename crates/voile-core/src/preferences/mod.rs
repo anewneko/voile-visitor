@@ -1,4 +1,4 @@
-//! 偏好設定：網路圖片的載入政策與永久信任的網域，存在設定目錄（[`crate::draft::config_dir`]）
+//! 偏好設定：網路圖片的載入政策、永久信任的網域與介面語言，存在設定目錄（[`crate::draft::config_dir`]）
 //! 下的 `preferences.json`。
 //!
 //! 主題與字級倍率屬於瀏覽狀態，仍在 `session.json`（見 [`crate::session::Session`]）。
@@ -10,6 +10,8 @@ mod store;
 mod tests;
 
 use serde::{Deserialize, Serialize};
+
+use crate::language::LanguageChoice;
 
 pub use host::{HostError, host_of, normalize_host};
 pub use store::{PreferenceError, PreferenceStore};
@@ -34,6 +36,9 @@ pub struct Preferences {
     /// 永久信任的網域（小寫、依字母排序、不重複）；網域本身與它的子網域都視為信任。
     #[serde(default)]
     pub trusted_hosts: Vec<String>,
+    /// 介面語言；舊檔沒有這個欄位時跟隨系統。
+    #[serde(default)]
+    pub language: LanguageChoice,
 }
 
 impl Preferences {

@@ -17,10 +17,11 @@ use std::time::{Duration, Instant};
 use thiserror::Error;
 
 use crate::graph::{backlinks, documents_into};
+use crate::language::{Localized, Reason};
 use crate::library::{Library, LibraryEntry, LibraryError, Registry, library_within};
 
 pub use contents::Contents;
-pub use recycle::{Recycle, RecycleError, recycle};
+pub use recycle::{Recycle, RecycleError, RecycleFault, recycle};
 
 const PATIENCE: Duration = Duration::from_secs(3);
 const PAUSE: Duration = Duration::from_millis(100);
@@ -53,6 +54,8 @@ pub enum DeleteError {
     Recycle(#[from] RecycleError),
 }
 
+impl Localized for DeleteError {}
+
 /// 刪除前算好、要給使用者確認的內容。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeletePlan {
@@ -61,19 +64,19 @@ pub struct DeletePlan {
     /// 資料夾裡有什麼；文件為 `None`。
     pub contents: Option<Contents>,
     /// 有幾份文件連到它（資料夾是外面的文件連到裡面，含圖片）；索引無法讀取時是原因。
-    pub referrers: Result<usize, String>,
+    pub referrers: Result<usize, Reason>,
 }
 
 /// 規劃刪除書庫內的文件或資料夾 `path`：數出內容與連到它的文件。只會先更新索引，不動檔案。
 pub fn plan_delete(registry: &Registry, path: &Path) -> Result<DeletePlan, DeleteError> {
     let (entry, is_folder) = check(registry, path)?;
     let referrers = if is_folder {
-        documents_into(registry, entry, path).map_err(|error| error.to_string())
+        documents_into(registry, entry, path).map_err(Reason::new)
     } else {
         refresh(registry, entry)
             .and_then(|()| backlinks(registry, path))
             .map(|found| found.map_or(0, |found| found.len()))
-            .map_err(|error| error.to_string())
+            .map_err(Reason::new)
     };
     Ok(DeletePlan {
         path: path.to_path_buf(),
@@ -89,7 +92,7 @@ pub fn delete(
     registry: &Registry,
     path: &Path,
     bin: Recycle,
-) -> Result<Option<String>, DeleteError> {
+) -> Result<Option<Reason>, DeleteError> {
     let (entry, is_folder) = check(registry, path)?;
     let started = Instant::now();
     loop {
@@ -103,7 +106,7 @@ pub fn delete(
     }
     let updated = Library::open(entry, &registry.index_file(entry))
         .and_then(|mut library| library.apply(&[path.to_path_buf()]));
-    Ok(updated.err().map(|error| error.to_string()))
+    Ok(updated.err().map(Reason::new))
 }
 
 fn check<'a>(registry: &'a Registry, path: &Path) -> Result<(&'a LibraryEntry, bool), DeleteError> {

@@ -7,8 +7,9 @@ use super::view::{TEXT_SIZE, faded, label, listed, lost_target};
 use super::{RepairMessage, repairing};
 use crate::browser::Message;
 use crate::browser::view::faded_text;
-
-const NO_UNDO: &str = "會直接寫入檔案，無法用 Ctrl+Z 復原。";
+use crate::i18n::Phrase;
+use crate::i18n::common::Common;
+use crate::i18n::repair::{Confirm, Creation, Outcome};
 
 pub(super) fn confirm_view<'a>(
     options: &'a RepairOptions,
@@ -25,28 +26,24 @@ pub(super) fn confirm_view<'a>(
     let target = lost_target(Some(&options.library), &options.target);
     let (documents, links, lost) = review.totals();
     let mut content = column![
-        column![label(target), label(format!("改連到「{chosen}」"))].spacing(4),
-        label(format!(
-            "會更新 {documents} 份文件中的 {links} 個連結，只改連結目標，連結文字不變："
-        )),
+        column![label(target), label(Confirm::Replacement { name: chosen })].spacing(4),
+        label(Confirm::Effect { documents, links }),
     ]
     .spacing(12);
     if review.rows.is_empty() {
-        content = content.push(faded("沒有可以更新的文件。"));
+        content = content.push(faded(Confirm::Nothing));
     } else {
         let rows = review.rows.iter().enumerate().map(document_row);
         content = content.push(listed(rows.collect()));
     }
     if lost > 0 {
-        content = content.push(label(format!(
-            "新文件裡沒有其中 {lost} 個連結指定的標題，修復後還會列在「找不到標題」，可以再修一次。"
-        )));
+        content = content.push(label(Confirm::HeadingsLost { count: lost }));
     }
     let warnings = review.warnings();
     if !warnings.is_empty() {
-        content = content.push(notes("不會更新的部分", &warnings));
+        content = content.push(notes(Confirm::LeftOut, &warnings));
     }
-    content.push(faded(NO_UNDO)).into()
+    content.push(faded(Confirm::NoUndo)).into()
 }
 
 fn document_row((index, item): (usize, &Row)) -> Element<'_, Message> {
@@ -62,9 +59,11 @@ fn document_row((index, item): (usize, &Row)) -> Element<'_, Message> {
     .spacing(2);
     let pick = checkbox(item.include)
         .on_toggle(move |include| repairing(RepairMessage::Include(index, include)));
-    let count = text(format!("{} 個連結", edit.edit.rewrite.count))
-        .size(12)
-        .style(faded_text);
+    let count = text(Confirm::Links {
+        count: edit.edit.rewrite.count,
+    })
+    .size(12)
+    .style(faded_text);
     container(
         row![pick, container(name).width(Fill), count]
             .spacing(10)
@@ -75,7 +74,7 @@ fn document_row((index, item): (usize, &Row)) -> Element<'_, Message> {
 }
 
 pub(super) fn create_view(options: &RepairOptions) -> Element<'_, Message> {
-    let mut content = column![label("會建立這份空白文件：")].spacing(12);
+    let mut content = column![label(Creation::Document)].spacing(12);
     if let Some(Ok(creation)) = &options.creation {
         content = content.push(faded(creation.path.display().to_string()));
         if !creation.folders.is_empty() {
@@ -85,7 +84,7 @@ pub(super) fn create_view(options: &RepairOptions) -> Element<'_, Message> {
                 .map(|folder| faded(folder.display().to_string()));
             content = content.push(
                 column![
-                    label("這些資料夾還不存在，會一起建立："),
+                    label(Creation::Folders),
                     Column::with_children(folders).spacing(4),
                 ]
                 .spacing(6),
@@ -93,24 +92,23 @@ pub(super) fn create_view(options: &RepairOptions) -> Element<'_, Message> {
         }
     }
     if options.anchored > 0 {
-        content = content.push(label(format!(
-            "有 {} 個連結指定了標題，空白文件還沒有那些標題，建立後會變成「找不到標題」。",
-            options.anchored
-        )));
+        content = content.push(label(Creation::HeadingsLost {
+            count: options.anchored,
+        }));
     }
-    content
-        .push(faded("不會覆蓋既有的檔案。建立檔案無法用 Ctrl+Z 復原。"))
-        .into()
+    content.push(faded(Creation::NoUndo)).into()
 }
 
-pub(super) fn finished_view<'a>(summary: &'a str, lines: &[String]) -> Element<'a, Message> {
-    column![label(summary), notes("沒有更新的部分", lines)]
+pub(super) fn finished_view<'a>(summary: &Phrase, lines: &[Phrase]) -> Element<'a, Message> {
+    column![label(summary), notes(Outcome::LeftOut, lines)]
         .spacing(12)
         .into()
 }
 
-fn notes<'a>(title: &'a str, lines: &[String]) -> Element<'a, Message> {
-    let lines = lines.iter().map(|line| faded(format!("・{line}")));
+fn notes<'a>(title: impl text::IntoFragment<'a>, lines: &[Phrase]) -> Element<'a, Message> {
+    let lines = lines
+        .iter()
+        .map(|line| faded(Common::Bullet { line: line.clone() }));
     column![label(title), listed(lines.collect())]
         .spacing(6)
         .into()

@@ -35,7 +35,7 @@ fn step_wraps_in_both_directions() {
     assert!(find.step(true));
     assert_eq!(find.position(), Some(0));
     assert!(find.step(true));
-    assert_eq!(find.label().as_deref(), Some("第 2／3 處"));
+    assert_eq!(find.label().unwrap(), "第 2／3 處");
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn step_without_hits_does_nothing() {
     let mut find = bar("詞", &[]);
     assert!(!find.step(true));
     assert_eq!(find.position(), None);
-    assert_eq!(find.label().as_deref(), Some("找不到"));
+    assert_eq!(find.label().unwrap(), "找不到");
     assert_eq!(bar("", &[]).label(), None);
 }
 

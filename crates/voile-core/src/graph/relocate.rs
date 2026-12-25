@@ -5,6 +5,7 @@ use super::GraphError;
 use super::dest::same_path;
 use super::rewrite::{Rewrite, rebase, retarget};
 use crate::draft::{ContentHash, save};
+use crate::language::Reason;
 use crate::library::{
     FulltextReader, Library, LibraryEntry, Registry, is_ignored, is_indexed_name,
 };
@@ -24,7 +25,7 @@ pub struct MovePlan {
     /// 連到它、需要改寫的其他文件，依路徑排序。
     pub others: Vec<PlannedEdit>,
     /// 索引說連到它、但無法讀取或不是 UTF-8 的文件與原因；這些文件不會被修改。
-    pub unreadable: Vec<(PathBuf, String)>,
+    pub unreadable: Vec<(PathBuf, Reason)>,
 }
 
 /// 對一份文件的修改。
@@ -44,9 +45,9 @@ pub struct MoveReport {
     /// 已更新的文件（被移動的文件用新位置）與改寫的連結數。
     pub updated: Vec<(PathBuf, usize)>,
     /// 沒有更新的文件與原因（例如計畫之後被其他程式修改過）。
-    pub skipped: Vec<(PathBuf, String)>,
+    pub skipped: Vec<(PathBuf, Reason)>,
     /// 更新書庫索引失敗時的原因；檔案本身已經處理完，之後的掃描會補上。
-    pub index_problem: Option<String>,
+    pub index_problem: Option<Reason>,
 }
 
 /// 規劃把書庫內的文件 `from` 移動或改名成 `to`：檢查新位置，找出連到它的文件並算好改寫後的內容。
@@ -88,7 +89,7 @@ pub fn plan_move(registry: &Registry, from: &Path, to: &Path) -> Result<MovePlan
                     });
                 }
             }
-            Err(error) => unreadable.push((path, error.to_string())),
+            Err(error) => unreadable.push((path, Reason::new(error))),
         }
     }
     Ok(MovePlan {
@@ -142,10 +143,7 @@ pub fn execute(registry: &Registry, plan: &MovePlan) -> Result<MoveReport, Graph
     let mut changed = vec![plan.from.clone(), plan.to.clone()];
     changed.extend(plan.others.iter().map(|edit| edit.path.clone()));
     let indexed = library.and_then(|mut library| library.apply(&changed));
-    report.index_problem = record
-        .err()
-        .or(indexed.err())
-        .map(|error| error.to_string());
+    report.index_problem = record.err().or(indexed.err()).map(Reason::new);
     Ok(report)
 }
 
@@ -165,7 +163,7 @@ pub(super) fn write_edits<'a>(edits: impl Iterator<Item = &'a PlannedEdit>) -> M
     for edit in edits.filter(|edit| edit.rewrite.is_changed()) {
         match save(&edit.path, &edit.rewrite.text, edit.base) {
             Ok(_) => report.updated.push((edit.path.clone(), edit.rewrite.count)),
-            Err(error) => report.skipped.push((edit.path.clone(), error.to_string())),
+            Err(error) => report.skipped.push((edit.path.clone(), Reason::new(error))),
         }
     }
     report

@@ -260,7 +260,7 @@ fn unreadable_libraries_are_reported_and_others_still_answer() {
     assert_eq!(results.total, 1);
     assert_eq!(results.problems.len(), 1);
     assert_eq!(results.problems[0].0, *shelf.entry(1));
-    assert!(results.problems[0].1.contains("尚未建立"));
+    assert!(results.problems[0].1.to_string().contains("尚未建立"));
 }
 
 #[test]

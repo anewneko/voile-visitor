@@ -9,8 +9,8 @@ use super::harness::{Files, Harness, double_click_elapsed};
 use super::split::block_bounds;
 use crate::browser::Message;
 use crate::browser::input::shortcut;
-use crate::browser::lock::LOCKED;
 use crate::editor;
+use crate::i18n::mode::Notice;
 use crate::render::{self, DEFAULT_FONT, PieceKey, Selection, Spot};
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
@@ -95,7 +95,7 @@ fn a_locked_tab_does_not_toggle_tasks() {
     harness.send(toggle(0, 3));
     assert_eq!(harness.loaded().document.source(), "- [ ] 甲\n");
     assert!(!harness.active().is_modified());
-    assert_eq!(harness.status(), LOCKED);
+    assert_eq!(harness.status(), Notice::Locked.to_string());
 }
 
 #[test]
@@ -237,7 +237,7 @@ fn a_slow_double_click_in_a_locked_tab_still_selects_a_word() {
     thread::sleep(Duration::from_millis(220));
     let settled = Event::Window(window::Event::RedrawRequested(Instant::now()));
     harness.interact(&[settled], cursor);
-    assert_eq!(harness.status(), LOCKED);
+    assert_eq!(harness.status(), Notice::Locked.to_string());
     assert_eq!(harness.browser.selected_text(), None);
 
     harness.interact(&click, cursor);

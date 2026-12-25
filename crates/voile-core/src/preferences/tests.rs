@@ -4,11 +4,28 @@ use std::path::PathBuf;
 use super::{
     HostError, PreferenceError, PreferenceStore, Preferences, RemoteImages, host_of, normalize_host,
 };
+use crate::language::{Language, LanguageChoice};
 
 fn temp_file(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("voile-preferences-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     dir.join("preferences.json")
+}
+
+#[test]
+fn the_language_is_kept_and_unknown_languages_do_not_reset_the_file() {
+    let file = temp_file("language");
+    let store = PreferenceStore::new(file.clone());
+    let mut preferences = Preferences::default();
+    assert_eq!(preferences.language, LanguageChoice::System);
+    preferences.language = LanguageChoice::Fixed(Language::TraditionalChinese);
+    store.save(&preferences).unwrap();
+    assert_eq!(store.load().unwrap(), preferences);
+    let newer = r#"{"version": 1, "trusted_hosts": ["example.com"], "language": "tlh"}"#;
+    fs::write(&file, newer).unwrap();
+    let read = store.load().unwrap();
+    assert_eq!(read.language, LanguageChoice::System);
+    assert_eq!(read.trusted_hosts, ["example.com"]);
 }
 
 #[test]

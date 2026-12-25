@@ -4,6 +4,7 @@ use iced::Task;
 
 use super::timer::after;
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 
 const STATUS_DELAY: Duration = Duration::from_secs(6);
 
@@ -24,9 +25,9 @@ impl Default for StatusTimer {
 }
 
 impl Browser {
-    pub(super) fn track_status(&mut self, before: Option<&str>) -> Task<Message> {
+    pub(super) fn track_status(&mut self, before: Option<&Phrase>) -> Task<Message> {
         let timer = &mut self.status_timer;
-        if self.status.as_deref() != before {
+        if self.status.as_ref() != before {
             timer.serial += 1;
             timer.armed = false;
         }

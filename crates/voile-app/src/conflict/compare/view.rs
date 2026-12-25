@@ -1,4 +1,4 @@
-use iced::widget::text::{Span, Wrapping};
+use iced::widget::text::{IntoFragment, Span, Wrapping};
 use iced::widget::{
     Column, column, container, opaque, rich_text, row, scrollable, space, span, text,
 };
@@ -7,15 +7,13 @@ use voile_core::diff::{Hunk, Merge, Same, Segment, Side, Version};
 
 use super::super::{Choice, backdrop};
 use super::{Compare, style};
+use crate::i18n::conflict::{Answer, Comparison as Words};
 use crate::render::{Zoom, ui_bold_font};
 use crate::theme::{self, Icon, Kind, Shape};
 
 const CONTEXT: usize = 3;
 const GAP: f32 = 12.0;
 const TEXT_SIZE: f32 = 14.0;
-const HELP: &str = "左邊是我的版本（含分頁裡未存的變更），右邊是檔案目前的版本。\
-                    每段差異選一邊，全部選好後按「套用合併結果」：結果會放回分頁，可以再編輯，\
-                    確認後按 Ctrl+S 儲存。";
 
 pub(in crate::conflict) fn view<'a>(
     compare: &'a Compare,
@@ -25,8 +23,11 @@ pub(in crate::conflict) fn view<'a>(
 ) -> Element<'a, Choice> {
     let merge = &compare.merge;
     let header = column![
-        text(format!("比對「{name}」")).size(20),
-        text(HELP).size(13).style(style::faded(0.75)),
+        text(Words::Title {
+            name: name.to_owned()
+        })
+        .size(20),
+        text(Words::Help).size(13).style(style::faded(0.75)),
     ]
     .spacing(6);
     let panel = column![
@@ -55,25 +56,28 @@ pub(in crate::conflict) fn view<'a>(
 fn toolbar(merge: &Merge, narrow: bool) -> Element<'_, Choice> {
     let total = merge.diff().hunk_count();
     let progress = if total == 0 {
-        "兩個版本的內容相同（可能只有換行格式不同）。".to_owned()
+        Words::Same
     } else {
-        format!("共 {total} 段差異，已選 {} 段", merge.chosen())
+        Words::Progress {
+            total,
+            chosen: merge.chosen(),
+        }
     };
     let any = total > 0;
     let actions = row![
         action(
-            "全部採用左邊",
+            Words::AllLeft,
             any.then_some(Choice::PickAll(Side::Mine)),
             false
         ),
         action(
-            "全部採用右邊",
+            Words::AllRight,
             any.then_some(Choice::PickAll(Side::Theirs)),
             false
         ),
-        action("取消", Some(Choice::Cancel), false),
+        action(Answer::Cancel, Some(Choice::Cancel), false),
         action(
-            "套用合併結果",
+            Words::Apply,
             merge.is_complete().then_some(Choice::Apply),
             true
         ),
@@ -92,7 +96,11 @@ fn toolbar(merge: &Merge, narrow: bool) -> Element<'_, Choice> {
         .into()
 }
 
-fn action(label: &str, choice: Option<Choice>, primary: bool) -> Element<'_, Choice> {
+fn action<'a>(
+    label: impl IntoFragment<'a>,
+    choice: Option<Choice>,
+    primary: bool,
+) -> Element<'a, Choice> {
     let kind = if primary {
         Kind::Primary
     } else {
@@ -104,15 +112,15 @@ fn action(label: &str, choice: Option<Choice>, primary: bool) -> Element<'_, Cho
 }
 
 fn headings<'a>() -> Element<'a, Choice> {
-    let heading = |label: &'a str, side: Side| {
+    let heading = |label: Words, side: Side| {
         container(text(label).size(TEXT_SIZE).font(ui_bold_font()))
             .padding([4, 10])
             .width(Fill)
             .style(style::heading(side))
     };
     row![
-        heading("我的版本（左）", Side::Mine),
-        heading("檔案目前的版本（右）", Side::Theirs),
+        heading(Words::Mine, Side::Mine),
+        heading(Words::Theirs, Side::Theirs),
     ]
     .spacing(GAP)
     .padding([0, 14])
@@ -150,7 +158,7 @@ fn same(same: &Same, first: bool, last: bool, zoom: Zoom) -> Element<'_, Choice>
     let hidden = lines.len() - head - tail;
     parts = parts.push(
         container(
-            text(format!("⋯ 相同的 {hidden} 行 ⋯"))
+            text(Words::Hidden { lines: hidden })
                 .size(12)
                 .style(style::faded(0.6)),
         )
@@ -180,7 +188,7 @@ fn both<'a>(lines: String, zoom: Zoom) -> Element<'a, Choice> {
 
 fn hunk(index: usize, hunk: &Hunk, choice: Option<Side>, zoom: Zoom) -> Element<'_, Choice> {
     column![
-        text(format!("第 {} 段", index + 1))
+        text(Words::Hunk { number: index + 1 })
             .size(12)
             .style(style::faded(0.6)),
         row![
@@ -207,7 +215,7 @@ fn side(
         1.0
     };
     let content: Element<'_, Choice> = if version.lines == 0 {
-        text("（這一邊沒有這段）")
+        text(Words::Absent)
             .size(zoom.scale(13.0))
             .style(style::faded(0.6))
             .into()
@@ -219,13 +227,13 @@ fn side(
             .into()
     };
     let pick = match (side, chosen) {
-        (Side::Mine, false) => theme::button("採用左邊", Shape::Small, Kind::Secondary),
-        (Side::Theirs, false) => theme::button("採用右邊", Shape::Small, Kind::Secondary),
+        (Side::Mine, false) => theme::button(Words::TakeLeft, Shape::Small, Kind::Secondary),
+        (Side::Theirs, false) => theme::button(Words::TakeRight, Shape::Small, Kind::Secondary),
         (Side::Mine, true) => {
-            theme::button_with(Icon::Check, "已採用左邊", Shape::Small, Kind::Selected)
+            theme::button_with(Icon::Check, Words::TookLeft, Shape::Small, Kind::Selected)
         }
         (Side::Theirs, true) => {
-            theme::button_with(Icon::Check, "已採用右邊", Shape::Small, Kind::Selected)
+            theme::button_with(Icon::Check, Words::TookRight, Shape::Small, Kind::Selected)
         }
     }
     .on_press(Choice::Pick(index, side));

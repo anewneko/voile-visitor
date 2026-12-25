@@ -5,16 +5,15 @@ use voile_core::library::{Access, LibraryEntry, LibraryId};
 use super::{Libraries, LibraryMessage};
 use crate::browser::view::hint;
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
+use crate::i18n::library::{AccessSwitch, Notice};
 use crate::theme;
 
-pub(super) const ACCESS_NOTE: &str = "「AI 權限」決定 AI 透過 MCP 能對書庫做什麼，改了立即生效，不影響你自己的操作。\
-     它只管 MCP：AI 如果能直接開啟資料夾裡的檔案，仍然讀得到、改得了。";
-
-fn tip(access: Access) -> &'static str {
+fn tip(access: Access) -> AccessSwitch {
     match access {
-        Access::Hidden => "AI 透過 MCP 查不到這個書庫",
-        Access::ReadOnly => "AI 可以搜尋和讀取，不能貼標籤、移動或歸檔",
-        Access::Editable => "AI 可以讀取，也可以貼標籤、移動和歸檔",
+        Access::Hidden => AccessSwitch::HiddenTip,
+        Access::ReadOnly => AccessSwitch::ReadOnlyTip,
+        Access::Editable => AccessSwitch::EditableTip,
     }
 }
 
@@ -33,15 +32,10 @@ impl Browser {
             .iter()
             .position(|option| *option == access)
             .unwrap_or_default();
-        let options = [
-            ("隱藏", Access::Hidden),
-            ("唯讀", Access::ReadOnly),
-            ("可編輯", Access::Editable),
-        ]
-        .map(|(label, access)| {
+        let options = Access::ALL.map(|access| {
             let id = entry.id().clone();
             (
-                label,
+                Phrase::from(access).to_string(),
                 Message::Library(LibraryMessage::SetAccess(id, access)),
             )
         });
@@ -53,7 +47,7 @@ impl Browser {
             )
             .into()
         });
-        row![text("AI 權限").size(13), switch]
+        row![text(AccessSwitch::Label).size(13), switch]
             .spacing(8)
             .align_y(Center)
             .into()
@@ -67,19 +61,22 @@ impl Browser {
         match registry.set_access(id, access) {
             Ok(Some(entry)) => {
                 libraries.problem = None;
-                self.status = Some(format!(
-                    "書庫「{}」的 AI 權限是「{}」",
-                    entry.name(),
-                    registry.access(&entry)
-                ));
+                self.status = Some(
+                    Notice::AccessChanged {
+                        name: entry.name(),
+                        access: registry.access(&entry).into(),
+                    }
+                    .into(),
+                );
             }
             Ok(None) => {
-                self.status = Some("這個書庫已經不在清單中，沒有變更 AI 權限".to_owned());
+                self.status = Some(Notice::AccessGone.into());
             }
             Err(error) => {
-                let message = format!("無法變更 AI 權限，維持原本的設定：{error}");
-                libraries.problem = Some(message.clone());
-                self.status = Some(message);
+                let error = error.into();
+                let problem = Phrase::from(Notice::AccessNotChanged { error });
+                libraries.problem = Some(problem.clone());
+                self.status = Some(problem);
             }
         }
     }

@@ -8,6 +8,7 @@ use crate::browser::menu::Entry;
 use crate::browser::tab::Loaded;
 use crate::browser::{Browser, Message};
 use crate::editor;
+use crate::i18n::menu::TextMenu;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EditCommand {
@@ -28,10 +29,20 @@ impl Browser {
         let changeable = self.editor_is_changeable();
         let answered = editing.is_some_and(|loaded| loaded.prompt.is_none());
         [
-            ("剪下", "Ctrl+X", EditCommand::Cut, changeable && selected),
-            ("複製", "Ctrl+C", EditCommand::Copy, selected),
-            ("貼上", "Ctrl+V", EditCommand::Paste, changeable),
-            ("全選", "Ctrl+A", EditCommand::SelectAll, answered),
+            (
+                TextMenu::Cut,
+                "Ctrl+X",
+                EditCommand::Cut,
+                changeable && selected,
+            ),
+            (TextMenu::Copy, "Ctrl+C", EditCommand::Copy, selected),
+            (TextMenu::Paste, "Ctrl+V", EditCommand::Paste, changeable),
+            (
+                TextMenu::SelectAll,
+                "Ctrl+A",
+                EditCommand::SelectAll,
+                answered,
+            ),
         ]
         .map(|(label, keys, command, able)| {
             let message = marking(MarkMessage::InEditor(command));

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use iced::widget::text::Wrapping;
+use iced::widget::text::{IntoFragment, Wrapping};
 use iced::widget::{
     Button, Column, column, container, mouse_area, row, scrollable, space, text, tooltip,
 };
@@ -16,6 +16,8 @@ use crate::browser::library::{LibraryMessage, Status, beside};
 use crate::browser::tab::Tab;
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
+use crate::i18n::Phrase;
+use crate::i18n::sidebar::{Tree, TreeMenuItem};
 use crate::render;
 use crate::theme::{self, ICON_SIZE, Icon, IconShape, Kind, Shape, glyph};
 
@@ -24,8 +26,6 @@ const CHOSEN_WIDTH: f32 = 1.5;
 const INDENT: f32 = 14.0;
 const CARET_GAP: f32 = 4.0;
 const EDGE: f32 = 4.0;
-const TOGGLE_HINT: &str = "顯示或隱藏書庫檔案樹（Ctrl+B）";
-const EMPTY: &str = "還沒有書庫。新增書庫後，這裡會列出其中的 Markdown 文件。";
 
 fn sidebar(message: SidebarMessage) -> Message {
     Message::Sidebar(message)
@@ -40,11 +40,11 @@ impl Browser {
         };
         let toggle = theme::icon_button(icon, IconShape::Medium, kind)
             .on_press(sidebar(SidebarMessage::Toggle));
-        tooltip(toggle, hint(TOGGLE_HINT), tooltip::Position::Bottom).into()
+        tooltip(toggle, hint(Tree::ToggleTip), tooltip::Position::Bottom).into()
     }
 
     pub(in crate::browser) fn sidebar_view(&self) -> Element<'_, Message> {
-        let header = text("書庫")
+        let header = text(Tree::Title)
             .size(SIZE)
             .font(render::ui_bold_font())
             .style(faded_text);
@@ -76,12 +76,13 @@ impl Browser {
     }
 
     fn empty_shelf(&self) -> Element<'_, Message> {
-        let add = theme::button("新增書庫…", Shape::Small, Kind::Primary).on_press_maybe(
-            self.libraries
-                .can_add()
-                .then_some(Message::Library(LibraryMessage::Add)),
-        );
-        column![text(EMPTY).size(SIZE).style(faded_text), add]
+        let add = theme::button(TreeMenuItem::AddLibrary, Shape::Small, Kind::Primary)
+            .on_press_maybe(
+                self.libraries
+                    .can_add()
+                    .then_some(Message::Library(LibraryMessage::Add)),
+            );
+        column![text(Tree::Empty).size(SIZE).style(faded_text), add]
             .spacing(10)
             .padding([0, 6])
             .into()
@@ -96,28 +97,34 @@ impl Browser {
         let toggle = SidebarMessage::Shelf(entry.root().to_path_buf());
         let mark = self.access_mark(entry);
         let root = folder_row(entry.name(), toggle, open, 0, (true, mark), false);
-        let root = self.outline_entry(root, entry.root());
         let rows = rows.push(with_context(root, TreeTarget::Shelf(entry.id().clone())));
         if !open {
             return rows;
         }
         match self.sidebar.tree(entry.id()) {
             Some(Ok(tree)) if tree.folders.is_empty() && tree.documents.is_empty() => {
-                rows.push(note("沒有 Markdown 文件".to_owned(), 1))
+                rows.push(note(Tree::NoDocuments, 1))
             }
             Some(Ok(tree)) => self.folder_children(rows, tree, 1),
-            Some(Err(error)) => rows.push(note(self.shelf_status(entry, Some(error)), 1)),
-            None => rows.push(note(self.shelf_status(entry, None), 1)),
+            Some(Err(error)) => rows.push(note(&self.shelf_status(entry, Some(error)), 1)),
+            None => rows.push(note(&self.shelf_status(entry, None), 1)),
         }
     }
 
-    fn shelf_status(&self, entry: &LibraryEntry, error: Option<&String>) -> String {
+    fn shelf_status(&self, entry: &LibraryEntry, error: Option<&Phrase>) -> Phrase {
         match (self.libraries.status(entry.id()), error) {
-            (Status::Opening, _) => "讀取索引中…".to_owned(),
-            (Status::Scanning { done, total }, _) => format!("掃描中 {done}／{total}"),
-            (Status::Ready { .. }, None) => "整理清單中…".to_owned(),
-            (Status::Ready { .. }, Some(error)) => format!("無法列出文件：{error}"),
-            (Status::Unavailable { reason, .. } | Status::Failed(reason), _) => reason.clone(),
+            (Status::Opening, _) => Tree::Opening.into(),
+            (Status::Scanning { done, total }, _) => Tree::Scanning {
+                done: *done,
+                total: *total,
+            }
+            .into(),
+            (Status::Ready { .. }, None) => Tree::Listing.into(),
+            (Status::Ready { .. }, Some(error)) => Tree::CannotList {
+                error: error.clone(),
+            }
+            .into(),
+            (Status::Unavailable { error, .. } | Status::Failed(error), _) => error.clone(),
         }
     }
 
@@ -139,7 +146,6 @@ impl Browser {
                 (false, None),
                 chosen,
             );
-            let item = self.outline_entry(item, &child.path);
             let item = with_context(item, TreeTarget::Folder(child.path.clone()));
             let item = choosable(item, TreeItem::Folder(child.path.clone()));
             rows = rows.push(if self.sidebar.is_goal(&child.path) {
@@ -277,7 +283,7 @@ fn document_row<'a>(
     }
 }
 
-fn note<'a>(message: String, depth: u16) -> Element<'a, Message> {
+fn note<'a>(message: impl IntoFragment<'a>, depth: u16) -> Element<'a, Message> {
     container(text(message).size(12).style(faded_text))
         .padding(
             padding::left(EDGE + ICON_SIZE + CARET_GAP + indent(depth))

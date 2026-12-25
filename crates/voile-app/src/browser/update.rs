@@ -15,6 +15,7 @@ use super::tab::TabId;
 use super::tagging::{self, TagMessage};
 use super::{Browser, Go, Message};
 use crate::editor;
+use crate::i18n::window::Notice;
 use crate::render;
 
 impl Browser {
@@ -37,7 +38,7 @@ impl Browser {
             task,
             checked,
             pictured,
-            self.track_status(before.as_deref()),
+            self.track_status(before.as_ref()),
         ])
     }
 
@@ -148,7 +149,7 @@ impl Browser {
             Message::Go(go) => self.go(go),
             Message::ExternalOpened(url, result) => {
                 if let Err(error) = result {
-                    self.status = Some(format!("無法開啟外部連結 {url}：{error}"));
+                    self.status = Some(Notice::ExternalFailed { url, error }.into());
                 }
                 Task::none()
             }

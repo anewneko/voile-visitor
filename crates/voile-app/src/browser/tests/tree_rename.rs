@@ -50,8 +50,9 @@ fn submit(harness: &mut Harness, name: &str) {
     harness.send(rename(RenameMessage::Submit));
 }
 
-fn problem(harness: &Harness) -> &str {
-    form(harness).problem.as_deref().unwrap_or("")
+fn problem(harness: &Harness) -> String {
+    let problem = form(harness).problem.as_ref();
+    problem.map_or_else(String::new, ToString::to_string)
 }
 
 fn document(path: &Path) -> TreeItem {

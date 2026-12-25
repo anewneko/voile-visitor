@@ -2,10 +2,10 @@ use std::path::Path;
 
 use yaml_rust2::{Yaml, YamlLoader};
 
-use super::TagError;
 use super::empty::whole_block;
 use super::entry::{Line, key_end_for, split_lines, text};
 use super::file::read;
+use super::{FieldProblem, TagError};
 use crate::document::{BlockKind, Document, LineEnding};
 use crate::draft::save;
 use crate::library::Metadata;
@@ -26,7 +26,7 @@ pub fn set_archived(source: &str, archived: bool) -> Result<Option<String>, TagE
     }
     let text = rewrite(source, archived)?;
     if Metadata::parse(&text).archived != archived {
-        return unsupported("改寫後的結果和預期不符");
+        return unsupported(FieldProblem::Mismatch);
     }
     Ok(Some(text))
 }
@@ -60,7 +60,7 @@ fn rewrite(source: &str, archived: bool) -> Result<String, TagError> {
     let range = block.range();
     let lines = split_lines(source, range.start, range.end);
     let (Some(first), Some(last)) = (lines.first(), lines.last()) else {
-        return unsupported("所在的 frontmatter 無法辨識");
+        return unsupported(FieldProblem::Frontmatter);
     };
     if text(source, first).trim_end() != YAML_FENCE {
         return Err(TagError::Toml);
@@ -89,10 +89,10 @@ fn rewrite(source: &str, archived: bool) -> Result<String, TagError> {
             last.start,
             &format!("archived: true{newline}"),
         )),
-        [] => unsupported("的寫法無法辨識"),
+        [] => unsupported(FieldProblem::Unrecognized),
         [(index, value_start)] => {
             if continues(source, &body[index + 1..]) {
-                return unsupported("跨了好幾行");
+                return unsupported(FieldProblem::SeveralLines);
             }
             let line = body[*index];
             if archived {
@@ -103,7 +103,7 @@ fn rewrite(source: &str, archived: bool) -> Result<String, TagError> {
                 Ok(splice(source, line.start, line.next, ""))
             }
         }
-        _ => unsupported("出現不只一次"),
+        _ => unsupported(FieldProblem::Repeated),
     }
 }
 
@@ -129,7 +129,7 @@ fn continues(source: &str, rest: &[Line]) -> bool {
     })
 }
 
-fn unsupported<T>(reason: &'static str) -> Result<T, TagError> {
+fn unsupported<T>(reason: FieldProblem) -> Result<T, TagError> {
     Err(TagError::UnsupportedArchived { reason })
 }
 

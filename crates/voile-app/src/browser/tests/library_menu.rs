@@ -1,5 +1,4 @@
-use std::fs;
-use std::path::Path;
+use std::{fs, io};
 
 use iced::keyboard::key::Named;
 use iced::{Event, Point, mouse};
@@ -24,18 +23,8 @@ const ADD: usize = 0;
 const MANAGE: usize = 1;
 const LIBRARIES: [&str; 2] = ["books", "papers"];
 
-fn open_menu(harness: &mut Harness, files: &Files, library: &str) {
+fn choose(harness: &mut Harness, library: &str, label: &str) {
     right_click(harness, library);
-    unhover(harness, &files.path(library));
-}
-
-fn unhover(harness: &mut Harness, folder: &Path) {
-    let left = SidebarMessage::Hover(folder.to_path_buf(), false);
-    harness.send(Message::Sidebar(left));
-}
-
-fn choose(harness: &mut Harness, files: &Files, library: &str, label: &str) {
-    open_menu(harness, files, library);
     pick(harness, label);
 }
 
@@ -90,7 +79,7 @@ fn search_opens_with_the_chosen_library_and_the_last_words() {
     harness.send(Message::Search(SearchMessage::Input("首篇".to_owned())));
     harness.send(Message::Search(SearchMessage::Submit));
     for (library, hits) in [("papers", 0), ("books", 1)] {
-        choose(&mut harness, &files, library, "在這個書庫搜尋…");
+        choose(&mut harness, library, "在這個書庫搜尋…");
         assert_eq!(harness.browser.dialog, Some(Dialog::Search));
         let page = harness.browser.search_page();
         assert_eq!(page.library, Some(files.path(library)));
@@ -103,18 +92,19 @@ fn search_opens_with_the_chosen_library_and_the_last_words() {
 }
 
 #[test]
-fn the_outline_and_its_hover_button_list_the_same_library() {
+fn the_menus_of_a_library_and_a_folder_outline_what_they_were_opened_on() {
     let (files, mut harness) = shelves();
-    for library in LIBRARIES {
-        choose(&mut harness, &files, library, "大綱");
+    for (row, folder) in [
+        ("books", "books"),
+        ("papers", "papers"),
+        ("notes", "books/notes"),
+    ] {
+        choose(&mut harness, row, "大綱");
         assert_eq!(harness.browser.dialog, Some(Dialog::Outline));
         let page = harness.browser.outline.as_ref().expect("有大綱");
-        assert_eq!(page.folder, files.path(library));
+        assert_eq!(page.folder, files.path(folder));
         harness.send(Message::Escape);
     }
-    let hovered = SidebarMessage::Hover(files.path("books"), true);
-    harness.send(Message::Sidebar(hovered));
-    assert!(shows(&harness.browser, "大綱"));
 }
 
 #[test]
@@ -128,7 +118,7 @@ fn collapsing_everything_leaves_the_library_open_and_others_alone() {
     for folder in folders {
         harness.send(Message::Sidebar(SidebarMessage::Expand(files.path(folder))));
     }
-    choose(&mut harness, &files, "books", "全部收合");
+    choose(&mut harness, "books", "全部收合");
     let sidebar = &harness.browser.sidebar;
     assert!(sidebar.is_shelf_open(&files.path("books")));
     let open = folders.map(|folder| sidebar.is_folder_open(&files.path(folder)));
@@ -148,7 +138,7 @@ fn collapsed_folders_stay_closed_after_updates_saves_and_reloads() {
         folders.iter().any(|folder| sidebar.is_folder_open(folder))
     };
     assert!(any_open(&harness));
-    choose(&mut harness, &files, "books", "全部收合");
+    choose(&mut harness, "books", "全部收合");
     assert!(!any_open(&harness));
     files.write("books/notes/later.md", "# 新來的\n");
     ready(&mut harness, "books");
@@ -172,7 +162,7 @@ fn collapsing_also_cancels_a_document_still_waiting_to_be_listed() {
     let late = files.write("books/notes/late.md", "# 晚到\n");
     harness.send(Message::Sidebar(SidebarMessage::Open(late.clone())));
     assert_eq!(harness.active_path(), late);
-    choose(&mut harness, &files, "books", "全部收合");
+    choose(&mut harness, "books", "全部收合");
     ready(&mut harness, "books");
     let notes = files.path("books/notes");
     assert!(!harness.browser.sidebar.is_folder_open(&notes));
@@ -181,8 +171,8 @@ fn collapsing_also_cancels_a_document_still_waiting_to_be_listed() {
 #[test]
 fn rescanning_restarts_only_the_chosen_library() {
     for library in LIBRARIES {
-        let (files, mut harness) = shelves();
-        choose(&mut harness, &files, library, "重新掃描");
+        let (_files, mut harness) = shelves();
+        choose(&mut harness, library, "重新掃描");
         assert!(shows(
             &harness.browser,
             &format!("開始重新掃描書庫「{library}」")
@@ -201,7 +191,7 @@ fn rescanning_restarts_only_the_chosen_library() {
 fn removing_asks_first_and_names_the_library_and_its_folder() {
     let (files, mut harness) = shelves();
     for cancel in ["取消", "Esc"] {
-        choose(&mut harness, &files, "papers", "移除書庫…");
+        choose(&mut harness, "papers", "移除書庫…");
         assert!(shows(&harness.browser, "要移除書庫「papers」嗎？"));
         let root = files.path("papers").display().to_string();
         assert!(shows(&harness.browser, &root));
@@ -231,7 +221,7 @@ fn confirming_removes_the_chosen_library_and_keeps_its_files() {
         let entry = registry.get(&library_id(&harness, library)).unwrap();
         let index = registry.index_file(entry);
         assert!(index.exists());
-        choose(&mut harness, &files, library, "移除書庫…");
+        choose(&mut harness, library, "移除書庫…");
         pick(&mut harness, "移除");
         assert_eq!(harness.browser.dialog, None);
         assert_eq!(names(&harness), [kept]);
@@ -242,10 +232,10 @@ fn confirming_removes_the_chosen_library_and_keeps_its_files() {
 
 #[test]
 fn a_library_removed_meanwhile_is_left_alone() {
-    let (files, mut harness) = shelves();
+    let (_files, mut harness) = shelves();
     let id = library_id(&harness, "papers");
     let remove = Message::Library(LibraryMessage::Remove(id.clone()));
-    open_menu(&mut harness, &files, "papers");
+    right_click(&mut harness, "papers");
     let rescan = picked(&harness, "重新掃描").expect("可以重新掃描");
     harness.send(remove.clone());
     let late = TreeMenuMessage::Pick(Box::new(rescan));
@@ -293,9 +283,9 @@ fn the_blank_area_adds_and_manages_with_or_without_libraries() {
 
 #[test]
 fn both_menus_add_a_library_the_same_way() {
-    let (files, mut harness) = shelves();
+    let (_files, mut harness) = shelves();
     let add = Some(Message::Library(LibraryMessage::Add));
-    open_menu(&mut harness, &files, "books");
+    right_click(&mut harness, "books");
     assert_eq!(picked(&harness, "新增書庫…"), add);
     assert_eq!(
         picked(&harness, "管理書庫…"),
@@ -311,7 +301,7 @@ fn right_clicking_a_library_neither_opens_nor_closes_it() {
     let (files, mut harness) = shelves();
     let root = files.path("books");
     for open in [true, false] {
-        open_menu(&mut harness, &files, "books");
+        right_click(&mut harness, "books");
         assert_eq!(harness.browser.sidebar.is_shelf_open(&root), open);
         press(&mut harness, Named::Escape);
         harness.send(Message::Sidebar(SidebarMessage::Shelf(root.clone())));
@@ -325,12 +315,12 @@ fn a_library_that_is_not_listed_yet_only_offers_what_works() {
     let mut harness = with_libraries(&files, &[], &["books"]);
     let id = library_id(&harness, "books");
     let unavailable = Status::Unavailable {
-        reason: "裝置未就緒".to_owned(),
+        error: io::Error::other("裝置未就緒").into(),
         count: 1,
     };
     for status in [Status::Scanning { done: 0, total: 1 }, unavailable] {
         report(&mut harness, id.clone(), status);
-        open_menu(&mut harness, &files, "books");
+        right_click(&mut harness, "books");
         for label in ["大綱", "全部收合"] {
             assert_eq!(picked(&harness, label), None, "{label}");
         }
@@ -341,7 +331,7 @@ fn a_library_that_is_not_listed_yet_only_offers_what_works() {
         press(&mut harness, Named::Escape);
     }
     refresh(&mut harness);
-    open_menu(&mut harness, &files, "books");
+    right_click(&mut harness, "books");
     for label in ["大綱", "全部收合"] {
         assert!(picked(&harness, label).is_some(), "{label}");
     }
@@ -360,8 +350,8 @@ fn an_unreadable_list_of_libraries_cannot_be_added_to() {
 
 #[test]
 fn searching_from_the_menu_focuses_even_when_nothing_was_searched_before() {
-    let (files, mut harness) = shelves();
-    choose(&mut harness, &files, "books", "在這個書庫搜尋…");
+    let (_files, mut harness) = shelves();
+    choose(&mut harness, "books", "在這個書庫搜尋…");
     assert!(harness.browser.search_page().results.is_none());
     assert!(search_is_focused(&mut harness));
 }

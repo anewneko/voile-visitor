@@ -12,6 +12,7 @@ use voile_core::watch::{Depth, Watcher};
 
 use super::tabs::absolute_path;
 use super::{APP_NAME, Browser, Message};
+use crate::i18n::window::Handover;
 
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(2);
 const CLOSING_TIMEOUT: Duration = Duration::from_secs(10);
@@ -40,7 +41,9 @@ pub(super) fn hand_over_or_take(dir: &Path, paths: &[PathBuf]) -> Launch {
     let request = match hand_over(dir, &absolute) {
         Ok(request) => request,
         Err(error) => {
-            warn(&format!("無法把檔案交給已開啟的視窗。{error}"));
+            warn(&Handover::Failed {
+                error: error.into(),
+            });
             return Launch::HandedOver;
         }
     };
@@ -60,17 +63,15 @@ pub(super) fn hand_over_or_take(dir: &Path, paths: &[PathBuf]) -> Launch {
     }
     match fs::remove_file(&request) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        _ => warn(&format!(
-            "{APP_NAME}已經開著，但沒有回應，所以沒有開啟檔案。請稍後再試，或先關閉已開啟的視窗。"
-        )),
+        _ => warn(&Handover::NoAnswer { app: APP_NAME }),
     }
     Launch::HandedOver
 }
 
-fn warn(text: &str) {
+fn warn(text: &Handover) {
     rfd::MessageDialog::new()
         .set_title(APP_NAME)
-        .set_description(text)
+        .set_description(text.to_string())
         .set_level(rfd::MessageLevel::Warning)
         .show();
 }

@@ -8,6 +8,8 @@ use super::menu::{Entry, Placement};
 use super::sidebar::SidebarMessage;
 use super::tab::{Content, Tab, TabId};
 use super::{Browser, Message};
+use crate::i18n::Phrase;
+use crate::i18n::menu::{TabMenuItem, TabNotice};
 use pointer::right_pointer;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,7 +31,7 @@ pub(crate) enum TabMenuMessage {
     Open(TabId),
     Close,
     Pick(TabId, TabAction),
-    Explored(Result<(), String>),
+    Explored(Result<(), Phrase>),
 }
 
 #[derive(Debug, Default)]
@@ -71,7 +73,7 @@ impl Browser {
             }
             TabMenuMessage::Explored(result) => {
                 if let Err(error) = result {
-                    self.status = Some(format!("無法開啟檔案總管：{error}"));
+                    self.status = Some(TabNotice::ExplorerFailed { error }.into());
                 }
             }
         }
@@ -106,36 +108,37 @@ impl Browser {
     fn tab_entries(&self, tab: &Tab) -> Vec<Entry<Message>> {
         let id = tab.id;
         let active = self.active == Some(id);
-        let entry = |label: &str, keys: Option<&'static str>, enabled: bool, action: TabAction| {
-            Entry::item(
-                label,
-                keys.filter(|_| active),
-                enabled.then(|| tab_menu(TabMenuMessage::Pick(id, action))),
-            )
-        };
+        let entry =
+            |label: TabMenuItem, keys: Option<&'static str>, enabled: bool, action: TabAction| {
+                Entry::item(
+                    label,
+                    keys.filter(|_| active),
+                    enabled.then(|| tab_menu(TabMenuMessage::Pick(id, action))),
+                )
+            };
         let lock = if tab.is_locked() {
-            "解除鎖定"
+            TabMenuItem::Unlock
         } else {
-            "鎖定編輯"
+            TabMenuItem::Lock
         };
         let bookmarked = self.is_bookmarked(tab);
         let bookmark = if bookmarked == Some(true) {
-            "移除書籤"
+            TabMenuItem::RemoveBookmark
         } else {
-            "加入書籤"
+            TabMenuItem::AddBookmark
         };
         let on_disk = matches!(tab.content, Content::Page(_) | Content::Failed(_));
         let in_library = on_disk && self.library_root(tab).is_some();
         vec![
-            entry("關閉分頁", Some("Ctrl+W"), true, TabAction::Close),
+            entry(TabMenuItem::Close, Some("Ctrl+W"), true, TabAction::Close),
             entry(
-                "關閉其他分頁",
+                TabMenuItem::CloseOthers,
                 None,
                 self.tabs.len() > 1,
                 TabAction::CloseOthers,
             ),
             entry(
-                "關閉已儲存的分頁",
+                TabMenuItem::CloseSaved,
                 None,
                 !self.saved_tabs().is_empty(),
                 TabAction::CloseSaved,
@@ -161,9 +164,19 @@ impl Browser {
                 TabAction::ToggleBookmark,
             ),
             Entry::Separator,
-            entry("複製成 Markdown 連結", None, on_disk, TabAction::CopyLink),
-            entry("在檔案總管中顯示", None, on_disk, TabAction::ShowInExplorer),
-            entry("在檔案樹中顯示", None, in_library, TabAction::ShowInTree),
+            entry(TabMenuItem::CopyLink, None, on_disk, TabAction::CopyLink),
+            entry(
+                TabMenuItem::ShowInExplorer,
+                None,
+                on_disk,
+                TabAction::ShowInExplorer,
+            ),
+            entry(
+                TabMenuItem::ShowInTree,
+                None,
+                in_library,
+                TabAction::ShowInTree,
+            ),
         ]
     }
 
@@ -173,7 +186,7 @@ impl Browser {
         };
         let document = tab.content.loaded().map(|loaded| &loaded.document);
         let link = markdown_link(tab.path(), document, self.library_root(tab).as_deref());
-        self.status = Some(format!("已複製連結：{link}"));
+        self.status = Some(TabNotice::LinkCopied { link: link.clone() }.into());
         clipboard::write(link)
     }
 
@@ -183,7 +196,12 @@ impl Browser {
         };
         let path = tab.path().to_path_buf();
         if !path.exists() {
-            self.status = Some(format!("檔案已不存在：{}", path.display()));
+            self.status = Some(
+                TabNotice::FileGone {
+                    path: path.display().to_string(),
+                }
+                .into(),
+            );
             return Task::none();
         }
         Task::perform(async move { explorer::show(&path) }, |result| {

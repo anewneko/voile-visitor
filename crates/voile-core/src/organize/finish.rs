@@ -7,6 +7,7 @@ use super::relink::{Base, relink};
 use super::{FileChange, Operation, OrganizeError, Reorganization, Role, Warning};
 use crate::draft::ContentHash;
 use crate::graph::{GraphError, PlannedEdit, Rewrite, same_path};
+use crate::language::Reason;
 use crate::library::{
     FulltextReader, Library, LibraryEntry, Registry, is_ignored, is_indexed_name,
 };
@@ -181,7 +182,7 @@ fn note_unknown(warnings: &mut Vec<Warning>, path: &Path, dests: Vec<String>) {
     }
 }
 
-type Referrers = (Vec<PlannedEdit>, Vec<(PathBuf, String)>);
+type Referrers = (Vec<PlannedEdit>, Vec<(PathBuf, Reason)>);
 
 fn referrers(
     registry: &Registry,
@@ -212,7 +213,7 @@ fn referrers(
         let source = match read(&path) {
             Ok(source) => source,
             Err(error) => {
-                unreadable.push((path, error.to_string()));
+                unreadable.push((path, Reason::new(error)));
                 continue;
             }
         };

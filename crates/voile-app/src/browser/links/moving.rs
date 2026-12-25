@@ -1,19 +1,47 @@
-use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use iced::Task;
 use voile_core::graph::{FolderPlan, MovePlan, MoveReport, PlannedEdit, execute, rename_folder};
+use voile_core::language::Reason;
 use voile_core::watch::same_path;
 
-use super::relocate::{NO_WORKER, RelocateMessage, relocating};
+use super::relocate::{RelocateMessage, relocating};
 use crate::browser::search::in_background;
 use crate::browser::tab::TabId;
 use crate::browser::watching::is_within;
 use crate::browser::{Browser, Message};
+use crate::i18n::common::{Blocked, Common};
+use crate::i18n::links::Moving;
+use crate::i18n::{Clauses, List, Phrase};
 
-pub(super) const MOVING: &str = "改名／移動";
-pub(in crate::browser) const DELETING: &str = "刪除";
+#[derive(Debug, Clone, Copy)]
+pub(in crate::browser) enum Change {
+    Delete,
+    Rename,
+    Move,
+}
+
+impl Change {
+    fn blocked_by_unsaved(self, name: String) -> Phrase {
+        match self {
+            Self::Delete => Blocked::UnsavedBeforeDelete { name },
+            Self::Rename => Blocked::UnsavedBeforeRename { name },
+            Self::Move => Blocked::UnsavedBeforeMove { name },
+        }
+        .into()
+    }
+
+    fn blocked_by_draft(self, path: &Path) -> Phrase {
+        let path = path.display().to_string();
+        match self {
+            Self::Delete => Blocked::DraftBeforeDelete { path },
+            Self::Rename => Blocked::DraftBeforeRename { path },
+            Self::Move => Blocked::DraftBeforeMove { path },
+        }
+        .into()
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Relocation {
@@ -42,7 +70,7 @@ impl Relocation {
         }
     }
 
-    pub(crate) fn unreadable(&self) -> &[(PathBuf, String)] {
+    pub(crate) fn unreadable(&self) -> &[(PathBuf, Reason)] {
         match self {
             Self::Document(plan) => &plan.unreadable,
             Self::Folder(plan) => &plan.unreadable,
@@ -84,19 +112,19 @@ impl Relocation {
 }
 
 impl Browser {
-    pub(in crate::browser) fn refuses_to_move(&self, plan: &Relocation) -> Option<String> {
-        self.unsaved(&plan.touched(), MOVING)
+    pub(in crate::browser) fn refuses_to_move(&self, plan: &Relocation) -> Option<Phrase> {
+        self.unsaved(&plan.touched(), Change::Move)
     }
 
     pub(in crate::browser) fn carry_out(
         &mut self,
         plan: Relocation,
-    ) -> Result<Task<Message>, String> {
+    ) -> Result<Task<Message>, Phrase> {
         if let Some(problem) = self.refuses_to_move(&plan) {
             return Err(problem);
         }
         let Some(registry) = self.libraries.registry().cloned() else {
-            return Err(NO_WORKER.to_owned());
+            return Err(Common::NoBackground.into());
         };
         if let Relocation::Folder(plan) = &plan {
             self.resting = Some(plan.from.clone());
@@ -109,23 +137,20 @@ impl Browser {
                     Relocation::Document(plan) => execute(&registry, plan),
                     Relocation::Folder(plan) => rename_folder(&registry, plan),
                 }
-                .map_err(|error| error.to_string())
+                .map_err(Phrase::from)
             }),
             move |report| {
-                let report = report.unwrap_or_else(|| Err(NO_WORKER.to_owned()));
+                let report = report.unwrap_or_else(|| Err(Common::NoBackground.into()));
                 relocating(RelocateMessage::Done(Arc::clone(&plan), Arc::new(report)))
             },
         ))
     }
 
-    pub(in crate::browser) fn unsaved(&self, paths: &[PathBuf], action: &str) -> Option<String> {
+    pub(in crate::browser) fn unsaved(&self, paths: &[PathBuf], change: Change) -> Option<Phrase> {
         let concerned = |found: &Path| paths.iter().any(|path| is_within(found, path));
         let mut documents = self.tabs.iter().filter(|tab| tab.is_document());
         if let Some(tab) = documents.find(|tab| tab.is_modified() && concerned(tab.path())) {
-            return Some(format!(
-                "「{}」有未存的變更，請先儲存或捨棄後再{action}",
-                tab.title()
-            ));
+            return Some(change.blocked_by_unsaved(tab.title()));
         }
         let store = self.drafts.as_ref()?;
         let loaded = paths
@@ -139,21 +164,19 @@ impl Browser {
                 .map(|draft| draft.path)
                 .find(|path| concerned(path))
         })?;
-        Some(format!(
-            "{} 有未存的草稿，請先開啟並儲存或捨棄後再{action}",
-            drafted.display()
-        ))
+        Some(change.blocked_by_draft(&drafted))
     }
 
     pub(super) fn moved(
         &mut self,
         plan: &Relocation,
-        report: &Result<MoveReport, String>,
+        report: &Result<MoveReport, Phrase>,
     ) -> Task<Message> {
         let report = match report {
             Ok(report) => report,
             Err(error) => {
-                self.status = Some(format!("無法改名／移動：{error}"));
+                let error = error.clone();
+                self.status = Some(Moving::Failed { error }.into());
                 return self.check_within(plan.from());
             }
         };
@@ -173,7 +196,7 @@ impl Browser {
         if let Some(tab) = self.active_tab() {
             self.address = tab.address();
         }
-        self.status = Some(summary(plan, report));
+        self.status = Some(summary(plan, report).into());
         let checked = self.check_within(plan.to());
         Task::batch([checked, self.index_changed(plan.library().id())])
     }
@@ -215,36 +238,42 @@ impl Browser {
     }
 }
 
-fn summary(plan: &Relocation, report: &MoveReport) -> String {
+fn summary(plan: &Relocation, report: &MoveReport) -> Clauses {
     let to = plan.to();
     let name = plan
         .library()
         .relative(to)
         .unwrap_or_else(|| to.display().to_string());
     let links: usize = report.updated.iter().map(|(_, count)| count).sum();
+    let documents = report.updated.len();
     let done = match plan {
-        Relocation::Document(_) => format!("已移到 {name}"),
-        Relocation::Folder(_) => format!("資料夾已改名為 {name}"),
+        Relocation::Document(_) => Moving::DocumentMoved {
+            name,
+            documents,
+            links,
+        },
+        Relocation::Folder(_) => Moving::FolderRenamed {
+            name,
+            documents,
+            links,
+        },
     };
-    let mut message = format!(
-        "{done}，更新了 {} 份文件中的 {links} 個連結",
-        report.updated.len()
-    );
+    let mut clauses = vec![done.into()];
     if !report.skipped.is_empty() {
         let skipped: Vec<String> = report
             .skipped
             .iter()
             .map(|(path, _)| path.display().to_string())
             .collect();
-        let _ = write!(
-            message,
-            "；{} 份文件在移動途中被其他程式修改，沒有更新：{}",
-            skipped.len(),
-            skipped.join("、")
-        );
+        let skipped = Moving::Skipped {
+            count: skipped.len(),
+            names: List(skipped),
+        };
+        clauses.push(skipped.into());
     }
-    if let Some(problem) = &report.index_problem {
-        let _ = write!(message, "；書庫索引稍後才會更新（{problem}）");
+    if let Some(problem) = report.index_problem.clone() {
+        let error = problem.into();
+        clauses.push(Common::IndexLater { error }.into());
     }
-    message
+    Clauses(clauses)
 }

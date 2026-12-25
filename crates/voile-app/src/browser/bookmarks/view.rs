@@ -9,12 +9,9 @@ use voile_core::bookmarks::{Bookmark, Visit, now};
 use super::{BookmarkMessage, Pane, bookmark};
 use crate::browser::view::{faded_text, hint};
 use crate::browser::{Browser, Message};
+use crate::i18n::common::Common;
+use crate::i18n::{Details, bookmarks as words};
 use crate::theme::{self, Icon, IconShape, Kind, Shape};
-
-const NO_BOOKMARKS: &str = "還沒有書籤。在文件頁面按工具列的書籤圖示（Ctrl+D）加入；\
-                            加入時會記下畫面頂端所在的章節，開啟時跳到那裡。";
-const NO_VISITS: &str = "還沒有閱讀紀錄。開啟的文件會依時間記在這裡（每份文件一筆，最多 500 份）。";
-const MISSING: &str = "失效：找不到檔案（可能已被刪除，或在書庫外、用其他程式移動）";
 
 impl Browser {
     pub(in crate::browser) fn bookmark_button(&self) -> Element<'_, Message> {
@@ -23,14 +20,10 @@ impl Browser {
             (
                 Icon::BookmarkFilled,
                 Kind::Selected,
-                "移除這份文件的書籤（Ctrl+D）",
+                words::Button::RemoveTip,
             )
         } else {
-            (
-                Icon::Bookmark,
-                Kind::Icon,
-                "把這份文件加入書籤，記下目前的章節（Ctrl+D）",
-            )
+            (Icon::Bookmark, Kind::Icon, words::Button::AddTip)
         };
         let toggle = theme::icon_button(icon, IconShape::Medium, kind)
             .on_press_maybe(marked.map(|_| bookmark(BookmarkMessage::Toggle)));
@@ -44,7 +37,7 @@ impl Browser {
             pane_button(Pane::Visits, pane)
         ]
         .spacing(6);
-        let filter = text_input("篩選：名稱、章節或路徑…", &self.bookmarks.filter)
+        let filter = text_input(&words::Page::Filter.to_string(), &self.bookmarks.filter)
             .on_input(|text| bookmark(BookmarkMessage::Filter(text)))
             .padding(6)
             .style(theme::style::input);
@@ -66,7 +59,7 @@ impl Browser {
     fn bookmark_list(&self) -> Element<'_, Message> {
         let state = &self.bookmarks;
         if state.list.is_empty() {
-            return text(NO_BOOKMARKS).size(15).into();
+            return text(words::Page::NoBookmarks).size(15).into();
         }
         let shown: Vec<&Bookmark> = state
             .list
@@ -83,13 +76,13 @@ impl Browser {
             }
             details.push(bookmark.path.display().to_string());
             if bookmark.added > 0 {
-                details.push(format!("{}加入", ago(bookmark.added, now)));
+                details.push(added(bookmark.added, now).to_string());
             }
             entry(
                 Pane::Bookmarks,
                 &bookmark.path,
                 bookmark.display_title(),
-                details.join("　"),
+                Details(details).to_string(),
                 missing,
             )
         });
@@ -99,13 +92,13 @@ impl Browser {
             .iter()
             .filter(|bookmark| state.missing.contains(&bookmark.path))
             .count();
-        let mut list = column![self.count_line(shown.len(), state.list.len(), "個書籤")]
+        let mut list = column![self.count_line(Pane::Bookmarks, shown.len(), state.list.len())]
             .push(Column::with_children(rows).spacing(8))
             .spacing(10);
         if missing > 0 {
             list = list.push(
                 theme::button(
-                    format!("移除失效的書籤（{missing} 個）"),
+                    words::Page::RemoveMissing { count: missing },
                     Shape::Small,
                     Kind::Secondary,
                 )
@@ -118,7 +111,7 @@ impl Browser {
     fn visit_list(&self) -> Element<'_, Message> {
         let state = &self.bookmarks;
         if state.visits.is_empty() {
-            return text(NO_VISITS).size(15).into();
+            return text(words::Page::NoVisits).size(15).into();
         }
         let shown: Vec<&Visit> = state
             .visits
@@ -128,7 +121,8 @@ impl Browser {
             .collect();
         let now = now();
         let rows = shown.iter().map(|visit| {
-            let details = format!("{}　{}", ago(visit.at, now), visit.path.display());
+            let when = ago(visit.at, now).to_string();
+            let details = Details(vec![when, visit.path.display().to_string()]).to_string();
             entry(
                 Pane::Visits,
                 &visit.path,
@@ -139,22 +133,22 @@ impl Browser {
         });
         let clear: Element<'_, Message> = if state.confirm_clear {
             row![
-                text("確定要清除全部的閱讀紀錄嗎？").size(13),
-                theme::button("清除", Shape::Small, Kind::Danger)
+                text(words::Page::ClearQuestion).size(13),
+                theme::button(words::Page::Clear, Shape::Small, Kind::Danger)
                     .on_press(bookmark(BookmarkMessage::ConfirmClear(true))),
-                theme::button("取消", Shape::Small, Kind::Secondary)
+                theme::button(Common::Cancel, Shape::Small, Kind::Secondary)
                     .on_press(bookmark(BookmarkMessage::ConfirmClear(false))),
             ]
             .spacing(8)
             .align_y(Center)
             .into()
         } else {
-            theme::button("清除閱讀紀錄…", Shape::Small, Kind::Secondary)
+            theme::button(words::Page::ClearVisits, Shape::Small, Kind::Secondary)
                 .on_press(bookmark(BookmarkMessage::Clear))
                 .into()
         };
         column![
-            self.count_line(shown.len(), state.visits.len(), "份文件"),
+            self.count_line(Pane::Visits, shown.len(), state.visits.len()),
             Column::with_children(rows).spacing(8),
             clear,
         ]
@@ -162,16 +156,21 @@ impl Browser {
         .into()
     }
 
-    fn count_line(&self, shown: usize, total: usize, unit: &str) -> Element<'_, Message> {
-        let line = if self.bookmarks.filter.trim().is_empty() {
-            format!("共 {total} {unit}")
-        } else if shown == 0 {
-            format!(
-                "沒有符合「{}」的項目（共 {total} {unit}）",
-                self.bookmarks.filter.trim()
-            )
-        } else {
-            format!("符合 {shown} {unit}（共 {total} {unit}）")
+    fn count_line(&self, pane: Pane, shown: usize, total: usize) -> Element<'_, Message> {
+        let filter = self.bookmarks.filter.trim();
+        let line = match (pane, shown) {
+            (Pane::Bookmarks, _) if filter.is_empty() => words::Count::AllBookmarks { total },
+            (Pane::Visits, _) if filter.is_empty() => words::Count::AllVisits { total },
+            (Pane::Bookmarks, 0) => words::Count::NoBookmarkFound {
+                filter: filter.to_owned(),
+                total,
+            },
+            (Pane::Visits, 0) => words::Count::NoVisitFound {
+                filter: filter.to_owned(),
+                total,
+            },
+            (Pane::Bookmarks, shown) => words::Count::BookmarksFound { shown, total },
+            (Pane::Visits, shown) => words::Count::VisitsFound { shown, total },
         };
         text(line).size(13).style(faded_text).into()
     }
@@ -183,10 +182,10 @@ fn pane_button<'a>(pane: Pane, current: Pane) -> Element<'a, Message> {
         .into()
 }
 
-fn remove_hint(pane: Pane) -> &'static str {
+fn remove_hint(pane: Pane) -> words::Page {
     match pane {
-        Pane::Bookmarks => "移除這個書籤",
-        Pane::Visits => "刪除這筆紀錄",
+        Pane::Bookmarks => words::Page::RemoveBookmarkTip,
+        Pane::Visits => words::Page::RemoveVisitTip,
     }
 }
 
@@ -203,7 +202,7 @@ fn entry<'a>(
     ]
     .spacing(4);
     if missing {
-        card = card.push(text(MISSING).size(12).style(text::danger));
+        card = card.push(text(words::Page::Missing).size(12).style(text::danger));
     }
     let card = container(card)
         .padding([8, 12])
@@ -230,17 +229,38 @@ fn entry<'a>(
     row![card, remove].spacing(4).align_y(Center).into()
 }
 
-pub(in crate::browser) fn ago(at: u64, now: u64) -> String {
+pub(in crate::browser) fn ago(at: u64, now: u64) -> words::Ago {
     const MINUTE: u64 = 60;
     const HOUR: u64 = 60 * MINUTE;
     const DAY: u64 = 24 * HOUR;
     let elapsed = now.saturating_sub(at);
     match elapsed {
-        0..MINUTE => "剛剛".to_owned(),
-        MINUTE..HOUR => format!("{} 分鐘前", elapsed / MINUTE),
-        HOUR..DAY => format!("{} 小時前", elapsed / HOUR),
-        _ if elapsed < 30 * DAY => format!("{} 天前", elapsed / DAY),
-        _ if elapsed < 365 * DAY => format!("{} 個月前", elapsed / (30 * DAY)),
-        _ => format!("{} 年前", elapsed / (365 * DAY)),
+        0..MINUTE => words::Ago::Now,
+        MINUTE..HOUR => words::Ago::Minutes {
+            count: elapsed / MINUTE,
+        },
+        HOUR..DAY => words::Ago::Hours {
+            count: elapsed / HOUR,
+        },
+        _ if elapsed < 30 * DAY => words::Ago::Days {
+            count: elapsed / DAY,
+        },
+        _ if elapsed < 365 * DAY => words::Ago::Months {
+            count: elapsed / (30 * DAY),
+        },
+        _ => words::Ago::Years {
+            count: elapsed / (365 * DAY),
+        },
+    }
+}
+
+fn added(at: u64, now: u64) -> words::Added {
+    match ago(at, now) {
+        words::Ago::Now => words::Added::Now,
+        words::Ago::Minutes { count } => words::Added::Minutes { count },
+        words::Ago::Hours { count } => words::Added::Hours { count },
+        words::Ago::Days { count } => words::Added::Days { count },
+        words::Ago::Months { count } => words::Added::Months { count },
+        words::Ago::Years { count } => words::Added::Years { count },
     }
 }

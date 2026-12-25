@@ -1,174 +1,253 @@
-use iced::widget::{Column, Row, column, container, row, text};
-use iced::{Element, FillPortion};
+use iced::widget::{Column, Row, column, container, row, space, text};
+use iced::{Center, Element, Fill, Pixels};
 
 use crate::browser::Message;
 use crate::browser::view::faded_text;
+use crate::i18n::shortcuts as words;
 use crate::render::ui_bold_font;
 use crate::theme;
 
-pub(super) struct Group {
-    pub(super) title: &'static str,
-    pub(super) shortcuts: &'static [Shortcut],
+pub(in crate::browser) struct Group {
+    pub(in crate::browser) title: words::Group,
+    pub(in crate::browser) shortcuts: &'static [Shortcut],
 }
 
-pub(super) struct Shortcut {
-    pub(super) action: &'static str,
-    pub(super) keys: &'static [&'static [&'static str]],
+pub(in crate::browser) struct Shortcut {
+    pub(in crate::browser) action: words::Action,
+    pub(in crate::browser) keys: &'static [&'static [words::Key]],
 }
 
-const fn group(title: &'static str, shortcuts: &'static [Shortcut]) -> Group {
+const fn group(title: words::Group, shortcuts: &'static [Shortcut]) -> Group {
     Group { title, shortcuts }
 }
 
-const fn key(action: &'static str, keys: &'static [&'static [&'static str]]) -> Shortcut {
+const fn key(action: words::Action, keys: &'static [&'static [words::Key]]) -> Shortcut {
     Shortcut { action, keys }
 }
 
-pub(super) const KEYS: &[Group] = &[
+const fn plain(keys: &'static str) -> words::Key {
+    words::Key::Plain { keys }
+}
+
+pub(in crate::browser) const KEYS: &[Group] = &[
     group(
-        "檔案與分頁",
+        words::Group::Files,
         &[
-            key("開啟檔案", &[&["Ctrl+O"]]),
-            key("新增檔案", &[&["Ctrl+N"]]),
-            key("儲存", &[&["Ctrl+S"]]),
-            key("新分頁", &[&["Ctrl+T"]]),
-            key("關閉分頁", &[&["Ctrl+W"]]),
+            key(words::Action::Open, &[&[plain("Ctrl+O")]]),
+            key(words::Action::Create, &[&[plain("Ctrl+N")]]),
+            key(words::Action::Save, &[&[plain("Ctrl+S")]]),
+            key(words::Action::NewTab, &[&[plain("Ctrl+T")]]),
+            key(words::Action::CloseTab, &[&[plain("Ctrl+W")]]),
             key(
-                "切換到下一個／上一個分頁",
-                &[&["Ctrl+Tab"], &["Ctrl+Shift+Tab"]],
+                words::Action::CycleTab,
+                &[&[plain("Ctrl+Tab")], &[plain("Ctrl+Shift+Tab")]],
             ),
-            key("開始／結束左右對照", &[&["Ctrl+\\"]]),
-            key("對照時換邊", &[&["F6"]]),
-            key("在背景分頁開連結", &[&["Ctrl＋點連結"]]),
+            key(words::Action::Split, &[&[plain("Ctrl+\\")]]),
+            key(words::Action::SwitchHalf, &[&[plain("F6")]]),
+            key(words::Action::OpenInBackground, &[&[words::Key::ClickLink]]),
         ],
     ),
     group(
-        "瀏覽與搜尋",
+        words::Group::Browsing,
         &[
             key(
-                "上一頁／下一頁",
-                &[&["Alt+←", "瀏覽器上一頁鍵"], &["Alt+→", "瀏覽器下一頁鍵"]],
+                words::Action::History,
+                &[
+                    &[plain("Alt+←"), words::Key::BrowserBack],
+                    &[plain("Alt+→"), words::Key::BrowserForward],
+                ],
             ),
-            key("重新載入", &[&["F5", "Ctrl+R"]]),
-            key("網址列", &[&["Ctrl+L"]]),
-            key("補完路徑或章節", &[&["Tab", "Shift+Tab"]]),
-            key("頁內搜尋", &[&["Ctrl+F"]]),
+            key(words::Action::Reload, &[&[plain("F5"), plain("Ctrl+R")]]),
+            key(words::Action::Address, &[&[plain("Ctrl+L")]]),
             key(
-                "下一處／上一處",
-                &[&["Enter", "F3"], &["Shift+Enter", "Shift+F3"]],
+                words::Action::Complete,
+                &[&[plain("Tab"), plain("Shift+Tab")]],
             ),
-            key("全選整頁", &[&["Ctrl+A"]]),
-            key("複製選取的文字", &[&["Ctrl+C"]]),
-            key("加入／移除書籤", &[&["Ctrl+D"]]),
-            key("書籤", &[&["Ctrl+Shift+O"]]),
-            key("閱讀紀錄", &[&["Ctrl+H"]]),
+            key(words::Action::Find, &[&[plain("Ctrl+F")]]),
             key(
-                "字級放大／縮小／回到 100%",
-                &[&["Ctrl+＝", "Ctrl+＋"], &["Ctrl+－"], &["Ctrl+0"]],
+                words::Action::FindNext,
+                &[
+                    &[plain("Enter"), plain("F3")],
+                    &[plain("Shift+Enter"), plain("Shift+F3")],
+                ],
             ),
-            key("用滾輪縮放字級", &[&["Ctrl＋滾輪"]]),
+            key(words::Action::SelectPage, &[&[plain("Ctrl+A")]]),
+            key(words::Action::CopySelection, &[&[plain("Ctrl+C")]]),
+            key(words::Action::ToggleBookmark, &[&[plain("Ctrl+D")]]),
+            key(words::Action::Bookmarks, &[&[plain("Ctrl+Shift+O")]]),
+            key(words::Action::Visits, &[&[plain("Ctrl+H")]]),
+            key(
+                words::Action::Zoom,
+                &[
+                    &[words::Key::ZoomIn, words::Key::ZoomInPlus],
+                    &[words::Key::ZoomOut],
+                    &[plain("Ctrl+0")],
+                ],
+            ),
+            key(words::Action::ZoomWithWheel, &[&[words::Key::Wheel]]),
         ],
     ),
     group(
-        "編輯",
+        words::Group::Editing,
         &[
-            key("編輯與鎖定切換", &[&["Ctrl+E"]]),
-            key("離開編輯", &[&["Esc"]]),
-            key("復原／重做", &[&["Ctrl+Z"], &["Ctrl+Y", "Ctrl+Shift+Z"]]),
-            key("防窺／取消防窺", &[&["Ctrl+Shift+P"]]),
-            key("搬移選取的段落", &[&["Ctrl+Shift+M"]]),
-        ],
-    ),
-    group(
-        "編輯框內",
-        &[
-            key("粗體／斜體", &[&["Ctrl+B"], &["Ctrl+I"]]),
-            key("縮排／取消縮排", &[&["Tab"], &["Shift+Tab"]]),
-            key("以字為單位移動", &[&["Ctrl+←", "Ctrl+→"]]),
-            key("刪除前／後一個字", &[&["Ctrl+Backspace"], &["Ctrl+Delete"]]),
+            key(words::Action::ToggleLock, &[&[plain("Ctrl+E")]]),
+            key(words::Action::LeaveEditor, &[&[plain("Esc")]]),
             key(
-                "到開頭／結尾",
-                &[&["Home", "Ctrl+Home"], &["End", "Ctrl+End"]],
+                words::Action::Undo,
+                &[
+                    &[plain("Ctrl+Z")],
+                    &[plain("Ctrl+Y"), plain("Ctrl+Shift+Z")],
+                ],
             ),
-            key("全選", &[&["Ctrl+A"]]),
-            key("剪下／複製／貼上", &[&["Ctrl+X"], &["Ctrl+C"], &["Ctrl+V"]]),
+            key(words::Action::TogglePrivate, &[&[plain("Ctrl+Shift+P")]]),
+            key(words::Action::MoveBlocks, &[&[plain("Ctrl+Shift+M")]]),
         ],
     ),
     group(
-        "書庫與檔案樹",
+        words::Group::InEditor,
         &[
-            key("書庫", &[&["Ctrl+Shift+L"]]),
-            key("顯示／隱藏檔案樹", &[&["Ctrl+B"]]),
-            key("改名／移動文件", &[&["F2"]]),
-            key("重新命名檔案樹的項目", &[&["F2"]]),
-            key("刪除檔案樹的項目", &[&["Delete"]]),
-        ],
-    ),
-    group(
-        "選單與介面",
-        &[
-            key("「⋯」選單", &[&["F10"]]),
-            key("右鍵選單", &[&["選單鍵", "Shift+F10"]]),
             key(
-                "在選單裡選擇",
-                &[&["↑", "↓", "Home", "End", "Enter", "空白鍵"]],
+                words::Action::Emphasis,
+                &[&[plain("Ctrl+B")], &[plain("Ctrl+I")]],
             ),
-            key("關閉彈窗或選單", &[&["Esc"]]),
-            key("設定", &[&["Ctrl+,"]]),
-            key("關於", &[&["F1"]]),
+            key(
+                words::Action::Indent,
+                &[&[plain("Tab")], &[plain("Shift+Tab")]],
+            ),
+            key(
+                words::Action::MoveByWord,
+                &[&[plain("Ctrl+←"), plain("Ctrl+→")]],
+            ),
+            key(
+                words::Action::DeleteWord,
+                &[&[plain("Ctrl+Backspace")], &[plain("Ctrl+Delete")]],
+            ),
+            key(
+                words::Action::Ends,
+                &[
+                    &[plain("Home"), plain("Ctrl+Home")],
+                    &[plain("End"), plain("Ctrl+End")],
+                ],
+            ),
+            key(words::Action::SelectAll, &[&[plain("Ctrl+A")]]),
+            key(
+                words::Action::Clipboard,
+                &[&[plain("Ctrl+X")], &[plain("Ctrl+C")], &[plain("Ctrl+V")]],
+            ),
+        ],
+    ),
+    group(
+        words::Group::Libraries,
+        &[
+            key(words::Action::Library, &[&[plain("Ctrl+Shift+L")]]),
+            key(words::Action::ToggleTree, &[&[plain("Ctrl+B")]]),
+            key(words::Action::Relocate, &[&[plain("F2")]]),
+            key(words::Action::RenameItem, &[&[plain("F2")]]),
+            key(words::Action::DeleteItem, &[&[plain("Delete")]]),
+        ],
+    ),
+    group(
+        words::Group::Menus,
+        &[
+            key(words::Action::MoreMenu, &[&[plain("F10")]]),
+            key(
+                words::Action::ContextMenu,
+                &[&[words::Key::Menu, plain("Shift+F10")]],
+            ),
+            key(
+                words::Action::ChooseInMenu,
+                &[&[
+                    plain("↑"),
+                    plain("↓"),
+                    plain("Home"),
+                    plain("End"),
+                    plain("Enter"),
+                    words::Key::Space,
+                ]],
+            ),
+            key(words::Action::CloseOverlay, &[&[plain("Esc")]]),
+            key(words::Action::Settings, &[&[plain("Ctrl+,")]]),
+            key(words::Action::About, &[&[plain("F1")]]),
         ],
     ),
 ];
 
-const NAME_PORTION: u16 = 2;
-const KEYS_PORTION: u16 = 3;
+const NAME_WIDTH: f32 = 180.0;
+const NAME_SIZE: f32 = 13.0;
+const KEY_SIZE: f32 = 12.0;
+const KEY_LINE: f32 = 16.0;
+const KEY_GAP: f32 = 6.0;
+const ROW_PADDING: f32 = 9.0;
 
-fn keycap(label: &'static str) -> Element<'static, Message> {
-    container(text(label).size(12))
+fn keycap(label: words::Key) -> Element<'static, Message> {
+    let label = text(label).size(KEY_SIZE).line_height(Pixels(KEY_LINE));
+    container(label)
         .padding([2, 7])
         .style(theme::style::keycap)
         .into()
+}
+
+fn or() -> Element<'static, Message> {
+    let mark = text(words::List::Or)
+        .size(KEY_SIZE)
+        .line_height(Pixels(KEY_LINE));
+    container(mark.style(faded_text)).padding([2, 0]).into()
 }
 
 fn line(shortcut: &Shortcut) -> Element<'static, Message> {
     let mut caps = Vec::new();
     for (index, alternatives) in shortcut.keys.iter().enumerate() {
         if index > 0 {
-            caps.push(
-                container(text("／").size(12).style(faded_text))
-                    .padding([2, 0])
-                    .into(),
-            );
+            caps.push(or());
         }
-        caps.extend(alternatives.iter().map(|label| keycap(label)));
+        caps.extend(alternatives.iter().map(|label| keycap(label.clone())));
     }
     row![
-        container(text(shortcut.action).size(13))
-            .padding([3, 0])
-            .width(FillPortion(NAME_PORTION)),
+        text(shortcut.action.clone())
+            .size(NAME_SIZE)
+            .width(NAME_WIDTH),
         Row::with_children(caps)
-            .spacing(6)
-            .width(FillPortion(KEYS_PORTION))
+            .spacing(KEY_GAP)
+            .width(Fill)
             .wrap()
-            .vertical_spacing(6),
+            .vertical_spacing(KEY_GAP),
     ]
-    .spacing(16)
+    .align_y(Center)
+    .padding([ROW_PADDING, 0.0])
     .into()
 }
 
+fn divider() -> Element<'static, Message> {
+    container(space())
+        .width(Fill)
+        .height(1)
+        .style(theme::style::faint_divider)
+        .into()
+}
+
 fn section(group: &Group) -> Element<'static, Message> {
+    let mut lines = Column::new();
+    for (index, shortcut) in group.shortcuts.iter().enumerate() {
+        if index > 0 {
+            lines = lines.push(divider());
+        }
+        lines = lines.push(line(shortcut));
+    }
     column![
-        text(group.title).size(14).font(ui_bold_font()),
-        Column::with_children(group.shortcuts.iter().map(line)).spacing(6),
+        text(group.title.clone()).size(14).font(ui_bold_font()),
+        container(lines)
+            .padding([1, 12])
+            .width(Fill)
+            .style(theme::style::group),
     ]
-    .spacing(10)
+    .spacing(8)
     .into()
 }
 
 pub(super) fn keys() -> Element<'static, Message> {
     column![
-        text("只列出按鍵，不能修改。").size(13).style(faded_text),
-        Column::with_children(KEYS.iter().map(section)).spacing(22),
+        text(words::List::Note).size(13).style(faded_text),
+        Column::with_children(KEYS.iter().map(section)).spacing(28),
     ]
     .spacing(16)
     .into()

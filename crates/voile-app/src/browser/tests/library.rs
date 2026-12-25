@@ -1,6 +1,6 @@
-use std::fs;
 use std::sync::mpsc;
 use std::time::Duration;
+use std::{fs, io};
 
 use iced_test::futures::futures::StreamExt;
 use iced_test::futures::futures::executor::block_on;
@@ -55,7 +55,7 @@ fn overlapping_folders_are_refused_with_the_reason() {
     ))));
     harness.send(library(LibraryMessage::Chosen(Some(files.path("books")))));
     assert_eq!(harness.browser.libraries.entries().len(), 1);
-    let problem = harness.browser.libraries.problem().unwrap().to_owned();
+    let problem = harness.browser.libraries.problem().unwrap().to_string();
     assert!(problem.contains("已新增的書庫「inner」"), "{problem}");
     assert!(harness.status().starts_with("無法新增書庫"));
 }
@@ -119,7 +119,7 @@ fn worker_reports_are_kept_and_problems_reach_the_status_bar() {
     assert!(harness.status().contains("索引已損毀，已重新建立"));
     harness.send(library(LibraryMessage::Worker(
         LibraryId::clone(&id),
-        Status::Failed("磁碟已滿".to_owned()),
+        Status::Failed(io::Error::other("磁碟已滿").into()),
     )));
     assert!(harness.status().contains("磁碟已滿"));
 }

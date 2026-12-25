@@ -12,12 +12,13 @@ use super::mode::{act, edit, insert, shown_source};
 use super::split::{block_bounds, click, shown, split};
 use super::split_focus::type_key;
 use crate::browser::mode::Mode;
-use crate::browser::split::{HELD_BY_TWIN, SplitMessage};
+use crate::browser::split::SplitMessage;
 use crate::browser::tab::TabId;
 use crate::browser::watching::Event;
 use crate::browser::{Go, Message};
 use crate::conflict::{Choice, Prompt};
 use crate::editor;
+use crate::i18n::split::Split;
 
 const MIXED: &str = "\u{feff}---\r\ntags: [a]\n---\r\n# 甲\r\n\n乙\n\r\n丙\r\n\r\n- [ ] 丁";
 const THEIRS: &str =
@@ -251,7 +252,7 @@ fn a_source_beside_its_rendered_page_shares_one_file() {
         at: 3,
     };
     harness.send(on(right, Message::Editor(task.clone())));
-    assert_eq!(harness.status(), HELD_BY_TWIN);
+    assert_eq!(harness.status(), Split::HeldByTwin.to_string());
     assert_eq!(text_of(&harness, right), MIXED);
 
     harness.send(on(left, Message::Save));
@@ -270,7 +271,7 @@ fn a_source_beside_its_rendered_page_shares_one_file() {
     assert_eq!(text_of(&harness, right), checked);
 
     harness.send(on(left, Message::Editor(editor::Message::Undo)));
-    assert_eq!(harness.status(), HELD_BY_TWIN);
+    assert_eq!(harness.status(), Split::HeldByTwin.to_string());
     assert_eq!(text_of(&harness, left), typed);
     harness.send(on(right, Message::Save));
     assert_eq!(bytes(&path), checked);
@@ -299,7 +300,7 @@ fn two_sources_of_one_file_take_turns() {
 
     click(&mut harness, far);
     type_key(&mut harness, "右");
-    assert_eq!(harness.status(), HELD_BY_TWIN);
+    assert_eq!(harness.status(), Split::HeldByTwin.to_string());
     assert_eq!(text_of(&harness, right), MIXED);
     assert_eq!(text_of(&harness, left), typed);
 

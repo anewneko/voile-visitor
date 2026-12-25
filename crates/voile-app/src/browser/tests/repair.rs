@@ -41,9 +41,9 @@ fn review(harness: &Harness) -> &Review {
     }
 }
 
-fn notes(harness: &Harness) -> &[String] {
+fn notes(harness: &Harness) -> Vec<String> {
     match &form(harness).stage {
-        Stage::Finished { notes, .. } => notes,
+        Stage::Finished { notes, .. } => notes.iter().map(ToString::to_string).collect(),
         other => panic!("應在結果畫面：{other:?}"),
     }
 }
@@ -297,7 +297,7 @@ fn a_broken_link_that_is_not_saved_yet_says_so() {
     assert_eq!(rows(&harness), []);
     let warnings = review(&harness).warnings();
     assert!(
-        warnings[0].starts_with("a.md：有未存的變更"),
+        warnings[0].to_string().starts_with("a.md：有未存的變更"),
         "{warnings:?}"
     );
     repair(&mut harness, RepairMessage::Run);

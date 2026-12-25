@@ -6,6 +6,8 @@ use voile_core::watch::same_path;
 
 use super::Action;
 use crate::browser::Browser;
+use crate::i18n::List;
+use crate::i18n::batch::Confirm;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Work {
@@ -36,25 +38,30 @@ impl Pending {
         }
     }
 
-    pub(crate) fn question(&self) -> String {
+    pub(crate) fn question(&self) -> Confirm {
         let count = self.paths.len();
         match &self.work {
             Work::Tags(TagChange::Add(tags)) => {
-                format!("對 {count} 份文件新增標籤「{}」？", tags.join("、"))
+                let tags = List(tags.clone());
+                Confirm::AddTags { count, tags }
             }
             Work::Tags(TagChange::Remove(tags)) => {
-                format!("從 {count} 份文件移除標籤「{}」？", tags.join("、"))
+                let tags = List(tags.clone());
+                Confirm::RemoveTags { count, tags }
             }
-            Work::Tags(TagChange::Archive) => format!("將 {count} 份文件歸檔？"),
-            Work::Tags(TagChange::Unarchive) => format!("將 {count} 份文件取消歸檔？"),
+            Work::Tags(TagChange::Archive) => Confirm::Archive { count },
+            Work::Tags(TagChange::Unarchive) => Confirm::Unarchive { count },
             Work::Replace {
                 find,
                 with,
                 occurrences,
                 ..
-            } => {
-                format!("在 {count} 份文件中把「{find}」取代為「{with}」（共 {occurrences} 處）？")
-            }
+            } => Confirm::Replace {
+                count,
+                find: find.clone(),
+                with: with.clone(),
+                occurrences: *occurrences,
+            },
         }
     }
 }

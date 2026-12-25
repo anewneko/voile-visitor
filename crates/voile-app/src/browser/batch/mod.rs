@@ -16,6 +16,7 @@ use voile_core::tags::split_tags;
 use super::organize::{OrganizeMessage, Start};
 use super::search::{SearchMessage, SearchPage};
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 pub(crate) use confirm::Pending;
 pub(crate) use preview::ReplaceState;
 pub(crate) use selection::BatchSelection;
@@ -40,13 +41,13 @@ pub(crate) enum BatchMessage {
     Find(String),
     With(String),
     Submit,
-    Previewed(u64, Arc<Result<preview::Previewed, String>>),
+    Previewed(u64, Arc<Result<preview::Previewed, Phrase>>),
     Apply,
     Include(usize, bool),
     Confirm,
     Back,
     Close,
-    Done(Action, Arc<Result<BatchReport, String>>),
+    Done(Action, Arc<Result<BatchReport, Phrase>>),
     Dismiss,
     Merge,
 }

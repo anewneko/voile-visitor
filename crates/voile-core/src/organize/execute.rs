@@ -1,9 +1,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use thiserror::Error;
+
 use super::{FileChange, OrganizeError, Reorganization, Role};
 use crate::delete::{Recycle, RecycleError};
 use crate::draft::{ContentHash, current_hash, save, save_anyway};
+use crate::language::{Localized, Reason};
 use crate::library::{Library, Registry};
 
 /// [`execute`] 的結果。
@@ -14,15 +17,15 @@ pub struct OrganizeReport {
     /// 已經不在原處的原檔：移到資源回收筒的，以及 [`OrganizeReport::destroyed`]。
     pub deleted: Vec<PathBuf>,
     /// 要移到資源回收筒、但仍留在原處的原檔與原因（例如放不進去、確認後又被修改過）。
-    pub kept: Vec<(PathBuf, String)>,
+    pub kept: Vec<(PathBuf, Reason)>,
     /// 系統沒有照要求放進資源回收筒、已經直接刪除的原檔（[`RecycleError::Destroyed`]）。
     pub destroyed: Vec<PathBuf>,
     /// 只改連結、已更新的其他文件與改寫的連結數。
     pub updated: Vec<(PathBuf, usize)>,
     /// 沒有更新的其他文件與原因（例如計畫之後被其他程式修改過）。
-    pub skipped: Vec<(PathBuf, String)>,
+    pub skipped: Vec<(PathBuf, Reason)>,
     /// 更新書庫索引失敗時的原因；檔案本身已經處理完，之後的掃描會補上。
-    pub index_problem: Option<String>,
+    pub index_problem: Option<Reason>,
 }
 
 /// 執行 [`super::plan_move_blocks`]、[`super::plan_split`]、[`super::plan_merge`] 的計畫。
@@ -53,7 +56,7 @@ pub fn execute(
     for edit in &plan.others {
         match save(&edit.path, &edit.rewrite.text, edit.base) {
             Ok(_) => report.updated.push((edit.path.clone(), edit.rewrite.count)),
-            Err(error) => report.skipped.push((edit.path.clone(), error.to_string())),
+            Err(error) => report.skipped.push((edit.path.clone(), Reason::new(error))),
         }
     }
     let mut changed: Vec<PathBuf> = plan
@@ -63,9 +66,21 @@ pub fn execute(
         .collect();
     changed.extend(plan.others.iter().map(|edit| edit.path.clone()));
     let indexed = library.and_then(|mut library| library.apply(&changed));
-    report.index_problem = problem.or(indexed.err().map(|error| error.to_string()));
+    report.index_problem = problem.or(indexed.err().map(Reason::new));
     Ok(report)
 }
+
+#[derive(Debug, Error)]
+enum Obstacle {
+    #[error("{} 寫入後又被其他程式修改，所以沒有刪除", path.display())]
+    Rewritten { path: PathBuf },
+    #[error("合併途中被其他程式修改或移走，所以沒有刪除")]
+    Changed,
+    #[error("檔案已經存在")]
+    Exists,
+}
+
+impl Localized for Obstacle {}
 
 fn is_at(path: &Path, expected: Option<ContentHash>) -> bool {
     current_hash(path).ok().flatten() == expected
@@ -97,7 +112,7 @@ fn recycle_originals(
     library: Option<&Library>,
     bin: Recycle,
     report: &mut OrganizeReport,
-) -> Option<String> {
+) -> Option<Reason> {
     let mut problem = None;
     for change in plan.changes.iter().filter(|change| change.text.is_none()) {
         let path = &change.path;
@@ -119,40 +134,40 @@ fn recycle_originals(
                 if let (Some(library), Some(Ok(Some(id)))) = (library, &record) {
                     let _ = library.forget_move(*id);
                 }
-                report.kept.push((path.clone(), error.to_string()));
+                report.kept.push((path.clone(), Reason::new(error)));
             }
         }
-        problem = problem.or(record.and_then(Result::err).map(|error| error.to_string()));
+        problem = problem.or(record.and_then(Result::err).map(Reason::new));
     }
     problem
 }
 
-fn unsafe_to_recycle(plan: &Reorganization, original: &FileChange) -> Option<String> {
+fn unsafe_to_recycle(plan: &Reorganization, original: &FileChange) -> Option<Reason> {
     let lost = plan.changes.iter().find(|change| {
         let written = change.text.as_ref().map(ContentHash::of);
         written.is_some() && !is_at(&change.path, written)
     });
     if let Some(lost) = lost {
-        let path = lost.path.display();
-        return Some(format!("{path} 寫入後又被其他程式修改，所以沒有刪除"));
+        return Some(Reason::new(Obstacle::Rewritten {
+            path: lost.path.clone(),
+        }));
     }
-    (!is_at(&original.path, original.base))
-        .then(|| "合併途中被其他程式修改或移走，所以沒有刪除".to_owned())
+    (!is_at(&original.path, original.base)).then(|| Reason::new(Obstacle::Changed))
 }
 
-fn write(change: &FileChange, text: &str) -> Result<(), String> {
+fn write(change: &FileChange, text: &str) -> Result<(), Reason> {
     let result = if let Some(base) = change.base {
         save(&change.path, text, base).map(drop)
     } else {
         if let Some(parent) = change.path.parent() {
-            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+            fs::create_dir_all(parent).map_err(Reason::new)?;
         }
         if fs::symlink_metadata(&change.path).is_ok() {
-            return Err("檔案已經存在".to_owned());
+            return Err(Reason::new(Obstacle::Exists));
         }
         save_anyway(&change.path, text).map(drop)
     };
-    result.map_err(|error| error.to_string())
+    result.map_err(Reason::new)
 }
 
 fn replacement(plan: &Reorganization, path: &Path) -> Option<PathBuf> {

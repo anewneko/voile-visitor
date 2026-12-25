@@ -1,5 +1,6 @@
 use super::{Fixture, aside};
 use crate::draft::ContentHash;
+use crate::language::Language;
 use crate::library::find_move;
 use crate::organize::{MergeOptions, OrganizeError, Role, Warning, execute, plan_merge};
 use crate::privacy::private_spans;
@@ -29,7 +30,13 @@ fn merging_appends_documents_and_recycles_the_originals() {
         fixture.path("b.md"),
         fixture.path("sub/c.md"),
     ];
-    let plan = plan_merge(&fixture.registry, &paths, MergeOptions::default()).unwrap();
+    let plan = plan_merge(
+        &fixture.registry,
+        &paths,
+        MergeOptions::default(),
+        Language::TraditionalChinese,
+    )
+    .unwrap();
     assert_eq!(plan.changes[0].role, Role::Absorbs(2));
     assert_eq!(plan.changes[1].role, Role::Deleted);
     assert_eq!(
@@ -72,7 +79,13 @@ fn markers_in_titles_are_plain_text_in_the_redirect() {
         demote: false,
         redirect: true,
     };
-    let plan = plan_merge(&fixture.registry, &paths, options).unwrap();
+    let plan = plan_merge(
+        &fixture.registry,
+        &paths,
+        options,
+        Language::TraditionalChinese,
+    )
+    .unwrap();
     execute(&fixture.registry, &plan, aside).unwrap();
     let redirect = fixture.read("b.md");
     assert!(
@@ -90,7 +103,13 @@ fn redirects_and_demotion_are_optional() {
         demote: true,
         redirect: true,
     };
-    let plan = plan_merge(&fixture.registry, &paths, options).unwrap();
+    let plan = plan_merge(
+        &fixture.registry,
+        &paths,
+        options,
+        Language::TraditionalChinese,
+    )
+    .unwrap();
     assert_eq!(plan.changes[1].role, Role::Redirect);
     execute(&fixture.registry, &plan, aside).unwrap();
     assert_eq!(
@@ -115,12 +134,18 @@ fn merging_needs_two_different_documents() {
         plan_merge(
             &fixture.registry,
             std::slice::from_ref(&a),
-            MergeOptions::default()
+            MergeOptions::default(),
+            Language::TraditionalChinese
         ),
         Err(OrganizeError::TooFew)
     ));
     assert!(matches!(
-        plan_merge(&fixture.registry, &[a.clone(), a], MergeOptions::default()),
+        plan_merge(
+            &fixture.registry,
+            &[a.clone(), a],
+            MergeOptions::default(),
+            Language::TraditionalChinese
+        ),
         Err(OrganizeError::Duplicate { .. })
     ));
 }

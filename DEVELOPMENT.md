@@ -53,7 +53,7 @@ cargo fmt --check
 cargo xtask style
 ```
 
-`cargo xtask style` 檢查單一 `.rs` 檔不超過 400 行、不寫一般註解。其他程式規則見 [CLAUDE.md](CLAUDE.md)。
+`cargo xtask style` 檢查單一 `.rs` 檔不超過 400 行、不寫一般註解、介面文字沒有寫死在畫面程式裡。其他程式規則見 [CLAUDE.md](CLAUDE.md)。
 
 ### 預設不執行的測試
 

@@ -8,6 +8,8 @@ use iced::futures::{Stream, StreamExt};
 use voile_core::library::{Library, LibraryEntry, LibraryError, LibraryId, Progress, ScanReport};
 use voile_core::watch::{Depth, Watcher};
 
+use crate::i18n::Phrase;
+
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 const CANCEL_CHECK: Duration = Duration::from_millis(500);
 
@@ -19,7 +21,7 @@ pub(crate) struct Job {
     pub(crate) rebuild: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Status {
     Opening,
     Scanning {
@@ -32,10 +34,10 @@ pub(crate) enum Status {
         rebuilt: bool,
     },
     Unavailable {
-        reason: String,
+        error: Phrase,
         count: usize,
     },
-    Failed(String),
+    Failed(Phrase),
 }
 
 pub(crate) fn watch_library(job: &Job) -> impl Stream<Item = (LibraryId, Status)> + use<> {
@@ -49,7 +51,7 @@ pub(crate) fn watch_library(job: &Job) -> impl Stream<Item = (LibraryId, Status)
             move || run(&job, &sender)
         });
     if let Err(error) = spawned {
-        let _ = sender.unbounded_send(Status::Failed(error.to_string()));
+        let _ = sender.unbounded_send(Status::Failed(error.into()));
     }
     receiver.map(move |status| (id.clone(), status))
 }
@@ -66,7 +68,7 @@ fn run(job: &Job, sender: &stream::UnboundedSender<Status>) {
     let mut library = match Library::open(&job.entry, &job.index_file) {
         Ok(library) => library,
         Err(error) => {
-            send(Status::Failed(error.to_string()));
+            send(Status::Failed(error.into()));
             return;
         }
     };
@@ -122,9 +124,9 @@ fn status_after(library: &Library, result: Result<(), LibraryError>, rebuilt: bo
             rebuilt,
         },
         (Err(error @ LibraryError::Unavailable { .. }), count) => Status::Unavailable {
-            reason: error.to_string(),
+            error: error.into(),
             count: count.unwrap_or(0),
         },
-        (Err(error), _) | (Ok(()), Err(error)) => Status::Failed(error.to_string()),
+        (Err(error), _) | (Ok(()), Err(error)) => Status::Failed(error.into()),
     }
 }

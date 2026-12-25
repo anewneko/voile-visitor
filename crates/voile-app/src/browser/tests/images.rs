@@ -80,10 +80,10 @@ fn missing_files_show_the_reason() {
     let files = Files::new();
     let doc = files.write("a.md", "![圖說](nope.png)\n");
     let harness = open(&files, &doc);
-    assert_eq!(
+    assert!(matches!(
         picture(&harness, "nope.png"),
-        Some(Picture::Failed("找不到檔案".to_owned()))
-    );
+        Some(Picture::Failed(reason)) if reason == "找不到檔案"
+    ));
 }
 
 #[test]

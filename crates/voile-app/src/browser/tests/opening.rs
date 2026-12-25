@@ -15,7 +15,7 @@ fn click(harness: &mut Harness, target: &str) {
 
 fn failure(harness: &Harness) -> String {
     match &harness.active().content {
-        Content::Failed(reason) => reason.clone(),
+        Content::Failed(reason) => reason.to_string(),
         Content::Page(_) => panic!("應顯示無法開啟，卻載入了文件"),
         Content::Missing { .. } => panic!("應顯示無法開啟，卻是找不到"),
         Content::Blank => panic!("應顯示無法開啟，卻是新分頁"),

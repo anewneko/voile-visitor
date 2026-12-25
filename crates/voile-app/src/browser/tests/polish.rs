@@ -1,8 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use iced::widget::Id;
-use iced::{Event, Point, Rectangle, Size, mouse};
+use iced::{Event, Point, Size, mouse};
 use iced_test::selector::Candidate;
 use iced_test::simulator::Simulator;
 
@@ -11,6 +10,8 @@ use super::search::{settings, with_libraries};
 use crate::browser::bookmarks::{BookmarkMessage, Pane};
 use crate::browser::organize::{Edit, OrganizeMessage, Start};
 use crate::browser::settings::{Section, SettingsMessage};
+use crate::browser::tagging::TagMessage;
+use crate::browser::zoom::ZoomMessage;
 use crate::browser::{Browser, Message};
 use crate::conflict::Choice;
 use crate::theme::Icon;
@@ -55,30 +56,70 @@ fn the_split_confirmation_mentions_links_only_when_some_change() {
 
 enum Hover {
     Nothing,
-    Symbol(Icon, usize),
+    Button(Icon, Message),
     Label(&'static str),
-    Input(usize),
+    Input(&'static str),
 }
 
-fn places(ui: &mut Simulator<'_, Message>, wanted: &Hover) -> Vec<Rectangle> {
+fn point_at(ui: &mut Simulator<'_, Message>, at: Point) {
+    ui.point_at(at);
+    let _ = ui.simulate([Event::Mouse(mouse::Event::CursorMoved { position: at })]);
+}
+
+fn press(ui: &mut Simulator<'_, Message>) {
+    let _ = ui.simulate([
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+        Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+    ]);
+}
+
+fn find_all(
+    browser: &Browser,
+    wanted: impl Fn(&Candidate<'_>) -> bool + Send + Sync,
+) -> Vec<Point> {
     let mut found = Vec::new();
-    let _ = ui.find(|candidate: Candidate<'_>| -> Option<Id> {
-        match (candidate, wanted) {
-            (candidate, Hover::Symbol(icon, _)) if candidate.id() == Some(&icon.id()) => {
-                found.push(candidate.bounds());
-            }
-            (
-                Candidate::Text {
-                    content, bounds, ..
-                },
-                Hover::Label(label),
-            ) if content == *label => found.push(bounds),
-            (Candidate::TextInput { bounds, .. }, Hover::Input(_)) => found.push(bounds),
-            _ => {}
+    let mut ui = Simulator::with_size(settings(), WINDOW, browser.view());
+    let _ = ui.find(|candidate: Candidate<'_>| -> Option<()> {
+        if wanted(&candidate) {
+            found.push(candidate.bounds().center());
         }
         None
     });
     found
+}
+
+fn sends(browser: &Browser, at: Point, wanted: &Message) -> bool {
+    let mut ui = Simulator::with_size(settings(), WINDOW, browser.view());
+    point_at(&mut ui, at);
+    press(&mut ui);
+    ui.into_messages().any(|message| message == *wanted)
+}
+
+fn button(browser: &Browser, icon: Icon, wanted: &Message) -> Point {
+    find_all(browser, |candidate| candidate.id() == Some(&icon.id()))
+        .into_iter()
+        .rfind(|at| sends(browser, *at, wanted))
+        .unwrap_or_else(|| panic!("沒有按下會送出 {wanted:?} 的 {icon:?}"))
+}
+
+fn input(browser: &Browser, shown: &str) -> Point {
+    let found = find_all(
+        browser,
+        |candidate| matches!(candidate, Candidate::TextInput { state, .. } if state.text() == shown),
+    );
+    let [at] = found[..] else {
+        panic!("「{shown}」的輸入框應該剛好一個：{found:?}");
+    };
+    at
+}
+
+fn label(browser: &Browser, shown: &str) -> Point {
+    *find_all(
+        browser,
+        |candidate| matches!(candidate, Candidate::Text { content, .. } if *content == shown),
+    )
+    .first()
+    .unwrap_or_else(|| panic!("畫面上沒有「{shown}」"))
 }
 
 fn snap(harness: &mut Harness, dir: &Path, name: &str, hover: &Hover) {
@@ -86,24 +127,21 @@ fn snap(harness: &mut Harness, dir: &Path, name: &str, hover: &Hover) {
         if harness.browser.dark != dark {
             harness.send(Message::ToggleTheme);
         }
-        let mut ui = Simulator::with_size(settings(), WINDOW, harness.browser.view());
-        let places = places(&mut ui, hover);
-        let at: Option<Point> = match hover {
+        let browser = &harness.browser;
+        let at = match hover {
             Hover::Nothing => None,
-            Hover::Label(_) => Some(places[0].center()),
-            Hover::Symbol(_, nth) | Hover::Input(nth) => Some(places[*nth].center()),
+            Hover::Button(icon, message) => Some(button(browser, *icon, message)),
+            Hover::Label(shown) => Some(label(browser, shown)),
+            Hover::Input(shown) => Some(input(browser, shown)),
         };
+        let mut ui = Simulator::with_size(settings(), WINDOW, browser.view());
         if let Some(at) = at {
-            ui.point_at(at);
-            let _ = ui.simulate([Event::Mouse(mouse::Event::CursorMoved { position: at })]);
+            point_at(&mut ui, at);
             if matches!(hover, Hover::Input(_)) {
-                let _ = ui.simulate([
-                    Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
-                    Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
-                ]);
+                press(&mut ui);
             }
         }
-        let snapshot = ui.snapshot(&harness.browser.theme()).expect("可截圖");
+        let snapshot = ui.snapshot(&browser.theme()).expect("可截圖");
         let theme = if dark { "dark" } else { "light" };
         let file = dir.join(format!("{name}-{theme}.png"));
         assert!(snapshot.matches_image(file).expect("可寫入"));
@@ -118,15 +156,30 @@ fn polish_snapshots() {
     let files = Files::new();
     let path = files.write("書庫/書.md", SPLIT);
     files.write("書庫/目錄.md", "[甲](書.md#甲) [沒有](x.md)\n");
-    let mut harness = with_libraries(&files, &[path], &["書庫"]);
+    let mut harness = with_libraries(&files, std::slice::from_ref(&path), &["書庫"]);
+    let edit = |change| Message::Organize(OrganizeMessage::Edit(change));
+    let close_tab = Message::CloseTab(harness.active().id);
+    let untag = Message::Tagging(TagMessage::Remove("筆記".to_owned()));
+    let forget = Message::Bookmarks(BookmarkMessage::Remove {
+        pane: Pane::Bookmarks,
+        path,
+    });
     let shot = |harness: &mut Harness, name: &str, hover: Hover| snap(harness, &dir, name, &hover);
 
-    shot(&mut harness, "tab-close", Hover::Symbol(Icon::Close, 0));
+    shot(
+        &mut harness,
+        "tab-close",
+        Hover::Button(Icon::Close, close_tab),
+    );
     shot(&mut harness, "tab-label", Hover::Label("書.md"));
-    shot(&mut harness, "tag-remove", Hover::Symbol(Icon::Close, 1));
+    shot(
+        &mut harness,
+        "tag-remove",
+        Hover::Button(Icon::Close, untag),
+    );
 
     organize(&mut harness, OrganizeMessage::Start(Start::Split));
-    shot(&mut harness, "split-name-focus", Hover::Input(2));
+    shot(&mut harness, "split-name-focus", Hover::Input("甲"));
     organize(&mut harness, OrganizeMessage::Plan);
     shot(&mut harness, "split-confirm-links", Hover::Nothing);
     organize(&mut harness, OrganizeMessage::Start(Start::Merge));
@@ -134,14 +187,26 @@ fn polish_snapshots() {
         &mut harness,
         OrganizeMessage::Edit(Edit::Add(files.path("書庫/目錄.md"))),
     );
-    shot(&mut harness, "merge-filter-focus", Hover::Input(2));
-    shot(&mut harness, "merge-up", Hover::Symbol(Icon::ArrowUp, 1));
+    shot(
+        &mut harness,
+        "merge-filter-focus",
+        Hover::Input("篩選：標題或路徑…"),
+    );
+    shot(
+        &mut harness,
+        "merge-up",
+        Hover::Button(Icon::ArrowUp, edit(Edit::Shift(1, true))),
+    );
     shot(
         &mut harness,
         "merge-down",
-        Hover::Symbol(Icon::ArrowDown, 0),
+        Hover::Button(Icon::ArrowDown, edit(Edit::Shift(0, false))),
     );
-    shot(&mut harness, "merge-remove", Hover::Symbol(Icon::Close, 3));
+    shot(
+        &mut harness,
+        "merge-remove",
+        Hover::Button(Icon::Close, edit(Edit::Remove(0))),
+    );
     organize(
         &mut harness,
         OrganizeMessage::Start(Start::Move {
@@ -150,7 +215,7 @@ fn polish_snapshots() {
         }),
     );
     organize(&mut harness, OrganizeMessage::Edit(Edit::NewFile(true)));
-    shot(&mut harness, "move-path-focus", Hover::Input(2));
+    shot(&mut harness, "move-path-focus", Hover::Input("書-2.md"));
 
     harness.send(Message::Settings(SettingsMessage::Open(
         Section::Appearance,
@@ -158,14 +223,18 @@ fn polish_snapshots() {
     shot(
         &mut harness,
         "settings-smaller",
-        Hover::Symbol(Icon::Minus, 0),
+        Hover::Button(Icon::Minus, Message::Zoom(ZoomMessage::Smaller)),
     );
     shot(
         &mut harness,
         "settings-larger",
-        Hover::Symbol(Icon::Plus, 0),
+        Hover::Button(Icon::Plus, Message::Zoom(ZoomMessage::Larger)),
     );
-    shot(&mut harness, "dialog-close", Hover::Symbol(Icon::Close, 2));
+    shot(
+        &mut harness,
+        "dialog-close",
+        Hover::Button(Icon::Close, Message::CloseDialog),
+    );
 
     harness.send(Message::CloseDialog);
     harness.send(Message::Bookmarks(BookmarkMessage::Toggle));
@@ -173,7 +242,7 @@ fn polish_snapshots() {
     shot(
         &mut harness,
         "bookmark-remove",
-        Hover::Symbol(Icon::Close, 3),
+        Hover::Button(Icon::Close, forget),
     );
     harness.send(Message::CloseDialog);
 

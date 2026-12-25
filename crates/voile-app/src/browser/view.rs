@@ -1,3 +1,4 @@
+use iced::widget::text::IntoFragment;
 use iced::widget::{
     Column, column, container, keyed_column, responsive, row, scrollable, stack, text, text_input,
     tooltip,
@@ -9,9 +10,11 @@ use super::create::CreateMessage;
 use super::find;
 use super::middle_click::middle_click;
 use super::mode::Mode;
-use super::settings::{Section, SettingsMessage, TAGLINE};
+use super::settings::{Section, SettingsMessage};
 use super::tab::{Content, Tab};
 use super::{APP_NAME, Browser, JAPANESE_NAME, Message, artwork, zoom};
+use crate::i18n::settings::About;
+use crate::i18n::window::{Bar, Problem, Welcome};
 pub(super) use crate::theme::hint;
 use crate::theme::{self, Icon, IconShape, Kind, Shape};
 use crate::{conflict, editor, render};
@@ -20,7 +23,6 @@ pub(super) const BAR_TEXT_SIZE: f32 = 14.0;
 const BARS_TOP: f32 = 8.0;
 const WELCOME_PADDING: f32 = 24.0;
 const LOGO_CLEARANCE: f32 = 14.0;
-const CREATE_HINT: &str = "選位置與檔名，建立空白的 Markdown 檔案並開始編輯（Ctrl+N）";
 pub(super) const LOGO_ID: &str = "welcome-logo";
 pub(super) const WELCOME_ID: &str = "welcome";
 pub(super) const WELCOME_PAGE_ID: &str = "welcome-page";
@@ -50,7 +52,7 @@ impl Browser {
         let history = self.active_tab().map(|tab| &tab.history);
         let can_back = history.is_some_and(History::can_go_back);
         let can_forward = history.is_some_and(History::can_go_forward);
-        let address = text_input("輸入檔案路徑或搜尋書庫，按 Enter", &self.address)
+        let address = text_input(&Bar::Address.to_string(), &self.address)
             .id(Self::address_id())
             .on_input(Message::AddressChanged)
             .on_submit(Message::AddressSubmitted)
@@ -59,14 +61,10 @@ impl Browser {
             .style(theme::style::input);
         let bar = row![
             self.sidebar_button(),
-            nav_button(
-                Icon::Back,
-                "上一頁（Alt+←）",
-                can_back.then_some(Message::Back)
-            ),
+            nav_button(Icon::Back, Bar::Back, can_back.then_some(Message::Back)),
             nav_button(
                 Icon::Forward,
-                "下一頁（Alt+→）",
+                Bar::Forward,
                 can_forward.then_some(Message::Forward)
             ),
             self.with_completion(theme::focus_ring(address)),
@@ -138,26 +136,23 @@ impl Browser {
                 }
                 layers.into()
             }
-            Content::Missing { draft: false } => problem(
-                "找不到這份文件",
-                "檔案不存在，可能已被移動、改名或刪除。",
-                tab,
-            ),
-            Content::Missing { draft: true } => problem(
-                "找不到這份文件",
-                "檔案不存在，可能已被移動、改名或刪除。\n\n\
-                 這份文件有未存的草稿（上次未存的變更），沒有遺失。\
-                 檔案回到原路徑時會自動載入並還原草稿；\
-                 若檔案已刪除，可在原路徑建立同名的空白檔案，再選「使用我的草稿」。",
-                tab,
-            ),
-            Content::Failed(reason) => problem("無法開啟這份文件", reason, tab),
+            Content::Missing { draft: false } => {
+                problem(Problem::Missing, Problem::MissingDetail, tab)
+            }
+            Content::Missing { draft: true } => {
+                problem(Problem::Missing, Problem::MissingWithDraft, tab)
+            }
+            Content::Failed(reason) => problem(Problem::CannotOpen, reason, tab),
             Content::Blank => self.welcome(),
         }
     }
 }
 
-fn nav_button(icon: Icon, tip: &str, message: Option<Message>) -> Element<'_, Message> {
+fn nav_button<'a>(
+    icon: Icon,
+    tip: impl IntoFragment<'a>,
+    message: Option<Message>,
+) -> Element<'a, Message> {
     let button = theme::icon_button(icon, IconShape::Medium, Kind::Icon).on_press_maybe(message);
     tooltip(button, hint(tip), tooltip::Position::Bottom).into()
 }
@@ -168,8 +163,13 @@ impl Browser {
     }
 
     fn welcome_within(&self, available: f32) -> Element<'_, Message> {
-        let create = theme::button_with(Icon::Document, "新增檔案…", Shape::Large, Kind::Secondary)
-            .on_press(Message::Create(CreateMessage::Choose));
+        let create = theme::button_with(
+            Icon::Document,
+            Welcome::Create,
+            Shape::Large,
+            Kind::Secondary,
+        )
+        .on_press(Message::Create(CreateMessage::Choose));
         let mut body = column![
             column![
                 container(artwork::logo(self.dark, available)).id(LOGO_ID),
@@ -177,12 +177,12 @@ impl Browser {
             ]
             .spacing(LOGO_CLEARANCE)
             .align_x(Center),
-            text(TAGLINE).size(17).font(render::heading_font()),
-            text("按「開啟檔案…」（Ctrl+O）、把 .md 檔拖進視窗，或在上方網址列輸入路徑。").size(15),
+            text(About::Tagline).size(17).font(render::heading_font()),
+            text(Welcome::Help).size(15),
             row![
-                theme::button_with(Icon::OpenFile, "開啟檔案…", Shape::Large, Kind::Primary)
+                theme::button_with(Icon::OpenFile, Welcome::Open, Shape::Large, Kind::Primary)
                     .on_press(Message::OpenDialog),
-                tooltip(create, hint(CREATE_HINT), tooltip::Position::Bottom),
+                tooltip(create, hint(Welcome::CreateTip), tooltip::Position::Bottom),
             ]
             .spacing(12),
         ]
@@ -193,7 +193,7 @@ impl Browser {
             sections = sections.push(self.draft_list());
         }
         body = body.push(sections.push(self.library_summary()));
-        let about = theme::button(format!("關於 {APP_NAME}（F1）"), Shape::Small, Kind::Text)
+        let about = theme::button(Welcome::About { app: APP_NAME }, Shape::Small, Kind::Text)
             .on_press(Message::Settings(SettingsMessage::Open(Section::About)));
         body = body.push(about);
         let page = container(body).center_x(Fill).padding(WELCOME_PADDING);
@@ -221,10 +221,8 @@ impl Browser {
         });
         let list = scrollable(Column::with_children(entries).spacing(2)).height(Shrink);
         column![
-            text("未存的草稿").size(18),
-            text("這些檔案有上次未存的變更，點一下開啟並還原。")
-                .size(13)
-                .style(faded_text),
+            text(Welcome::Drafts).size(18),
+            text(Welcome::DraftsNote).size(13).style(faded_text),
             container(list).max_height(320.0),
         ]
         .spacing(8)
@@ -233,15 +231,21 @@ impl Browser {
     }
 }
 
-fn problem<'a>(title: &'a str, detail: &'a str, tab: &'a Tab) -> Element<'a, Message> {
+fn problem<'a>(title: Problem, detail: impl IntoFragment<'a>, tab: &Tab) -> Element<'a, Message> {
     let mut actions = row![].spacing(8);
     if tab.history.can_go_back() {
-        actions = actions
-            .push(theme::button("回上一頁", Shape::Medium, Kind::Primary).on_press(Message::Back));
+        actions = actions.push(
+            theme::button(Problem::GoBack, Shape::Medium, Kind::Primary).on_press(Message::Back),
+        );
     }
     actions = actions.push(
-        theme::button_with(Icon::Reload, "重新載入", Shape::Medium, Kind::Secondary)
-            .on_press(Message::Reload),
+        theme::button_with(
+            Icon::Reload,
+            Problem::Reload,
+            Shape::Medium,
+            Kind::Secondary,
+        )
+        .on_press(Message::Reload),
     );
     let body: Column<'a, Message> = column![
         text(title).size(26),

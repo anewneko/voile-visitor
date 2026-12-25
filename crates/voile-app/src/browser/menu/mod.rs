@@ -16,6 +16,7 @@ use super::settings::{Section, SettingsMessage};
 use super::split::SplitMessage;
 use super::view::hint;
 use super::{Browser, Message};
+use crate::i18n::menu::More;
 use crate::theme::{self, Icon, IconShape, Kind};
 use keys::{Step, target};
 use list::{actions, panel};
@@ -111,7 +112,7 @@ impl Browser {
             },
         )
         .on_press(Message::Menu(MenuMessage::Open));
-        let anchor = tooltip(more, hint("更多動作與設定"), tooltip::Position::Bottom);
+        let anchor = tooltip(more, hint(More::Tip), tooltip::Position::Bottom);
         self.with_menu(
             anchor,
             self.menu.then(|| self.menu_entries()),
@@ -127,22 +128,22 @@ impl Browser {
             .is_some_and(|loaded| loaded.editor.is_modified() && loaded.prompt.is_none());
         let document = self.active_document().is_some();
         vec![
-            Entry::item("開啟檔案…", Some("Ctrl+O"), Some(pick(Message::OpenDialog)))
+            Entry::item(More::Open, Some("Ctrl+O"), Some(pick(Message::OpenDialog)))
                 .with_icon(Icon::OpenFile),
             Entry::item(
-                "儲存",
+                More::Save,
                 Some("Ctrl+S"),
                 can_save.then(|| pick(Message::Save)),
             )
             .with_icon(Icon::Save),
             Entry::item(
-                "重新載入",
+                More::Reload,
                 Some("F5"),
                 document.then(|| pick(Message::Reload)),
             )
             .with_icon(Icon::Reload),
             Entry::item(
-                "改名／移動…",
+                More::Relocate,
                 Some("F2"),
                 self.can_move().then(|| {
                     pick(Message::Links(LinkMessage::Relocate(
@@ -158,9 +159,9 @@ impl Browser {
             Entry::Separator,
             Entry::item(
                 if self.split.is_some() {
-                    "結束左右對照"
+                    More::EndSplit
                 } else {
-                    "左右對照"
+                    More::Split
                 },
                 Some("Ctrl+\\"),
                 self.active
@@ -169,19 +170,19 @@ impl Browser {
             .with_icon(Icon::Compare),
             Entry::Separator,
             Entry::item(
-                "書庫",
+                More::Library,
                 Some("Ctrl+Shift+L"),
                 Some(pick(Message::Library(LibraryMessage::Open))),
             )
             .with_icon(Icon::Library),
             Entry::item(
-                "搜尋結果",
+                More::SearchResults,
                 None,
                 Some(pick(Message::Search(SearchMessage::Show))),
             )
             .with_icon(Icon::Search),
             Entry::item(
-                "書籤",
+                More::Bookmarks,
                 Some("Ctrl+Shift+O"),
                 Some(pick(Message::Bookmarks(BookmarkMessage::Open(
                     Pane::Bookmarks,
@@ -189,7 +190,7 @@ impl Browser {
             )
             .with_icon(Icon::Bookmarks),
             Entry::item(
-                "閱讀紀錄",
+                More::Visits,
                 Some("Ctrl+H"),
                 Some(pick(Message::Bookmarks(BookmarkMessage::Open(
                     Pane::Visits,
@@ -198,7 +199,7 @@ impl Browser {
             .with_icon(Icon::History),
             Entry::Separator,
             Entry::item(
-                "設定",
+                More::Settings,
                 Some("Ctrl+,"),
                 Some(pick(Message::Settings(SettingsMessage::Open(
                     Section::Appearance,
@@ -206,7 +207,7 @@ impl Browser {
             )
             .with_icon(Icon::Settings),
             Entry::item(
-                "關於",
+                More::About,
                 Some("F1"),
                 Some(pick(Message::Settings(SettingsMessage::Open(
                     Section::About,

@@ -5,6 +5,7 @@ use voile_core::document::Document;
 use voile_core::link::{HistoryEntry, ScrollPosition};
 
 use crate::browser::{Browser, Go, Message};
+use crate::i18n::common::Notice;
 
 impl Browser {
     pub(super) fn open_backlink(&mut self, index: usize) -> Task<Message> {
@@ -56,7 +57,12 @@ impl Browser {
             }),
         };
         if background {
-            self.status = Some(format!("已在背景分頁開啟：{}", path.display()));
+            self.status = Some(
+                Notice::OpenedInBackground {
+                    path: path.display().to_string(),
+                }
+                .into(),
+            );
             return Task::none();
         }
         self.reveal_tab(id)

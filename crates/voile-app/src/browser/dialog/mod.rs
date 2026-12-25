@@ -18,6 +18,8 @@ use super::tab::TabId;
 use super::update::unless_editor_focused;
 use super::view::hint;
 use super::{Browser, Message};
+use crate::i18n::sidebar::Tree;
+use crate::i18n::window::Bar;
 use crate::theme::{self, Icon, IconShape, Kind};
 
 const MEDIUM_WIDTH: f32 = 720.0;
@@ -117,7 +119,7 @@ impl Browser {
     pub(super) fn dialog_view(&self) -> Option<Element<'_, Message>> {
         Some(match self.dialog.as_ref()? {
             Dialog::Settings(settings) => self.settings_view(settings),
-            Dialog::Library => frame("書庫", self.library_page(), DialogSize::Medium),
+            Dialog::Library => frame(Tree::Title, self.library_page(), DialogSize::Medium),
             Dialog::RemoveLibrary(library) => remove_view(library),
             Dialog::Search => {
                 let page = self.search_page();
@@ -149,7 +151,7 @@ pub(crate) fn frame<'a>(
 ) -> Element<'a, Message> {
     let close = theme::icon_button(Icon::Close, IconShape::Small, Kind::Icon)
         .on_press(Message::CloseDialog);
-    let close = tooltip(close, hint("關閉（Esc）"), tooltip::Position::Bottom);
+    let close = tooltip(close, hint(Bar::CloseDialog), tooltip::Position::Bottom);
     let header = row![text(title).size(TITLE_SIZE).width(Fill), close].align_y(Center);
     let divider = container(column![])
         .width(Fill)

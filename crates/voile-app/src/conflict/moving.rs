@@ -1,6 +1,8 @@
 use voile_core::graph::MovePlan;
 
 use super::{Card, Choice};
+use crate::i18n::List;
+use crate::i18n::conflict::{Answer, Moving};
 
 pub(super) fn card(plan: &MovePlan) -> Card {
     let name = |path: &std::path::Path| {
@@ -17,20 +19,25 @@ pub(super) fn card(plan: &MovePlan) -> Card {
             .sum::<usize>();
     let note = (!plan.unreadable.is_empty()).then(|| {
         let names: Vec<String> = plan.unreadable.iter().map(|(path, _)| name(path)).collect();
-        format!(
-            "另有 {} 份文件連到它，但無法讀取，不會更新：{}",
-            names.len(),
-            names.join("、")
-        )
+        Moving::Unreadable {
+            count: names.len(),
+            names: List(names),
+        }
+        .into()
     });
     Card {
-        title: "改名／移動文件".to_owned(),
-        detail: format!(
-            "把 {} 移到 {}，並更新 {documents} 份文件中的 {links} 個連結。",
-            name(&plan.from),
-            name(&plan.to)
-        ),
+        title: Moving::Title.into(),
+        detail: Moving::Detail {
+            from: name(&plan.from),
+            to: name(&plan.to),
+            documents,
+            links,
+        }
+        .into(),
         note,
-        choices: vec![("移動", Choice::Move), ("取消", Choice::Cancel)],
+        choices: vec![
+            (Answer::Move, Choice::Move),
+            (Answer::Cancel, Choice::Cancel),
+        ],
     }
 }

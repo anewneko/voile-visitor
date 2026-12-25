@@ -52,7 +52,13 @@ fn names_the_library_does_not_take_cannot_be_created() {
     let mut harness = with_link(&files, "圖/說明.pdf");
     open_from_list(&mut harness, 0);
     let creation = options(&harness).creation.as_ref().expect("找不到檔案");
-    assert!(creation.as_ref().unwrap_err().contains("不會被書庫收錄"));
+    assert!(
+        creation
+            .as_ref()
+            .unwrap_err()
+            .to_string()
+            .contains("不會被書庫收錄")
+    );
     pick(&mut harness, "建立缺少的文件…");
     repair(&mut harness, RepairMessage::Create);
     assert!(!files.path("books/圖").exists());
@@ -72,6 +78,6 @@ fn a_file_that_appeared_in_the_meantime_is_not_overwritten() {
     repair(&mut harness, RepairMessage::Create);
     assert_eq!(fs::read_to_string(path).unwrap(), "別人先建立的\n");
     let problem = form(&harness).problem.clone().expect("有說明");
-    assert!(problem.contains("已經存在"), "{problem}");
+    assert!(problem.to_string().contains("已經存在"), "{problem}");
     assert!(!harness.browser.is_showing(&Dialog::Library));
 }

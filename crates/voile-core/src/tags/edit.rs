@@ -1,6 +1,6 @@
 use super::entry::{BlockList, Entry, Located, Style};
 use super::scalar::{self, FlowList};
-use super::{Change, TagError};
+use super::{Change, FieldProblem, TagError};
 use crate::document::LineEnding;
 use crate::library::same_tag;
 
@@ -51,7 +51,7 @@ pub(super) fn apply(
     };
     if splices.is_empty() {
         return Err(TagError::Unsupported {
-            reason: "沒有可以修改的地方",
+            reason: FieldProblem::NothingToChange,
         });
     }
     Ok(splice(source, splices))

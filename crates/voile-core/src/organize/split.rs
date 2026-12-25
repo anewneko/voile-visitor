@@ -7,9 +7,11 @@ use super::heading::{level_of, relevel, section};
 use super::map::Destination;
 use super::names::{file_name_for, unique_path};
 use super::refs::dangling;
+use super::wording::Wording;
 use super::{Operation, OrganizeError, Reorganization, Role, Warning};
 use crate::document::{Document, SourceRange};
 use crate::graph::{Written, link_text, same_path};
+use crate::language::{Language, Localized};
 use crate::library::{Registry, path_key};
 use crate::link::anchors;
 
@@ -41,16 +43,21 @@ pub fn split_sections(document: &Document, level: u8) -> Vec<SplitSection> {
 }
 
 /// 拆分出的新檔預設的路徑：放在和原檔同名的子資料夾（`筆記.md` → `筆記/安裝.md`），
-/// 檔名用標題文字（見 [`file_name_for`]），和既有檔案或彼此同名時加序號。
-pub fn default_split_paths(source: &Path, sections: &[SplitSection]) -> Vec<PathBuf> {
+/// 檔名用標題文字（見 [`file_name_for`]），和既有檔案或彼此同名時加序號；
+/// 沒有名稱可用時是 `language` 的「未命名」。
+pub fn default_split_paths(
+    source: &Path,
+    sections: &[SplitSection],
+    language: Language,
+) -> Vec<PathBuf> {
     let stem = source.file_stem().map_or_else(
-        || "未命名".to_owned(),
+        || Wording::Untitled.localized(language),
         |stem| stem.to_string_lossy().into_owned(),
     );
     let dir = source.parent().unwrap_or(Path::new("")).join(stem);
     let mut paths: Vec<PathBuf> = Vec::new();
     for section in sections {
-        let path = unique_path(&dir, &file_name_for(&section.title), &paths);
+        let path = unique_path(&dir, &file_name_for(&section.title, language), &paths);
         paths.push(path);
     }
     paths

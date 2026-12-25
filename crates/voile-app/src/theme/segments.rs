@@ -1,4 +1,5 @@
 use iced::widget::button::Status;
+use iced::widget::text::IntoFragment;
 use iced::widget::{Row, Space, column, container, stack};
 use iced::{Border, Bottom, Color, Element, Fill, Theme, border};
 
@@ -59,7 +60,7 @@ fn divider<'a, M: 'a>() -> Element<'a, M> {
 }
 
 pub(crate) fn segments<'a, M: Clone + 'a, const N: usize>(
-    options: [(&'a str, M); N],
+    options: [(impl IntoFragment<'a>, M); N],
     chosen: usize,
     wrap: impl Fn(usize, Element<'a, M>) -> Element<'a, M>,
 ) -> Element<'a, M> {

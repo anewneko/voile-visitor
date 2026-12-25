@@ -17,6 +17,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
 use crate::draft::write_atomically;
+use crate::language::Localized;
 
 const LOCK_FILE: &str = "instance.lock";
 const REQUEST_DIR: &str = "requests";
@@ -42,6 +43,8 @@ pub enum InstanceError {
         source: io::Error,
     },
 }
+
+impl Localized for InstanceError {}
 
 impl InstanceLock {
     /// 嘗試成為設定目錄 `dir` 的第一個執行個體。已有別的執行個體持有鎖時回傳 `None`。

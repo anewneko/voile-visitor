@@ -5,6 +5,7 @@ use voile_core::library::{LibraryId, find_move, moves_after};
 
 use crate::browser::tab::TabId;
 use crate::browser::{Browser, Message};
+use crate::i18n::links::Moving;
 
 impl Browser {
     pub(in crate::browser) fn moved_away(&mut self, id: TabId, from: &Path) -> Option<PathBuf> {
@@ -29,10 +30,12 @@ impl Browser {
         if unsaved {
             self.carry_draft(id, from);
         }
-        self.status = Some(format!(
-            "文件已被移到 {}，分頁已跟到新位置",
-            record.to.display()
-        ));
+        self.status = Some(
+            Moving::Followed {
+                path: record.to.display().to_string(),
+            }
+            .into(),
+        );
         Some(record.to)
     }
 

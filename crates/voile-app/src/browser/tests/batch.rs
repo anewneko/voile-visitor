@@ -49,7 +49,7 @@ fn selected(harness: &Harness) -> Vec<String> {
 
 fn question(harness: &Harness) -> String {
     let page = harness.browser.search_page();
-    page.batch.pending.as_ref().unwrap().question()
+    page.batch.pending.as_ref().unwrap().question().to_string()
 }
 
 fn on_disk(files: &Files, relative: &str) -> String {

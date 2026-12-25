@@ -3,12 +3,12 @@ use iced_test::simulator::Simulator;
 
 use super::harness::{Files, Harness, long_document};
 use super::search::{settings, with_libraries};
-use crate::browser::lock::LOCKED;
 use crate::browser::menu::MenuMessage;
 use crate::browser::sidebar::SidebarMessage;
 use crate::browser::tab::{Tab, TabId};
 use crate::browser::tab_menu::{TabAction, TabMenuMessage};
 use crate::browser::{Browser, Message};
+use crate::i18n::mode::Notice;
 use crate::render;
 
 const WINDOW: (f32, f32) = (1000.0, 700.0);
@@ -198,7 +198,7 @@ fn close_and_lock_work_on_the_picked_tab_only() {
     pick(&mut harness, b, TabAction::ToggleLock);
     assert!(!harness.browser.tabs[1].is_locked());
     pick(&mut harness, a, TabAction::ToggleLock);
-    assert_eq!(harness.status(), LOCKED);
+    assert_eq!(harness.status(), Notice::Locked.to_string());
     pick(&mut harness, b, TabAction::Close);
     assert_eq!(ids(&harness), [a]);
 }

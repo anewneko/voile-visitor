@@ -6,6 +6,7 @@ use thiserror::Error;
 
 use super::hash::ContentHash;
 use super::write::write_atomically;
+use crate::language::Localized;
 
 /// 存檔失敗的原因。`Conflict`、`Missing` 時沒有寫入任何東西，要讓使用者選擇後再用 [`save_anyway`]。
 #[derive(Debug, Error)]
@@ -41,6 +42,8 @@ pub enum SaveError {
         source: io::Error,
     },
 }
+
+impl Localized for SaveError {}
 
 /// 原檔目前內容的雜湊值；檔案不存在時為 `None`。
 pub fn current_hash(path: &Path) -> io::Result<Option<ContentHash>> {

@@ -15,7 +15,7 @@ use voile_core::tags::{TagList, list_tags};
 
 use super::search::in_background;
 use super::{Browser, Message};
-use apply::quoted;
+use crate::i18n::tagging as words;
 pub(crate) use picker::Choice;
 pub(in crate::browser) use picker::input_id;
 use picker::{Picker, keep_typing};
@@ -46,7 +46,11 @@ pub(crate) struct TagOption {
 
 impl fmt::Display for TagOption {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}（{}）", self.name, self.documents)
+        let tag = words::Picker::Tag {
+            name: self.name.clone(),
+            documents: self.documents,
+        };
+        fmt::Display::fmt(&tag, formatter)
     }
 }
 

@@ -90,7 +90,13 @@ fn a_failed_change_is_explained_and_not_shown_as_done() {
     harness.send(library(hidden));
     let libraries = &harness.browser.libraries;
     assert_eq!(libraries.access(&entries[0]), Access::Editable);
-    assert!(libraries.problem().unwrap().contains("維持原本的設定"));
+    assert!(
+        libraries
+            .problem()
+            .unwrap()
+            .to_string()
+            .contains("維持原本的設定")
+    );
 }
 
 #[test]

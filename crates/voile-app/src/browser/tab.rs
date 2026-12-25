@@ -10,9 +10,9 @@ use crate::browser::find::FindBar;
 use crate::browser::mode::Mode;
 use crate::conflict::Prompt;
 use crate::editor;
+use crate::i18n::Phrase;
+use crate::i18n::window::{Bar, Problem};
 use crate::render::Page;
-
-pub(crate) const BLANK_TITLE: &str = "新分頁";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct TabId(pub(crate) u64);
@@ -29,7 +29,7 @@ pub(crate) struct Tab {
 pub(crate) enum Content {
     Page(Box<Loaded>),
     Missing { draft: bool },
-    Failed(String),
+    Failed(Phrase),
     Blank,
 }
 
@@ -55,17 +55,13 @@ impl Content {
         }
         let path = entry.path.as_path();
         if path.is_dir() {
-            return Self::Failed("這是資料夾，不是 Markdown 檔案".to_owned());
+            return Self::Failed(Problem::Folder.into());
         }
         if !path.exists() {
             return Self::Missing { draft: false };
         }
         if !entry.is_openable() {
-            return Self::Failed(
-                "連結指向的不是 Markdown 檔案（副檔名須為 .md、.markdown 等）。\
-                 要以 Markdown 顯示，請用「開啟檔案」或拖進視窗。"
-                    .to_owned(),
-            );
+            return Self::Failed(Problem::NotMarkdown.into());
         }
         match Document::open(path) {
             Ok(document) => {
@@ -84,11 +80,8 @@ impl Content {
             Err(DocumentError::Read { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
                 Self::Missing { draft: false }
             }
-            Err(DocumentError::InvalidUtf8 { .. }) => Self::Failed(
-                "內容不是 UTF-8 文字，可能是圖片、執行檔等二進位檔案，或使用其他編碼（例如 Big5）。"
-                    .to_owned(),
-            ),
-            Err(error) => Self::Failed(error.to_string()),
+            Err(DocumentError::InvalidUtf8 { .. }) => Self::Failed(Problem::NotText.into()),
+            Err(error) => Self::Failed(error.into()),
         }
     }
 
@@ -166,7 +159,7 @@ impl Tab {
 
     pub(crate) fn location(&self) -> String {
         if self.is_blank() {
-            BLANK_TITLE.to_owned()
+            Bar::NewTab.to_string()
         } else {
             self.path().display().to_string()
         }
@@ -192,7 +185,7 @@ impl Tab {
 
     pub(crate) fn title(&self) -> String {
         if self.is_blank() {
-            return BLANK_TITLE.to_owned();
+            return Bar::NewTab.to_string();
         }
         self.path().file_name().map_or_else(
             || self.path().display().to_string(),

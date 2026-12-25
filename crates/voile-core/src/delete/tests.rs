@@ -3,14 +3,15 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use super::{Contents, DeleteError, RecycleError, delete, plan_delete, recycle};
+use super::{Contents, DeleteError, RecycleError, RecycleFault, delete, plan_delete, recycle};
 use crate::graph::tests::Fixture;
 use crate::library::Library;
 use crate::watch::{Depth, Watcher};
 
 fn aside(path: &Path) -> Result<PathBuf, RecycleError> {
     let bin = path.with_extension("recycled");
-    fs::rename(path, &bin).map_err(|error| RecycleError::Failed(error.to_string()))?;
+    fs::rename(path, &bin)
+        .map_err(|error| RecycleError::Failed(RecycleFault::System(error.to_string())))?;
     Ok(bin)
 }
 

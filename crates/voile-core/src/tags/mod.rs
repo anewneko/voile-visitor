@@ -14,6 +14,7 @@ mod entry;
 mod file;
 mod input;
 mod list;
+mod problem;
 mod scalar;
 
 #[cfg(test)]
@@ -22,12 +23,14 @@ mod tests;
 use thiserror::Error;
 
 use crate::draft::SaveError;
+use crate::language::Localized;
 use crate::library::{Metadata, clean_tag, same_tag};
 
 pub use archive::{set_archived, set_archived_in_file};
 pub use file::{add_to_file, remove_from_file};
 pub use input::split_tags;
 pub use list::{Tag, TagList, list_tags};
+pub use problem::{FieldProblem, TagProblem};
 
 /// 一次增減標籤的結果。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,7 +57,7 @@ pub enum TagError {
         /// 呼叫端給的標籤。
         tag: String,
         /// 原因。
-        reason: &'static str,
+        reason: TagProblem,
     },
     /// frontmatter 是 TOML（`+++`）。
     #[error("frontmatter 是 TOML（+++），目前只能修改 YAML（---）frontmatter 的標籤")]
@@ -72,13 +75,13 @@ pub enum TagError {
     #[error("frontmatter 的 tags {reason}，無法自動修改，請直接編輯檔案")]
     Unsupported {
         /// 原因。
-        reason: &'static str,
+        reason: FieldProblem,
     },
     /// `archived` 的寫法無法只改那一行而不影響其他內容。
     #[error("frontmatter 的 archived {reason}，無法自動修改，請直接編輯檔案")]
     UnsupportedArchived {
         /// 原因。
-        reason: &'static str,
+        reason: FieldProblem,
     },
     /// 讀取檔案失敗。
     #[error("無法讀取 {}：{source}", path.display())]
@@ -98,6 +101,8 @@ pub enum TagError {
     #[error(transparent)]
     Save(#[from] SaveError),
 }
+
+impl Localized for TagError {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Change {
@@ -158,7 +163,7 @@ pub(crate) fn retag(source: &str, tags: &[String], change: Change) -> Result<Ret
     }
     if Metadata::parse(&text).tags != after || entry::locate(&text).is_err() {
         return Err(TagError::Unsupported {
-            reason: "改寫後的結果和預期不符",
+            reason: FieldProblem::Mismatch,
         });
     }
     Ok(Retagged {
@@ -179,9 +184,9 @@ pub(crate) fn clean_all(tags: &[String]) -> Result<Vec<String>, TagError> {
             tag: raw.clone(),
             reason,
         };
-        let tag = clean_tag(raw).ok_or_else(|| invalid("是空的"))?;
+        let tag = clean_tag(raw).ok_or_else(|| invalid(TagProblem::Blank))?;
         if tag.chars().any(char::is_control) {
-            return Err(invalid("含有換行或控制字元"));
+            return Err(invalid(TagProblem::Control));
         }
         if !result.iter().any(|known| same_tag(known, &tag)) {
             result.push(tag);

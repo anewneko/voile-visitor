@@ -1,5 +1,7 @@
 use thiserror::Error;
 
+use crate::language::Localized;
+
 /// 輸入的網域無效。
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum HostError {
@@ -10,6 +12,8 @@ pub enum HostError {
     #[error("「{0}」不是有效的網域")]
     Invalid(String),
 }
+
+impl Localized for HostError {}
 
 /// 取出網址的主機（小寫，不含帳號、連接埠與路徑）。不是 `scheme://` 開頭的網址時為 `None`。
 pub fn host_of(url: &str) -> Option<String> {

@@ -2,8 +2,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{Fixture, aside};
-use crate::delete::RecycleError;
+use crate::delete::{RecycleError, RecycleFault};
 use crate::draft::ContentHash;
+use crate::language::{Language, Reason};
 use crate::library::find_move;
 use crate::organize::{MergeOptions, OrganizeError, Reorganization, execute, plan_merge};
 
@@ -21,7 +22,13 @@ fn planned(name: &str) -> (Fixture, [PathBuf; 3], Reorganization) {
     ];
     fixture.write("o.md", "[1](b.md) [2](c.md)\n");
     fixture.scan();
-    let plan = plan_merge(&fixture.registry, &paths, MergeOptions::default()).unwrap();
+    let plan = plan_merge(
+        &fixture.registry,
+        &paths,
+        MergeOptions::default(),
+        Language::TraditionalChinese,
+    )
+    .unwrap();
     (fixture, paths, plan)
 }
 
@@ -37,10 +44,14 @@ fn without_a_recycle_bin_the_originals_stay_and_the_rest_is_done() {
         (|_| Err(RecycleError::Unsupported)) as crate::delete::Recycle,
         |_| Err(RecycleError::Disabled),
         |_| Err(RecycleError::TooBig),
-        |_| Err(RecycleError::Failed("使用中".to_owned())),
+        |_| {
+            Err(RecycleError::Failed(RecycleFault::System(
+                "使用中".to_owned(),
+            )))
+        },
     ] {
         let (fixture, paths, plan) = planned("merge-no-bin");
-        let reason = problem(&paths[1]).unwrap_err().to_string();
+        let reason = Reason::new(problem(&paths[1]).unwrap_err());
         let report = execute(&fixture.registry, &plan, problem).unwrap();
         assert_eq!(report.deleted, Vec::<PathBuf>::new());
         assert_eq!(

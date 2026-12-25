@@ -5,6 +5,7 @@ use super::RepairError;
 use crate::create::{CreateError, create_document, document_name, folder_name};
 use crate::graph::GraphError;
 use crate::graph::relocate::absolute;
+use crate::language::Reason;
 use crate::library::{Library, LibraryEntry, Registry, is_ignored, is_indexed_name};
 
 /// 建立缺少的文件前算好的內容。用 [`create_missing`] 執行。
@@ -24,7 +25,7 @@ pub struct Created {
     /// 建立好的空白文件。
     pub path: PathBuf,
     /// 更新書庫索引失敗時的原因；文件已經建立，之後的掃描會補上。
-    pub index_problem: Option<String>,
+    pub index_problem: Option<Reason>,
 }
 
 /// 檢查能不能在 `path` 建立空白文件，並列出要一起建立的資料夾。不動任何檔案。
@@ -85,7 +86,7 @@ pub fn create_missing(registry: &Registry, path: &Path) -> Result<Created, Repai
     Ok(Created {
         library,
         path,
-        index_problem: indexed.err().map(|error| error.to_string()),
+        index_problem: indexed.err().map(Reason::new),
     })
 }
 

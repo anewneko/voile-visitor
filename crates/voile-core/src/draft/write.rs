@@ -3,6 +3,8 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::language::PathFault;
+
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 /// 以「寫暫存檔再改名」的方式寫入檔案，寫到一半失敗或當機都不會毀掉原檔。
@@ -35,9 +37,7 @@ fn link_target(path: &Path) -> PathBuf {
 }
 
 fn temp_path(target: &Path) -> io::Result<PathBuf> {
-    let name = target
-        .file_name()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "路徑沒有檔名"))?;
+    let name = target.file_name().ok_or(PathFault::NoFileName)?;
     let serial = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
     let mut temp_name = std::ffi::OsString::from(".");
     temp_name.push(name);
