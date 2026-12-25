@@ -1,6 +1,6 @@
-use super::{Phrase, messages};
+use super::{Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Bar {
         Blocked { count: usize } =>
             "這份文件有 {count} 張網路圖片沒有載入。載入時，圖片所在的伺服器會得知你的 IP 位址與開啟時間。",

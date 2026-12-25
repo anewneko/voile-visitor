@@ -1,6 +1,6 @@
-use super::{Phrase, messages};
+use super::{Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Listing {
         Loading => "讀取中…",
         NoFiles => "沒有符合的資料夾或 Markdown 檔",

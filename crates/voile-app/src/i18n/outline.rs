@@ -1,6 +1,6 @@
-use super::{Phrase, messages};
+use super::{Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Outline {
         Title { folder: String } => "大綱：{folder}",
         Filter => "篩選：標題或文件名稱…",

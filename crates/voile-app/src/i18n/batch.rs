@@ -1,6 +1,6 @@
-use super::{List, Phrase, messages};
+use super::{List, Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Panel {
         SelectAll => "全選目前結果",
         Clear => "清除選取",

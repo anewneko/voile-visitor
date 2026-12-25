@@ -4,7 +4,7 @@ use voile_core::language::{Language, LanguageChoice};
 use voile_core::preferences::HostError;
 
 use super::settings::{About, Images, Notice};
-use super::{Phrase, apply, is_chinese, language, set_pseudo};
+use super::{Clauses, Details, List, Phrase, Quoted, apply, is_chinese, language, set_pseudo};
 
 fn trusted() -> Notice {
     Notice::HostTrusted {
@@ -49,11 +49,47 @@ fn a_language_switch_in_one_test_does_not_reach_other_threads() {
 
 #[test]
 fn choosing_a_language_applies_it() {
-    for choice in [
-        LanguageChoice::System,
-        LanguageChoice::Fixed(Language::TraditionalChinese),
+    for (choice, expected) in [
+        (LanguageChoice::System, Language::TraditionalChinese),
+        (LanguageChoice::Fixed(Language::English), Language::English),
+        (
+            LanguageChoice::Fixed(Language::Japanese),
+            Language::Japanese,
+        ),
+        (
+            LanguageChoice::Fixed(Language::TraditionalChinese),
+            Language::TraditionalChinese,
+        ),
     ] {
         apply(choice);
-        assert_eq!(language(), Language::TraditionalChinese);
+        assert_eq!(language(), expected);
     }
+}
+
+#[test]
+fn stored_phrases_are_shown_in_the_chosen_language() {
+    let phrase = Phrase::from(trusted());
+    apply(LanguageChoice::Fixed(Language::English));
+    assert!(phrase.to_string().starts_with("example.com is now trusted"));
+    apply(LanguageChoice::Fixed(Language::Japanese));
+    assert!(phrase.to_string().starts_with("example.com を信頼しました"));
+}
+
+#[test]
+fn joined_texts_use_the_punctuation_of_the_language() {
+    let names = || vec!["a".to_owned(), "b".to_owned()];
+    let clauses = || Clauses(vec![Images::AddHost.into(), Images::RemoveHost.into()]);
+    let shown = || {
+        [
+            List(names()).to_string(),
+            Quoted(names()).to_string(),
+            Details(names()).to_string(),
+            clauses().to_string(),
+        ]
+    };
+    assert_eq!(shown(), ["a、b", "「a」「b」", "a　b", "加入；移除"]);
+    apply(LanguageChoice::Fixed(Language::English));
+    assert_eq!(shown(), ["a, b", "“a”, “b”", "a · b", "Add; Remove"]);
+    apply(LanguageChoice::Fixed(Language::Japanese));
+    assert_eq!(shown(), ["a、b", "「a」「b」", "a　b", "追加；削除"]);
 }

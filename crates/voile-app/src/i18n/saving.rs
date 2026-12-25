@@ -1,6 +1,6 @@
-use super::{Phrase, messages};
+use super::{Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Closing {
         Title => "關閉分頁",
         Question { count: usize } => "要關閉 {count} 個分頁嗎？",

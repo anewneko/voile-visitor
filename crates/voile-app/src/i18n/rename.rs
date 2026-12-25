@@ -1,6 +1,6 @@
-use super::{List, Phrase, messages};
+use super::{List, Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Rename {
         Document => "重新命名文件",
         DocumentName => "檔案名稱",

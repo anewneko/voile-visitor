@@ -214,7 +214,7 @@ fn move_view<'a>(form: &'a MoveForm, source: &'a std::path::Path) -> Element<'a,
             .collect();
         target = target.push(filter_input(&form.filter)).push(list(rows));
         if form.target.is_some() {
-            target = target.push(heading(Common::Place)).push(places(form));
+            target = target.push(heading(Common::Position)).push(places(form));
         }
     }
     column![scope, target, buttons(form.ready())]

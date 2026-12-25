@@ -36,7 +36,7 @@ pub(in crate::browser) fn create_view(form: &CreateForm) -> Element<'_, Message>
     ]
     .spacing(8);
     let place = column![
-        text(Common::Place).size(NOTE_SIZE).style(faded_text),
+        text(Common::Folder).size(NOTE_SIZE).style(faded_text),
         text(form.folder.display().to_string())
             .size(TEXT_SIZE)
             .wrapping(text::Wrapping::WordOrGlyph),

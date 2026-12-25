@@ -1,6 +1,6 @@
-use super::{Phrase, messages};
+use super::{Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Repair {
         Title => "修復連結",
         FileLost { name: String } => "找不到檔案「{name}」",

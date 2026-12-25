@@ -22,19 +22,25 @@ const SYSTEM: &str = "system";
 pub enum Language {
     /// 繁體中文。
     TraditionalChinese,
+    /// 英文。
+    English,
+    /// 日文。
+    Japanese,
 }
 
 impl Language {
     /// 所有支援的語言，依設定裡顯示的順序。
-    pub const ALL: [Self; 1] = [Self::TraditionalChinese];
+    pub const ALL: [Self; 3] = [Self::TraditionalChinese, Self::English, Self::Japanese];
 
     /// 系統語言不在支援的語言裡時使用的語言。
-    pub const FALLBACK: Self = Self::TraditionalChinese;
+    pub const FALLBACK: Self = Self::English;
 
     /// 語言代碼（BCP 47），也是寫進偏好設定的值。
     pub fn code(self) -> &'static str {
         match self {
             Self::TraditionalChinese => "zh-TW",
+            Self::English => "en",
+            Self::Japanese => "ja",
         }
     }
 
@@ -103,9 +109,13 @@ impl From<LanguageChoice> for &'static str {
 /// 會顯示在 GUI 的錯誤都要實作；只有 MCP 會用到的（`amend`）不實作。
 pub trait Localized: fmt::Display {
     /// 以 `language` 顯示的文字。
+    ///
+    /// 英文與日文還沒有翻譯，先顯示中文；翻譯時改成沒有預設實作的方法，編譯器會列出所有缺漏。
     fn localized(&self, language: Language) -> String {
         match language {
-            Language::TraditionalChinese => self.to_string(),
+            Language::TraditionalChinese | Language::English | Language::Japanese => {
+                self.to_string()
+            }
         }
     }
 }

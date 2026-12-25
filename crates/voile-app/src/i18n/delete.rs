@@ -1,6 +1,6 @@
-use super::{Phrase, messages};
+use super::{Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Delete {
         Document => "刪除文件",
         DocumentQuestion { name: String } => "要刪除文件「{name}」嗎？",

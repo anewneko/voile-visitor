@@ -1,6 +1,6 @@
-use super::{List, Phrase, messages};
+use super::{List, Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Title {
         Text { text: String } => "搜尋：{text}",
         Tags { tags: List<String> } => "標籤：{tags}",

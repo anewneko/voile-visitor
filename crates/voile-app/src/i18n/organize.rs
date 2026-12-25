@@ -1,6 +1,6 @@
-use super::{List, Phrase, messages};
+use super::{List, Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Menu {
         MoveSelection => "搬移選取的段落…",
         MoveBlock => "搬移這個段落…",

@@ -1,6 +1,6 @@
-use super::{Phrase, messages};
+use super::{Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Tree {
         Title => "書庫",
         ToggleTip => "顯示或隱藏書庫檔案樹（Ctrl+B）",

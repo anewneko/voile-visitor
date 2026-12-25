@@ -1,6 +1,6 @@
-use super::{Phrase, messages};
+use super::{Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum AccessMark {
         Label => "AI",
         ReadOnlyTip => "AI 可以經 MCP 讀取這個書庫，不能修改",

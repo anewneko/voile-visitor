@@ -1,6 +1,6 @@
-use super::{List, Phrase, messages};
+use super::{List, Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Backlinks {
         Title => "反向連結",
         TitleCounted { count: usize } => "反向連結（{count}）",

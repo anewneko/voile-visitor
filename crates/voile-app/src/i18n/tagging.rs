@@ -1,6 +1,6 @@
-use super::{Phrase, Quoted, messages};
+use super::{Phrase, Quoted, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Bar {
         AddTip => "新增標籤",
         FilterTip => "用這個標籤搜尋書庫",

@@ -28,7 +28,7 @@ pub(in crate::browser) fn delete_view(form: &DeleteForm) -> Element<'_, Message>
             .size(TEXT_SIZE)
             .wrapping(text::Wrapping::WordOrGlyph),
         column![
-            text(Common::Place).size(NOTE_SIZE).style(faded_text),
+            text(Common::Folder).size(NOTE_SIZE).style(faded_text),
             text(folder.map_or_else(String::new, |folder| folder.display().to_string()))
                 .size(TEXT_SIZE)
                 .wrapping(text::Wrapping::WordOrGlyph),

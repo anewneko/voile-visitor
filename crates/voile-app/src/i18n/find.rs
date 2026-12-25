@@ -1,6 +1,6 @@
-use super::messages;
+use super::untranslated;
 
-messages! {
+untranslated! {
     pub(crate) enum Find {
         Input => "在頁面中尋找",
         Position { current: usize, total: usize } => "第 {current}／{total} 處",

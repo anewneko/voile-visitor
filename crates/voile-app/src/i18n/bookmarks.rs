@@ -1,6 +1,6 @@
-use super::{Phrase, messages};
+use super::{Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Title {
         Bookmarks => "書籤",
         Visits => "閱讀紀錄",

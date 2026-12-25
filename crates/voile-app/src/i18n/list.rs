@@ -19,7 +19,8 @@ pub(crate) struct Quoted(pub(crate) Vec<String>);
 impl<T: fmt::Display> fmt::Display for List<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let separator = match language() {
-            Language::TraditionalChinese => "、",
+            Language::TraditionalChinese | Language::Japanese => "、",
+            Language::English => ", ",
         };
         joined(f, &self.0, separator)
     }
@@ -28,7 +29,8 @@ impl<T: fmt::Display> fmt::Display for List<T> {
 impl fmt::Display for Clauses {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let separator = match language() {
-            Language::TraditionalChinese => "；",
+            Language::TraditionalChinese | Language::Japanese => "；",
+            Language::English => "; ",
         };
         joined(f, &self.0, separator)
     }
@@ -43,7 +45,8 @@ impl From<Clauses> for Phrase {
 impl fmt::Display for Details {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let separator = match language() {
-            Language::TraditionalChinese => "　",
+            Language::TraditionalChinese | Language::Japanese => "　",
+            Language::English => " · ",
         };
         joined(f, &self.0, separator)
     }
@@ -51,14 +54,17 @@ impl fmt::Display for Details {
 
 impl fmt::Display for Quoted {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (open, close) = match language() {
-            Language::TraditionalChinese => ("「", "」"),
+        let (open, close, separator) = match language() {
+            Language::TraditionalChinese | Language::Japanese => ("「", "」", ""),
+            Language::English => ("“", "”", ", "),
         };
         let [open, close] = [open, close].map(|quote| shown(quote.to_owned()));
-        for text in &self.0 {
-            write!(f, "{open}{text}{close}")?;
-        }
-        Ok(())
+        let quoted: Vec<String> = self
+            .0
+            .iter()
+            .map(|text| format!("{open}{text}{close}"))
+            .collect();
+        joined(f, &quoted, separator)
     }
 }
 

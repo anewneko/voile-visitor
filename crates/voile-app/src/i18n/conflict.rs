@@ -1,6 +1,6 @@
-use super::{List, Phrase, messages};
+use super::{List, Phrase, untranslated};
 
-messages! {
+untranslated! {
     pub(crate) enum Unsaved {
         Title { name: String } => "「{name}」有未存的變更",
         Detail => "關閉前要怎麼處理？",
