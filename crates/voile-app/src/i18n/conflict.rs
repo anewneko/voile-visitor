@@ -103,7 +103,7 @@ messages! {
         TakeFile => {
             zh: "採用檔案的（捨棄我的編輯）",
             en: "Use the file's version (discard my edits)",
-            ja: "ファイルの内容を使う（自分の編集を破棄）",
+            ja: "自分の編集を破棄",
         },
         Recreate => {
             zh: "在原路徑重新建立",

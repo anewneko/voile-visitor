@@ -4,8 +4,8 @@ messages! {
     pub(crate) enum Menu {
         MoveSelection => {
             zh: "搬移選取的段落…",
-            en: "Move selected blocks…",
-            ja: "選択したブロックを移動…",
+            en: "Move blocks…",
+            ja: "ブロックを移動…",
         },
         MoveBlock => { zh: "搬移這個段落…", en: "Move this block…", ja: "このブロックを移動…" },
         MoveSection => {
@@ -20,8 +20,8 @@ messages! {
         },
         Merge => {
             zh: "把其他文件合併到這裡…",
-            en: "Merge other documents into this one…",
-            ja: "他のドキュメントをここに結合…",
+            en: "Merge documents here…",
+            ja: "ここに結合…",
         },
     }
 
@@ -164,7 +164,7 @@ messages! {
         ByLevel { level: u8, sections: usize } => {
             zh: "依 {level} 級標題（{sections} 節）",
             en: "Level {level} ({count})" with (count = counted(sections, "section", "sections")),
-            ja: "レベル {level}（{sections} 個のセクション）",
+            ja: "レベル {level}（{sections} 個）",
         },
         NewDocuments => { zh: "新文件", en: "New documents", ja: "新しいドキュメント" },
         Folder { path: String } => {
