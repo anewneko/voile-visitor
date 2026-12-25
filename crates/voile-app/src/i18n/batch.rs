@@ -119,8 +119,8 @@ messages! {
         Find => { zh: "尋找", en: "Find", ja: "検索" },
         With => {
             zh: "取代為（可以留空）",
-            en: "Replace with (can be left empty)",
-            ja: "置換後のテキスト（空欄も可）",
+            en: "Replace with",
+            ja: "置換後（空欄可）",
         },
         Note => {
             zh: "完全相符、區分大小寫（不是正規表示式）；frontmatter 內的文字不會被取代。",
