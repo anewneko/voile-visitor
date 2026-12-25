@@ -56,7 +56,7 @@ impl fmt::Display for Quoted {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (open, close, separator) = match language() {
             Language::TraditionalChinese | Language::Japanese => ("「", "」", ""),
-            Language::English => ("“", "”", ", "),
+            Language::English => ("\"", "\"", ", "),
         };
         let [open, close] = [open, close].map(|quote| shown(quote.to_owned()));
         let quoted: Vec<String> = self

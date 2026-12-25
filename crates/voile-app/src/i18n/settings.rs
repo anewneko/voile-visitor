@@ -54,8 +54,8 @@ messages! {
         Always => { zh: "一律載入", en: "Always load", ja: "常に読み込む" },
         AskNote => {
             zh: "點了才載入時：在文件裡點一下圖片只載入那一張，按標籤列下方的「載入網路圖片」載入這份文件全部的網路圖片；這兩種允許只記到關閉程式為止。",
-            en: "With “Load on click”, clicking an image in a document loads only that image. \
-                 “Load online images” below the tag bar loads all online images in the document. \
+            en: "With \"Load on click\", clicking an image in a document loads only that image. \
+                 \"Load online images\" below the tag bar loads all online images in the document. \
                  Both permissions last until you close the app.",
             ja: "「クリックで読み込む」では、ドキュメント内の画像をクリックするとその画像だけを\
                  読み込みます。タグの下にある「オンライン画像を読み込む」を押すと、そのドキュメントの\
@@ -83,14 +83,14 @@ messages! {
         CacheNote { days: u64, limit: String } => {
             zh: "下載過的圖片保留 {days} 天、上限 {limit}；快取裡有的圖片不必允許也會直接顯示（不連網）。",
             en: "Downloaded images are kept for {days}, up to {limit} in total. Cached images \
-                 appear without permission, because showing them doesn’t use the network."
+                 appear without permission, because showing them doesn't use the network."
                 with (days = counted(days, "day", "days")),
             ja: "ダウンロードした画像は {days} 日間、合計 {limit} まで保存されます。キャッシュにある\
                  画像は、許可しなくても表示されます（通信はしません）。",
         },
         CacheUnavailable => {
             zh: "找不到設定資料夾，沒有圖片快取。",
-            en: "The settings folder wasn’t found, so there is no image cache.",
+            en: "The settings folder wasn't found, so there is no image cache.",
             ja: "設定フォルダーが見つからないため、画像キャッシュはありません。",
         },
         CacheMeasuring => {
@@ -127,9 +127,9 @@ messages! {
         },
         Repository => { zh: "原始碼：", en: "Source code: ", ja: "ソースコード：" },
         Fonts => {
-            zh: "字型：Noto Sans TC、Noto Serif TC（SIL OFL 1.1）、DejaVu Sans Mono",
-            en: "Fonts: Noto Sans TC, Noto Serif TC (SIL OFL 1.1), DejaVu Sans Mono",
-            ja: "フォント：Noto Sans TC、Noto Serif TC（SIL OFL 1.1）、DejaVu Sans Mono",
+            zh: "字型：Noto Sans TC、Noto Serif TC、Noto Sans JP、Noto Serif JP（SIL OFL 1.1）、DejaVu Sans Mono",
+            en: "Fonts: Noto Sans TC, Noto Serif TC, Noto Sans JP, Noto Serif JP (SIL OFL 1.1), DejaVu Sans Mono",
+            ja: "フォント：Noto Sans TC、Noto Serif TC、Noto Sans JP、Noto Serif JP（SIL OFL 1.1）、DejaVu Sans Mono",
         },
     }
 
@@ -154,13 +154,13 @@ messages! {
         },
         FileUnreadable { error: Phrase } => {
             zh: "偏好設定無法讀取，這次改用預設值、不會寫入：{error}",
-            en: "Couldn’t read the settings, so the defaults are in use and changes won’t be \
+            en: "Couldn't read the settings, so the defaults are in use and changes won't be \
                  saved this time: {error}",
             ja: "設定を読み取れないため、今回は既定の設定を使い、変更は保存しません：{error}",
         },
         SaveFailed { error: Phrase } => {
             zh: "無法寫入偏好設定：{error}",
-            en: "Couldn’t save the settings: {error}",
+            en: "Couldn't save the settings: {error}",
             ja: "設定を保存できませんでした：{error}",
         },
     }

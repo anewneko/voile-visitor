@@ -13,8 +13,8 @@ use voile_core::preferences::RemoteImages;
 
 use super::dialog::Dialog;
 use super::{Browser, Message};
+use crate::i18n::Phrase;
 use crate::i18n::settings as words;
-use crate::i18n::{self, Phrase};
 use crate::images::{cache_size, clear_cache};
 
 use about::REPOSITORY;
@@ -109,7 +109,7 @@ impl Browser {
             }
             SettingsMessage::Dark(_) | SettingsMessage::RemoteImages(_) => Task::none(),
             SettingsMessage::Language(choice) => {
-                i18n::apply(choice);
+                self.apply_language(choice);
                 if choice != self.preferences.language {
                     self.preferences.language = choice;
                     self.save_preferences();

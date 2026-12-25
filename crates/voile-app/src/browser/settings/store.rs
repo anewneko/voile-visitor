@@ -1,3 +1,4 @@
+use voile_core::language::LanguageChoice;
 use voile_core::preferences::{PreferenceError, PreferenceStore, Preferences};
 
 use crate::browser::Browser;
@@ -31,12 +32,17 @@ impl Browser {
             },
             Err(error) => (Preferences::default(), None, Some(frozen(error))),
         };
-        i18n::apply(preferences.language);
+        self.apply_language(preferences.language);
         self.preferences = preferences;
         self.preference_store = store;
         if self.status.is_none() {
             self.status = problem;
         }
+    }
+
+    pub(super) fn apply_language(&self, choice: LanguageChoice) {
+        i18n::apply(choice);
+        (self.follow_language)(i18n::language());
     }
 
     pub(super) fn save_preferences(&mut self) {

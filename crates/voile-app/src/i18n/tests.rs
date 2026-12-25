@@ -1,4 +1,5 @@
-use std::thread;
+use std::path::Path;
+use std::{fs, thread};
 
 use voile_core::language::{Language, LanguageChoice};
 use voile_core::preferences::HostError;
@@ -89,7 +90,18 @@ fn joined_texts_use_the_punctuation_of_the_language() {
     };
     assert_eq!(shown(), ["a、b", "「a」「b」", "a　b", "加入；移除"]);
     apply(LanguageChoice::Fixed(Language::English));
-    assert_eq!(shown(), ["a, b", "“a”, “b”", "a · b", "Add; Remove"]);
+    assert_eq!(shown(), ["a, b", "\"a\", \"b\"", "a · b", "Add; Remove"]);
     apply(LanguageChoice::Fixed(Language::Japanese));
     assert_eq!(shown(), ["a、b", "「a」「b」", "a　b", "追加；削除"]);
+}
+
+#[test]
+fn english_uses_straight_quotes() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/i18n");
+    for entry in fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let source = fs::read_to_string(&path).unwrap();
+        let curly = |c| matches!(c, '\u{2018}' | '\u{2019}' | '\u{201c}' | '\u{201d}');
+        assert!(!source.contains(curly), "{}", path.display());
+    }
 }

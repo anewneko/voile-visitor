@@ -33,8 +33,8 @@ mod tests {
             },
             Deleted { count: usize, name: String } => {
                 zh: "已從「{name}」刪除 {count} 個檔案",
-                en: if one(count) "1 file was deleted from “{name}”"
-                    else "{count} files were deleted from “{name}”",
+                en: if one(count) "1 file was deleted from \"{name}\""
+                    else "{count} files were deleted from \"{name}\"",
                 ja: "「{name}」から {count} 件のファイルを削除しました",
             },
         }
@@ -62,9 +62,9 @@ mod tests {
         apply(LanguageChoice::Fixed(Language::English));
         assert_eq!(found(1, 0), "Found 1 document with 0 links");
         assert_eq!(found(3, 1), "Found 3 documents with 1 link");
-        assert_eq!(deleted(1), "1 file was deleted from “Notes”");
-        assert_eq!(deleted(0), "0 files were deleted from “Notes”");
-        assert_eq!(deleted(2), "2 files were deleted from “Notes”");
+        assert_eq!(deleted(1), "1 file was deleted from \"Notes\"");
+        assert_eq!(deleted(0), "0 files were deleted from \"Notes\"");
+        assert_eq!(deleted(2), "2 files were deleted from \"Notes\"");
     }
 
     #[test]

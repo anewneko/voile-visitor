@@ -4,11 +4,14 @@ use std::ops::Range;
 
 use iced::Font;
 use iced::font::{Family, Style, Weight};
+use voile_core::language::Language;
+
+use crate::i18n::language;
 
 #[cfg(test)]
 pub(crate) use bundle::bundled;
-pub(crate) use bundle::load;
-use bundle::{MONO_FALLBACK, SANS_FALLBACK};
+use bundle::{JAPANESE_FALLBACK, MONO_FALLBACK, SANS_FALLBACK};
+pub(crate) use bundle::{follow_language, load};
 
 pub(crate) const BODY: Font = Font::with_name(bundle::SANS);
 const BODY_BOLD: Font = Font {
@@ -70,16 +73,45 @@ impl Face {
     }
 }
 
-pub(crate) fn ui() -> Font {
+pub(crate) fn document() -> Font {
     Face::Body.font()
 }
 
+pub(crate) fn ui() -> Font {
+    interface(Face::Body)
+}
+
 pub(crate) fn ui_bold() -> Font {
-    Face::Bold.font()
+    interface(Face::Bold)
 }
 
 pub(crate) fn heading() -> Font {
-    Face::Heading.font()
+    interface(Face::Heading)
+}
+
+fn interface(face: Face) -> Font {
+    interface_font(face, language(), bundle::uses_fallback())
+}
+
+fn interface_font(face: Face, language: Language, fallback: bool) -> Font {
+    let font = face.font_for(fallback);
+    if language != Language::Japanese {
+        return font;
+    }
+    let family = match font.family {
+        Family::Name(bundle::SANS) => Family::Name(bundle::JAPANESE_SANS),
+        Family::Name(bundle::SERIF) => Family::Name(bundle::JAPANESE_SERIF),
+        Family::Name(SANS_FALLBACK) => Family::Name(JAPANESE_FALLBACK),
+        other => other,
+    };
+    Font { family, ..font }
+}
+
+fn body_family(language: Language, fallback: bool) -> &'static str {
+    match interface_font(Face::Body, language, fallback).family {
+        Family::Name(name) => name,
+        _ => bundle::SANS,
+    }
 }
 
 pub(crate) fn mono() -> Font {

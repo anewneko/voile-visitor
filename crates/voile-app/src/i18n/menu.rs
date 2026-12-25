@@ -55,7 +55,7 @@ messages! {
     pub(crate) enum TabNotice {
         ExplorerFailed { error: Phrase } => {
             zh: "無法開啟檔案總管：{error}",
-            en: "Couldn’t open File Explorer: {error}",
+            en: "Couldn't open File Explorer: {error}",
             ja: "エクスプローラーを開けませんでした：{error}",
         },
         LinkCopied { link: String } => {
@@ -92,19 +92,19 @@ messages! {
     pub(crate) enum TextNotice {
         CannotPrivate => {
             zh: "這段選取無法防窺：碰到程式碼區塊、或跨過表格儲存格等無法包起來的位置",
-            en: "This selection can’t be marked as private: It touches a code block or crosses \
-                 a boundary that can’t be enclosed, such as a table cell",
+            en: "This selection can't be marked as private: It touches a code block or crosses \
+                 a boundary that can't be enclosed, such as a table cell",
             ja: "選択範囲を非公開にできません：コードブロックに触れているか、表のセルなど、\
                  まとめて囲めない位置をまたいでいます",
         },
         PrivateHeading => {
             zh: "標題不能使用防窺",
-            en: "Headings can’t be marked as private",
+            en: "Headings can't be marked as private",
             ja: "見出しは非公開にできません",
         },
         CannotStyle => {
             zh: "這段選取無法套用格式：會和連結、程式碼或防窺交錯",
-            en: "This selection can’t be formatted: It would overlap a link, code, or private text",
+            en: "This selection can't be formatted: It would overlap a link, code, or private text",
             ja: "選択範囲に書式を設定できません：リンク、コード、または非公開テキストと交差します",
         },
     }

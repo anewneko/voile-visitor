@@ -5,6 +5,7 @@ use super::Look;
 use super::style::{CODE_SIZE, LINE_HEIGHT, RAW_SIZE, SMALL_SIZE, heading_size};
 use super::{copy, grid, inline};
 use crate::render::Message;
+use crate::render::document_font;
 use crate::render::model::{Alignment, Code, ListItem, Node, Run, Table};
 use crate::render::select;
 use crate::render::zoom::Zoom;
@@ -121,12 +122,14 @@ fn list<'a>(start: Option<u64>, items: &'a [ListItem], look: Look<'a>) -> Elemen
         let marker: Element<'a, Message> = match (item.task, start) {
             (Some(done), _) => task_marker(done, item.marker, look),
             (None, Some(first)) => text(format!("{}.", first.saturating_add(offset)))
+                .font(document_font())
                 .size(look.size)
                 .line_height(LINE_HEIGHT)
                 .width(marker_width)
                 .align_x(alignment::Horizontal::Right)
                 .into(),
             (None, None) => text(BULLETS[look.depth % BULLETS.len()])
+                .font(document_font())
                 .size(look.size)
                 .line_height(LINE_HEIGHT)
                 .width(marker_width)
@@ -210,6 +213,7 @@ fn footnote<'a>(number: usize, body: &'a [Node], look: Look<'a>) -> Element<'a, 
     };
     row![
         text(format!("{number}."))
+            .font(document_font())
             .size(look.px(SMALL_SIZE))
             .line_height(LINE_HEIGHT)
             .color(look.colors.faded),

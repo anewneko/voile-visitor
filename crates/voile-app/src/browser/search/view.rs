@@ -1,12 +1,11 @@
 use std::ops::Range;
 
-use iced::font::Weight;
 use iced::widget::text::{IntoFragment, Span};
 use iced::widget::{
     Column, Row, checkbox, column, combo_box, container, mouse_area, rich_text, row, scrollable,
     span, text, text_input,
 };
-use iced::{Center, Element, Fill, Font, mouse};
+use iced::{Center, Element, Fill, mouse};
 use voile_core::search::{SearchHit, SearchResults, Snippet};
 use voile_core::watch::same_path;
 
@@ -19,13 +18,8 @@ use crate::browser::{Browser, Message};
 use crate::i18n::common::Common;
 use crate::i18n::search::{Hit, Results, Search};
 use crate::i18n::{Details, List, Phrase};
-use crate::render::{self, DEFAULT_FONT};
+use crate::render;
 use crate::theme::{self, Kind, Shape};
-
-const MARK_FONT: Font = Font {
-    weight: Weight::Bold,
-    ..DEFAULT_FONT
-};
 
 fn search(message: SearchMessage) -> Message {
     Message::Search(message)
@@ -284,7 +278,7 @@ fn snippet_spans<'a>(snippet: &'a Snippet, colors: &render::Colors) -> Vec<Span<
             };
             let mut piece = span(text.get(start..end)?);
             if within(&snippet.marks) {
-                piece = piece.font(MARK_FONT).color(colors.emphasis);
+                piece = piece.font(render::ui_bold_font()).color(colors.emphasis);
             }
             if within(&snippet.private) {
                 piece = piece.background(colors.private());

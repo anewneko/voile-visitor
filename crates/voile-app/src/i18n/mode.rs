@@ -15,7 +15,7 @@ messages! {
         },
         Locked => {
             zh: "點區塊不會進入編輯（Ctrl+E）",
-            en: "Clicking a block doesn’t start editing (Ctrl+E)",
+            en: "Clicking a block doesn't start editing (Ctrl+E)",
             ja: "ブロックをクリックしても編集を始めない（Ctrl+E）",
         },
         Source => {
@@ -48,17 +48,17 @@ messages! {
         },
         OtherLocked { title: String } => {
             zh: "已鎖定分頁「{title}」的編輯",
-            en: "Editing is locked in the tab “{title}”",
+            en: "Editing is locked in the tab \"{title}\"",
             ja: "タブ「{title}」の編集をロックしました",
         },
         OtherUnlocked { title: String } => {
             zh: "已解除分頁「{title}」的鎖定",
-            en: "Editing is unlocked in the tab “{title}”",
+            en: "Editing is unlocked in the tab \"{title}\"",
             ja: "タブ「{title}」のロックを解除しました",
         },
         OtherSource { title: String } => {
             zh: "分頁「{title}」已切到原始文字",
-            en: "The tab “{title}” switched to Source",
+            en: "The tab \"{title}\" switched to Source",
             ja: "タブ「{title}」をソースに切り替えました",
         },
     }

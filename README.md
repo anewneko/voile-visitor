@@ -97,7 +97,7 @@ Windows 上的 Markdown 瀏覽器與編輯器。像逛網頁一樣讀你的筆�
 
 程式碼採用 [MIT 授權](LICENSE)。內建字型各有自己的授權：
 
-- Noto Sans TC、Noto Serif TC：[SIL Open Font License 1.1](crates/voile-app/assets/fonts/OFL-Noto.txt)
+- Noto Sans TC、Noto Serif TC、Noto Sans JP、Noto Serif JP：[SIL Open Font License 1.1](crates/voile-app/assets/fonts/OFL-Noto.txt)
 - DejaVu Sans Mono：[DejaVu Fonts License](crates/voile-app/assets/fonts/LICENSE-DejaVu.txt)
 
 ## 名稱由來

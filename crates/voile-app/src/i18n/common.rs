@@ -13,7 +13,7 @@ messages! {
         },
         NoBackground => {
             zh: "無法啟動背景工作",
-            en: "Couldn’t start a background task",
+            en: "Couldn't start a background task",
             ja: "バックグラウンド処理を開始できませんでした",
         },
         IndexLater { error: Phrase } => {
@@ -42,7 +42,7 @@ messages! {
         },
         DocumentGone { path: String } => {
             zh: "找不到這份文件，可能已被移動、改名或刪除：{path}",
-            en: "Couldn’t find this document. It may have been moved, renamed, or deleted: {path}",
+            en: "Couldn't find this document. It may have been moved, renamed, or deleted: {path}",
             ja: "ドキュメントが見つかりません。移動、名前の変更、または削除された可能性があります：{path}",
         },
     }
@@ -60,17 +60,17 @@ messages! {
         },
         UnsavedBeforeDelete { name: String } => {
             zh: "「{name}」有未存的變更，請先儲存或捨棄後再刪除",
-            en: "“{name}” has unsaved changes. Save or discard them before deleting.",
+            en: "\"{name}\" has unsaved changes. Save or discard them before deleting.",
             ja: "「{name}」に未保存の変更があります。保存または破棄してから削除してください。",
         },
         UnsavedBeforeRename { name: String } => {
             zh: "「{name}」有未存的變更，請先儲存或捨棄後再重新命名",
-            en: "“{name}” has unsaved changes. Save or discard them before renaming.",
+            en: "\"{name}\" has unsaved changes. Save or discard them before renaming.",
             ja: "「{name}」に未保存の変更があります。保存または破棄してから名前を変更してください。",
         },
         UnsavedBeforeMove { name: String } => {
             zh: "「{name}」有未存的變更，請先儲存或捨棄後再改名／移動",
-            en: "“{name}” has unsaved changes. Save or discard them before renaming or moving.",
+            en: "\"{name}\" has unsaved changes. Save or discard them before renaming or moving.",
             ja: "「{name}」に未保存の変更があります。保存または破棄してから名前の変更／移動をしてください。",
         },
         DraftBeforeDelete { path: String } => {

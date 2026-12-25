@@ -29,7 +29,7 @@ messages! {
     pub(crate) enum Welcome {
         Help => {
             zh: "按「開啟檔案…」（Ctrl+O）、把 .md 檔拖進視窗，或在上方網址列輸入路徑。",
-            en: "Press “Open file…” (Ctrl+O), drag a .md file into the window, or enter a path \
+            en: "Press \"Open file…\" (Ctrl+O), drag a .md file into the window, or enter a path \
                  in the address bar above.",
             ja: "「ファイルを開く…」（Ctrl+O）を押すか、.md ファイルをウィンドウにドラッグするか、\
                  上のアドレスバーにパスを入力してください。",
@@ -59,12 +59,12 @@ messages! {
     pub(crate) enum Problem {
         Missing => {
             zh: "找不到這份文件",
-            en: "Couldn’t find this document",
+            en: "Couldn't find this document",
             ja: "ドキュメントが見つかりません",
         },
         MissingDetail => {
             zh: "檔案不存在，可能已被移動、改名或刪除。",
-            en: "The file doesn’t exist. It may have been moved, renamed, or deleted.",
+            en: "The file doesn't exist. It may have been moved, renamed, or deleted.",
             ja: "ファイルが存在しません。移動、名前の変更、または削除された可能性があります。",
         },
         MissingWithDraft => {
@@ -72,11 +72,11 @@ messages! {
                  這份文件有未存的草稿（上次未存的變更），沒有遺失。\
                  檔案回到原路徑時會自動載入並還原草稿；\
                  若檔案已刪除，可在原路徑建立同名的空白檔案，再選「使用我的草稿」。",
-            en: "The file doesn’t exist. It may have been moved, renamed, or deleted.\n\n\
+            en: "The file doesn't exist. It may have been moved, renamed, or deleted.\n\n\
                  This document has an unsaved draft with your changes from last time. Nothing \
                  was lost. When the file is back at its original path, it will load \
                  automatically and the draft will be restored. If the file was deleted, create \
-                 a blank file with the same name at the original path, then choose “Use my draft”.",
+                 a blank file with the same name at the original path, then choose \"Use my draft\".",
             ja: "ファイルが存在しません。移動、名前の変更、または削除された可能性があります。\n\n\
                  このドキュメントには未保存の下書き（前回保存しなかった変更）があり、\
                  失われていません。ファイルが元のパスに戻ると、自動的に読み込んで下書きを\
@@ -85,7 +85,7 @@ messages! {
         },
         CannotOpen => {
             zh: "無法開啟這份文件",
-            en: "Couldn’t open this document",
+            en: "Couldn't open this document",
             ja: "ドキュメントを開けませんでした",
         },
         Folder => {
@@ -96,8 +96,8 @@ messages! {
         NotMarkdown => {
             zh: "連結指向的不是 Markdown 檔案（副檔名須為 .md、.markdown 等）。\
                  要以 Markdown 顯示，請用「開啟檔案」或拖進視窗。",
-            en: "The link doesn’t point to a Markdown file (with an extension such as .md or \
-                 .markdown). To view the file as Markdown, use “Open file” or drag it into the \
+            en: "The link doesn't point to a Markdown file (with an extension such as .md or \
+                 .markdown). To view the file as Markdown, use \"Open file\" or drag it into the \
                  window.",
             ja: "リンク先は Markdown ファイルではありません（拡張子が .md、.markdown などのファイル\
                  だけを開きます）。Markdown として表示するには、「ファイルを開く」を使うか、\
@@ -105,7 +105,7 @@ messages! {
         },
         NotText => {
             zh: "內容不是 UTF-8 文字，可能是圖片、執行檔等二進位檔案，或使用其他編碼（例如 Big5）。",
-            en: "The content isn’t UTF-8 text. It may be a binary file, such as an image or a \
+            en: "The content isn't UTF-8 text. It may be a binary file, such as an image or a \
                  program, or use another encoding, such as Big5.",
             ja: "内容が UTF-8 のテキストではありません。画像や実行ファイルなどのバイナリファイルか、\
                  ほかの文字コード（Shift_JIS など）を使っている可能性があります。",
@@ -127,17 +127,17 @@ messages! {
     pub(crate) enum Notice {
         FontFallback => {
             zh: "內建字型無法載入，改用微軟正黑體與 Consolas",
-            en: "Couldn’t load the built-in fonts, so Microsoft JhengHei and Consolas are in use",
-            ja: "内蔵フォントを読み込めないため、Microsoft JhengHei と Consolas を使います",
+            en: "Couldn't load the built-in fonts, so Microsoft JhengHei and Consolas are in use",
+            ja: "内蔵フォントを読み込めないため、Yu Gothic UI と Consolas を使います",
         },
         SessionUnreadable { error: Phrase } => {
             zh: "上次的瀏覽狀態無法讀取，以空白狀態開啟。{error}",
-            en: "Couldn’t read your last session, so the app started empty: {error}",
+            en: "Couldn't read your last session, so the app started empty: {error}",
             ja: "前回の閲覧状態を読み取れないため、空の状態で開きました：{error}",
         },
         UnsupportedLink { url: String } => {
             zh: "不支援這種連結，未開啟：{url}",
-            en: "This kind of link isn’t supported, so it wasn’t opened: {url}",
+            en: "This kind of link isn't supported, so it wasn't opened: {url}",
             ja: "この種類のリンクには対応していないため、開きませんでした：{url}",
         },
         OpenedInNewTab { path: String } => {
@@ -147,7 +147,7 @@ messages! {
         },
         NoHeading { anchor: String } => {
             zh: "這份文件裡找不到標題「#{anchor}」",
-            en: "This document has no heading “#{anchor}”",
+            en: "This document has no heading \"#{anchor}\"",
             ja: "このドキュメントに見出し「#{anchor}」はありません",
         },
         OpeningExternal { url: String } => {
@@ -157,7 +157,7 @@ messages! {
         },
         ExternalFailed { url: String, error: Phrase } => {
             zh: "無法開啟外部連結 {url}：{error}",
-            en: "Couldn’t open the external link {url}: {error}",
+            en: "Couldn't open the external link {url}: {error}",
             ja: "外部リンク {url} を開けませんでした：{error}",
         },
     }
@@ -165,12 +165,12 @@ messages! {
     pub(crate) enum Handover {
         Failed { error: Phrase } => {
             zh: "無法把檔案交給已開啟的視窗。{error}",
-            en: "Couldn’t open the file in the window that’s already open: {error}",
+            en: "Couldn't open the file in the window that's already open: {error}",
             ja: "すでに開いているウィンドウでファイルを開けませんでした：{error}",
         },
         NoAnswer { app: &'static str } => {
             zh: "{app}已經開著，但沒有回應，所以沒有開啟檔案。請稍後再試，或先關閉已開啟的視窗。",
-            en: "{app} is already open but didn’t respond, so the file wasn’t opened. Try again \
+            en: "{app} is already open but didn't respond, so the file wasn't opened. Try again \
                  later, or close the open window first.",
             ja: "{app} はすでに開いていますが、応答がないためファイルを開きませんでした。\
                  しばらくしてからもう一度試すか、開いているウィンドウを閉じてください。",

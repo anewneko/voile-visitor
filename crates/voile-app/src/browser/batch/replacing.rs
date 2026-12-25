@@ -1,7 +1,6 @@
-use iced::font::Weight;
 use iced::widget::text::Span;
 use iced::widget::{Column, checkbox, column, rich_text, row, span, text, text_input};
-use iced::{Center, Color, Element, Font};
+use iced::{Center, Color, Element};
 use voile_core::batch::{Excerpt, ReplacePreview};
 
 use super::preview::{Previewed, ReplaceState};
@@ -12,13 +11,8 @@ use crate::browser::{Browser, Message};
 use crate::i18n::Phrase;
 use crate::i18n::batch::Replace;
 use crate::i18n::common::Common;
-use crate::render::{self, DEFAULT_FONT};
+use crate::render;
 use crate::theme::{self, Kind, Shape};
-
-const NEW_FONT: Font = Font {
-    weight: Weight::Bold,
-    ..DEFAULT_FONT
-};
 
 impl Browser {
     pub(super) fn replace_panel<'a>(
@@ -167,7 +161,7 @@ fn excerpt_spans<'a>(excerpt: &'a Excerpt, with: &'a str, accent: Color) -> Vec<
     } else {
         span(with)
     };
-    spans.push(with.font(NEW_FONT).color(accent));
+    spans.push(with.font(render::ui_bold_font()).color(accent));
     spans.push(span(Replace::ChangeEnd));
     spans.push(span(excerpt.after.as_str()));
     spans

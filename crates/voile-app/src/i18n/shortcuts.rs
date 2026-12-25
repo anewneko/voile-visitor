@@ -4,7 +4,7 @@ messages! {
     pub(crate) enum List {
         Note => {
             zh: "只列出按鍵，不能修改。",
-            en: "These are the available shortcuts. They can’t be changed.",
+            en: "These are the available shortcuts. They can't be changed.",
             ja: "キーの一覧です。変更はできません。",
         },
         Or => { zh: "／", en: "/", ja: "／" },
@@ -139,7 +139,7 @@ messages! {
             en: "Delete item in file tree",
             ja: "ファイルツリーの項目を削除",
         },
-        MoreMenu => { zh: "「⋯」選單", en: "“⋯” menu", ja: "「⋯」メニュー" },
+        MoreMenu => { zh: "「⋯」選單", en: "\"⋯\" menu", ja: "「⋯」メニュー" },
         ContextMenu => { zh: "右鍵選單", en: "Right-click menu", ja: "右クリックメニュー" },
         ChooseInMenu => { zh: "在選單裡選擇", en: "Choose in a menu", ja: "メニューの項目を選択" },
         CloseOverlay => {

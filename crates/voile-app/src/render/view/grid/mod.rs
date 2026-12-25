@@ -53,7 +53,7 @@ impl<M> Grid<'_, M> {
         let mut extents = vec![Extent::default(); count];
         for (index, (cell, state)) in self.cells.iter().zip(&mut tree.children).enumerate() {
             let column = &mut extents[index % count];
-            *column = column.union(cell.extent(state, renderer));
+            *column = column.union(cell.extent(state));
         }
         widths::distribute(&extents, available - gaps(count, self.padding_x))
     }
