@@ -49,7 +49,7 @@ cargo xtask style
 | `Cargo.toml` `[workspace.lints]` | clippy pedantic、禁止 `unwrap`／`dbg!`／`println!`、`unsafe` 預設禁止、關閉 lint 必須用 `#[expect(..., reason = "...")]` |
 | `clippy.toml` | 測試中允許 `unwrap`、`dbg!`、`println!` |
 | `.editorconfig`、`.gitattributes` | UTF-8、LF；測試範例檔不轉換 |
-| `cargo xtask style` | 單檔 400 行上限、禁止一般註解 |
+| `cargo xtask style` | 單檔 400 行上限、禁止一般註解、禁止寫死的介面文字 |
 
 ### 註解與檔案大小
 
@@ -63,6 +63,11 @@ cargo xtask style
 ### 語言與命名
 
 - 文件註解、錯誤訊息、UI 文字、commit 訊息：繁體中文。識別字、檔名、分支名稱：英文。
+- **介面文字不寫死在畫面程式裡**，切換語言才會生效：
+  - app 的介面文字只寫在 `crates/voile-app/src/i18n/`，用 `messages!` 宣告。帶入數字與名稱的句子整句寫，不拼接片段。
+  - 要存起來的錯誤與狀態存 `Phrase` 或原本的錯誤，不先 `to_string()`。
+  - core 給使用者看的文字只寫在 `#[error]` 或 `Display`（固定是中文，MCP 直接使用），並加上 `impl Localized`；介面用 `localized(語言)` 取得文字。
+  - 檢查擋下的字串真的不是介面文字時，才加進 `xtask/src/wording/allowed.rs` 的 `ALLOWED`，並寫理由。
 - 命名遵循 Rust 慣例（型別 `UpperCamelCase`，其餘 `snake_case`）。
 - **程式內部用一般英文名詞，不用世界觀用語**。世界觀名稱（如 MCP 工具 `seek`、`read_book`）只出現在使用者看得到的地方。各 WP 必須使用下表的名稱：
 
@@ -104,7 +109,7 @@ cargo xtask style
 | 索引中的文件 | `IndexedDocument` | |
 | 書庫範圍 | `Scope`（`All`、`One`） | 查詢全部或單一書庫 |
 | 書庫的 MCP 權限 | `Access`（`Hidden`、`ReadOnly`、`Editable`）、`Registry::access`／`set_access`／`visible`、`LibraryEntry::crosses_link`；`LibraryMessage::SetAccess`、`Libraries::access`、`access_switch` | core `library/access.rs`、`registry.rs`；app `browser/library/access.rs`；介面上叫「AI 權限」 |
-| 書庫的 AI 圖示 | `Browser::access_mark`、`mark_hint`、`Icon::Ai`；名稱先縮、圖示緊跟在後的元件 `beside`／`Beside` | app `browser/library/mark.rs`、`beside.rs` |
+| 書庫的「AI」標籤 | `access_mark`、`mark_hint`、`ACCESS_MARK`、`AccessMark`（文字）、`theme::style::mark`；名稱先縮、標籤緊跟在後的元件 `beside`／`Beside` | app `browser/library/mark.rs`、`beside.rs`、`i18n/library.rs`；唯讀與可編輯同一個樣式 |
 | MCP 的啟動參數與權限檢查 | `Options`、`Purpose`（`Read`、`Write`）、`authorize`、`refuse_links` | mcp `options.rs`、`libraries.rs`、`reading.rs`；寫入類工具一律用 `Purpose::Write` |
 | frontmatter 中繼資料 | `Metadata` | `title`、`tags`、`archived` |
 | 書庫彈窗 | `Dialog::Library`、`LibraryMessage`、`open_library_dialog`；`Dialog::RemoveLibrary`、`LibraryMessage::AskRemove`、`remove_view` | app 模組 `browser/library/`，彈窗在 `library/dialog.rs`，移除的確認彈窗在 `library/removal.rs`；Ctrl+Shift+L 開關 |
@@ -145,11 +150,22 @@ cargo xtask style
 | 鍵盤來源的訊息 | `Message::Shortcut`、`Browser::shortcut` | `input::to_message` 把鍵盤與滑鼠側鍵訊息包成 `Message::Shortcut`；`Browser::shortcut`（`browser/dialog/mod.rs`）在彈窗開著時只放行 Esc 與開關設定的鍵 |
 | 設定彈窗 | `Settings`、`Section`、`SettingsMessage`、`CacheSize` | app 模組 `browser/settings/`；關於在 `settings/about.rs`，快捷鍵一覽 `KEYS`（`Group`、`Shortcut`）在 `settings/keys.rs`，和 `docs/shortcuts.md` 一致，按鍵外框是 `theme::style::keycap` |
 | 偏好設定 | `Preferences`、`RemoteImages`、`PreferenceStore`、`PreferenceError` | core 模組 `preferences/`；`PreferenceStore` 讀寫 `preferences.json`（網路圖片的載入方式與信任網域）。主題、字級倍率在 `session.json` |
+| 介面語言、語言設定 | `Language`、`LanguageChoice`（`System`、`Fixed`）、`apply_saved_language` | core 模組 `language/`；app `browser/settings/store.rs`，啟動時先套用；存在 `Preferences` |
+| 可換語言的錯誤 | `Localized`、`Reason`、`PathFault` | core 模組 `language/`；錯誤裡的 `source` 與 `Reason` 也要用 `localized` 取文字 |
+| 介面訊息 | `messages!`、`Phrase`、`words`（匯入時的別名） | app 模組 `i18n/`；`Phrase` 是存起來的訊息或錯誤，顯示時才產生文字 |
+| 並列的文字 | `List`、`Clauses`、`Details`、`Quoted` | app `i18n/list.rs`；依序是同類項目、並列的子句、沒有標點的並列資訊、加引號的名稱 |
+| 共用訊息 | `Common`、`Blocked` | app `i18n/common.rs` |
+| 標籤、資源回收筒的原因 | `TagProblem`、`FieldProblem`、`RecycleFault` | core `tags/problem.rs`、`delete/recycle/` |
+| 寫進文件與檔名的文字 | `Wording` | core `organize/wording.rs`；跟著介面語言 |
+| 因未存的變更而擋下的動作 | `links::moving::Change` | app `browser/links/moving.rs`；刪除、改名、移動。其他模組另有同名的 `Change` |
+| 圖片載入失敗的原因、圖片位置上的文字 | `Failure`、`Caption`、`Waiting` | app `i18n/images.rs` |
+| 批次結果的數量、整理的動作 | `batch::Count`、`organize::Effect` | app 模組 `i18n/` |
+| 測試用語言 | `set_pseudo`、`assert_window_translated`、`assert_view_translated`、`assert_status_translated` | 只在測試時編譯；新的畫面要加進 `browser/tests/language*.rs` 的走訪 |
 | 信任網域的主機名稱 | `host_of`、`normalize_host`、`HostError` | core `preferences/host.rs`；信任一個網域也含子網域 |
 | 書庫檔案樹 | `Folder`、`TreeDocument`、`document_tree` | core `library/tree.rs`；讀索引，不掃磁碟 |
 | 檔案樹側欄 | `Sidebar`、`SidebarMessage`（`Shelf` 收合書庫根目錄、`Expand` 展開資料夾、`CollapseAll` 收起一個書庫的所有資料夾）、`SidebarState`；`Sidebar::follow`（目前文件換成另一份時展開）、`Sidebar::list`（收到檔案樹，補展開待展開的文件）、`pending`（待展開）、`Sidebar::reveal`（展開到某份文件） | app 模組 `browser/sidebar/`；`SidebarState` 在 core `session/` |
 | 跨文件大綱（core） | `OutlineDocument`、`OutlineHeading`、`OutlineMatch`、`outline`、`filter_outline` | core `library/outline.rs`；讀索引 `anchors` 表（含層級、文字），不讀磁碟 |
-| 大綱彈窗 | `Dialog::Outline`、`Browser.outline`、`OutlinePage`、`OutlineMessage`、`Listing`、`open_outline_dialog`、`OutlineDialogState`、`Session.outline_dialog`、`OutlineNode` | app 模組 `browser/outline/`，彈窗在 `outline/dialog.rs`；`OutlineDialogState` 在 core `session/`，serde alias 讀舊鍵 `outline`；檔案樹入口 `outline_entry`、`SidebarMessage::Hover` |
+| 大綱彈窗 | `Dialog::Outline`、`Browser.outline`、`OutlinePage`、`OutlineMessage`、`Listing`、`open_outline_dialog`、`OutlineDialogState`、`Session.outline_dialog`、`OutlineNode` | app 模組 `browser/outline/`，彈窗在 `outline/dialog.rs`；`OutlineDialogState` 在 core `session/`，serde alias 讀舊鍵 `outline`；入口是書庫與資料夾的右鍵選單 |
 | 開到錨點（書籤、大綱共用） | `open_at_anchor` | app `browser/bookmarks/open.rs` |
 | 批次操作的結果 | `BatchReport`、`Skipped`、`SkipReason` | core 模組 `batch/` |
 | 批次增減標籤與歸檔 | `TagChange`、`apply_tags` | core 模組 `batch/`；單份規則沿用 `tags/` |
