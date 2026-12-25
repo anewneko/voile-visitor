@@ -8,7 +8,7 @@ use super::language_visits_organize::{
     visit_merging, visit_moving_blocks, visit_refusals, visit_splitting,
 };
 
-const SHOTS: [&str; 30] = [
+const SHOTS: [&str; 31] = [
     "question-close",
     "question-changed",
     "question-gone",
@@ -36,6 +36,7 @@ const SHOTS: [&str; 30] = [
     "organize-failed",
     "organize-merge",
     "organize-merge-warnings",
+    "organize-merge-one",
     "organize-merge-many",
     "refused-outside",
     "refused-source",

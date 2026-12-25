@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use voile_core::delete::RecycleError;
-use voile_core::language::Reason;
+use voile_core::language::{Language, LanguageChoice, Reason};
 use voile_core::organize::Warning;
 
 use super::harness::{Files, Harness};
@@ -11,6 +11,7 @@ use super::marking::select_blocks;
 use crate::browser::Message;
 use crate::browser::dialog::Dialog;
 use crate::browser::organize::{Edit, OrganizeMessage, Start, Step};
+use crate::i18n::apply;
 
 const SOURCE: &str =
     "# One\n\nfirst [x][y]\n\n## Two\n\nsecond\n\n## Three\n\nthird\n\n[y]: b.md\n";
@@ -104,6 +105,29 @@ fn moving_blocks_changes_language_at_every_step() {
     );
     send(&mut harness, OrganizeMessage::Run);
     assert_status_translated(&harness, "已搬移 2 個段落，更新了 ");
+}
+
+#[test]
+fn blocks_without_a_heading_go_to_an_untitled_document_in_the_language() {
+    for (language, name) in [
+        (Language::TraditionalChinese, "未命名.md"),
+        (Language::English, "Untitled.md"),
+        (Language::Japanese, "無題.md"),
+    ] {
+        let files = Files::new();
+        let mut harness = shelf(&files);
+        apply(LanguageChoice::Fixed(language));
+        let paragraph = Start::Move {
+            block: Some(3),
+            section: false,
+        };
+        start(&mut harness, paragraph);
+        edit(&mut harness, Edit::NewFile(true));
+        send(&mut harness, OrganizeMessage::Plan);
+        send(&mut harness, OrganizeMessage::Run);
+        let created = files.path("books").join(name);
+        assert!(created.is_file(), "{}", created.display());
+    }
 }
 
 #[test]

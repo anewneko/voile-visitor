@@ -6,7 +6,7 @@ use iced_test::simulator::Simulator;
 use voile_core::language::{Language, LanguageChoice};
 
 use super::harness::{Files, Harness};
-use super::language::texts;
+use super::language::{left_in_chinese, texts};
 use super::language_visits::{
     Visitor, visit_bookmarks, visit_libraries, visit_outline, visit_search,
 };
@@ -18,27 +18,16 @@ use super::language_visits_links::{
     visit_backlinks, visit_broken, visit_moving, visit_repair, visit_repair_headings,
 };
 use super::search::settings;
+use crate::browser::Message;
 use crate::browser::settings::SettingsMessage;
-use crate::browser::{JAPANESE_NAME, Message};
-use crate::i18n::is_chinese;
 use crate::i18n::tagging::Bar;
 use crate::render;
 
-const SAME_IN_JAPANESE: [&str; 7] = [
-    "設定",
-    "展開",
-    "準備中…",
-    "ドキュメント",
-    "修復…",
-    "移動",
-    "位置",
-];
-const INDENT: char = '\u{3000}';
-
-const SHOTS: [&str; 85] = [
+const SHOTS: [&str; 87] = [
     "library-empty",
     "library-unavailable",
     "library-ready",
+    "library-read-only",
     "library-remove",
     "library-added",
     "tree",
@@ -109,6 +98,7 @@ const SHOTS: [&str; 85] = [
     "batch-remove",
     "batch-add-confirm",
     "batch-remove-done",
+    "batch-skipped",
     "replace-empty",
     "replace-deleted",
     "replace-nothing",
@@ -128,28 +118,11 @@ fn choose(harness: &mut Harness, language: Language) {
     harness.send(Message::Settings(SettingsMessage::Language(choice)));
 }
 
-fn is_ideograph(c: char) -> bool {
-    matches!(c, '\u{3400}'..='\u{9fff}')
-}
-
 fn untranslated(harness: &mut Harness) -> Vec<String> {
-    let mut shown = |language| {
+    let left = left_in_chinese(|language| {
         choose(harness, language);
         texts(harness.browser.view())
-    };
-    let chinese = shown(Language::TraditionalChinese);
-    let english = shown(Language::English);
-    let japanese = shown(Language::Japanese)
-        .into_iter()
-        .filter(|text| chinese.contains(text) && text.contains(is_ideograph))
-        .filter(|text| !SAME_IN_JAPANESE.contains(&text.as_str()) && !text.contains(" 年前"));
-    let left = english
-        .into_iter()
-        .chain(japanese)
-        .filter(|text| {
-            text.trim_start_matches(INDENT).contains(is_chinese) && text != JAPANESE_NAME
-        })
-        .collect();
+    });
     choose(harness, Language::TraditionalChinese);
     left
 }
