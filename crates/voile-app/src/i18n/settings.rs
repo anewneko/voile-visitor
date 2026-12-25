@@ -5,7 +5,7 @@ messages! {
         Title => { zh: "設定", en: "Settings", ja: "設定" },
         Appearance => { zh: "外觀", en: "Appearance", ja: "外観" },
         Images => { zh: "網路圖片", en: "Online images", ja: "オンライン画像" },
-        Keys => { zh: "快捷鍵", en: "Keyboard shortcuts", ja: "キーボードショートカット" },
+        Keys => { zh: "快捷鍵", en: "Keyboard shortcuts", ja: "ショートカット" },
         About => { zh: "關於", en: "About", ja: "バージョン情報" },
     }
 

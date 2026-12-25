@@ -64,9 +64,9 @@ cargo xtask style
 
 - 文件註解、錯誤訊息、UI 文字、commit 訊息：繁體中文。識別字、檔名、分支名稱：英文。
 - **介面文字不寫死在畫面程式裡**，切換語言才會生效：
-  - app 的介面文字只寫在 `crates/voile-app/src/i18n/`，用 `messages!` 宣告。帶入數字與名稱的句子整句寫，不拼接片段。
+  - app 的介面文字只寫在 `crates/voile-app/src/i18n/`，用 `messages!` 宣告，三種語言（`zh`、`en`、`ja`）都要寫，缺一種無法編譯。帶入數字與名稱的句子整句寫，不拼接片段。
   - 要存起來的錯誤與狀態存 `Phrase` 或原本的錯誤，不先 `to_string()`。
-  - core 給使用者看的文字只寫在 `#[error]` 或 `Display`（固定是中文，MCP 直接使用），並加上 `impl Localized`；介面用 `localized(語言)` 取得文字。
+  - core 給使用者看的文字只寫在 `#[error]` 或 `Display`（固定是中文，MCP 直接使用），並用 `localized!` 宣告英文與日文；介面用 `localized(語言)` 取得文字。
   - 檢查擋下的字串真的不是介面文字時，才加進 `xtask/src/wording/allowed.rs` 的 `ALLOWED`，並寫理由。
 - 命名遵循 Rust 慣例（型別 `UpperCamelCase`，其餘 `snake_case`）。
 - **程式內部用一般英文名詞，不用世界觀用語**。世界觀名稱（如 MCP 工具 `seek`、`read_book`）只出現在使用者看得到的地方。各 WP 必須使用下表的名稱：
@@ -120,7 +120,7 @@ cargo xtask style
 | 介面圖示 | `Icon`、`glyph` | app `theme/icon.rs`；素材在 `assets/icons/`，一律 16 px，顏色跟著外層的文字色，要指定時用 `tint` |
 | 按鈕 | `Kind`、`Shape`、`IconShape`、`theme::button`、`button_with`、`icon_button`、`shaped`、`theme::segments` | app `theme/button.rs`、`segments.rs`（三段開關）；數值和 `assets/buttons.json` 一致，畫面不自己寫內距、字級、樣式 |
 | 分頁標題 | `label_view`、`marked_label` | app 模組 `browser/label.rs`；`label_view` 給分頁與對照標示列（鎖是圖示），`marked_label` 只給視窗標題（鎖是 🔒 文字） |
-| 頁內搜尋列 | `FindBar`、`FindMessage`、`Message::Find`、`Tab::find` | app 模組 `browser/find/`；`update` 處理完每個訊息後呼叫 `sync_find` |
+| 頁內搜尋列 | `FindBar`、`FindMessage`、`Message::Find`、`Tab::find`、`panel`、`half_panel` | app 模組 `browser/find/`；`panel` 浮在文件上，`half_panel` 給左右對照用、排在文件上方；`update` 處理完每個訊息後呼叫 `sync_find` |
 | 頁面內容版本 | `Page::revision` | 每次 `sync` 換一個全域唯一的號碼，用來偵測內容變動 |
 | 圖片規格、載入狀態、顯示方式 | `ImageSpec`、`Picture`（`Loading`／`Ready`／`Failed`／`Blocked`）、`Pictures`、`Media`、`Shown`、`render::Message::LoadImage` | app `render/picture.rs`；`Page::set_picture`、`Page::blocked_count`；`Look` 用 `look.media()` 取 |
 | 圖片的排版與繪製 | `Figure`、`FigureStyle` | app `render/select/figure.rs` |
@@ -151,7 +151,7 @@ cargo xtask style
 | 設定彈窗 | `Settings`、`Section`、`SettingsMessage`、`CacheSize` | app 模組 `browser/settings/`；關於在 `settings/about.rs`，快捷鍵一覽 `KEYS`（`Group`、`Shortcut`）在 `settings/keys.rs`，和 `docs/shortcuts.md` 一致，按鍵外框是 `theme::style::keycap` |
 | 偏好設定 | `Preferences`、`RemoteImages`、`PreferenceStore`、`PreferenceError` | core 模組 `preferences/`；`PreferenceStore` 讀寫 `preferences.json`（網路圖片的載入方式與信任網域）。主題、字級倍率在 `session.json` |
 | 介面語言、語言設定 | `Language`、`LanguageChoice`（`System`、`Fixed`）、`apply_saved_language` | core 模組 `language/`；app `browser/settings/store.rs`，啟動時先套用；存在 `Preferences` |
-| 可換語言的錯誤 | `Localized`、`Reason`、`PathFault` | core 模組 `language/`；錯誤裡的 `source` 與 `Reason` 也要用 `localized` 取文字 |
+| 可換語言的錯誤 | `Localized`、`localized!`、`Shown`、`Reason`、`PathFault` | core 模組 `language/`；`localized!` 宣告英文與日文，欄位經 `Shown` 自動換語言；Windows 的錯誤說明維持原文；錯誤裡的 `source` 與 `Reason` 也要用 `localized` 取文字 |
 | 介面訊息 | `messages!`、`Phrase`、`words`（匯入時的別名） | app 模組 `i18n/`；`Phrase` 是存起來的訊息或錯誤，顯示時才產生文字 |
 | 並列的文字 | `List`、`Clauses`、`Details`、`Quoted` | app `i18n/list.rs`；依序是同類項目、並列的子句、沒有標點的並列資訊、加引號的名稱 |
 | 共用訊息 | `Common`、`Blocked` | app `i18n/common.rs` |
@@ -159,8 +159,10 @@ cargo xtask style
 | 寫進文件與檔名的文字 | `Wording` | core `organize/wording.rs`；跟著介面語言 |
 | 因未存的變更而擋下的動作 | `links::moving::Change` | app `browser/links/moving.rs`；刪除、改名、移動。其他模組另有同名的 `Change` |
 | 圖片載入失敗的原因、圖片位置上的文字 | `Failure`、`Caption`、`Waiting` | app `i18n/images.rs` |
-| 批次結果的數量、整理的動作 | `batch::Count`、`organize::Effect` | app 模組 `i18n/` |
-| 測試用語言 | `set_pseudo`、`assert_window_translated`、`assert_view_translated`、`assert_status_translated` | 只在測試時編譯；新的畫面要加進 `browser/tests/language*.rs` 的走訪 |
+| 批次結果的數量、整理的動作 | `batch::Count`、`organize_plan::Effect` | app 模組 `i18n/`；`organize_plan.rs` 是整理的確認、警告與結果（`Confirm`、`Warning`、`Outcome`） |
+| 測試用語言 | `set_pseudo`、`assert_window_translated`、`assert_view_translated`、`assert_status_translated`、`assert_in_every_language`、`left_in_chinese` | 只在測試時編譯；新的畫面要加進 `browser/tests/language*.rs` 的走訪 |
+| 版面檢查 | `layout_audit::problems`、`Fault`、`assert_fits` | app `browser/tests/layout_audit.rs`、`layout_screens.rs`；檢查三種語言在窄視窗有沒有截斷、超出、折行 |
+| 介面字型與文件字型 | `ui_font`、`ui_bold_font`、`heading_font`、`document_font`、`DEFAULT_FONT`、`follow_language` | app `render/font/`；介面字型跟著語言換（日文用 Noto Sans JP、Noto Serif JP），文件內容一律用 `document_font`、`DEFAULT_FONT` |
 | 信任網域的主機名稱 | `host_of`、`normalize_host`、`HostError` | core `preferences/host.rs`；信任一個網域也含子網域 |
 | 書庫檔案樹 | `Folder`、`TreeDocument`、`document_tree` | core `library/tree.rs`；讀索引，不掃磁碟 |
 | 檔案樹側欄 | `Sidebar`、`SidebarMessage`（`Shelf` 收合書庫根目錄、`Expand` 展開資料夾、`CollapseAll` 收起一個書庫的所有資料夾）、`SidebarState`；`Sidebar::follow`（目前文件換成另一份時展開）、`Sidebar::list`（收到檔案樹，補展開待展開的文件）、`pending`（待展開）、`Sidebar::reveal`（展開到某份文件） | app 模組 `browser/sidebar/`；`SidebarState` 在 core `session/` |
@@ -176,6 +178,7 @@ cargo xtask style
 | 複製選取的文字 | `Message::CopyKey` | app 模組 `browser/selection.rs` |
 | 程式碼複製按鈕 | `render::Message::CopyCode`、`Page::piece_text`、`Page.copied`、`CopiedTimer`、`Message::CopyExpired`、`copy_button_id`、`Icon::Copy` | app `render/view/copy.rs`、`browser/copying.rs`；打勾只在最後按的那一塊，2 秒後消失 |
 | 提示文字 | `theme::hint` | app `theme/mod.rs`；滑鼠停留提示的外框，`render/` 與 `browser/` 共用 |
+| 含路徑、名稱或錯誤的文字 | `theme::user_text` | app `theme/mod.rs`；任何位置都能換行，這類文字不用 `text`，否則會伸到旁邊的元件 |
 | Esc 的分層 | `Browser::escape`、`escape_from`、`Message::EscapeFrom` | app `browser/escape.rs`；順序見 `docs/shortcuts.md` |
 | 全選整頁 | `Message::SelectAllKey`、`Page::whole_selection` | Ctrl+A；app 模組 `browser/selection.rs` |
 | 選取面的手勢狀態 | `Gesture`、`Drag`、`Pending` | app 模組 `render/select/gesture.rs`；`Pending` 是等 `CLICK_DELAY`（200 ms）的單擊 |
