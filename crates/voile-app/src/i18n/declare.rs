@@ -68,31 +68,6 @@ macro_rules! messages {
     )+ };
 }
 
-/// 還沒翻成英文與日文的訊息，所有語言都先顯示中文。
-///
-/// 用到的檔案列在 `pending.rs`。翻譯時改用 [`messages!`]，編譯器會列出缺少的語言。
-#[expect(unused_macros, reason = "全部翻完了，核心的錯誤翻完時一起刪除")]
-macro_rules! untranslated {
-    ($(
-        $(#[$meta:meta])*
-        $vis:vis enum $name:ident {
-            $($item:ident $({ $($field:ident : $kind:ty),+ $(,)? })? => $zh:literal),+ $(,)?
-        }
-    )+) => { $(
-        $(#[$meta])*
-        #[derive(Debug, Clone, PartialEq)]
-        $vis enum $name { $($item $({ $($field: $kind),+ })?),+ }
-
-        impl $name {
-            fn text(&self, _language: ::voile_core::language::Language) -> String {
-                match self { $(Self::$item $({ $($field),+ })? => format!($zh)),+ }
-            }
-        }
-
-        $crate::i18n::declare::shown_as_text!($name);
-    )+ };
-}
-
 macro_rules! shown_as_text {
     ($name:ident) => {
         impl ::std::fmt::Display for $name {

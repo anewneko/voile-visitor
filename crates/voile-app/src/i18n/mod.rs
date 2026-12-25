@@ -32,8 +32,6 @@ pub(crate) mod tagging;
 pub(crate) mod window;
 
 #[cfg(test)]
-mod pending;
-#[cfg(test)]
 mod tests;
 
 pub(crate) use current::{apply, language};

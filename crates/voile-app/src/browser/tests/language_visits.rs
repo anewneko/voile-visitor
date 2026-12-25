@@ -9,6 +9,7 @@ use voile_core::library::Access;
 use voile_core::search::SearchResults;
 
 use super::harness::{Files, Harness};
+use super::language_errors::unusable;
 use super::language_library::{denied, shelf};
 use super::search::library_id;
 use super::tree_menu::refresh;
@@ -63,7 +64,7 @@ pub(super) fn visit_libraries(files: &Files, visit: Visitor<'_>) {
         rebuilt: true,
     };
     let unavailable = Status::Unavailable {
-        error: denied(),
+        error: unusable(&files.path("books")),
         count: 1,
     };
     for (name, next) in [

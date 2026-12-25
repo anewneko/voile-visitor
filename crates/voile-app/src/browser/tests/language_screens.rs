@@ -34,14 +34,6 @@ const SAME_IN_JAPANESE: [&str; 7] = [
     "位置",
 ];
 const INDENT: char = '\u{3000}';
-const NOT_TRANSLATED_YET: [&str; 6] = [
-    "隱藏",
-    "唯讀",
-    "可編輯",
-    "書庫索引 ",
-    "有未存的變更或草稿，請先儲存或捨棄",
-    "檔案在這之前被其他程式修改過",
-];
 
 const SHOTS: [&str; 85] = [
     "library-empty",
@@ -157,7 +149,6 @@ fn untranslated(harness: &mut Harness) -> Vec<String> {
         .filter(|text| {
             text.trim_start_matches(INDENT).contains(is_chinese) && text != JAPANESE_NAME
         })
-        .filter(|text| !NOT_TRANSLATED_YET.iter().any(|label| text.contains(label)))
         .collect();
     choose(harness, Language::TraditionalChinese);
     left

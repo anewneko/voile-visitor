@@ -26,7 +26,7 @@ use std::path::PathBuf;
 
 use thiserror::Error;
 
-use crate::language::Localized;
+use crate::language::localized;
 
 pub use access::Access;
 pub(crate) use fulltext::{Candidate, Filter, FulltextReader, Shard};
@@ -153,4 +153,45 @@ pub enum LibraryError {
     },
 }
 
-impl Localized for LibraryError {}
+localized! {
+    LibraryError {
+        NoConfigDir => {
+            en: "The app's settings folder wasn't found",
+            ja: "アプリの設定フォルダーが見つかりません",
+        },
+        Io { path, source } => {
+            en: "Couldn't access {path}: {source}",
+            ja: "{path} にアクセスできませんでした：{source}",
+        },
+        CorruptRegistry { path, source } => {
+            en: "The library list {path} is corrupted: {source}",
+            ja: "ライブラリの一覧 {path} が破損しています：{source}",
+        },
+        UnknownVersion { path, version } => {
+            en: "The library list {path} uses format version {version}, which can't be read",
+            ja: "ライブラリの一覧 {path} の形式バージョン {version} は読み取れません",
+        },
+        NotADirectory { path, source } => {
+            en: "{path} isn't a usable folder: {source}",
+            ja: "{path} は使用できるフォルダーではありません：{source}",
+        },
+        Overlap { root, existing, overlap } => {
+            en: "{root} overlaps with the library \"{name}\" ({folder}): {overlap}"
+                with (name = existing.name(), folder = existing.root().display()),
+            ja: "{root} は追加済みのライブラリ「{name}」（{folder}）と重なっています：{overlap}"
+                with (name = existing.name(), folder = existing.root().display()),
+        },
+        Unavailable { root, source } => {
+            en: "Couldn't access the library {root}: {source}",
+            ja: "ライブラリ {root} にアクセスできませんでした：{source}",
+        },
+        NotReady { path } => {
+            en: "The library index {path} isn't complete yet",
+            ja: "ライブラリのインデックス {path} はまだ作成が完了していません",
+        },
+        Index { path, source } => {
+            en: "There was an error in the library index {path}: {source}",
+            ja: "ライブラリのインデックス {path} でエラーが発生しました：{source}",
+        },
+    }
+}

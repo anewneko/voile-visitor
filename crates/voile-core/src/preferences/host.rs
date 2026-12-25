@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::language::Localized;
+use crate::language::localized;
 
 /// 輸入的網域無效。
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -13,7 +13,18 @@ pub enum HostError {
     Invalid(String),
 }
 
-impl Localized for HostError {}
+localized! {
+    HostError {
+        Empty => {
+            en: "Enter a domain, such as example.com",
+            ja: "ドメインを入力してください（例：example.com）",
+        },
+        Invalid(host) => {
+            en: "\"{host}\" isn't a valid domain",
+            ja: "「{host}」は有効なドメインではありません",
+        },
+    }
+}
 
 /// 取出網址的主機（小寫，不含帳號、連接埠與路徑）。不是 `scheme://` 開頭的網址時為 `None`。
 pub fn host_of(url: &str) -> Option<String> {

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
-use crate::language::Localized;
+use crate::language::localized;
 
 /// 把一個檔案或資料夾（絕對路徑）放進資源回收筒的函式，成功時回傳它在回收筒裡的位置。
 ///
@@ -34,7 +34,35 @@ pub enum RecycleError {
     Destroyed,
 }
 
-impl Localized for RecycleError {}
+localized! {
+    RecycleError {
+        Unsupported => {
+            en: "This location has no Recycle Bin (for example, a network drive) and a deletion \
+                 couldn't be undone, so it wasn't deleted",
+            ja: "この場所にはごみ箱がなく（ネットワークドライブなど）、削除すると元に戻せないた\
+                 め、削除していません",
+        },
+        Disabled => {
+            en: "The system is set to delete files without using the Recycle Bin and a deletion \
+                 couldn't be undone, so it wasn't deleted",
+            ja: "ごみ箱を使わずに削除するようシステムで設定されていて、削除すると元に戻せないた\
+                 め、削除していません",
+        },
+        TooBig => {
+            en: "It's too big for the Recycle Bin, so it wasn't deleted",
+            ja: "ごみ箱の容量を超えていて入らないため、削除していません",
+        },
+        Failed(fault) => {
+            en: "The system couldn't move it to the Recycle Bin: {fault}",
+            ja: "システムがごみ箱に移動できませんでした：{fault}",
+        },
+        Destroyed => {
+            en: "The system permanently deleted it instead of moving it to the Recycle Bin, so \
+                 it can't be restored from there",
+            ja: "システムがごみ箱に入れずに完全に削除したため、ごみ箱から復元できません",
+        },
+    }
+}
 
 /// 系統拒絕移到資源回收筒的原因。
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -53,7 +81,23 @@ pub enum RecycleFault {
     Interrupted,
 }
 
-impl Localized for RecycleFault {}
+localized! {
+    RecycleFault {
+        System(explanation) => { en: "{explanation}", ja: "{explanation}" },
+        Unexplained => {
+            en: "Another app may be using it, or you may not have permission",
+            ja: "別のアプリが使用しているか、権限がない可能性があります",
+        },
+        Code(code) => {
+            en: "Another app may be using it, or you may not have permission (code 0x{code:08X})",
+            ja: "別のアプリが使用しているか、権限がない可能性があります（コード 0x{code:08X}）",
+        },
+        Interrupted => {
+            en: "The background task ended unexpectedly",
+            ja: "バックグラウンド処理が予期せず終了しました",
+        },
+    }
+}
 
 /// 用 Windows 的資源回收筒實作 [`Recycle`]。確定放得進去才刪除，放不進去時檔案留在原處。
 #[cfg(windows)]

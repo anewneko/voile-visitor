@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
+use voile_core::delete::RecycleError;
 use voile_core::language::Reason;
 use voile_core::organize::Warning;
 
 use super::harness::{Files, Harness};
-use super::language_library::denied;
+use super::language_errors::{existing, nested_tags, not_text, unwritable};
 use super::language_visits::Visitor;
 use super::links::in_library;
 use super::marking::select_blocks;
@@ -56,7 +57,7 @@ fn plan_with(harness: &mut Harness, extra: impl IntoIterator<Item = Warning>) {
     let plan = Arc::make_mut(plan);
     plan.warnings.extend(extra);
     let unread = plan.changes[0].path.with_file_name("d.md");
-    let reason = Reason::new(std::io::Error::other("denied"));
+    let reason = not_text(&unread);
     plan.unreadable.push((unread, reason));
 }
 
@@ -105,7 +106,10 @@ pub(super) fn visit_splitting(files: &Files, visit: Visitor<'_>) {
     visit(&mut harness, "organize-planning");
     show(&mut harness, Step::Running);
     visit(&mut harness, "organize-running");
-    show(&mut harness, Step::Failed(denied()));
+    show(
+        &mut harness,
+        Step::Failed(existing(&files.path("books/a/One.md"))),
+    );
     visit(&mut harness, "organize-failed");
     send(&mut harness, OrganizeMessage::Back);
     send(&mut harness, OrganizeMessage::Plan);
@@ -123,7 +127,7 @@ pub(super) fn visit_merging(files: &Files, visit: Visitor<'_>) {
     let path = files.path("books/b.md");
     let warnings = [
         Warning::TagsNotMerged {
-            reason: Reason::new(std::io::Error::other("denied")),
+            reason: Reason::new(nested_tags()),
         },
         Warning::LowestLevel { path: path.clone() },
         Warning::UnknownAnchors {
@@ -141,12 +145,12 @@ pub(super) fn visit_merging(files: &Files, visit: Visitor<'_>) {
     let problems = vec![
         Outcome::KeptBecause {
             path: shown(),
-            reason: denied(),
+            reason: RecycleError::Unsupported.into(),
         }
         .into(),
         Outcome::SkippedBecause {
             path: shown(),
-            reason: denied(),
+            reason: unwritable(&path),
         }
         .into(),
     ];

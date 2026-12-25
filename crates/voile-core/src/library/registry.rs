@@ -10,7 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use super::paths::{contains, id_of, normalize_root, relative_to};
 use super::{Access, LibraryError};
 use crate::draft::{config_dir, write_atomically};
-use crate::language::{Localized, PathFault};
+use crate::language::{PathFault, localized};
 
 const OPEN_VERSION: u32 = 1;
 const RESTRICTED_VERSION: u32 = 2;
@@ -130,7 +130,13 @@ impl fmt::Display for Overlap {
     }
 }
 
-impl Localized for Overlap {}
+localized! {
+    Overlap {
+        Same => { en: "It has already been added", ja: "すでに追加されています" },
+        Inside => { en: "It's inside that library", ja: "そのライブラリの中にあります" },
+        Contains => { en: "It contains that library", ja: "そのライブラリを含んでいます" },
+    }
+}
 
 /// 書庫的登錄清單（設定目錄的 `libraries.json`）與各書庫索引的存放位置。
 ///

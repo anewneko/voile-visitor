@@ -4,9 +4,12 @@
 //! 取得介面語言的文字。
 
 mod reason;
+mod translate;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod translation_tests;
 
 use std::fmt;
 
@@ -14,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) use reason::PathFault;
 pub use reason::Reason;
+pub(crate) use translate::{Shown, localized};
 
 const SYSTEM: &str = "system";
 
@@ -106,16 +110,8 @@ impl From<LanguageChoice> for &'static str {
 
 /// 能以介面語言顯示的錯誤或原因。`Display` 固定是繁體中文。
 ///
-/// 會顯示在 GUI 的錯誤都要實作；只有 MCP 會用到的（`amend`）不實作。
+/// 會顯示在 GUI 的錯誤都要實作，英文與日文用 `localized!` 宣告；只有 MCP 會用到的（`amend`）不實作。
 pub trait Localized: fmt::Display {
-    /// 以 `language` 顯示的文字。
-    ///
-    /// 英文與日文還沒有翻譯，先顯示中文；翻譯時改成沒有預設實作的方法，編譯器會列出所有缺漏。
-    fn localized(&self, language: Language) -> String {
-        match language {
-            Language::TraditionalChinese | Language::English | Language::Japanese => {
-                self.to_string()
-            }
-        }
-    }
+    /// 以 `language` 顯示的文字；繁體中文和 `Display` 相同。
+    fn localized(&self, language: Language) -> String;
 }

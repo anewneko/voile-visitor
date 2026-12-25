@@ -17,7 +17,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
 use crate::draft::write_atomically;
-use crate::language::Localized;
+use crate::language::localized;
 
 const LOCK_FILE: &str = "instance.lock";
 const REQUEST_DIR: &str = "requests";
@@ -44,7 +44,14 @@ pub enum InstanceError {
     },
 }
 
-impl Localized for InstanceError {}
+localized! {
+    InstanceError {
+        Io { path, source } => {
+            en: "Couldn't access {path}: {source}",
+            ja: "{path} にアクセスできませんでした：{source}",
+        },
+    }
+}
 
 impl InstanceLock {
     /// 嘗試成為設定目錄 `dir` 的第一個執行個體。已有別的執行個體持有鎖時回傳 `None`。

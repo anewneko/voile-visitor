@@ -28,6 +28,7 @@ mod key_list;
 mod language;
 mod language_batch;
 mod language_choice;
+mod language_errors;
 mod language_files;
 mod language_library;
 mod language_links;

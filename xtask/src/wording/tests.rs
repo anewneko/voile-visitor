@@ -75,6 +75,19 @@ fn core_text_belongs_to_errors_and_display() {
 }
 
 #[test]
+fn core_translations_belong_to_the_localized_macro() {
+    let text = concat!(
+        "localized! { E { A => { en: \"Enter a name\", ja: \"名前を入力\" } } }\n",
+        "fn label() { \"設定\" }\n",
+    );
+    let found = violations(&[source("crates/voile-core/src/a.rs", text)], &[]);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].contains("設定"), "{}", found[0]);
+    let in_app = violations(&[source("crates/voile-app/src/a.rs", text)], &[]);
+    assert_eq!(in_app.len(), 2, "{in_app:?}");
+}
+
+#[test]
 fn test_code_is_skipped_inline_and_in_its_own_files() {
     let root = concat!(
         "#[cfg(test)]\npub(crate) use x::{a, b};\n",

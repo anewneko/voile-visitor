@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::is_markdown_path;
-use crate::language::Localized;
+use crate::language::localized;
 use crate::watch::same_path;
 
 /// 頁面的捲動位置：以區塊為準，不記像素，文件內容或視窗大小改變後仍大致正確。
@@ -101,7 +101,16 @@ pub enum HistoryError {
     },
 }
 
-impl Localized for HistoryError {}
+localized! {
+    HistoryError {
+        Empty => { en: "The tab history is empty", ja: "タブの履歴が空です" },
+        CurrentOutOfRange { current, len } => {
+            en: "The current position in the tab history, {current}, is out of range (pages: \
+                 {len})",
+            ja: "タブの履歴の現在位置 {current} が範囲外です（全 {len} ページ）",
+        },
+    }
+}
 
 impl TryFrom<HistoryData> for History {
     type Error = HistoryError;

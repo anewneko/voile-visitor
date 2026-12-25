@@ -1,6 +1,7 @@
 use std::fs;
 
 use super::TempDir;
+use crate::language::{Language, Localized};
 use crate::library::{LibraryError, Overlap, Registry, Scope};
 
 #[test]
@@ -54,6 +55,31 @@ fn overlapping_roots_are_refused_with_the_existing_library() {
         }
     ));
     assert_eq!(registry.entries().len(), 1);
+}
+
+#[test]
+fn overlaps_are_explained_in_the_chosen_language() {
+    let config = TempDir::new("registry-overlap-language");
+    let books = TempDir::new("registry-overlap-language-books");
+    let inner = books.path().join("inner");
+    fs::create_dir_all(&inner).unwrap();
+    let mut registry = Registry::load(config.path()).unwrap();
+    let name = registry.add(books.path()).unwrap().name();
+    let error = registry.add(&inner).unwrap_err();
+    let (inner, folder) = (inner.display(), books.path().display());
+    assert_eq!(
+        error.localized(Language::English),
+        format!(
+            "{inner} overlaps with the library \"{name}\" ({folder}): It's inside that library"
+        )
+    );
+    assert_eq!(
+        error.localized(Language::Japanese),
+        format!(
+            "{inner} は追加済みのライブラリ「{name}」（{folder}）と重なっています：そのライブラリの中に\
+             あります"
+        )
+    );
 }
 
 #[cfg(windows)]

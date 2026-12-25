@@ -8,7 +8,7 @@ use thiserror::Error;
 
 use super::hash::ContentHash;
 use super::write::write_atomically;
-use crate::language::Localized;
+use crate::language::localized;
 
 const FORMAT_VERSION: u32 = 1;
 const EXTENSION: &str = "json";
@@ -90,7 +90,18 @@ pub enum DraftError {
     },
 }
 
-impl Localized for DraftError {}
+localized! {
+    DraftError {
+        Io { path, source } => {
+            en: "Couldn't access the draft {path}: {source}",
+            ja: "下書き {path} にアクセスできませんでした：{source}",
+        },
+        Corrupt { path, source } => {
+            en: "The draft {path} is corrupted: {source}",
+            ja: "下書き {path} が破損しています：{source}",
+        },
+    }
+}
 
 #[derive(Serialize, Deserialize)]
 struct DraftFile {

@@ -22,7 +22,7 @@ use similar::{Algorithm, DiffTag, capture_diff_slices_deadline};
 use thiserror::Error;
 
 use crate::document::{LineEnding, SourceRange};
-use crate::language::Localized;
+use crate::language::localized;
 use lines::Line;
 
 pub use merge::Merge;
@@ -105,7 +105,18 @@ pub enum DiffError {
     },
 }
 
-impl Localized for DiffError {}
+localized! {
+    DiffError {
+        Read { path, source } => {
+            en: "Couldn't read {path}: {source}",
+            ja: "{path} を読み取れませんでした：{source}",
+        },
+        InvalidUtf8 { path } => {
+            en: "The content of {path} isn't UTF-8 text",
+            ja: "{path} の内容は UTF-8 のテキストではありません",
+        },
+    }
+}
 
 impl Diff {
     /// 比對我的版本 `mine` 與檔案版本 `theirs`。

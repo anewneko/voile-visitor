@@ -6,7 +6,7 @@ use thiserror::Error;
 use super::{FileChange, OrganizeError, Reorganization, Role};
 use crate::delete::{Recycle, RecycleError};
 use crate::draft::{ContentHash, current_hash, save, save_anyway};
-use crate::language::{Localized, Reason};
+use crate::language::{Reason, localized};
 use crate::library::{Library, Registry};
 
 /// [`execute`] 的結果。
@@ -80,7 +80,21 @@ enum Obstacle {
     Exists,
 }
 
-impl Localized for Obstacle {}
+localized! {
+    Obstacle {
+        Rewritten { path } => {
+            en: "{path} was modified by another app after the merge was written, so the original \
+                 file wasn't deleted",
+            ja: "結合した {path} が書き込みの後に別のアプリで変更されたため、元のファイルは削除\
+                 していません",
+        },
+        Changed => {
+            en: "It was modified or moved by another app during the merge, so it wasn't deleted",
+            ja: "結合中に別のアプリで変更または移動されたため、削除していません",
+        },
+        Exists => { en: "The file already exists", ja: "ファイルはすでに存在します" },
+    }
+}
 
 fn is_at(path: &Path, expected: Option<ContentHash>) -> bool {
     current_hash(path).ok().flatten() == expected

@@ -7,7 +7,7 @@ use thiserror::Error;
 
 use super::Preferences;
 use crate::draft::{config_dir, write_atomically};
-use crate::language::Localized;
+use crate::language::localized;
 
 const FORMAT_VERSION: u32 = 1;
 const FILE_NAME: &str = "preferences.json";
@@ -48,7 +48,22 @@ pub enum PreferenceError {
     },
 }
 
-impl Localized for PreferenceError {}
+localized! {
+    PreferenceError {
+        Io { path, source } => {
+            en: "Couldn't access {path}: {source}",
+            ja: "{path} にアクセスできませんでした：{source}",
+        },
+        Corrupt { path, source } => {
+            en: "{path} is corrupted: {source}",
+            ja: "{path} が破損しています：{source}",
+        },
+        UnknownVersion { path, version } => {
+            en: "{path} uses format version {version}, which can't be read",
+            ja: "{path} の形式バージョン {version} は読み取れません",
+        },
+    }
+}
 
 #[derive(Serialize)]
 struct PreferencesRef<'a> {

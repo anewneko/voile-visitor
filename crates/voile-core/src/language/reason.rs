@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
-use super::{Language, Localized};
+use super::{Language, Localized, localized};
 
 /// 報表裡保留的錯誤或原因：可以複製與比較，顯示時才決定語言。`Display` 是繁體中文。
 #[derive(Clone)]
@@ -52,7 +52,12 @@ pub(crate) enum PathFault {
     NoFileName,
 }
 
-impl Localized for PathFault {}
+localized! {
+    PathFault {
+        NotAFolder => { en: "It isn't a folder", ja: "フォルダーではありません" },
+        NoFileName => { en: "The path has no file name", ja: "パスにファイル名がありません" },
+    }
+}
 
 impl From<PathFault> for io::Error {
     fn from(fault: PathFault) -> Self {

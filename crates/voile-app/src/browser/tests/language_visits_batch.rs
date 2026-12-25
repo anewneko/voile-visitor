@@ -1,7 +1,9 @@
 use std::fs;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::harness::{Files, Harness};
+use super::language_errors::{lost_draft, skipped, unwritable};
 use super::language_library::denied;
 use super::language_visits::Visitor;
 use super::search::with_libraries;
@@ -77,6 +79,10 @@ pub(super) fn visit_batch(files: &Files, visit: Visitor<'_>) {
         );
         visit(&mut harness, "batch-failed");
     }
+    let paths = ["a", "b", "c", "d"].map(|name| files.path(&format!("books/{name}.md")));
+    let report = skipped(paths.each_ref().map(PathBuf::as_path));
+    send(&mut harness, BatchMessage::Done(Action::AddTags, report));
+    visit(&mut harness, "batch-skipped");
 }
 
 pub(super) fn visit_replacing(files: &Files, visit: Visitor<'_>) {
@@ -128,7 +134,9 @@ pub(super) fn visit_saving(files: &Files, visit: Visitor<'_>) {
     harness.send(Message::CloseDialog);
     let path = || files.path("a.md").display().to_string();
     let name = "a.md".to_owned();
-    let error = denied;
+    let draft = files.path("draft.json");
+    let error = || lost_draft(&draft);
+    let unsaved = unwritable(&files.path("a.md"));
     let problem = Draft::CannotWrite.into();
     let (count, many) = (1, 3);
     let notices: [(Phrase, &str); 17] = [
@@ -139,7 +147,7 @@ pub(super) fn visit_saving(files: &Files, visit: Visitor<'_>) {
         (Draft::NotClosed { error: error() }.into(), "draft-open"),
         (Draft::NotLeft { error: error() }.into(), "draft-stayed"),
         (Draft::ExitBlocked { problem }.into(), "draft-exit"),
-        (Save::Failed { error: error() }.into(), "save-failed"),
+        (Save::Failed { error: unsaved }.into(), "save-failed"),
         (Save::Done { path: path() }.into(), "save-done"),
         (
             Save::DoneExposed {

@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::language::Localized;
+use crate::language::localized;
 
 #[derive(Debug, Error)]
 pub(super) enum Wording<'a> {
@@ -10,4 +10,12 @@ pub(super) enum Wording<'a> {
     MergedInto { link: &'a str },
 }
 
-impl Localized for Wording<'_> {}
+localized! {
+    Wording<'_> {
+        Untitled => { en: "Untitled", ja: "無題" },
+        MergedInto { link } => {
+            en: "This document was merged into {link}",
+            ja: "このドキュメントは {link} に結合されました",
+        },
+    }
+}

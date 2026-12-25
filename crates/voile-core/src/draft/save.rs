@@ -6,7 +6,7 @@ use thiserror::Error;
 
 use super::hash::ContentHash;
 use super::write::write_atomically;
-use crate::language::Localized;
+use crate::language::localized;
 
 /// 存檔失敗的原因。`Conflict`、`Missing` 時沒有寫入任何東西，要讓使用者選擇後再用 [`save_anyway`]。
 #[derive(Debug, Error)]
@@ -43,7 +43,23 @@ pub enum SaveError {
     },
 }
 
-impl Localized for SaveError {}
+localized! {
+    SaveError {
+        Conflict { path } => {
+            en: "{path} was modified by another app while you were editing it",
+            ja: "{path} は編集中に別のアプリで変更されました",
+        },
+        Missing { path } => { en: "{path} no longer exists", ja: "{path} は存在しなくなりました" },
+        Read { path, source } => {
+            en: "Couldn't read {path}: {source}",
+            ja: "{path} を読み取れませんでした：{source}",
+        },
+        Write { path, source } => {
+            en: "Couldn't write to {path}: {source}",
+            ja: "{path} に書き込めませんでした：{source}",
+        },
+    }
+}
 
 /// 原檔目前內容的雜湊值；檔案不存在時為 `None`。
 pub fn current_hash(path: &Path) -> io::Result<Option<ContentHash>> {

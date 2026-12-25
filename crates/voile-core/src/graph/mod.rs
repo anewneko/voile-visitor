@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 use crate::document::{BlockKind, Document};
-use crate::language::Localized;
+use crate::language::localized;
 use crate::library::{HeadingRecord, LibraryError, LinkRecord, join, relative_to};
 use crate::link::{anchors, slug};
 
@@ -112,7 +112,47 @@ pub enum GraphError {
     },
 }
 
-impl Localized for GraphError {}
+localized! {
+    GraphError {
+        Library(error) => { en: "{error}", ja: "{error}" },
+        NotInLibrary { path } => {
+            en: "{path} isn't in any library",
+            ja: "{path} はどのライブラリにも含まれていません",
+        },
+        OutsideLibrary { path } => {
+            en: "{path} isn't in the same library as the original document",
+            ja: "{path} は元のドキュメントと同じライブラリにありません",
+        },
+        Unindexed { path } => {
+            en: "Libraries skip {path}. The extension must be .md or .markdown, and the document \
+                 can't be in node_modules or in a folder whose name starts with \".\".",
+            ja: "{path} はライブラリの対象外です。拡張子は .md か .markdown にしてください。「.\
+                 」で始まるフォルダーと node_modules の中には置けません。",
+        },
+        Exists { path } => { en: "{path} already exists", ja: "{path} はすでに存在します" },
+        HoldsLibrary { name } => {
+            en: "The folder contains the library \"{name}\". Remove that library first.",
+            ja: "フォルダーの中にライブラリ「{name}」があります。先にそのライブラリの登録を解除\
+                 してください。",
+        },
+        SamePath => {
+            en: "The new location is the same as the current one",
+            ja: "新しい場所が現在の場所と同じです",
+        },
+        Read { path, source } => {
+            en: "Couldn't read {path}: {source}",
+            ja: "{path} を読み取れませんでした：{source}",
+        },
+        NotUtf8 { path } => {
+            en: "{path} isn't UTF-8 text",
+            ja: "{path} は UTF-8 のテキストではありません",
+        },
+        Move { from, to, source } => {
+            en: "Couldn't move {from} to {to}: {source}",
+            ja: "{from} を {to} に移動できませんでした：{source}",
+        },
+    }
+}
 
 pub(crate) fn index_entries(
     root: &Path,

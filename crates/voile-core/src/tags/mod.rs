@@ -23,7 +23,7 @@ mod tests;
 use thiserror::Error;
 
 use crate::draft::SaveError;
-use crate::language::Localized;
+use crate::language::localized;
 use crate::library::{Metadata, clean_tag, same_tag};
 
 pub use archive::{set_archived, set_archived_in_file};
@@ -102,7 +102,51 @@ pub enum TagError {
     Save(#[from] SaveError),
 }
 
-impl Localized for TagError {}
+localized! {
+    TagError {
+        NoTags => { en: "No tags were specified", ja: "タグが指定されていません" },
+        InvalidTag { tag, reason } => {
+            en: "The tag \"{tag}\" {reason}",
+            ja: "タグ「{tag}」{reason}",
+        },
+        Toml => {
+            en: "The front matter is TOML (+++), and only tags in YAML (---) front matter can be \
+                 changed",
+            ja: "フロントマターが TOML（+++）です（変更できるのは YAML（---）のフロントマターの\
+                 タグだけです）",
+        },
+        InvalidYaml { reason } => {
+            en: "The front matter isn't valid YAML, so it wasn't changed: {reason}",
+            ja: "フロントマターが有効な YAML ではないため、変更していません：{reason}",
+        },
+        NotAMapping => {
+            en: "The top level of the front matter isn't in the form \"key: value\", so it \
+                 wasn't changed",
+            ja: "フロントマターの最上位が「キー: 値」の形ではないため、変更していません",
+        },
+        Unsupported { reason } => {
+            en: "The front matter field tags can't be changed automatically because {reason}, so \
+                 edit the file directly",
+            ja: "フロントマターの tags は{reason}ため、自動では変更できません（ファイルを直接編\
+                 集してください）",
+        },
+        UnsupportedArchived { reason } => {
+            en: "The front matter field archived can't be changed automatically because \
+                 {reason}, so edit the file directly",
+            ja: "フロントマターの archived は{reason}ため、自動では変更できません（ファイルを直\
+                 接編集してください）",
+        },
+        Read { path, source } => {
+            en: "Couldn't read {path}: {source}",
+            ja: "{path} を読み取れませんでした：{source}",
+        },
+        NotUtf8 { path } => {
+            en: "{path} isn't UTF-8 text",
+            ja: "{path} は UTF-8 のテキストではありません",
+        },
+        Save(error) => { en: "{error}", ja: "{error}" },
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Change {

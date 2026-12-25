@@ -6,7 +6,7 @@ use voile_core::diff::Side;
 use voile_core::language::Reason;
 
 use super::harness::{Files, Harness};
-use super::language_library::denied;
+use super::language_errors::{incomparable, lost_draft};
 use super::language_visits::Visitor;
 use super::links::in_library;
 use crate::browser::Message;
@@ -81,7 +81,7 @@ pub(super) fn visit_comparing(files: &Files, visit: Visitor<'_>) {
     harness.choose(Choice::Apply);
     visit(&mut harness, "compare-applied");
     let shown = path.display().to_string();
-    let (error, problem) = (denied(), denied());
+    let (error, problem) = (incomparable(&path), lost_draft(&path));
     let notices: [(Phrase, &str); 3] = [
         (Notice::CannotCompare { error }.into(), "compare-failed"),
         (Notice::MergedSame { path: shown }.into(), "compare-same"),
