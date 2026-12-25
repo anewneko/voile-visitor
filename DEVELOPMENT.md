@@ -124,7 +124,7 @@ cargo test -p voile-app split_snapshots -- --ignored --nocapture
 | `repair_snapshots` | 修復斷鏈 | `voile-wpar-snapshots\` |
 | `dialog_snapshots` | 彈窗外框、搜尋摘要、合併的確認與結果 | `voile-wpba-snapshots\` |
 | `key_list_snapshots` | 設定的快捷鍵與關於 | `voile-wpay-snapshots\` |
-| `language_snapshots` | 書庫、檔案樹、大綱、書籤、搜尋的英文與日文畫面，寬窄兩種視窗（約 4 分鐘） | `voile-wpas-snapshots\` |
+| `language_snapshots` | 書庫、檔案樹、大綱、書籤、搜尋、網址列補完、標籤、左右對照，以及新增、重新命名、刪除檔案的英文與日文畫面，寬窄兩種視窗（約 9 分鐘） | `voile-wpas-snapshots\` |
 
 ### 手動測試
 
