@@ -125,6 +125,7 @@ cargo test -p voile-app split_snapshots -- --ignored --nocapture
 | `dialog_snapshots` | 彈窗外框、搜尋摘要、合併的確認與結果 | `voile-wpba-snapshots\` |
 | `key_list_snapshots` | 設定的快捷鍵與關於 | `voile-wpay-snapshots\` |
 | `language_snapshots` | 書庫、檔案樹、大綱、書籤、搜尋、網址列補完、標籤、左右對照、反向連結與斷鏈、修復連結、批次整理、關閉分頁，以及新增、重新命名、刪除檔案的英文與日文畫面，寬窄兩種視窗（約 15 分鐘） | `voile-wpas-snapshots\` |
+| `language_organize_snapshots` | 詢問與衝突卡片、兩版比對、圖片的狀態、搬移、拆分與合併的英文與日文畫面，寬窄兩種視窗（約 5 分鐘） | `voile-wpas-organize-snapshots\` |
 
 ### 手動測試
 

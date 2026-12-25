@@ -3,7 +3,7 @@ use std::path::Path;
 
 /// 還沒翻成英文與日文、先顯示中文的檔案。翻完一個就移除一個，全部翻完時刪除這個檔案與
 /// `untranslated!`。core 的錯誤另外計算，見 `voile_core::language::Localized`。
-const PENDING: [&str; 3] = ["conflict", "images", "organize"];
+const PENDING: [&str; 0] = [];
 
 #[test]
 fn the_pending_list_is_exactly_the_untranslated_files() {

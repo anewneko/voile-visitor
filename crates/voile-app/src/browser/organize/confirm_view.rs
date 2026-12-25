@@ -11,7 +11,8 @@ use crate::browser::Message;
 use crate::browser::view::faded_text;
 use crate::i18n::List;
 use crate::i18n::common::Common;
-use crate::i18n::organize::{self as words, Confirm, Effect};
+use crate::i18n::organize as words;
+use crate::i18n::organize_plan::{Confirm, Effect, Warning as Note};
 
 pub(super) fn confirm<'a>(
     organize: &'a Organize,
@@ -98,24 +99,24 @@ pub(super) fn confirm<'a>(
         .into()
 }
 
-fn warning_text(warning: &Warning, shown: &impl Fn(&Path) -> String) -> words::Warning {
+fn warning_text(warning: &Warning, shown: &impl Fn(&Path) -> String) -> Note {
     match warning {
         Warning::Dangling { path, labels } => {
             let labels = labels.iter().map(|label| format!("[{label}]")).collect();
-            words::Warning::Dangling {
+            Note::Dangling {
                 path: shown(path),
                 labels: List(labels),
             }
         }
-        Warning::DroppedFields { path, fields } => words::Warning::DroppedFields {
+        Warning::DroppedFields { path, fields } => Note::DroppedFields {
             path: shown(path),
             fields: List(fields.clone()),
         },
-        Warning::TagsNotMerged { reason } => words::Warning::TagsNotMerged {
+        Warning::TagsNotMerged { reason } => Note::TagsNotMerged {
             reason: reason.clone().into(),
         },
-        Warning::LowestLevel { path } => words::Warning::LowestLevel { path: shown(path) },
-        Warning::UnknownAnchors { path, dests } => words::Warning::UnknownAnchors {
+        Warning::LowestLevel { path } => Note::LowestLevel { path: shown(path) },
+        Warning::UnknownAnchors { path, dests } => Note::UnknownAnchors {
             path: shown(path),
             dests: List(dests.clone()),
         },

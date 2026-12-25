@@ -16,6 +16,7 @@ mod list;
 pub(crate) mod menu;
 pub(crate) mod mode;
 pub(crate) mod organize;
+pub(crate) mod organize_plan;
 pub(crate) mod outline;
 mod phrase;
 mod plural;
@@ -42,7 +43,7 @@ pub(crate) use list::{Clauses, Details, List, Quoted};
 pub(crate) use phrase::Phrase;
 
 use current::shown;
-use declare::{messages, untranslated};
+use declare::messages;
 use plural::counted;
 use voile_core::language::Language;
 

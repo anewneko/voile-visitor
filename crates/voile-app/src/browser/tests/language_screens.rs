@@ -24,7 +24,16 @@ use crate::i18n::is_chinese;
 use crate::i18n::tagging::Bar;
 use crate::render;
 
-const SAME_IN_JAPANESE: [&str; 5] = ["設定", "展開", "準備中…", "ドキュメント", "修復…"];
+const SAME_IN_JAPANESE: [&str; 7] = [
+    "設定",
+    "展開",
+    "準備中…",
+    "ドキュメント",
+    "修復…",
+    "移動",
+    "位置",
+];
+const INDENT: char = '\u{3000}';
 const NOT_TRANSLATED_YET: [&str; 6] = [
     "隱藏",
     "唯讀",
@@ -145,14 +154,16 @@ fn untranslated(harness: &mut Harness) -> Vec<String> {
     let left = english
         .into_iter()
         .chain(japanese)
-        .filter(|text| text.contains(is_chinese) && text != JAPANESE_NAME)
+        .filter(|text| {
+            text.trim_start_matches(INDENT).contains(is_chinese) && text != JAPANESE_NAME
+        })
         .filter(|text| !NOT_TRANSLATED_YET.iter().any(|label| text.contains(label)))
         .collect();
     choose(harness, Language::TraditionalChinese);
     left
 }
 
-fn assert_translated(walk: impl FnOnce(&Files, Visitor<'_>)) {
+pub(super) fn assert_translated(walk: impl FnOnce(&Files, Visitor<'_>)) {
     let mut problems = Vec::new();
     walk(&Files::new(), &mut |harness, name| {
         let left = untranslated(harness);
@@ -253,7 +264,7 @@ fn saving_screens_are_fully_translated() {
     assert_translated(visit_saving);
 }
 
-fn snap(harness: &mut Harness, dir: &Path, name: &str, size: (f32, f32)) {
+pub(super) fn snap(harness: &mut Harness, dir: &Path, name: &str, size: (f32, f32)) {
     for language in [Language::English, Language::Japanese] {
         choose(harness, language);
         for dark in [false, true] {

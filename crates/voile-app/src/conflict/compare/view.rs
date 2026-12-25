@@ -1,6 +1,6 @@
 use iced::widget::text::{IntoFragment, Span, Wrapping};
 use iced::widget::{
-    Column, column, container, opaque, rich_text, row, scrollable, space, span, text,
+    Column, column, container, opaque, responsive, rich_text, row, scrollable, space, span, text,
 };
 use iced::{Center, Element, Fill};
 use voile_core::diff::{Hunk, Merge, Same, Segment, Side, Version};
@@ -14,6 +14,7 @@ use crate::theme::{self, Icon, Kind, Shape};
 const CONTEXT: usize = 3;
 const GAP: f32 = 12.0;
 const TEXT_SIZE: f32 = 14.0;
+const ONE_LINE_WIDTH: f32 = 740.0;
 
 pub(in crate::conflict) fn view<'a>(
     compare: &'a Compare,
@@ -21,6 +22,12 @@ pub(in crate::conflict) fn view<'a>(
     zoom: Zoom,
     narrow: bool,
 ) -> Element<'a, Choice> {
+    let name = name.to_owned();
+    responsive(move |size| panel(compare, &name, zoom, narrow || size.width < ONE_LINE_WIDTH))
+        .into()
+}
+
+fn panel<'a>(compare: &'a Compare, name: &str, zoom: Zoom, narrow: bool) -> Element<'a, Choice> {
     let merge = &compare.merge;
     let header = column![
         text(Words::Title {
@@ -85,7 +92,7 @@ fn toolbar(merge: &Merge, narrow: bool) -> Element<'_, Choice> {
     .spacing(8)
     .align_y(Center);
     let progress = text(progress).size(TEXT_SIZE);
-    if narrow {
+    if narrow || !any {
         return column![progress, actions.wrap().vertical_spacing(8)]
             .spacing(8)
             .into();
