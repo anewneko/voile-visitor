@@ -3,9 +3,8 @@ use std::path::Path;
 
 /// 還沒翻成英文與日文、先顯示中文的檔案。翻完一個就移除一個，全部翻完時刪除這個檔案與
 /// `untranslated!`。core 的錯誤另外計算，見 `voile_core::language::Localized`。
-const PENDING: [&str; 20] = [
+const PENDING: [&str; 15] = [
     "batch",
-    "bookmarks",
     "completion",
     "conflict",
     "create",
@@ -13,15 +12,11 @@ const PENDING: [&str; 20] = [
     "editor",
     "find",
     "images",
-    "library",
     "links",
     "organize",
-    "outline",
     "rename",
     "repair",
     "saving",
-    "search",
-    "sidebar",
     "split",
     "tagging",
 ];

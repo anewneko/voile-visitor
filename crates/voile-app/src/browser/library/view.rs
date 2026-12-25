@@ -81,9 +81,12 @@ impl Browser {
             name,
             text(entry.root().display().to_string())
                 .size(13)
+                .wrapping(text::Wrapping::WordOrGlyph)
                 .style(faded_text),
-            row![text(self.count_label(entry)).size(13), state].spacing(16),
-            self.access_switch(entry),
+            row![text(self.count_label(entry)).size(13), state]
+                .spacing(16)
+                .wrap()
+                .vertical_spacing(4),
         ]
         .spacing(4)
         .width(Fill);
@@ -97,7 +100,11 @@ impl Browser {
             tooltip(remove, hint(Page::RemoveTip), tooltip::Position::Bottom),
         ]
         .spacing(8);
-        let mut card = column![row![details, actions].spacing(12).align_y(Center)].spacing(10);
+        let mut card = column![
+            row![details, actions].spacing(12).align_y(Center),
+            self.access_switch(entry),
+        ]
+        .spacing(8);
         if let Some(broken) = self.broken_section(entry) {
             card = card.push(broken);
         }

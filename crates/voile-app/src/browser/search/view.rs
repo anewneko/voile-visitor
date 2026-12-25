@@ -136,6 +136,7 @@ impl Browser {
                     error: problem.clone().into(),
                 })
                 .size(13)
+                .wrapping(text::Wrapping::WordOrGlyph)
                 .style(text::danger),
             );
         }

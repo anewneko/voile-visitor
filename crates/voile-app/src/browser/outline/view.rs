@@ -42,8 +42,8 @@ impl Browser {
             row![
                 text(page.folder.display().to_string())
                     .size(13)
-                    .style(faded_text),
-                space::horizontal(),
+                    .style(faded_text)
+                    .width(Fill),
                 action(Outline::ExpandAll, OutlineMessage::ExpandAll),
                 action(Outline::CollapseAll, OutlineMessage::CollapseAll),
             ]
