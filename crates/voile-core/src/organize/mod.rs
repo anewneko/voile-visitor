@@ -27,7 +27,7 @@ use thiserror::Error;
 
 use crate::draft::ContentHash;
 use crate::graph::{GraphError, PlannedEdit};
-use crate::language::{Localized, Reason};
+use crate::language::{Reason, localized};
 use crate::library::LibraryEntry;
 
 pub use execute::{OrganizeReport, execute};
@@ -229,4 +229,52 @@ pub enum OrganizeError {
     },
 }
 
-impl Localized for OrganizeError {}
+localized! {
+    OrganizeError {
+        Graph(error) => { en: "{error}", ja: "{error}" },
+        NothingToMove => {
+            en: "There are no blocks to move",
+            ja: "移動できるブロックがありません",
+        },
+        SameDocument => {
+            en: "The destination is the document itself. To reorder blocks within a document, \
+                 edit it directly.",
+            ja: "移動先が元のドキュメントと同じです。同じドキュメントの中で順序を変えるときは、\
+                 直接編集してください。",
+        },
+        NoSuchHeading => {
+            en: "The selected heading wasn't found in the destination document. Select a \
+                 position again.",
+            ja: "選択した見出しが移動先のドキュメントに見つかりません。位置を選び直してください。",
+        },
+        NoSections { level } => {
+            en: "The document has no level {level} headings, so it can't be split at that level",
+            ja: "ドキュメントにレベル {level} の見出しがないため、このレベルでは分割できません",
+        },
+        BadNames => {
+            en: "Some new file names are the same, or the number of names doesn't match",
+            ja: "新しいファイル名が重複しているか、数が合いません",
+        },
+        TooFew => {
+            en: "Select at least two documents to merge",
+            ja: "結合するには、ドキュメントを 2 件以上選択してください",
+        },
+        Duplicate { path } => {
+            en: "{path} is selected twice",
+            ja: "{path} が 2 回選択されています",
+        },
+        Changed { path } => {
+            en: "{path} was modified while you were confirming, so nothing was changed. Try again.",
+            ja: "確認している間に {path} が変更されたため、何も変更していません。もう一度操作し\
+                 てください。",
+        },
+        Interrupted { path, reason, written } => {
+            en: "Couldn't write to {path}: {reason} (files already written: {count}; no files \
+                 were deleted)"
+                with (count = written.len()),
+            ja: "{path} に書き込めませんでした：{reason}（{count} 件のファイルは書き込み済みで、\
+                 削除したファイルはありません）"
+                with (count = written.len()),
+        },
+    }
+}

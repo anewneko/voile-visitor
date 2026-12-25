@@ -3,7 +3,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use super::{LibraryEntry, LibraryError, LibraryId, Registry};
-use crate::language::Localized;
+use crate::language::localized;
 
 /// AI 經 MCP 能對一個書庫做什麼。由低到高排序，兩個權限取較嚴格的一邊就是取較小的。
 #[derive(
@@ -40,7 +40,13 @@ impl fmt::Display for Access {
     }
 }
 
-impl Localized for Access {}
+localized! {
+    Access {
+        Hidden => { en: "Hidden", ja: "非表示" },
+        ReadOnly => { en: "Read-only", ja: "読み" },
+        Editable => { en: "Editable", ja: "編集可能" },
+    }
+}
 
 impl Registry {
     /// AI 經 MCP 能對這個書庫做什麼；沒有設定過就是可編輯。

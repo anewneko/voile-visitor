@@ -27,6 +27,7 @@ Windows 上的 Markdown 瀏覽器與編輯器。像逛網頁一樣讀你的筆�
 - 左右對照兩份文件
 - 頁內搜尋、書籤、閱讀紀錄、文字縮放
 - 深色與淺色主題
+- 介面支援繁體中文、英文、日文
 - 重開程式時，回到上次的分頁和位置
 
 [瀏覽的詳細說明 →](docs/browsing.md)
@@ -97,7 +98,7 @@ Windows 上的 Markdown 瀏覽器與編輯器。像逛網頁一樣讀你的筆�
 
 程式碼採用 [MIT 授權](LICENSE)。內建字型各有自己的授權：
 
-- Noto Sans TC、Noto Serif TC：[SIL Open Font License 1.1](crates/voile-app/assets/fonts/OFL-Noto.txt)
+- Noto Sans TC、Noto Serif TC、Noto Sans JP、Noto Serif JP：[SIL Open Font License 1.1](crates/voile-app/assets/fonts/OFL-Noto.txt)
 - DejaVu Sans Mono：[DejaVu Fonts License](crates/voile-app/assets/fonts/LICENSE-DejaVu.txt)
 
 ## 名稱由來

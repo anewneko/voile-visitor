@@ -1,6 +1,6 @@
 use iced::advanced::graphics::text::Paragraph;
 use iced::advanced::renderer::Renderer as _;
-use iced::advanced::text::{Difference, Paragraph as _, Renderer as _, Span};
+use iced::advanced::text::{Difference, Paragraph as _, Span};
 use iced::advanced::widget::text::{self as text_widget, LineHeight, Shaping, Wrapping};
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Layout, Shell, Widget, layout, renderer};
@@ -13,6 +13,7 @@ use super::PieceKey;
 use super::decorate::{Decor, decorate};
 use super::figure::{Figure, FigureState, FigureStyle};
 use super::geometry::{self, Extent};
+use crate::render::document_font;
 
 type OnLink<'a, M> = Box<dyn Fn(usize) -> M + 'a>;
 
@@ -132,13 +133,13 @@ impl<'a, M> Piece<'a, M> {
         state.extent = None;
     }
 
-    pub(crate) fn extent(&self, tree: &mut Tree, renderer: &Renderer) -> Extent {
+    pub(crate) fn extent(&self, tree: &mut Tree) -> Extent {
         let state = tree.state.downcast_mut::<PieceState>();
         let bounds = match state.paragraph.bounds() {
             Size::ZERO => Size::INFINITE,
             bounds => bounds,
         };
-        self.prepare(state, bounds, renderer.default_font());
+        self.prepare(state, bounds, document_font());
         *state
             .extent
             .get_or_insert_with(|| geometry::extent(state.paragraph.buffer()))
@@ -190,12 +191,12 @@ impl<M> Widget<M, Theme, Renderer> for Piece<'_, M> {
     fn layout(
         &mut self,
         tree: &mut Tree,
-        renderer: &Renderer,
+        _renderer: &Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
         let state = tree.state.downcast_mut::<PieceState>();
         state.key = self.key;
-        let font = renderer.default_font();
+        let font = document_font();
         self.arrange(state, limits.max().width, font);
         layout::sized(limits, self.width, Length::Shrink, |limits| {
             self.prepare(state, limits.max(), font);

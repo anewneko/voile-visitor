@@ -22,9 +22,31 @@ fn every_chinese_system_uses_traditional_chinese() {
 }
 
 #[test]
-fn unsupported_or_unknown_systems_use_the_fallback() {
-    for locale in [Some("fr-FR"), Some("zhx-XX"), Some(""), None] {
-        assert_eq!(Language::for_system(locale), Language::FALLBACK);
+fn english_and_japanese_systems_use_their_own_language() {
+    for locale in ["en-US", "en-GB", "en", "en_US.UTF-8"] {
+        assert_eq!(
+            Language::for_system(Some(locale)),
+            Language::English,
+            "{locale}"
+        );
+    }
+    for locale in ["ja-JP", "ja", "JA_jp"] {
+        assert_eq!(
+            Language::for_system(Some(locale)),
+            Language::Japanese,
+            "{locale}"
+        );
+    }
+}
+
+#[test]
+fn unsupported_or_unknown_systems_use_english() {
+    for locale in [Some("fr-FR"), Some("ko-KR"), Some("zhx-XX"), Some(""), None] {
+        assert_eq!(
+            Language::for_system(locale),
+            Language::English,
+            "{locale:?}"
+        );
     }
 }
 
@@ -49,6 +71,10 @@ fn choices_are_stored_as_codes_and_unknown_codes_follow_the_system() {
     assert_eq!(stored(fixed), "\"zh-TW\"");
     let read = |text: &str| serde_json::from_str::<LanguageChoice>(text).unwrap();
     assert_eq!(read("\"zh-TW\""), fixed);
+    for language in Language::ALL {
+        let choice = LanguageChoice::Fixed(language);
+        assert_eq!(read(&stored(choice)), choice);
+    }
     for unknown in ["\"system\"", "\"tlh\"", "\"\""] {
         assert_eq!(read(unknown), LanguageChoice::System);
     }

@@ -56,11 +56,12 @@ use iced::widget::Id;
 use iced::{Subscription, Task, Theme, keyboard, window};
 use voile_core::delete::{Recycle, RecycleError, recycle};
 use voile_core::draft::DraftStore;
+use voile_core::language::Language;
 use voile_core::link::HistoryEntry;
 use voile_core::preferences::{PreferenceStore, Preferences};
 use voile_core::session::SessionStore;
 
-use crate::i18n::{Phrase, window as words};
+use crate::i18n::{self, Phrase, window as words};
 use crate::render::{self, PageLayout};
 use crate::{conflict, editor};
 use session::{Resume, SessionMessage, SessionState};
@@ -78,6 +79,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
     };
     let requests = lock.as_ref().map(|lock| lock.requests().to_path_buf());
     let fonts_loaded = render::load_fonts();
+    render::follow_language(i18n::language());
     let resume = Resume::load(SessionStore::in_config_dir());
     let window = window::Settings {
         icon: icon::window_icon(),
@@ -88,6 +90,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
             let (mut browser, task) =
                 Browser::boot(&paths, DraftStore::in_config_dir(), resume.clone());
             browser.requests.clone_from(&requests);
+            browser.follow_language = render::follow_language;
             browser.libraries = library::Libraries::load();
             browser.load_bookmarks();
             browser.load_preferences();
@@ -110,7 +113,7 @@ pub(crate) fn run(paths: Vec<PathBuf>) -> iced::Result {
     .title(Browser::title)
     .theme(Browser::theme)
     .subscription(Browser::subscription)
-    .default_font(render::ui_font())
+    .default_font(iced::Font::DEFAULT)
     .window(window)
     .run();
     drop(lock);
@@ -162,6 +165,7 @@ pub(crate) struct Browser {
     completion: completion::Completion,
     marking: marking::Marking,
     recycle: Recycle,
+    follow_language: fn(Language),
     resting: Option<PathBuf>,
 }
 
@@ -289,6 +293,7 @@ impl Browser {
             completion: completion::Completion::default(),
             marking: marking::Marking::default(),
             recycle: |_| Err(RecycleError::Unsupported),
+            follow_language: |_| {},
             resting: None,
         };
         let task = browser.start(paths, resume);

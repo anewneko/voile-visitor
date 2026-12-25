@@ -25,7 +25,7 @@ pub(in crate::browser) fn create_view(form: &CreateForm) -> Element<'_, Message>
         .padding([5, 8])
         .style(theme::style::input);
     let note = match &form.problem {
-        Some(problem) => text(problem).style(problem_text),
+        Some(problem) => theme::user_text(problem).style(problem_text),
         None => text(note).style(faded_text),
     };
     let actions = row![
@@ -36,7 +36,7 @@ pub(in crate::browser) fn create_view(form: &CreateForm) -> Element<'_, Message>
     ]
     .spacing(8);
     let place = column![
-        text(Common::Place).size(NOTE_SIZE).style(faded_text),
+        text(Common::Folder).size(NOTE_SIZE).style(faded_text),
         text(form.folder.display().to_string())
             .size(TEXT_SIZE)
             .wrapping(text::Wrapping::WordOrGlyph),

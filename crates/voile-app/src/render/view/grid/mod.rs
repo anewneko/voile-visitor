@@ -48,12 +48,12 @@ fn as_widget<'b, M>(cell: &'b Piece<'_, M>) -> &'b dyn Widget<M, Theme, Renderer
 }
 
 impl<M> Grid<'_, M> {
-    fn column_widths(&self, tree: &mut Tree, renderer: &Renderer, available: f32) -> Vec<f32> {
+    fn column_widths(&self, tree: &mut Tree, available: f32) -> Vec<f32> {
         let count = self.aligns.len();
         let mut extents = vec![Extent::default(); count];
         for (index, (cell, state)) in self.cells.iter().zip(&mut tree.children).enumerate() {
             let column = &mut extents[index % count];
-            *column = column.union(cell.extent(state, renderer));
+            *column = column.union(cell.extent(state));
         }
         widths::distribute(&extents, available - gaps(count, self.padding_x))
     }
@@ -97,7 +97,7 @@ impl<M> Widget<M, Theme, Renderer> for Grid<'_, M> {
         if count == 0 || self.cells.is_empty() {
             return layout::Node::new(Size::ZERO);
         }
-        let columns = self.column_widths(tree, renderer, limits.max().width);
+        let columns = self.column_widths(tree, limits.max().width);
         let rows = self.cells.len().div_ceil(count);
         let mut heights = vec![0.0_f32; rows];
         let mut nodes: Vec<layout::Node> = self

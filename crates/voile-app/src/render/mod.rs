@@ -20,8 +20,8 @@ pub(crate) use exposure::Exposure;
 #[cfg(test)]
 pub(crate) use font::bundled as bundled_fonts;
 pub(crate) use font::{
-    BODY as DEFAULT_FONT, heading as heading_font, load as load_fonts, mono as mono_font,
-    ui as ui_font, ui_bold as ui_bold_font,
+    BODY as DEFAULT_FONT, document as document_font, follow_language, heading as heading_font,
+    load as load_fonts, mono as mono_font, ui as ui_font, ui_bold as ui_bold_font,
 };
 pub(crate) use font::{Face, Spacing, Weighting, code_face, prose_accent, prose_face, segments};
 #[cfg(test)]

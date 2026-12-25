@@ -44,6 +44,9 @@ pub(super) fn scan(source: &str) -> Scanned {
         if at >= display_end && starts(&tokens[at..], &["impl"]) {
             display_end = display_body_end(&tokens, at).unwrap_or(display_end);
         }
+        if starts(&tokens[at..], &["localized", "!", "{"]) {
+            display_end = group_end(&tokens, at + 2);
+        }
         let place = if is_internal(&tokens[..at]) {
             Place::Internal
         } else if at < display_end {

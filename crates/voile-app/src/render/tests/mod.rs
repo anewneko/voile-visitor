@@ -5,6 +5,7 @@ mod exposed;
 mod fonts;
 mod images;
 mod inlines;
+mod interface_fonts;
 mod leaks;
 mod marks;
 mod page;

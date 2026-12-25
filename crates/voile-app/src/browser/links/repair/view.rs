@@ -142,7 +142,7 @@ fn candidate_rows(options: &RepairOptions, idle: bool) -> Vec<Element<'_, Messag
     let rows = details.into_iter().enumerate();
     rows.map(|(index, (title, place))| {
         let label = column![
-            text(title).size(TEXT_SIZE),
+            theme::user_text(title).size(TEXT_SIZE),
             text(place)
                 .size(12)
                 .wrapping(text::Wrapping::WordOrGlyph)

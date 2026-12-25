@@ -21,7 +21,7 @@ use crate::batch::Skipped;
 use crate::create::CreateError;
 use crate::document::Document;
 use crate::draft::save;
-use crate::language::{Localized, Reason};
+use crate::language::{Reason, localized};
 use crate::library::{
     FulltextReader, IndexedDocument, Library, LibraryEntry, LibraryError, Registry, SourceLink,
     join, relative_key,
@@ -73,7 +73,36 @@ pub enum RepairError {
     },
 }
 
-impl Localized for RepairError {}
+localized! {
+    RepairError {
+        Graph(error) => { en: "{error}", ja: "{error}" },
+        Create(error) => { en: "{error}", ja: "{error}" },
+        NotBroken { path } => {
+            en: "The target exists on disk and doesn't need to be repaired: {path}. If the \
+                 document has unsaved changes, save it and try again.",
+            ja: "リンク先はディスク上にあり、修復は不要です：{path}。ドキュメントに未保存の変更\
+                 があるときは、保存してからもう一度試してください。",
+        },
+        Changed { path } => {
+            en: "{path} was moved or deleted in the meantime. Open the repair dialog again.",
+            ja: "この間に {path} が移動または削除されました。リンクの修復を開き直してください。",
+        },
+        Gone => {
+            en: "The selected file or heading no longer exists. Select another one.",
+            ja: "選択したファイルか見出しはもう存在しません。選び直してください。",
+        },
+        Shortcut { path } => {
+            en: "{path} goes through a symbolic link, so its actual location may be outside the \
+                 library",
+            ja: "{path} はシンボリックリンクを経由していて、実際の場所がライブラリの外の可能性\
+                 があります",
+        },
+        NotFolder { path } => {
+            en: "{path} is a file, so a document can't be created inside it",
+            ja: "{path} はファイルなので、中にドキュメントを作成できません",
+        },
+    }
+}
 
 impl From<LibraryError> for RepairError {
     fn from(error: LibraryError) -> Self {

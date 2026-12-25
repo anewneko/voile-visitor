@@ -7,7 +7,7 @@ use thiserror::Error;
 use super::{BatchReport, SkipReason, Skipped};
 use crate::document::{BlockKind, Document, SourceRange};
 use crate::draft::{ContentHash, save};
-use crate::language::{Localized, Reason};
+use crate::language::{Reason, localized};
 
 const BOM: &str = "\u{feff}";
 const CONTEXT: usize = 24;
@@ -24,7 +24,15 @@ pub enum ReplaceError {
     LineBreak,
 }
 
-impl Localized for ReplaceError {}
+localized! {
+    ReplaceError {
+        EmptyFind => { en: "Enter the text to find", ja: "検索するテキストを入力してください" },
+        LineBreak => {
+            en: "The text to find and its replacement can't contain line breaks",
+            ja: "検索と置換のテキストに改行は使えません",
+        },
+    }
+}
 
 /// 一處命中的前後片段（同一行內）。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -184,7 +192,15 @@ enum ReadFault {
     NotUtf8,
 }
 
-impl Localized for ReadFault {}
+localized! {
+    ReadFault {
+        Unreadable(source) => {
+            en: "The file couldn't be read: {source}",
+            ja: "読み取れませんでした：{source}",
+        },
+        NotUtf8 => { en: "The file isn't UTF-8 text", ja: "UTF-8 のテキストではありません" },
+    }
+}
 
 fn read(path: &Path) -> Result<(String, ContentHash), SkipReason> {
     let bytes = fs::read(path).map_err(|error| {

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 use crate::draft::ContentHash;
-use crate::language::Localized;
+use crate::language::localized;
 
 /// 已開啟的文件在檔案變動後該怎麼處理（見 [`react`]）。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,7 +47,22 @@ pub enum WatchError {
     },
 }
 
-impl Localized for WatchError {}
+localized! {
+    WatchError {
+        Watch { path, source } => {
+            en: "Couldn't watch {path} for changes: {source}",
+            ja: "{path} の変更を監視できません：{source}",
+        },
+        Read { path, source } => {
+            en: "Couldn't read {path}: {source}",
+            ja: "{path} を読み取れませんでした：{source}",
+        },
+        InvalidUtf8 { path } => {
+            en: "{path} isn't valid UTF-8 text",
+            ja: "{path} は有効な UTF-8 テキストではありません",
+        },
+    }
+}
 
 /// 檔案變動後，依原檔目前的內容決定已開啟的文件該怎麼處理。
 ///

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use crate::editor::inline::display::Bias;
 use iced::advanced::graphics::text::Paragraph;
 use iced::advanced::renderer::Renderer as _;
-use iced::advanced::text::{Difference, Paragraph as _, Renderer as _, Span};
+use iced::advanced::text::{Difference, Paragraph as _, Span};
 use iced::advanced::widget::operation::Focusable;
 use iced::advanced::widget::text::{self as text_widget, LineHeight, Shaping, Wrapping};
 use iced::advanced::widget::{Id, Operation, Tree, tree};
@@ -19,7 +19,7 @@ use super::caret;
 use super::runs::{self, Look};
 use super::state::{Action, Inline};
 use crate::editor::EDITOR_ID;
-use crate::render::{Decor, decorate, highlights};
+use crate::render::{Decor, decorate, document_font, highlights};
 
 const BLINK: Duration = Duration::from_millis(500);
 
@@ -173,17 +173,13 @@ impl<M> Widget<M, Theme, Renderer> for InlineEditor<'_, M> {
     fn layout(
         &mut self,
         tree: &mut Tree,
-        renderer: &Renderer,
+        _renderer: &Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
         let state = tree.state.downcast_mut::<State>();
         layout::sized(limits, Length::Fill, Length::Shrink, |limits| {
             let width = limits.max().width;
-            self.prepare(
-                state,
-                Size::new(width, f32::INFINITY),
-                renderer.default_font(),
-            );
+            self.prepare(state, Size::new(width, f32::INFINITY), document_font());
             let line = self.look.size() * self.look.line_height();
             Size::new(width, state.paragraph.min_bounds().height.max(line))
         })

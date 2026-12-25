@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
-use crate::language::Localized;
+use crate::language::localized;
 use crate::watch::same_path;
 
 pub use name::{NameError, document_name, folder_name};
@@ -52,7 +52,27 @@ pub enum CreateError {
     },
 }
 
-impl Localized for CreateError {}
+localized! {
+    CreateError {
+        Name(error) => { en: "{error}", ja: "{error}" },
+        Exists { name } => {
+            en: "\"{name}\" already exists and wasn't overwritten. Choose another name.",
+            ja: "「{name}」はすでに存在するため、上書きしていません。別の名前にしてください。",
+        },
+        NoFolder { folder } => {
+            en: "The folder {folder} doesn't exist. It may have been moved or deleted.",
+            ja: "フォルダー {folder} が存在しません。移動または削除された可能性があります。",
+        },
+        Denied { folder } => {
+            en: "You don't have permission to create items in {folder}",
+            ja: "{folder} の中に作成する権限がありません",
+        },
+        Io { path, source } => {
+            en: "Couldn't create {path}: {source}",
+            ja: "{path} を作成できませんでした：{source}",
+        },
+    }
+}
 
 /// 在 `folder` 裡新增名為 `name` 的空白 Markdown 檔案，回傳它的路徑。
 ///

@@ -86,7 +86,7 @@ fn describe(path: &str, literal: &Literal) -> String {
     let rule = if path.starts_with(APP) {
         "介面文字要寫在 crates/voile-app/src/i18n/"
     } else {
-        "給使用者看的文字只能寫在 #[error] 或 Display 裡"
+        "給使用者看的文字只能寫在 #[error]、Display 或 localized! 裡"
     };
     let words: Vec<&str> = literal.text.split_whitespace().collect();
     let shown: String = words.join(" ").chars().take(SHOWN_CHARS).collect();

@@ -12,7 +12,7 @@ use voile_core::language::Reason;
 
 use super::completion::press;
 use super::harness::{Files, Harness};
-use super::language::{assert_translated, leftovers, texts};
+use super::language::{assert_in_every_language, assert_translated, leftovers, texts};
 use super::links::in_library;
 use super::marking::select_blocks;
 use super::search::with_libraries;
@@ -45,6 +45,7 @@ pub(super) fn assert_status_translated(harness: &Harness, chinese: &str) {
         after.contains('¤') && !after.contains(is_chinese),
         "{after}"
     );
+    assert_in_every_language(chinese, || vec![harness.status()]);
 }
 
 pub(super) fn assert_view_translated<'a, M: 'a>(chinese: &str, view: impl Fn() -> Element<'a, M>) {
@@ -54,6 +55,7 @@ pub(super) fn assert_view_translated<'a, M: 'a>(chinese: &str, view: impl Fn() -
     set_pseudo(true);
     assert_translated(chinese, view());
     set_pseudo(false);
+    assert_in_every_language(chinese, || texts(view()));
 }
 
 fn edited(files: &Files) -> (PathBuf, Harness) {
@@ -228,6 +230,7 @@ pub(super) fn assert_window_translated(harness: &Harness, chinese: &[&str]) {
     let after = leftovers(harness.browser.view());
     set_pseudo(false);
     assert_eq!(after, Vec::<String>::new());
+    assert_in_every_language(&chinese.join("、"), || texts(harness.browser.view()));
 }
 
 #[test]

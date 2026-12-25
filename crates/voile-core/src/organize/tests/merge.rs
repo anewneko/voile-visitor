@@ -96,6 +96,26 @@ fn markers_in_titles_are_plain_text_in_the_redirect() {
 }
 
 #[test]
+fn redirects_are_written_in_the_chosen_language() {
+    for (language, notice) in [
+        (Language::TraditionalChinese, "本文已合併到 ["),
+        (Language::English, "This document was merged into ["),
+        (Language::Japanese, "このドキュメントは ["),
+    ] {
+        let fixture = library("merge-redirect-language");
+        let paths = [fixture.path("a.md"), fixture.path("b.md")];
+        let options = MergeOptions {
+            demote: false,
+            redirect: true,
+        };
+        let plan = plan_merge(&fixture.registry, &paths, options, language).unwrap();
+        execute(&fixture.registry, &plan, aside).unwrap();
+        let redirect = fixture.read("b.md");
+        assert!(redirect.contains(notice), "{redirect}");
+    }
+}
+
+#[test]
 fn redirects_and_demotion_are_optional() {
     let fixture = library("merge-redirect");
     let paths = [fixture.path("a.md"), fixture.path("b.md")];

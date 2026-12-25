@@ -45,7 +45,7 @@ impl Browser {
             .spacing(14)
             .max_width(860);
         if let Some(problem) = self.bookmarks.problem() {
-            body = body.push(text(problem).size(13).style(text::danger));
+            body = body.push(theme::user_text(problem).size(13).style(text::danger));
         }
         body = body.push(match pane {
             Pane::Bookmarks => self.bookmark_list(),
@@ -197,8 +197,8 @@ fn entry<'a>(
     missing: bool,
 ) -> Element<'a, Message> {
     let mut card = column![
-        text(title).size(16),
-        text(details).size(12).style(faded_text)
+        theme::user_text(title).size(16),
+        theme::user_text(details).size(12).style(faded_text)
     ]
     .spacing(4);
     if missing {

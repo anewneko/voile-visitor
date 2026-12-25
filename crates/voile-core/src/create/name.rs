@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::language::Localized;
+use crate::language::localized;
 use crate::library::{is_indexed_name, is_skipped_dir};
 use crate::organize::FORBIDDEN;
 
@@ -47,7 +47,50 @@ pub enum NameError {
     TooLong,
 }
 
-impl Localized for NameError {}
+localized! {
+    NameError {
+        Empty => { en: "Enter a name", ja: "名前を入力してください" },
+        NotText => {
+            en: "The name contains characters that can't be recognized",
+            ja: "名前に認識できない文字が含まれています",
+        },
+        Separator(found) => {
+            en: "Enter only a name, not a path. A name can't contain \"{found}\".",
+            ja: "ここに入力できるのは名前だけで、パスは入力できません。名前に「{found}」は使え\
+                 ません。",
+        },
+        Forbidden(found) => {
+            en: "This character can't be used in a name: {found}",
+            ja: "名前に「{found}」は使えません",
+        },
+        Control => {
+            en: "The name can't contain control characters, such as tabs or line breaks",
+            ja: "名前にタブや改行などの制御文字は使えません",
+        },
+        EdgeSpace => {
+            en: "The name can't start or end with a space",
+            ja: "名前の先頭と末尾に空白は使えません",
+        },
+        Hidden => {
+            en: "The name can't start with \".\" (libraries skip names like that)",
+            ja: "「.」で始まる名前は使えません（ライブラリの対象外です）",
+        },
+        TrailingDot => { en: "The name can't end with \".\"", ja: "名前の末尾に「.」は使えません" },
+        Reserved(name) => {
+            en: "\"{name}\" is reserved by Windows and can't be used as a name",
+            ja: "「{name}」は Windows の予約名のため使えません",
+        },
+        Skipped(name) => {
+            en: "Libraries skip folders named \"{name}\". Choose another name.",
+            ja: "「{name}」という名前のフォルダーはライブラリの対象外です。別の名前にしてくださ\
+                 い。",
+        },
+        TooLong => {
+            en: "The name is too long (at most {MAX_UNITS} characters, including the extension)",
+            ja: "名前が長すぎます（拡張子を含めて最大 {MAX_UNITS} 文字）",
+        },
+    }
+}
 
 /// 檢查使用者輸入的檔名；沒有 `.md`、`.markdown`（不分大小寫）時補上 `.md`，其餘原樣回傳。
 pub fn document_name(input: &str) -> Result<String, NameError> {

@@ -9,7 +9,7 @@ use iced::widget::Id;
 use crate::i18n::find::Find;
 use crate::render::MarkTarget;
 
-pub(in crate::browser) use view::panel;
+pub(in crate::browser) use view::{half_panel, panel};
 
 const PREFILL_LIMIT: usize = 100;
 

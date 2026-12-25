@@ -31,8 +31,12 @@ pub(crate) use icon::{ICON_SIZE, Icon, glyph};
 pub(crate) use paint::{DISABLED_ALPHA, Kind, button_style};
 pub(crate) use segments::segments;
 
+pub(crate) fn user_text<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
+    text(content).wrapping(text::Wrapping::WordOrGlyph)
+}
+
 pub(crate) fn hint<'a, M: 'a>(label: impl text::IntoFragment<'a>) -> Element<'a, M> {
-    container(text(label).size(12))
+    container(user_text(label).size(12))
         .padding([3, 6])
         .style(style::tooltip)
         .into()

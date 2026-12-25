@@ -1,6 +1,6 @@
 use iced::widget::text::{IntoFragment, Span, Wrapping};
 use iced::widget::{
-    Column, column, container, opaque, rich_text, row, scrollable, space, span, text,
+    Column, column, container, opaque, responsive, rich_text, row, scrollable, space, span, text,
 };
 use iced::{Center, Element, Fill};
 use voile_core::diff::{Hunk, Merge, Same, Segment, Side, Version};
@@ -14,6 +14,8 @@ use crate::theme::{self, Icon, Kind, Shape};
 const CONTEXT: usize = 3;
 const GAP: f32 = 12.0;
 const TEXT_SIZE: f32 = 14.0;
+const ONE_LINE_WIDTH: f32 = 740.0;
+const FIXED_HELP_HEIGHT: f32 = 500.0;
 
 pub(in crate::conflict) fn view<'a>(
     compare: &'a Compare,
@@ -21,24 +23,41 @@ pub(in crate::conflict) fn view<'a>(
     zoom: Zoom,
     narrow: bool,
 ) -> Element<'a, Choice> {
+    let name = name.to_owned();
+    responsive(move |size| {
+        let room = Room {
+            narrow: narrow || size.width < ONE_LINE_WIDTH,
+            short: size.height < FIXED_HELP_HEIGHT,
+        };
+        panel(compare, &name, zoom, room)
+    })
+    .into()
+}
+
+#[derive(Clone, Copy)]
+struct Room {
+    narrow: bool,
+    short: bool,
+}
+
+fn panel<'a>(compare: &'a Compare, name: &str, zoom: Zoom, room: Room) -> Element<'a, Choice> {
     let merge = &compare.merge;
-    let header = column![
-        text(Words::Title {
-            name: name.to_owned()
-        })
-        .size(20),
-        text(Words::Help).size(13).style(style::faded(0.75)),
-    ]
-    .spacing(6);
-    let panel = column![
-        header,
-        toolbar(merge, narrow),
-        headings(),
-        scrollable(segments(merge, zoom).padding([0, 14]))
-            .height(Fill)
-            .width(Fill),
-    ]
-    .spacing(12);
+    let title = text(Words::Title {
+        name: name.to_owned(),
+    })
+    .size(20);
+    let help = text(Words::Help).size(13).style(style::faded(0.75));
+    let toolbar = toolbar(merge, room.narrow);
+    let segments = segments(merge, zoom).padding([0, 14]);
+    let list = |content| scrollable(content).height(Fill).width(Fill);
+    let panel = if room.short {
+        let content = column![container(help).padding([0, 14]), headings(), segments];
+        column![title, toolbar, list(content.spacing(12))]
+    } else {
+        let header = column![title, help].spacing(6);
+        column![header, toolbar, headings(), list(column![segments])]
+    };
+    let panel = panel.spacing(12);
     let dialog = container(panel)
         .padding(20)
         .width(Fill)
@@ -85,7 +104,7 @@ fn toolbar(merge: &Merge, narrow: bool) -> Element<'_, Choice> {
     .spacing(8)
     .align_y(Center);
     let progress = text(progress).size(TEXT_SIZE);
-    if narrow {
+    if narrow || !any {
         return column![progress, actions.wrap().vertical_spacing(8)]
             .spacing(8)
             .into();

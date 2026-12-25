@@ -2,7 +2,7 @@ use std::io;
 use std::path::PathBuf;
 
 use super::block::BlockId;
-use crate::language::Localized;
+use crate::language::localized;
 
 /// 文件模型的錯誤。
 #[derive(Debug, thiserror::Error)]
@@ -36,4 +36,25 @@ pub enum DocumentError {
     },
 }
 
-impl Localized for DocumentError {}
+localized! {
+    DocumentError {
+        Read { path, source } => {
+            en: "Couldn't read {path}: {source}",
+            ja: "{path} を読み取れませんでした：{source}",
+        },
+        InvalidUtf8 { path, valid_up_to } => {
+            en: "{path} isn't valid UTF-8 text (after byte {valid_up_to})",
+            ja: "{path} は有効な UTF-8 テキストではありません（{valid_up_to} バイト目より後）",
+        },
+        UnknownBlock(block) => {
+            en: "The block {block:?} wasn't found in the document",
+            ja: "ドキュメントにブロック {block:?} が見つかりません",
+        },
+        InvalidRange { start, end } => {
+            en: "The range {start}..{end} isn't valid: it goes past the end of the document or \
+                 splits a character",
+            ja: "範囲 {start}..{end} は無効です：ドキュメントの長さを超えているか、文字の境界に\
+                 ありません",
+        },
+    }
+}

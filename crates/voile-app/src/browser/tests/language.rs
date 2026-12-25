@@ -10,9 +10,19 @@ use voile_core::preferences::PreferenceStore;
 use super::harness::{Files, Harness};
 use crate::browser::settings::{CacheSize, Section, SettingsMessage};
 use crate::browser::{JAPANESE_NAME, Message};
-use crate::i18n::{is_chinese, native_name, set_pseudo};
+use crate::i18n::{apply, is_chinese, native_name, set_pseudo};
 use crate::render::DEFAULT_FONT;
 
+const SAME_IN_JAPANESE: [&str; 7] = [
+    "設定",
+    "展開",
+    "準備中…",
+    "ドキュメント",
+    "修復…",
+    "移動",
+    "位置",
+];
+const INDENT: char = '\u{3000}';
 const TALL: Size = Size::new(1000.0, 4000.0);
 
 #[derive(Default)]
@@ -48,6 +58,46 @@ pub(super) fn leftovers<M>(view: Element<'_, M>) -> Vec<String> {
         .filter(|text| text.contains(is_chinese))
         .filter(|text| text != JAPANESE_NAME && !names.contains(&text.as_str()))
         .collect()
+}
+
+fn is_ideograph(c: char) -> bool {
+    matches!(c, '\u{3400}'..='\u{9fff}')
+}
+
+fn without_system_explanation(text: &str) -> &str {
+    let own = text.split("(os error").next().unwrap_or(text);
+    if own.len() == text.len() {
+        return text;
+    }
+    own.rfind([':', '：']).map_or(own, |end| &own[..end])
+}
+
+pub(super) fn left_in_chinese(mut shown: impl FnMut(Language) -> Vec<String>) -> Vec<String> {
+    let chinese = shown(Language::TraditionalChinese);
+    let english = shown(Language::English);
+    let japanese = shown(Language::Japanese)
+        .into_iter()
+        .filter(|text| chinese.contains(text) && text.contains(is_ideograph))
+        .filter(|text| !SAME_IN_JAPANESE.contains(&text.as_str()) && !text.contains(" 年前"));
+    let names = Language::ALL.map(native_name);
+    english
+        .into_iter()
+        .chain(japanese)
+        .filter(|text| {
+            let own = without_system_explanation(text);
+            own.trim_start_matches(INDENT).contains(is_chinese)
+        })
+        .filter(|text| text != JAPANESE_NAME && !names.contains(&text.as_str()))
+        .collect()
+}
+
+pub(super) fn assert_in_every_language(what: &str, shown: impl Fn() -> Vec<String>) {
+    let left = left_in_chinese(|language| {
+        apply(LanguageChoice::Fixed(language));
+        shown()
+    });
+    apply(LanguageChoice::Fixed(Language::TraditionalChinese));
+    assert_eq!(left, Vec::<String>::new(), "{what}");
 }
 
 fn setting(message: SettingsMessage) -> Message {

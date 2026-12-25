@@ -4,9 +4,12 @@
 //! 取得介面語言的文字。
 
 mod reason;
+mod translate;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod translation_tests;
 
 use std::fmt;
 
@@ -14,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) use reason::PathFault;
 pub use reason::Reason;
+pub(crate) use translate::{Shown, localized};
 
 const SYSTEM: &str = "system";
 
@@ -22,19 +26,25 @@ const SYSTEM: &str = "system";
 pub enum Language {
     /// 繁體中文。
     TraditionalChinese,
+    /// 英文。
+    English,
+    /// 日文。
+    Japanese,
 }
 
 impl Language {
     /// 所有支援的語言，依設定裡顯示的順序。
-    pub const ALL: [Self; 1] = [Self::TraditionalChinese];
+    pub const ALL: [Self; 3] = [Self::TraditionalChinese, Self::English, Self::Japanese];
 
     /// 系統語言不在支援的語言裡時使用的語言。
-    pub const FALLBACK: Self = Self::TraditionalChinese;
+    pub const FALLBACK: Self = Self::English;
 
     /// 語言代碼（BCP 47），也是寫進偏好設定的值。
     pub fn code(self) -> &'static str {
         match self {
             Self::TraditionalChinese => "zh-TW",
+            Self::English => "en",
+            Self::Japanese => "ja",
         }
     }
 
@@ -100,12 +110,8 @@ impl From<LanguageChoice> for &'static str {
 
 /// 能以介面語言顯示的錯誤或原因。`Display` 固定是繁體中文。
 ///
-/// 會顯示在 GUI 的錯誤都要實作；只有 MCP 會用到的（`amend`）不實作。
+/// 會顯示在 GUI 的錯誤都要實作，英文與日文用 `localized!` 宣告；只有 MCP 會用到的（`amend`）不實作。
 pub trait Localized: fmt::Display {
-    /// 以 `language` 顯示的文字。
-    fn localized(&self, language: Language) -> String {
-        match language {
-            Language::TraditionalChinese => self.to_string(),
-        }
-    }
+    /// 以 `language` 顯示的文字；繁體中文和 `Display` 相同。
+    fn localized(&self, language: Language) -> String;
 }

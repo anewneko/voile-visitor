@@ -16,7 +16,8 @@ use crate::browser::tab::TabId;
 use crate::browser::watching::refresh;
 use crate::browser::{Browser, Message};
 use crate::i18n::common::Common;
-use crate::i18n::organize::{Outcome, Refusal};
+use crate::i18n::organize::Refusal;
+use crate::i18n::organize_plan::Outcome;
 use crate::i18n::{Clauses, Phrase};
 
 impl Browser {

@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use thiserror::Error;
 
 use crate::graph::{backlinks, documents_into};
-use crate::language::{Localized, Reason};
+use crate::language::{Reason, localized};
 use crate::library::{Library, LibraryEntry, LibraryError, Registry, library_within};
 
 pub use contents::Contents;
@@ -54,7 +54,24 @@ pub enum DeleteError {
     Recycle(#[from] RecycleError),
 }
 
-impl Localized for DeleteError {}
+localized! {
+    DeleteError {
+        NotInLibrary { path } => {
+            en: "{path} isn't in any library",
+            ja: "{path} はどのライブラリにも含まれていません",
+        },
+        HoldsLibrary { name } => {
+            en: "The folder contains the library \"{name}\". Remove that library first.",
+            ja: "フォルダーの中にライブラリ「{name}」があります。先にそのライブラリの登録を解除\
+                 してください。",
+        },
+        Read { path, source } => {
+            en: "Couldn't read {path}: {source}",
+            ja: "{path} を読み取れませんでした：{source}",
+        },
+        Recycle(error) => { en: "{error}", ja: "{error}" },
+    }
+}
 
 /// 刪除前算好、要給使用者確認的內容。
 #[derive(Debug, Clone, PartialEq, Eq)]

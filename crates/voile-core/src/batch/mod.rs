@@ -15,7 +15,7 @@ use std::io;
 use std::path::PathBuf;
 
 use crate::draft::SaveError;
-use crate::language::{Localized, Reason};
+use crate::language::{Reason, localized};
 use crate::tags::TagError;
 
 pub use replace::{
@@ -77,7 +77,20 @@ impl fmt::Display for SkipReason {
     }
 }
 
-impl Localized for SkipReason {}
+localized! {
+    SkipReason {
+        Unsaved => {
+            en: "It has unsaved changes or a draft, so save or discard them first",
+            ja: "未保存の変更か下書きがあるため、先に保存するか破棄してください",
+        },
+        Changed => {
+            en: "The file was modified by another app in the meantime",
+            ja: "その間に別のアプリでファイルが変更されました",
+        },
+        Missing => { en: "The file no longer exists", ja: "ファイルが存在しなくなりました" },
+        Failed(reason) => { en: "{reason}", ja: "{reason}" },
+    }
+}
 
 impl From<TagError> for SkipReason {
     fn from(error: TagError) -> Self {

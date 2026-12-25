@@ -38,7 +38,7 @@ impl Browser {
         if !self.links.collapsed {
             section = section.push(match found {
                 None => note(Backlinks::Checking),
-                Some(Err(error)) => text(Backlinks::Failed {
+                Some(Err(error)) => theme::user_text(Backlinks::Failed {
                     error: error.clone(),
                 })
                 .size(13)
@@ -108,8 +108,8 @@ fn backlink_list(list: &[Backlink]) -> Element<'_, Message> {
             count: backlink.count,
         };
         let label = column![
-            text(backlink.document.display_title()).size(15),
-            text(details).size(12).style(faded_text),
+            theme::user_text(backlink.document.display_title()).size(15),
+            theme::user_text(details).size(12).style(faded_text),
         ]
         .spacing(2);
         theme::shaped(label, Shape::Menu, Kind::Text)
@@ -131,7 +131,7 @@ fn broken_row<'a>(
     };
     let document: Element<'a, Message> = match &link.title {
         Some(title) => column![
-            text(title).size(14),
+            theme::user_text(title).size(14),
             text(&link.relative)
                 .size(12)
                 .wrapping(text::Wrapping::WordOrGlyph)
@@ -139,7 +139,7 @@ fn broken_row<'a>(
         ]
         .spacing(2)
         .into(),
-        None => text(&link.relative).size(14).into(),
+        None => theme::user_text(&link.relative).size(14).into(),
     };
     let content = row![
         container(document).width(FillPortion(3)),

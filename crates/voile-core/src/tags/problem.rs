@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::language::Localized;
+use crate::language::localized;
 
 /// 標籤本身不能用的原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
@@ -13,7 +13,15 @@ pub enum TagProblem {
     Control,
 }
 
-impl Localized for TagProblem {}
+localized! {
+    TagProblem {
+        Blank => { en: "is empty", ja: "が空です" },
+        Control => {
+            en: "contains line breaks or control characters",
+            ja: "に改行か制御文字が含まれています",
+        },
+    }
+}
 
 /// frontmatter 的 `tags`、`archived` 無法自動修改的原因。中文接在欄位名稱後面讀。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
@@ -56,4 +64,34 @@ pub enum FieldProblem {
     Mismatch,
 }
 
-impl Localized for FieldProblem {}
+localized! {
+    FieldProblem {
+        Unrecognized => { en: "its format can't be recognized", ja: "書き方を認識できない" },
+        Frontmatter => {
+            en: "its front matter can't be recognized",
+            ja: "フロントマター自体を認識できない",
+        },
+        SeveralLines => { en: "it spans several lines", ja: "複数の行にまたがっている" },
+        Repeated => { en: "it appears more than once", ja: "2 回以上書かれている" },
+        Inner => {
+            en: "it isn't at the top level of the front matter",
+            ja: "フロントマターの最上位にない",
+        },
+        NotAList => { en: "it isn't a list or a string", ja: "リストでも文字列でもない" },
+        NestedList => { en: "it is a nested list", ja: "入れ子のリストになっている" },
+        InlineListLines => {
+            en: "its inline list spans several lines",
+            ja: "インラインのリストが複数の行にまたがっている",
+        },
+        ListIndent => {
+            en: "its block list isn't indented consistently",
+            ja: "ブロックのリストのインデントがそろっていない",
+        },
+        ListItem => { en: "a list item can't be recognized", ja: "リストの項目を認識できない" },
+        NothingToChange => { en: "there is nothing in it to change", ja: "変更できる箇所がない" },
+        Mismatch => {
+            en: "the rewritten result isn't what was expected",
+            ja: "書き換えた結果が想定と異なる",
+        },
+    }
+}

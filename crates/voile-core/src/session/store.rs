@@ -7,7 +7,7 @@ use thiserror::Error;
 
 use super::Session;
 use crate::draft::{config_dir, write_atomically};
-use crate::language::Localized;
+use crate::language::localized;
 
 const FORMAT_VERSION: u32 = 1;
 const FILE_NAME: &str = "session.json";
@@ -47,7 +47,22 @@ pub enum SessionError {
     },
 }
 
-impl Localized for SessionError {}
+localized! {
+    SessionError {
+        Io { path, source } => {
+            en: "Couldn't access the session file {path}: {source}",
+            ja: "閲覧状態 {path} にアクセスできませんでした：{source}",
+        },
+        Corrupt { path, source } => {
+            en: "The session file {path} is corrupted: {source}",
+            ja: "閲覧状態 {path} が破損しています：{source}",
+        },
+        UnknownVersion { path, version } => {
+            en: "The session file {path} uses format version {version}, which can't be read",
+            ja: "閲覧状態 {path} の形式バージョン {version} は読み取れません",
+        },
+    }
+}
 
 #[derive(Serialize)]
 struct SessionFileRef<'a> {
