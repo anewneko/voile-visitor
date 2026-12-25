@@ -6,9 +6,9 @@ messages! {
         Position { current: usize, total: usize } => {
             zh: "第 {current}／{total} 處",
             en: "{current} of {total}",
-            ja: "{current}／{total} か所目",
+            ja: "{current}／{total}",
         },
-        Nothing => { zh: "找不到", en: "No matches", ja: "見つかりません" },
+        Nothing => { zh: "找不到", en: "Not found", ja: "一致なし" },
         Previous => {
             zh: "上一處（Shift+Enter、Shift+F3）",
             en: "Previous match (Shift+Enter, Shift+F3)",
