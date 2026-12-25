@@ -78,15 +78,19 @@ impl Browser {
 
     pub(super) fn reading<'a>(&'a self, tab: &'a Tab, focused: bool) -> Element<'a, Message> {
         let mut reading = column![];
+        let split = self.split.is_some();
+        let finding = split && tab.find.open && tab.content.loaded().is_some();
         let bars: Vec<_> = [
             self.tag_bar(tab),
             self.image_bar_of(tab).filter(|_| tab.mode != Mode::Source),
+            finding.then(|| find::half_panel(&tab.find, focused)),
         ]
         .into_iter()
         .flatten()
         .collect();
-        if !bars.is_empty() {
-            reading = reading.push(Column::with_children(bars).padding(padding::top(BARS_TOP)));
+        if split || !bars.is_empty() {
+            let top = if bars.is_empty() { 0.0 } else { BARS_TOP };
+            reading = reading.push(Column::with_children(bars).padding(padding::top(top)));
         }
         let reading = reading.push(self.content_of(tab, focused));
         reading.width(Fill).height(Fill).into()
@@ -116,8 +120,8 @@ impl Browser {
                 let page = self.with_context_menu(page.into(), focused);
                 let split = self.split.is_some();
                 let mut corner = column![].spacing(6).align_x(Right);
-                if tab.find.open {
-                    corner = corner.push(find::panel(&tab.find, focused, split));
+                if tab.find.open && !split {
+                    corner = corner.push(find::panel(&tab.find, focused));
                 }
                 let corner = corner.push(Self::mode_switch(tab));
                 let corner = container(corner)
@@ -177,14 +181,20 @@ impl Browser {
             ]
             .spacing(LOGO_CLEARANCE)
             .align_x(Center),
-            text(About::Tagline).size(17).font(render::heading_font()),
+            text(About::Tagline)
+                .size(17)
+                .font(render::heading_font())
+                .align_x(Center),
             text(Welcome::Help).size(15),
             row![
                 theme::button_with(Icon::OpenFile, Welcome::Open, Shape::Large, Kind::Primary)
                     .on_press(Message::OpenDialog),
                 tooltip(create, hint(Welcome::CreateTip), tooltip::Position::Bottom),
             ]
-            .spacing(12),
+            .spacing(12)
+            .wrap()
+            .vertical_spacing(8)
+            .align_x(Center),
         ]
         .spacing(16)
         .align_x(Center);
@@ -210,8 +220,10 @@ impl Browser {
                 |name| name.display().to_string(),
             );
             let label = column![
-                text(name).size(15),
-                text(path.display().to_string()).size(12).style(faded_text),
+                theme::user_text(name).size(15),
+                theme::user_text(path.display().to_string())
+                    .size(12)
+                    .style(faded_text),
             ]
             .spacing(2);
             theme::shaped(label, Shape::Menu, Kind::Text)
@@ -249,10 +261,10 @@ fn problem<'a>(title: Problem, detail: impl IntoFragment<'a>, tab: &Tab) -> Elem
     );
     let body: Column<'a, Message> = column![
         text(title).size(26),
-        text(tab.path().display().to_string())
+        theme::user_text(tab.path().display().to_string())
             .size(14)
             .style(faded_text),
-        text(detail).size(15),
+        theme::user_text(detail).size(15),
         actions,
     ]
     .spacing(14)

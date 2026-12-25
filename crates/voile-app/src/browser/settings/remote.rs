@@ -65,7 +65,7 @@ impl Browser {
         } else {
             Column::with_children(hosts.iter().map(|host| {
                 row![
-                    text(host.as_str()).size(TEXT_SIZE).width(Fill),
+                    theme::user_text(host.as_str()).size(TEXT_SIZE).width(Fill),
                     theme::button(words::Images::RemoveHost, Shape::Small, Kind::Text)
                         .on_press(settings(SettingsMessage::RemoveHost(host.clone()))),
                 ]
@@ -98,6 +98,7 @@ impl Browser {
             row![theme::focus_ring(input), add]
                 .spacing(8)
                 .align_y(Center)
+                .wrap()
         ]
         .spacing(10);
         if let Some(error) = &state.host_error {

@@ -113,7 +113,7 @@ const SHOTS: [&str; 87] = [
     "outside-draft",
 ];
 
-fn choose(harness: &mut Harness, language: Language) {
+pub(super) fn choose(harness: &mut Harness, language: Language) {
     let choice = LanguageChoice::Fixed(language);
     harness.send(Message::Settings(SettingsMessage::Language(choice)));
 }

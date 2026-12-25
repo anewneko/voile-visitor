@@ -98,7 +98,7 @@ fn preview_list<'a>(
         notes.push(Common::Because { name, reason }.into());
     }
     for note in &notes {
-        list = list.push(text(note).size(12).style(faded_text));
+        list = list.push(theme::user_text(note).size(12).style(faded_text));
     }
     let apply = theme::button(
         Replace::Submit {

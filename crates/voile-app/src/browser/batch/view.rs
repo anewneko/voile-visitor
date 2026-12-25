@@ -157,7 +157,7 @@ fn existing_tags<'a>(state: &'a Batch, input: &str) -> Element<'a, Message> {
 
 fn confirm_card(pending: &Pending, running: bool) -> Element<'_, Message> {
     let mut lines = column![
-        text(pending.question()).size(15),
+        theme::user_text(pending.question()).size(15),
         text(Confirm::NoUndo).size(13)
     ]
     .spacing(6);
@@ -186,7 +186,7 @@ fn outcome_card<'a>(state: &'a Batch, outcome: &'a Outcome) -> Element<'a, Messa
             |document| document.relative.clone(),
         );
         lines = lines.push(
-            text(words::Outcome::SkippedDocument {
+            theme::user_text(words::Outcome::SkippedDocument {
                 name,
                 reason: skipped.reason.clone().into(),
             })

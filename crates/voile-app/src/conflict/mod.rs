@@ -131,12 +131,14 @@ fn card_view<'a>(card: Card) -> Element<'a, Choice> {
                 .on_press(choice)
                 .into()
         });
-    let mut body: Column<'a, Choice> =
-        column![text(&card.title).size(20), text(&card.detail).size(15),]
-            .spacing(12)
-            .max_width(560);
+    let mut body: Column<'a, Choice> = column![
+        theme::user_text(&card.title).size(20),
+        theme::user_text(&card.detail).size(15),
+    ]
+    .spacing(12)
+    .max_width(560);
     if let Some(note) = card.note {
-        body = body.push(text(&note).size(13).style(faded_text));
+        body = body.push(theme::user_text(&note).size(13).style(faded_text));
     }
     body = body.push(row(buttons).spacing(8).wrap());
     let dialog = container(body).padding(24).style(theme::style::card_dialog);

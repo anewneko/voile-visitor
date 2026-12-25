@@ -10,6 +10,7 @@ use crate::browser::view::faded_text;
 use crate::i18n::Phrase;
 use crate::i18n::common::Common;
 use crate::i18n::repair::{Confirm, Creation, Outcome};
+use crate::theme;
 
 pub(super) fn confirm_view<'a>(
     options: &'a RepairOptions,
@@ -50,7 +51,7 @@ fn document_row((index, item): (usize, &Row)) -> Element<'_, Message> {
     let edit = &item.edit;
     let title = edit.title.as_deref().unwrap_or(&edit.relative);
     let name = column![
-        text(title).size(TEXT_SIZE),
+        theme::user_text(title).size(TEXT_SIZE),
         text(&edit.relative)
             .size(12)
             .wrapping(text::Wrapping::WordOrGlyph)

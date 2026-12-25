@@ -15,6 +15,7 @@ const CONTEXT: usize = 3;
 const GAP: f32 = 12.0;
 const TEXT_SIZE: f32 = 14.0;
 const ONE_LINE_WIDTH: f32 = 740.0;
+const FIXED_HELP_HEIGHT: f32 = 500.0;
 
 pub(in crate::conflict) fn view<'a>(
     compare: &'a Compare,
@@ -23,29 +24,40 @@ pub(in crate::conflict) fn view<'a>(
     narrow: bool,
 ) -> Element<'a, Choice> {
     let name = name.to_owned();
-    responsive(move |size| panel(compare, &name, zoom, narrow || size.width < ONE_LINE_WIDTH))
-        .into()
+    responsive(move |size| {
+        let room = Room {
+            narrow: narrow || size.width < ONE_LINE_WIDTH,
+            short: size.height < FIXED_HELP_HEIGHT,
+        };
+        panel(compare, &name, zoom, room)
+    })
+    .into()
 }
 
-fn panel<'a>(compare: &'a Compare, name: &str, zoom: Zoom, narrow: bool) -> Element<'a, Choice> {
+#[derive(Clone, Copy)]
+struct Room {
+    narrow: bool,
+    short: bool,
+}
+
+fn panel<'a>(compare: &'a Compare, name: &str, zoom: Zoom, room: Room) -> Element<'a, Choice> {
     let merge = &compare.merge;
-    let header = column![
-        text(Words::Title {
-            name: name.to_owned()
-        })
-        .size(20),
-        text(Words::Help).size(13).style(style::faded(0.75)),
-    ]
-    .spacing(6);
-    let panel = column![
-        header,
-        toolbar(merge, narrow),
-        headings(),
-        scrollable(segments(merge, zoom).padding([0, 14]))
-            .height(Fill)
-            .width(Fill),
-    ]
-    .spacing(12);
+    let title = text(Words::Title {
+        name: name.to_owned(),
+    })
+    .size(20);
+    let help = text(Words::Help).size(13).style(style::faded(0.75));
+    let toolbar = toolbar(merge, room.narrow);
+    let segments = segments(merge, zoom).padding([0, 14]);
+    let list = |content| scrollable(content).height(Fill).width(Fill);
+    let panel = if room.short {
+        let content = column![container(help).padding([0, 14]), headings(), segments];
+        column![title, toolbar, list(content.spacing(12))]
+    } else {
+        let header = column![title, help].spacing(6);
+        column![header, toolbar, headings(), list(column![segments])]
+    };
+    let panel = panel.spacing(12);
     let dialog = container(panel)
         .padding(20)
         .width(Fill)

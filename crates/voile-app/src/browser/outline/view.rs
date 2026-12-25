@@ -40,7 +40,7 @@ impl Browser {
             .text_size(13);
         let mut body = column![
             row![
-                text(page.folder.display().to_string())
+                theme::user_text(page.folder.display().to_string())
                     .size(13)
                     .style(faded_text)
                     .width(Fill),
@@ -57,7 +57,7 @@ impl Browser {
         .max_width(860);
         body = body.push(match &page.listing {
             Listing::Loading => text(Outline::Loading).size(15).into(),
-            Listing::Failed(error) => text(Outline::Failed {
+            Listing::Failed(error) => theme::user_text(Outline::Failed {
                 error: error.clone(),
             })
             .size(15)

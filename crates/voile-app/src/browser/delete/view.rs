@@ -39,7 +39,7 @@ pub(in crate::browser) fn delete_view(form: &DeleteForm) -> Element<'_, Message>
     match &form.plan {
         Some(plan) => {
             for line in effects(plan) {
-                body = body.push(text(&line).size(TEXT_SIZE));
+                body = body.push(theme::user_text(&line).size(TEXT_SIZE));
             }
         }
         None if form.problem.is_none() => {
@@ -53,7 +53,11 @@ pub(in crate::browser) fn delete_view(form: &DeleteForm) -> Element<'_, Message>
         body = body.push(text(Delete::Running).size(NOTE_SIZE).style(faded_text));
     }
     if let Some(problem) = &form.problem {
-        body = body.push(text(problem).size(NOTE_SIZE).style(problem_text));
+        body = body.push(
+            theme::user_text(problem)
+                .size(NOTE_SIZE)
+                .style(problem_text),
+        );
     }
     let ready = form.plan.is_some() && !form.running;
     let actions = row![

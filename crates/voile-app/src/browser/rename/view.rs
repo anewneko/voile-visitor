@@ -29,7 +29,10 @@ pub(in crate::browser) fn rename_view(form: &RenameForm) -> Element<'_, Message>
         .padding([5, 8])
         .style(theme::style::input);
     let note: Element<'_, Message> = match (&form.problem, &form.stage) {
-        (Some(problem), _) => text(problem).size(NOTE_SIZE).style(problem_text).into(),
+        (Some(problem), _) => theme::user_text(problem)
+            .size(NOTE_SIZE)
+            .style(problem_text)
+            .into(),
         (None, Stage::Confirming(plan)) => effect(plan),
         (None, Stage::Planning(_)) => faded(Rename::Planning),
         (None, Stage::Running) => faded(Rename::Running),

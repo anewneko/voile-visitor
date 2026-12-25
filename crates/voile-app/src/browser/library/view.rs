@@ -21,7 +21,7 @@ impl Browser {
             .spacing(16)
             .max_width(760);
         if let Some(problem) = libraries.problem() {
-            body = body.push(text(problem).size(14).style(text::danger));
+            body = body.push(theme::user_text(problem).size(14).style(text::danger));
         }
         let entries = libraries.entries();
         if entries.is_empty() {
@@ -66,13 +66,13 @@ impl Browser {
     fn library_row<'a>(&'a self, entry: &'a LibraryEntry) -> Element<'a, Message> {
         let id = entry.id();
         let status = self.libraries.status(id);
-        let state = text(describe(status)).size(13);
+        let state = theme::user_text(describe(status)).size(13);
         let state = if is_problem(status) {
             state.style(text::danger)
         } else {
             state
         };
-        let name = text(entry.name()).size(18);
+        let name = theme::user_text(entry.name()).size(18);
         let name: Element<'_, Message> = match self.access_mark(entry) {
             Some(mark) => beside(name, mark).into(),
             None => name.into(),

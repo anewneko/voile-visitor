@@ -200,7 +200,7 @@ fn result_card<'a>(
     checked: bool,
 ) -> Element<'a, Message> {
     let head = row![
-        text(hit.document.display_title()).size(17),
+        theme::user_text(hit.document.display_title()).size(17),
         text(hit.library.name()).size(12).style(faded_text),
     ]
     .spacing(10)
@@ -214,7 +214,7 @@ fn result_card<'a>(
         details.push(Hit::Matches { count: hit.matches }.to_string());
     }
     let details = Details(details).to_string();
-    let mut card = column![head, text(details).size(12).style(faded_text)].spacing(4);
+    let mut card = column![head, theme::user_text(details).size(12).style(faded_text)].spacing(4);
     if let Some(labels) = labels(hit) {
         card = card.push(labels);
     }

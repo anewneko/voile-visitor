@@ -23,11 +23,11 @@ fn edit(edit: Edit) -> Message {
 }
 
 pub(super) fn label<'a>(content: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    text(content).size(TEXT_SIZE).into()
+    theme::user_text(content).size(TEXT_SIZE).into()
 }
 
 pub(super) fn heading<'a>(content: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    text(content)
+    theme::user_text(content)
         .size(TEXT_SIZE)
         .font(crate::render::ui_bold_font())
         .into()
