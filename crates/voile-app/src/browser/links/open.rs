@@ -1,9 +1,9 @@
 use std::path::Path;
 
 use iced::Task;
-use voile_core::document::Document;
-use voile_core::link::{HistoryEntry, ScrollPosition};
+use voile_core::link::HistoryEntry;
 
+use crate::browser::loading::Arrival;
 use crate::browser::{Browser, Go, Message};
 use crate::i18n::common::Notice;
 
@@ -26,11 +26,7 @@ impl Browser {
         if background {
             return self.open_in_tab(&path, first, true);
         }
-        let entry = HistoryEntry {
-            position: block_in_file(&path, first),
-            ..HistoryEntry::new(path, None)
-        };
-        self.leave_then(Go::Push(entry))
+        self.leave_then(Go::PushAt(HistoryEntry::new(path, None), first))
     }
 
     pub(super) fn open_in_tab(
@@ -42,19 +38,16 @@ impl Browser {
         let existing = self.find_open(path);
         let id = match existing.and_then(|id| self.tab_mut(id)) {
             Some(tab) => {
-                let position = match tab.content.loaded() {
-                    Some(loaded) => block_at(&loaded.document, offset),
-                    None => block_in_file(path, offset),
-                };
-                if position.is_some() {
-                    tab.history.current_mut().position = position;
+                match &mut tab.loading {
+                    Some(loading) => loading.arrival = Arrival::Offset(offset),
+                    None => tab.place_at(offset),
                 }
                 tab.id
             }
-            None => self.insert_tab(HistoryEntry {
-                position: block_in_file(path, offset),
-                ..HistoryEntry::new(path.to_path_buf(), None)
-            }),
+            None => self.insert_tab_with(
+                HistoryEntry::new(path.to_path_buf(), None),
+                Arrival::Offset(offset),
+            ),
         };
         if background {
             self.status = Some(
@@ -67,18 +60,4 @@ impl Browser {
         }
         self.reveal_tab(id)
     }
-}
-
-fn block_in_file(path: &Path, offset: usize) -> Option<ScrollPosition> {
-    let document = Document::open(path).ok()?;
-    block_at(&document, offset)
-}
-
-fn block_at(document: &Document, offset: usize) -> Option<ScrollPosition> {
-    let block = document.block_at(offset)?;
-    let index = document.index_of(block.id())?;
-    Some(ScrollPosition {
-        block: index,
-        within: 0.0,
-    })
 }

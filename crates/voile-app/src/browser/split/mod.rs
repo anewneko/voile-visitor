@@ -4,8 +4,11 @@ mod stored;
 mod twin;
 mod view;
 
+use std::sync::Arc;
+
 use iced::Task;
 use iced::widget::operation;
+use voile_core::watch::Observation;
 
 use super::mode::Mode;
 use super::tab::{Restore, Tab, TabId};
@@ -56,7 +59,7 @@ pub(crate) enum Change {
     Replace(TabId),
     End { keep: TabId },
     Close(Vec<TabId>),
-    Refresh(TabId),
+    Refresh(TabId, Arc<Observation>),
     Resize(f32),
     Mode(TabId, Mode),
     Zoom,
@@ -216,7 +219,7 @@ impl Browser {
                 let seen = layouts.iter().find(|(tab, _)| *tab == id);
                 self.apply_mode(id, mode, seen.map(|(_, layout)| layout))
             }
-            Change::Refresh(id) => self.refresh_twin(id, layouts),
+            Change::Refresh(id, written) => self.refresh_twin(id, &written, layouts),
             Change::Resize(ratio) => {
                 if let Some(split) = &mut self.split {
                     split.ratio = ratio;

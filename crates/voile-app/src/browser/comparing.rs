@@ -1,6 +1,7 @@
 use iced::Task;
 use voile_core::diff::Diff;
 
+use super::drafting::After;
 use super::tab::{Loaded, TabId};
 use super::watching::refresh;
 use super::{Browser, Message};
@@ -71,19 +72,14 @@ impl Browser {
         );
         loaded.draft_dirty = true;
         let modified = loaded.editor.is_modified();
-        let persisted = self.persist(id);
-        self.status = Some(match (modified, persisted) {
-            (_, Err(error)) => Notice::MergedWithoutDraft { error }.into(),
-            (true, Ok(())) => Notice::Merged {
-                path: path.display().to_string(),
-            }
-            .into(),
-            (false, Ok(())) => Notice::MergedSame {
-                path: path.display().to_string(),
-            }
-            .into(),
-        });
-        task.map(Message::Editor)
+        let path = path.display().to_string();
+        let notice = if modified {
+            Notice::Merged { path }
+        } else {
+            Notice::MergedSame { path }
+        };
+        let settled = self.settle(vec![id], After::Merge(notice.into()));
+        Task::batch([task.map(Message::Editor), settled])
     }
 
     fn comparing_tab(&mut self, id: TabId) -> Option<(std::path::PathBuf, &mut Loaded)> {

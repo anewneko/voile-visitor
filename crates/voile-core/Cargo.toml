@@ -4,6 +4,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# 測試用：讓指定資料夾的讀寫變慢（見 src/disk/）。產品不會開啟。
+slow-disk = []
+
 [dependencies]
 dirs.workspace = true
 notify.workspace = true

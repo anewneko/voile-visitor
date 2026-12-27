@@ -59,7 +59,7 @@ fn the_warning_before_losing_edits_stays() {
     harness.browser.exit_blocked = true;
     harness.browser.status = Some(
         Draft::ExitBlocked {
-            problem: Draft::CannotWrite.into(),
+            problem: Draft::NoFolder.into(),
         }
         .into(),
     );

@@ -1,4 +1,5 @@
 mod debounce;
+mod observe;
 mod paths;
 mod react;
 mod watcher;

@@ -67,3 +67,12 @@ fn read_only_files_are_not_replaced() {
     assert_eq!(fs::read(&path).unwrap(), b"original\n");
     assert_eq!(dir.file_names(), ["doc.md"]);
 }
+
+#[test]
+fn the_new_content_reaches_the_disk_before_it_replaces_the_original() {
+    let source = include_str!("../write.rs");
+    let synced = source.find("output.sync_all()?;");
+    assert!(synced.is_some(), "寫入流程不可以拿掉 sync_all");
+    let replaced = "write_temp(&temp, &target, fill).and_then(|()| fs::rename(&temp, &target))";
+    assert!(source.contains(replaced), "必須先寫完暫存檔再改名");
+}

@@ -131,6 +131,10 @@ impl Browser {
     }
 
     fn begin_new_file(&mut self, path: &Path) -> Task<Message> {
+        if self.is_opening(path) {
+            self.creating = Some(path.to_path_buf());
+            return Task::none();
+        }
         let created = path.display().to_string();
         let notice = self.status.take();
         let opened = self

@@ -1,17 +1,18 @@
 use std::path::Path;
 
+use voile_core::disk::PathKind;
 use voile_core::link::{LinkTarget, is_markdown_path};
 
 const SEARCH_PREFIXES: [char; 2] = ['?', '？'];
 
-pub(crate) fn search_text(input: &str, target: &LinkTarget) -> Option<String> {
+pub(crate) fn search_text(input: &str, target: &LinkTarget, kind: PathKind) -> Option<String> {
     if let Some(rest) = input.strip_prefix(SEARCH_PREFIXES) {
         return Some(rest.trim().to_owned());
     }
-    let LinkTarget::File { path, .. } = target else {
+    if !matches!(target, LinkTarget::File { .. }) {
         return None;
-    };
-    (!path.exists() && !looks_like_path(input)).then(|| input.to_owned())
+    }
+    (kind == PathKind::Missing && !looks_like_path(input)).then(|| input.to_owned())
 }
 
 fn looks_like_path(input: &str) -> bool {
@@ -30,13 +31,14 @@ fn has_drive(input: &str) -> bool {
 mod tests {
     use std::path::Path;
 
+    use voile_core::disk::{PathKind, path_kind};
     use voile_core::link::LinkTarget;
 
     use super::search_text;
 
     fn classify(input: &str) -> Option<String> {
         let base = std::env::temp_dir();
-        search_text(input, &LinkTarget::resolve(input, &base))
+        search_text(input, &LinkTarget::resolve(input, &base), PathKind::Missing)
     }
 
     #[test]
@@ -83,10 +85,16 @@ mod tests {
         let file = base.join(&name);
         std::fs::write(&file, "x").unwrap();
         let target = LinkTarget::resolve(&name, &base);
-        assert_eq!(search_text(&name, &target), None);
+        assert_eq!(
+            search_text(&name, &target, path_kind(Path::new(&file))),
+            None
+        );
         std::fs::remove_file(&file).unwrap();
         assert!(!Path::new(&file).exists());
         let target = LinkTarget::resolve(&name, &base);
-        assert_eq!(search_text(&name, &target), Some(name));
+        assert_eq!(
+            search_text(&name, &target, path_kind(Path::new(&file))),
+            Some(name)
+        );
     }
 }

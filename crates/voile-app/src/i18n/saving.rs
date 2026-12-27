@@ -27,11 +27,6 @@ messages! {
             en: "The app's settings folder wasn't found, so the draft couldn't be saved",
             ja: "アプリの設定フォルダーが見つからないため、下書きを保存できませんでした",
         },
-        CannotWrite => {
-            zh: "無法寫入草稿",
-            en: "Couldn't save the draft",
-            ja: "下書きを保存できませんでした",
-        },
         Restored { path: String } => {
             zh: "已還原上次未存的變更：{path}",
             en: "Restored the unsaved changes from last time: {path}",

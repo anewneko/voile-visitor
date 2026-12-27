@@ -7,6 +7,7 @@ use voile_core::session::{
     CursorPlace, Session, SessionStore, TabState, ViewPlace, WindowState, WindowTracker,
 };
 
+use super::loading::Arrival;
 use super::mode::Mode;
 use super::screen;
 use super::split::{Layouts, Split};
@@ -16,7 +17,6 @@ use super::{Browser, Message};
 use crate::editor::EDITOR_ID;
 use crate::i18n::Phrase;
 use crate::i18n::window::Notice;
-use crate::render::PageLayout;
 
 pub(crate) const DEFAULT_WINDOW: (f32, f32) = (1100.0, 850.0);
 const SESSION_DELAY: Duration = Duration::from_secs(1);
@@ -86,11 +86,13 @@ impl Resume {
 }
 
 pub(super) struct SessionState {
-    store: Option<SessionStore>,
+    pub(super) store: Option<SessionStore>,
     pub(super) delay: Duration,
     pending: Option<Instant>,
-    written: Vec<u8>,
-    failed: bool,
+    pub(super) written: Vec<u8>,
+    pub(super) failed: bool,
+    pub(super) writing: bool,
+    pub(super) next: Option<Vec<u8>>,
     window: WindowTracker,
     pub(super) pinned: Option<TabId>,
     screen_checked: bool,
@@ -104,6 +106,8 @@ impl SessionState {
             pending: None,
             written: Vec::new(),
             failed: false,
+            writing: false,
+            next: None,
             window: WindowTracker::new(resume.window()),
             pinned: None,
             screen_checked: false,
@@ -112,6 +116,10 @@ impl SessionState {
 
     pub(super) fn unpin(&mut self) {
         self.pinned = None;
+    }
+
+    pub(super) fn is_writing(&self) -> bool {
+        self.writing
     }
 
     pub(super) fn wants_activity(&self) -> bool {
@@ -148,16 +156,14 @@ impl Browser {
         self.sidebar = super::sidebar::Sidebar::restore(previous.sidebar.clone());
         let active = previous.active_index();
         let split = previous.valid_split();
-        let theme = self.theme();
         let mut focus = Task::none();
         for (index, state) in previous.tabs.into_iter().enumerate() {
             let id = self.new_tab_id();
             let serial = self.new_serial();
-            let mut tab = Tab::with_history(id, state.history, &theme, serial);
+            let mut tab = Tab::waiting(id, state.history, serial);
             tab.mode = Mode::stored(state.locked, state.source);
             let mode = tab.mode;
-            self.tabs.push(tab);
-            self.recover(id);
+            let _ = self.load_new_tab(tab, self.tabs.len(), Arrival::Plain);
             let cursor = state.cursor.as_ref().filter(|_| mode != Mode::Locked);
             let resumed = self.relocate(id, state.view.as_ref(), cursor);
             if active == Some(index) {
@@ -301,36 +307,6 @@ impl Browser {
         }
     }
 
-    fn keep_session(&mut self, layouts: &[(TabId, PageLayout)]) {
-        if self.session.store.is_none() {
-            return;
-        }
-        if self.session.pinned.is_none() {
-            for (id, layout) in layouts {
-                self.remember(*id, Some(layout));
-            }
-        }
-        let bytes = SessionStore::encode(&self.snapshot());
-        if bytes == self.session.written {
-            return;
-        }
-        let Some(store) = &self.session.store else {
-            return;
-        };
-        match store.write(&bytes) {
-            Ok(()) => {
-                self.session.written = bytes;
-                self.session.failed = false;
-            }
-            Err(error) => {
-                if !self.session.failed {
-                    self.status = Some(error.into());
-                }
-                self.session.failed = true;
-            }
-        }
-    }
-
     pub(super) fn snapshot(&self) -> Session {
         Session {
             window: self.session.window.state(),
@@ -348,10 +324,11 @@ impl Browser {
 }
 
 fn tab_state(tab: &Tab) -> TabState {
-    let loaded = tab.content.loaded();
+    let leaving = tab.heading_to().current().path != tab.path();
+    let loaded = tab.content.loaded().filter(|_| !leaving);
     let position = tab.history.current().position;
     TabState {
-        history: tab.history.clone(),
+        history: tab.heading_to().clone(),
         view: loaded
             .zip(position)
             .and_then(|(loaded, position)| ViewPlace::capture(&loaded.document, position)),

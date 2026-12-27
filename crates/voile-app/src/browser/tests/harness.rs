@@ -1,7 +1,5 @@
-use std::fmt::Write;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use iced::advanced::widget::Operation;
@@ -22,6 +20,7 @@ use voile_core::delete::{RecycleError, RecycleFault};
 use voile_core::draft::DraftStore;
 use voile_core::session::SessionStore;
 
+pub(super) use super::files::{Files, long_document};
 use crate::browser::input::to_message;
 use crate::browser::session::Resume;
 use crate::browser::sidebar::reveal::{RowPlace, current_id, row_place};
@@ -33,58 +32,6 @@ use crate::render::{DEFAULT_FONT, PageLayout};
 
 const WINDOW: Size = Size::new(1000.0, 700.0);
 
-pub(super) struct Files {
-    root: PathBuf,
-}
-
-impl Files {
-    pub(super) fn new() -> Self {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        let root = std::env::temp_dir().join(format!(
-            "voile-wp4-{}-{}",
-            std::process::id(),
-            COUNTER.fetch_add(1, Ordering::Relaxed)
-        ));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).expect("可建立暫存資料夾");
-        Self { root }
-    }
-
-    pub(super) fn write(&self, relative: &str, contents: &str) -> PathBuf {
-        let path = self.path(relative);
-        fs::create_dir_all(path.parent().expect("有上層資料夾")).expect("可建立資料夾");
-        fs::write(&path, contents).expect("可寫入");
-        path
-    }
-
-    pub(super) fn path(&self, relative: &str) -> PathBuf {
-        relative
-            .split('/')
-            .fold(self.root.clone(), |path, part| path.join(part))
-    }
-}
-
-impl Drop for Files {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
-}
-
-pub(super) fn long_document(title: &str, headings: &[&str]) -> String {
-    let mut source = format!("# {title}\n\n");
-    for heading in headings {
-        for index in 0..25 {
-            writeln!(source, "第 {index} 段：為了讓頁面夠長，這裡放一些文字。\n").unwrap();
-        }
-        writeln!(source, "## {heading}\n").unwrap();
-    }
-    for index in 0..25 {
-        writeln!(source, "後記 {index}：讓最後的標題也能捲到頂端。\n").unwrap();
-    }
-    source.push_str("結尾段落。\n");
-    source
-}
-
 pub(super) fn set_aside(path: &Path) -> Result<PathBuf, RecycleError> {
     let mut name = path.file_name().expect("有名稱").to_owned();
     name.push(".recycled");
@@ -94,11 +41,20 @@ pub(super) fn set_aside(path: &Path) -> Result<PathBuf, RecycleError> {
     Ok(bin)
 }
 
+fn forced_patience() -> Option<Duration> {
+    let millis = std::env::var("VOILE_TEST_PATIENCE_MS").ok()?;
+    millis.parse().ok().map(Duration::from_millis)
+}
+
 pub(super) struct Harness {
     pub(super) browser: Browser,
     renderer: iced::Renderer,
     cache: Cache,
     drafts: Option<Files>,
+    pub(super) longest: Duration,
+    pub(super) held: Option<Vec<Task<Message>>>,
+    pub(super) was_slow: bool,
+    pub(super) exited: bool,
     pub(super) clipboard: Memory,
 }
 
@@ -136,6 +92,9 @@ impl Harness {
         browser.status_timer.delay = None;
         browser.copied_timer.delay = None;
         browser.recycle = set_aside;
+        if let Some(patience) = forced_patience() {
+            browser.disk.limit_patience(patience);
+        }
         let renderer = block_on(iced::Renderer::new(DEFAULT_FONT, Pixels(16.0), None))
             .expect("可建立無視窗渲染器");
         let mut harness = Self {
@@ -143,6 +102,10 @@ impl Harness {
             renderer,
             cache: Cache::new(),
             drafts: None,
+            longest: Duration::ZERO,
+            held: None,
+            was_slow: false,
+            exited: false,
             clipboard: Memory::default(),
         };
         harness.drive(task);
@@ -150,8 +113,24 @@ impl Harness {
     }
 
     pub(super) fn send(&mut self, message: Message) {
+        let start = time::Instant::now();
         let task = self.browser.update(message);
-        self.drive(task);
+        self.longest = self.longest.max(start.elapsed());
+        self.was_slow |= self.browser.tabs.iter().any(Tab::is_slow);
+        match &mut self.held {
+            Some(held) => held.push(task),
+            None => self.drive(task),
+        }
+    }
+
+    pub(super) fn hold(&mut self) {
+        self.held = Some(Vec::new());
+    }
+
+    pub(super) fn finish(&mut self) {
+        for task in self.held.take().unwrap_or_default() {
+            self.drive(task);
+        }
     }
 
     pub(super) fn drive(&mut self, task: Task<Message>) {
@@ -161,6 +140,7 @@ impl Harness {
         while let Some(action) = block_on(stream.next()) {
             match action {
                 Action::Output(message) => self.send(message),
+                Action::Exit => self.exited = true,
                 Action::Widget(mut operation) => self.operate(operation.as_mut()),
                 Action::Clipboard(ClipboardAction::Read { channel, .. }) => {
                     let _ = channel.send(self.clipboard.0.clone());

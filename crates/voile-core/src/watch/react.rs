@@ -1,9 +1,9 @@
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+use super::observe::observe;
 use crate::draft::ContentHash;
 use crate::language::localized;
 
@@ -69,25 +69,5 @@ localized! {
 /// `base` 是目前編輯所依據的原檔雜湊，`unsaved` 是否有未存變更。內容和 `base` 相同時一律忽略，
 /// 所以自己存檔觸發的通知不會造成重新載入。有未存變更時不解碼內容，直接回報衝突。
 pub fn react(path: &Path, base: ContentHash, unsaved: bool) -> Result<Reaction, WatchError> {
-    let bytes = match fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Reaction::Missing),
-        Err(source) => {
-            return Err(WatchError::Read {
-                path: path.to_path_buf(),
-                source,
-            });
-        }
-    };
-    if ContentHash::of(&bytes) == base {
-        return Ok(Reaction::Ignore);
-    }
-    if unsaved {
-        return Ok(Reaction::Conflict);
-    }
-    String::from_utf8(bytes)
-        .map(Reaction::Reload)
-        .map_err(|_| WatchError::InvalidUtf8 {
-            path: path.to_path_buf(),
-        })
+    observe(path)?.react(path, base, unsaved)
 }

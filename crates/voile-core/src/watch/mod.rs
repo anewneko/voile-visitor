@@ -5,6 +5,7 @@
 //! 或顯示檔案已不存在。
 
 mod debounce;
+mod observe;
 mod react;
 mod watcher;
 
@@ -13,6 +14,7 @@ mod tests;
 
 use std::path::Path;
 
+pub use observe::{Observation, observe};
 pub use react::{Reaction, WatchError, react};
 pub use watcher::{DEFAULT_DELAY, Depth, MAX_WAIT, Watcher};
 

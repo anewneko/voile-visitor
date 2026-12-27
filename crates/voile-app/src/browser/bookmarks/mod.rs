@@ -68,6 +68,16 @@ pub(crate) struct Bookmarks {
     confirm_clear: bool,
     pub(super) noted: Vec<(TabId, PathBuf)>,
     pub(crate) pane: Pane,
+    list_progress: Progress,
+    visits_progress: Progress,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Progress {
+    #[default]
+    Idle,
+    Writing,
+    Outdated,
 }
 
 fn bookmark(message: BookmarkMessage) -> Message {

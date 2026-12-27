@@ -6,6 +6,7 @@ use thiserror::Error;
 
 use super::hash::ContentHash;
 use super::write::write_atomically;
+use crate::disk::reach;
 use crate::language::localized;
 
 /// 存檔失敗的原因。`Conflict`、`Missing` 時沒有寫入任何東西，要讓使用者選擇後再用 [`save_anyway`]。
@@ -63,6 +64,7 @@ localized! {
 
 /// 原檔目前內容的雜湊值；檔案不存在時為 `None`。
 pub fn current_hash(path: &Path) -> io::Result<Option<ContentHash>> {
+    reach(path);
     match fs::read(path) {
         Ok(bytes) => Ok(Some(ContentHash::of(bytes))),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),

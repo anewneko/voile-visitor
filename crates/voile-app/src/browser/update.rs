@@ -3,6 +3,7 @@ use iced::advanced::widget::{self, Operation};
 use iced::widget::{Id, operation};
 use iced::{Rectangle, Task};
 
+use super::drafting::Stored;
 use super::find;
 use super::imaging::ImageMessage;
 use super::links::LinkMessage;
@@ -21,6 +22,7 @@ use crate::render;
 impl Browser {
     pub(crate) fn update(&mut self, message: Message) -> Task<Message> {
         let before = self.status.clone();
+        self.disk.begin_update();
         let (message, focused) = self.enter_half(message);
         self.before_images(&message);
         let task = self.route(message);
@@ -33,11 +35,13 @@ impl Browser {
         self.sync_completion();
         self.sync_tag_picker();
         let pictured = self.sync_images();
+        let deferred = self.take_deferred();
         Task::batch([
             focused,
             task,
             checked,
             pictured,
+            deferred,
             self.track_status(before.as_ref()),
         ])
     }
@@ -45,6 +49,9 @@ impl Browser {
     fn route(&mut self, message: Message) -> Task<Message> {
         if let Message::Session(message) = message {
             return self.session(message);
+        }
+        if let Message::Stored(stored @ Stored::WaitingDrafts(..)) = message {
+            return self.stored(stored);
         }
         if !matches!(
             message,
@@ -54,6 +61,8 @@ impl Browser {
                 | Message::Menu(MenuMessage::Highlight(_))
                 | Message::StatusExpired(_)
                 | Message::CopyExpired(_)
+                | Message::Stored(_)
+                | Message::Loading(_)
                 | Message::Links(LinkMessage::Checked(..) | LinkMessage::Listed(..))
                 | Message::Tagging(TagMessage::Listed(..))
                 | Message::Sidebar(SidebarMessage::Listed(..) | SidebarMessage::Vanished)
@@ -180,6 +189,8 @@ impl Browser {
             | Message::Escape
             | Message::EscapeFrom { .. }
             | Message::DraftDue) => self.saving(&message),
+            Message::Stored(stored) => self.stored(stored),
+            Message::Loading(message) => self.loading(message),
             Message::CloseRequested => self.capture_session(true),
             Message::Session(message) => self.session(message),
             Message::Watch(event) => self.watching(event),

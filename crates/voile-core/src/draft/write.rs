@@ -3,6 +3,7 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::disk::reach;
 use crate::language::PathFault;
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
@@ -19,6 +20,7 @@ pub(crate) fn replace_with(
     path: &Path,
     fill: impl FnOnce(&mut File) -> io::Result<()>,
 ) -> io::Result<()> {
+    reach(path);
     let target = link_target(path);
     let temp = temp_path(&target)?;
     let result = write_temp(&temp, &target, fill).and_then(|()| fs::rename(&temp, &target));

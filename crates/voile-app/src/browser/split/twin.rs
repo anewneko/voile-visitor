@@ -1,5 +1,7 @@
+use std::sync::Arc;
+
 use iced::Task;
-use voile_core::watch::same_path;
+use voile_core::watch::{Observation, same_path};
 
 use super::Change;
 use crate::browser::tab::{Tab, TabId};
@@ -40,9 +42,13 @@ impl Browser {
         held
     }
 
-    pub(in crate::browser) fn update_twin(&self, saved: TabId) -> Task<Message> {
+    pub(in crate::browser) fn update_twin(
+        &self,
+        saved: TabId,
+        written: Observation,
+    ) -> Task<Message> {
         match self.twin(saved).filter(|twin| !twin.is_modified()) {
-            Some(twin) => self.reflow(Change::Refresh(twin.id)),
+            Some(twin) => self.reflow(Change::Refresh(twin.id, Arc::new(written))),
             None => Task::none(),
         }
     }
@@ -50,6 +56,7 @@ impl Browser {
     pub(super) fn refresh_twin(
         &mut self,
         id: TabId,
+        written: &Arc<Observation>,
         layouts: &[(TabId, PageLayout)],
     ) -> Task<Message> {
         let status = self.status.clone();
@@ -57,8 +64,8 @@ impl Browser {
             .iter()
             .find(|(tab, _)| *tab == id)
             .and_then(|(_, layout)| layout.top_block());
-        let refreshed = self.check_tab(id, Some(top));
+        let refreshed = self.react(id, written, Some(top));
         self.status = status;
-        refreshed.unwrap_or_else(Task::none)
+        refreshed
     }
 }

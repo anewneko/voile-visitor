@@ -186,9 +186,10 @@ impl Browser {
             .filter(|tab| tab.is_document())
             .filter_map(|tab| Some((tab.id, plan.destination(tab.path())?)))
             .collect();
-        for (id, to) in tabs {
-            self.follow_move(id, &to);
-        }
+        let followed: Vec<_> = tabs
+            .iter()
+            .map(|(id, to)| self.follow_move(*id, to))
+            .collect();
         for (from, to) in self.remembered(plan) {
             self.relocate_histories(&from, &to, false);
         }
@@ -198,7 +199,8 @@ impl Browser {
         }
         self.status = Some(summary(plan, report).into());
         let checked = self.check_within(plan.to());
-        Task::batch([checked, self.index_changed(plan.library().id())])
+        let indexed = self.index_changed(plan.library().id());
+        Task::batch([Task::batch(followed), checked, indexed])
     }
 
     fn remembered(&self, plan: &Relocation) -> Vec<(PathBuf, PathBuf)> {

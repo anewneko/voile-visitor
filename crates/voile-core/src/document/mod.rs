@@ -53,6 +53,7 @@ impl Document {
 
     /// 讀取檔案建立文件。內容必須是 UTF-8；BOM 與換行格式原樣保留。
     pub fn open(path: &Path) -> Result<Self, DocumentError> {
+        crate::disk::reach(path);
         let bytes = fs::read(path).map_err(|source| DocumentError::Read {
             path: path.to_path_buf(),
             source,

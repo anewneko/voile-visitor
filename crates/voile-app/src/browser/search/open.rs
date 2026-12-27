@@ -3,6 +3,7 @@ use voile_core::document::SourceRange;
 use voile_core::link::{HistoryEntry, ScrollPosition};
 use voile_core::search::find_terms;
 
+use crate::browser::loading::Arrival;
 use crate::browser::tab::TabId;
 use crate::browser::{Browser, Message};
 use crate::i18n::common::Notice;
@@ -37,10 +38,22 @@ impl Browser {
         self.reveal_tab(id)
     }
 
-    fn focus_hit(&mut self, id: TabId, terms: &[String], first: Option<SourceRange>) {
+    pub(in crate::browser) fn focus_hit(
+        &mut self,
+        id: TabId,
+        terms: &[String],
+        first: Option<SourceRange>,
+    ) {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return;
         };
+        if let Some(loading) = &mut tab.loading {
+            loading.arrival = Arrival::Hit {
+                terms: terms.to_vec(),
+                first,
+            };
+            return;
+        }
         let Some(loaded) = tab.content.loaded_mut() else {
             return;
         };

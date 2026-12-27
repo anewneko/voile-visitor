@@ -2,12 +2,15 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use iced::{Task, Theme};
+use voile_core::disk::{PathKind, path_kind};
 use voile_core::document::{Document, DocumentError};
 use voile_core::draft::ContentHash;
 use voile_core::link::{History, HistoryEntry, find_anchor};
 
 use crate::browser::find::FindBar;
+use crate::browser::loading::Loading;
 use crate::browser::mode::Mode;
+use crate::browser::saving::Saving;
 use crate::conflict::Prompt;
 use crate::editor;
 use crate::i18n::Phrase;
@@ -24,6 +27,7 @@ pub(crate) struct Tab {
     pub(crate) serial: u64,
     pub(crate) mode: Mode,
     pub(crate) find: FindBar,
+    pub(crate) loading: Option<Loading>,
 }
 
 pub(crate) enum Content {
@@ -31,6 +35,12 @@ pub(crate) enum Content {
     Missing { draft: bool },
     Failed(Phrase),
     Blank,
+    Waiting,
+}
+
+pub(crate) struct DraftWriting {
+    pub(crate) ticket: u64,
+    pub(crate) again: bool,
 }
 
 pub(crate) struct Loaded {
@@ -40,6 +50,13 @@ pub(crate) struct Loaded {
     pub(crate) base: ContentHash,
     pub(crate) prompt: Option<Prompt>,
     pub(crate) draft_dirty: bool,
+    pub(crate) draft_writing: Option<DraftWriting>,
+    pub(crate) draft_left: Option<PathBuf>,
+    pub(crate) saving: Option<Saving>,
+    pub(crate) saved_notice: Option<Phrase>,
+    pub(crate) touched: u64,
+    pub(crate) recheck: bool,
+    pub(crate) quiet: bool,
 }
 
 pub(crate) enum Restore<M> {
@@ -54,11 +71,10 @@ impl Content {
             return Self::Blank;
         }
         let path = entry.path.as_path();
-        if path.is_dir() {
-            return Self::Failed(Problem::Folder.into());
-        }
-        if !path.exists() {
-            return Self::Missing { draft: false };
+        match path_kind(path) {
+            PathKind::Folder => return Self::Failed(Problem::Folder.into()),
+            PathKind::Missing => return Self::Missing { draft: false },
+            PathKind::File => {}
         }
         if !entry.is_openable() {
             return Self::Failed(Problem::NotMarkdown.into());
@@ -75,6 +91,13 @@ impl Content {
                     base,
                     prompt: None,
                     draft_dirty: false,
+                    draft_writing: None,
+                    draft_left: None,
+                    saving: None,
+                    saved_notice: None,
+                    touched: 0,
+                    recheck: false,
+                    quiet: false,
                 }))
             }
             Err(DocumentError::Read { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
@@ -88,14 +111,14 @@ impl Content {
     pub(crate) fn loaded(&self) -> Option<&Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing { .. } | Self::Failed(_) | Self::Blank => None,
+            Self::Missing { .. } | Self::Failed(_) | Self::Blank | Self::Waiting => None,
         }
     }
 
     pub(crate) fn loaded_mut(&mut self) -> Option<&mut Loaded> {
         match self {
             Self::Page(loaded) => Some(loaded),
-            Self::Missing { .. } | Self::Failed(_) | Self::Blank => None,
+            Self::Missing { .. } | Self::Failed(_) | Self::Blank | Self::Waiting => None,
         }
     }
 }
@@ -118,30 +141,22 @@ impl Loaded {
 }
 
 impl Tab {
-    pub(crate) fn open(id: TabId, entry: HistoryEntry, theme: &Theme, serial: u64) -> Self {
-        Self::with_history(id, History::new(entry), theme, serial)
-    }
-
-    pub(crate) fn with_history(id: TabId, history: History, theme: &Theme, serial: u64) -> Self {
-        let content = Content::load(history.current(), theme);
+    pub(crate) fn waiting(id: TabId, history: History, serial: u64) -> Self {
         Self {
             id,
             history,
-            content,
+            content: Content::Waiting,
             serial,
             mode: Mode::default(),
             find: FindBar::default(),
+            loading: None,
         }
     }
 
     pub(crate) fn blank(id: TabId, serial: u64) -> Self {
         Self {
-            id,
-            history: History::new(HistoryEntry::blank()),
             content: Content::Blank,
-            serial,
-            mode: Mode::default(),
-            find: FindBar::default(),
+            ..Self::waiting(id, History::new(HistoryEntry::blank()), serial)
         }
     }
 
@@ -166,7 +181,9 @@ impl Tab {
     }
 
     pub(crate) fn address(&self) -> String {
-        if self.is_blank() {
+        if self.is_slow() {
+            self.heading_to().current().path.display().to_string()
+        } else if self.is_blank() {
             String::new()
         } else {
             self.path().display().to_string()
@@ -194,14 +211,7 @@ impl Tab {
     }
 
     pub(crate) fn is_modified(&self) -> bool {
-        self.content
-            .loaded()
-            .is_some_and(|loaded| loaded.editor.is_modified())
-    }
-
-    pub(crate) fn reload(&mut self, theme: &Theme, serial: u64) {
-        self.content = Content::load(self.history.current(), theme);
-        self.serial = serial;
+        self.content.loaded().is_some_and(Loaded::is_unsaved)
     }
 
     pub(crate) fn restore<M: Send + 'static>(&self) -> Restore<M> {

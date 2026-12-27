@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use iced::futures::channel::{mpsc, oneshot};
@@ -7,8 +8,11 @@ use iced::futures::{Stream, StreamExt};
 use iced::{Subscription, Task};
 use voile_core::draft::ContentHash;
 use voile_core::link::ScrollPosition;
-use voile_core::watch::{self, Depth, Reaction, WatchError, Watcher};
+use voile_core::watch::{self, Depth, Observation, Reaction, WatchError, Watcher};
 
+use super::drafting::After;
+use super::loading::Arrival;
+use super::observing::Observed;
 use super::tab::{Loaded, TabId};
 use super::{Browser, Message};
 use crate::conflict::Prompt;
@@ -16,7 +20,6 @@ use crate::i18n::saving::Outside;
 use crate::render::PageLayout;
 
 const RETRY_DELAY: Duration = Duration::from_millis(300);
-const MAX_RETRIES: u8 = 5;
 
 pub(super) type Top = Option<(usize, f32)>;
 
@@ -24,7 +27,13 @@ pub(super) type Top = Option<(usize, f32)>;
 pub(crate) enum Event {
     Changed(Vec<PathBuf>),
     Retry(PathBuf, u8),
-    Measured(TabId, Option<PageLayout>),
+    Observed(Arc<Observed>),
+    Measured {
+        tab: TabId,
+        layout: Option<PageLayout>,
+        base: ContentHash,
+        seen: Arc<Observation>,
+    },
 }
 
 impl Browser {
@@ -57,61 +66,76 @@ impl Browser {
                     .collect::<Vec<_>>(),
             ),
             Event::Retry(path, attempt) => self.check(&path, attempt),
-            Event::Measured(id, layout) => {
+            Event::Observed(observed) => self.observed(&observed),
+            Event::Measured {
+                tab,
+                layout,
+                base,
+                seen,
+            } => {
                 let top = layout.as_ref().and_then(PageLayout::top_block);
-                let path = self
-                    .tabs
-                    .iter()
-                    .find(|tab| tab.id == id)
-                    .map(|tab| tab.path().to_path_buf());
-                match (self.check_tab(id, Some(top)), path) {
-                    (Some(task), _) => task,
-                    (None, Some(path)) => retry(path, 1),
-                    (None, None) => Task::none(),
+                if self.base_of(tab) == Some(base) {
+                    self.react(tab, &seen, Some(top))
+                } else {
+                    self.recheck_later(tab)
                 }
             }
         }
     }
 
-    pub(in crate::browser) fn check(&mut self, changed: &Path, attempt: u8) -> Task<Message> {
-        let ids: Vec<TabId> = self
-            .tabs
-            .iter()
-            .filter(|tab| watch::concerns(changed, tab.path()))
-            .map(|tab| tab.id)
-            .collect();
-        let mut tasks = Vec::new();
-        let mut unreadable = false;
-        for id in ids {
-            match self.check_tab(id, None) {
-                Some(task) => tasks.push(task),
-                None => unreadable = true,
-            }
-        }
-        if unreadable && attempt < MAX_RETRIES {
-            tasks.push(retry(changed.to_path_buf(), attempt + 1));
-        }
-        Task::batch(tasks)
+    fn base_of(&self, id: TabId) -> Option<ContentHash> {
+        self.tab(id)?.content.loaded().map(|loaded| loaded.base)
     }
 
-    pub(super) fn check_tab(&mut self, id: TabId, measured: Option<Top>) -> Option<Task<Message>> {
+    fn recheck_later(&mut self, id: TabId) -> Task<Message> {
+        if let Some(loaded) = self.loaded(id) {
+            loaded.recheck = true;
+        }
+        self.recheck(id)
+    }
+
+    pub(super) fn recheck(&mut self, id: TabId) -> Task<Message> {
+        let Some((path, loaded)) = self.loaded_tab_mut(id) else {
+            return Task::none();
+        };
+        let busy = loaded.saving.is_some() || loaded.draft_writing.is_some();
+        if busy || !std::mem::take(&mut loaded.recheck) {
+            return Task::none();
+        }
+        self.look_at(path, 0)
+    }
+
+    pub(super) fn react(
+        &mut self,
+        id: TabId,
+        seen: &Arc<Observation>,
+        measured: Option<Top>,
+    ) -> Task<Message> {
         let shown = self.is_shown(id);
-        let tab = self.tabs.iter_mut().find(|tab| tab.id == id)?;
+        let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
+            return Task::none();
+        };
         let path = tab.path().to_path_buf();
         let Some(loaded) = tab.content.loaded_mut() else {
-            return Some(if path.exists() {
-                self.reload_tab(id)
-            } else {
-                Task::none()
-            });
+            return Task::none();
         };
-        match watch::react(&path, loaded.base, loaded.editor.is_modified()) {
-            Ok(Reaction::Ignore) => Some(Task::none()),
+        let base = loaded.base;
+        match seen.react(&path, base, loaded.editor.is_modified()) {
+            Ok(Reaction::Ignore) => {
+                loaded.quiet = false;
+                Task::none()
+            }
             Ok(Reaction::Reload(text)) => {
                 if shown && measured.is_none() {
-                    return Some(loaded.page.measure().collect().map(move |layouts| {
-                        Message::Watch(Event::Measured(id, layouts.into_iter().next()))
-                    }));
+                    let seen = Arc::clone(seen);
+                    return loaded.page.measure().collect().map(move |layouts| {
+                        Message::Watch(Event::Measured {
+                            tab: id,
+                            layout: layouts.into_iter().next(),
+                            base,
+                            seen: Arc::clone(&seen),
+                        })
+                    });
                 }
                 let top = measured.unwrap_or_else(|| {
                     tab.history
@@ -119,67 +143,55 @@ impl Browser {
                         .position
                         .map(|position| (position.block, position.within))
                 });
-                self.status = Some(
-                    Outside::Reloaded {
-                        path: path.display().to_string(),
-                    }
-                    .into(),
-                );
-                Some(self.reload_in_place(id, text, top))
+                let path = path.display().to_string();
+                if !std::mem::take(&mut loaded.quiet) {
+                    self.status = Some(Outside::Reloaded { path }.into());
+                }
+                self.reload_in_place(id, text, top)
             }
             Ok(Reaction::Conflict) => {
                 if loaded.prompt.is_none() {
                     loaded.prompt = Some(Prompt::SaveConflict { closing: false });
-                    self.status = Some(
-                        Outside::Unsaved {
-                            path: path.display().to_string(),
-                        }
-                        .into(),
-                    );
+                    let path = path.display().to_string();
+                    self.status = Some(Outside::Unsaved { path }.into());
                 }
-                Some(Task::none())
+                Task::none()
             }
-            Ok(Reaction::Missing) => Some(match self.moved_away(id, &path) {
-                Some(to) => Task::batch([self.check(&to, 0), retry(to, 1)]),
-                None => self.vanished(id, &path),
-            }),
-            Err(WatchError::InvalidUtf8 { .. }) => Some(self.reload_tab(id)),
-            Err(_) => None,
+            Ok(Reaction::Missing) => self.vanished(id),
+            Err(WatchError::InvalidUtf8 { .. }) => self.reload_tab(id),
+            Err(_) => Task::none(),
         }
     }
 
-    fn vanished(&mut self, id: TabId, path: &Path) -> Task<Message> {
+    fn vanished(&mut self, id: TabId) -> Task<Message> {
         let Some(loaded) = self.loaded(id) else {
             return Task::none();
         };
-        if loaded.editor.is_modified() {
-            loaded.draft_dirty = true;
-            if let Err(error) = self.persist(id) {
-                if let Some(loaded) = self.loaded(id) {
-                    loaded.prompt = Some(Prompt::SaveMissing { closing: false });
-                }
-                self.status = Some(Outside::GoneWithoutDraft { error }.into());
-                return Task::none();
-            }
-            self.status = Some(
-                Outside::GoneWithDraft {
-                    path: path.display().to_string(),
-                }
-                .into(),
-            );
+        if !loaded.editor.is_modified() {
+            return self.reload_tab(id);
         }
+        loaded.draft_dirty = true;
+        self.settle(vec![id], After::Vanish(id))
+    }
+
+    pub(super) fn leave_vanished(&mut self, id: TabId) -> Task<Message> {
+        let Some(tab) = self.tab(id) else {
+            return Task::none();
+        };
+        let path = tab.path().display().to_string();
+        self.status = Some(Outside::GoneWithDraft { path }.into());
         self.reload_tab(id)
     }
 
     pub(in crate::browser) fn reload_tab(&mut self, id: TabId) -> Task<Message> {
-        let theme = self.theme();
-        let serial = self.new_serial();
-        let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
+        let Some(tab) = self.tab_mut(id) else {
             return Task::none();
         };
-        tab.reload(&theme, serial);
-        self.recover(id);
-        self.refresh_shown(id)
+        if let Some(loading) = tab.loading.take() {
+            return self.load(id, loading.history, loading.arrival);
+        }
+        let history = tab.history.clone();
+        self.load(id, history, Arrival::Plain)
     }
 
     fn reload_in_place(&mut self, id: TabId, text: String, top: Top) -> Task<Message> {
@@ -225,6 +237,10 @@ pub(super) fn refresh(loaded: &mut Loaded, text: String) {
     loaded.editor.reloaded(&loaded.document);
 }
 
+pub(super) fn retry_soon(path: PathBuf) -> Task<Message> {
+    retry(path, 1)
+}
+
 pub(super) fn is_within(path: &Path, folder: &Path) -> bool {
     path.ancestors()
         .any(|above| watch::same_path(above, folder))
@@ -246,7 +262,7 @@ pub(super) fn watch_folder(folder: &PathBuf) -> impl Stream<Item = Event> + use<
     })
 }
 
-fn retry(path: PathBuf, attempt: u8) -> Task<Message> {
+pub(super) fn retry(path: PathBuf, attempt: u8) -> Task<Message> {
     let message = Message::Watch(Event::Retry(path, attempt));
     Task::perform(
         async move {

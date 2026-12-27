@@ -147,9 +147,9 @@ impl State {
         self.modified
     }
 
-    pub(crate) fn mark_saved(&mut self, document: &Document) {
-        document.source().clone_into(&mut self.baseline);
-        self.modified = false;
+    pub(crate) fn mark_saved(&mut self, saved: &str, document: &Document) {
+        saved.clone_into(&mut self.baseline);
+        self.sync_modified(document);
     }
 
     pub(crate) fn is_editing(&self) -> bool {
