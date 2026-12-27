@@ -14,13 +14,13 @@ use crate::browser::watching::Event;
 use crate::conflict::{Choice, Prompt};
 use crate::render;
 
-fn click(harness: &mut Harness, target: &str) {
+pub(super) fn click(harness: &mut Harness, target: &str) {
     harness.send(Message::Page(render::Message::LinkClicked(
         target.to_owned(),
     )));
 }
 
-fn move_outside(harness: &Harness, from: &Path, to: &Path) {
+pub(super) fn move_outside(harness: &Harness, from: &Path, to: &Path) {
     let registry = harness.browser.libraries.registry().unwrap().clone();
     move_document(&registry, from, to).unwrap();
 }

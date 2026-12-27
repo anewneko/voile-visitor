@@ -8,6 +8,7 @@ use super::fulltext::FulltextReader;
 use super::index::Index;
 use super::paths::{join, relative_key};
 use super::registry::{LibraryEntry, Registry};
+use crate::disk::reach;
 use crate::draft::ContentHash;
 
 pub(crate) const SCHEMA: &str = "
@@ -47,7 +48,9 @@ pub fn moves_after(
     entry: &LibraryEntry,
     after: i64,
 ) -> Result<Vec<MoveRecord>, LibraryError> {
-    let reader = FulltextReader::open(&registry.index_file(entry), entry.root())?;
+    let file = registry.index_file(entry);
+    reach(&file);
+    let reader = FulltextReader::open(&file, entry.root())?;
     select(&reader, "WHERE id > ?1 ORDER BY id", params![after])
 }
 
@@ -65,7 +68,9 @@ pub fn find_move(
     let Some(relative) = entry.relative(from).filter(|relative| !relative.is_empty()) else {
         return Ok(None);
     };
-    let reader = FulltextReader::open(&registry.index_file(entry), entry.root())?;
+    let file = registry.index_file(entry);
+    reach(&file);
+    let reader = FulltextReader::open(&file, entry.root())?;
     let found = select(
         &reader,
         "WHERE source_key = ?1 AND base = ?2 ORDER BY id DESC LIMIT 1",

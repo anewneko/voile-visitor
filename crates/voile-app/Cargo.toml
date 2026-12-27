@@ -32,6 +32,7 @@ winresource.workspace = true
 [dev-dependencies]
 iced_test.workspace = true
 serde_json.workspace = true
+voile-core = { workspace = true, features = ["slow-disk"] }
 
 [lints]
 workspace = true

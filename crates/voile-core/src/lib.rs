@@ -9,6 +9,7 @@ pub mod bookmarks;
 pub mod create;
 pub mod delete;
 pub mod diff;
+pub mod disk;
 pub mod document;
 pub mod draft;
 pub mod graph;

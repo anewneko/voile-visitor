@@ -99,6 +99,7 @@ pub(super) struct Harness {
     renderer: iced::Renderer,
     cache: Cache,
     drafts: Option<Files>,
+    pub(super) longest: Duration,
     pub(super) clipboard: Memory,
 }
 
@@ -143,6 +144,7 @@ impl Harness {
             renderer,
             cache: Cache::new(),
             drafts: None,
+            longest: Duration::ZERO,
             clipboard: Memory::default(),
         };
         harness.drive(task);
@@ -150,7 +152,9 @@ impl Harness {
     }
 
     pub(super) fn send(&mut self, message: Message) {
+        let start = time::Instant::now();
         let task = self.browser.update(message);
+        self.longest = self.longest.max(start.elapsed());
         self.drive(task);
     }
 

@@ -8,6 +8,7 @@ use thiserror::Error;
 
 use super::hash::ContentHash;
 use super::write::write_atomically;
+use crate::disk::reach;
 use crate::language::localized;
 
 const FORMAT_VERSION: u32 = 1;
@@ -150,6 +151,7 @@ impl DraftStore {
     /// 刪除文件的草稿；本來就沒有草稿也算成功。
     pub fn remove(&self, path: &Path) -> Result<(), DraftError> {
         let file = self.file_for(path);
+        reach(&file);
         match fs::remove_file(&file) {
             Err(source) if source.kind() != io::ErrorKind::NotFound => {
                 Err(DraftError::Io { path: file, source })
@@ -160,6 +162,7 @@ impl DraftStore {
 
     /// 所有可讀的草稿，最新的在前；損毀的草稿檔略過。
     pub fn list(&self) -> Result<Vec<Draft>, DraftError> {
+        reach(&self.dir);
         let entries = match fs::read_dir(&self.dir) {
             Ok(entries) => entries,
             Err(source) if source.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -187,6 +190,7 @@ impl DraftStore {
 }
 
 fn read_draft(file: &Path) -> Result<Option<Draft>, DraftError> {
+    reach(file);
     let bytes = match fs::read(file) {
         Ok(bytes) => bytes,
         Err(source) if source.kind() == io::ErrorKind::NotFound => return Ok(None),
