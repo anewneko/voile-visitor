@@ -50,7 +50,7 @@ impl Browser {
         if let Message::Session(message) = message {
             return self.session(message);
         }
-        if let Message::Stored(stored @ Stored::WaitingDrafts(_)) = message {
+        if let Message::Stored(stored @ Stored::WaitingDrafts(..)) = message {
             return self.stored(stored);
         }
         if !matches!(

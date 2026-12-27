@@ -6,6 +6,9 @@
 #[cfg(feature = "slow-disk")]
 mod slow;
 
+#[cfg(test)]
+mod tests;
+
 use std::path::Path;
 
 #[cfg(feature = "slow-disk")]

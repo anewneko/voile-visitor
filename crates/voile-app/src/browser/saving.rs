@@ -44,11 +44,14 @@ impl From<Result<ContentHash, SaveError>> for SaveOutcome {
 
 impl Loaded {
     pub(super) fn holds_newer_edits(&self) -> bool {
-        self.editor.is_modified()
-            && self
-                .saving
-                .as_ref()
-                .is_none_or(|saving| *saving.text != *self.document.source())
+        match &self.saving {
+            Some(saving) => *saving.text != *self.document.source(),
+            None => self.editor.is_modified(),
+        }
+    }
+
+    pub(super) fn is_unsaved(&self) -> bool {
+        self.editor.is_modified() || self.saving.is_some()
     }
 }
 

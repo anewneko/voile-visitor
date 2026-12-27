@@ -206,9 +206,7 @@ impl Tab {
     }
 
     pub(crate) fn is_modified(&self) -> bool {
-        self.content
-            .loaded()
-            .is_some_and(|loaded| loaded.editor.is_modified())
+        self.content.loaded().is_some_and(Loaded::is_unsaved)
     }
 
     pub(crate) fn restore<M: Send + 'static>(&self) -> Restore<M> {

@@ -2,6 +2,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use voile_core::disk::SlowDisk;
+
 use super::harness::{Files, Harness};
 use super::language_errors::{lost_draft, skipped, unwritable};
 use super::language_library::denied;
@@ -10,6 +12,7 @@ use super::search::with_libraries;
 use crate::browser::Message;
 use crate::browser::batch::{Action, BatchMessage, Panel};
 use crate::browser::dialog::Dialog;
+use crate::browser::loading::Arrival;
 use crate::browser::search::SearchMessage;
 use crate::browser::tagging::TagMessage;
 use crate::i18n::Phrase;
@@ -124,6 +127,16 @@ pub(super) fn visit_saving(files: &Files, visit: Visitor<'_>) {
     harness.send(Message::Escape);
     harness.browser.dialog = Some(Dialog::CloseTabs(ids.clone()));
     visit(&mut harness, "close-tabs");
+    harness.browser.dialog = None;
+    let id = harness.active().id;
+    let history = harness.active().history.clone();
+    let held = SlowDisk::held(&harness.active_path());
+    let _ = harness.browser.load(id, history, Arrival::Plain);
+    let tab = harness.browser.tab_mut(id).unwrap();
+    tab.loading.as_mut().unwrap().slow = true;
+    visit(&mut harness, "loading");
+    harness.browser.tab_mut(id).unwrap().loading = None;
+    drop(held);
     harness.send(Message::CloseDialog);
     harness.send(Message::TabPressed(ids[0]));
     harness.send(Message::DragEnded);

@@ -26,7 +26,7 @@ pub(crate) enum Stored {
     },
     Session(Vec<u8>, Result<(), Phrase>),
     List(Pane, Result<(), Phrase>),
-    WaitingDrafts(Vec<PathBuf>),
+    WaitingDrafts(u64, Vec<PathBuf>),
 }
 
 #[derive(Debug)]
@@ -83,7 +83,8 @@ impl Browser {
                 self.list_written(pane, result);
                 Task::none()
             }
-            Stored::WaitingDrafts(paths) => {
+            Stored::WaitingDrafts(ticket, _) if ticket != self.drafts_listed => Task::none(),
+            Stored::WaitingDrafts(_, paths) => {
                 self.waiting_drafts = paths;
                 self.waiting_drafts
                     .retain(|path| !self.tabs.iter().any(|tab| same_path(tab.path(), path)));
@@ -146,8 +147,7 @@ impl Browser {
         loaded.touched = ticket;
         let source = loaded.document.source();
         let draft = loaded
-            .editor
-            .is_modified()
+            .is_unsaved()
             .then(|| Draft::new(path.clone(), loaded.base, source.to_owned()));
         let kept = draft.is_some();
         let left = loaded.draft_left.clone();
@@ -202,7 +202,7 @@ impl Browser {
             .partition(|one| one.needs_drafts() && one.ids.contains(&id));
         self.waiting = waiting;
         for one in failed {
-            self.give_up(one.then, error.clone());
+            self.give_up(&one.then, error.clone());
         }
         if self.exiting && !self.exit_blocked {
             self.exiting = false;
@@ -212,11 +212,11 @@ impl Browser {
         }
     }
 
-    fn give_up(&mut self, then: After, error: Phrase) {
+    fn give_up(&mut self, then: &After, error: Phrase) {
         let status = match then {
             After::Go(..) => words::Draft::NotLeft { error }.into(),
             After::Load(id) => {
-                if let Some(tab) = self.tab_mut(id) {
+                if let Some(tab) = self.tab_mut(*id) {
                     tab.loading = None;
                 }
                 words::Draft::NotLeft { error }.into()
@@ -224,7 +224,7 @@ impl Browser {
             After::Close(_) | After::RequestClose(_) => words::Draft::NotClosed { error }.into(),
             After::CloseTabs(_) => words::Draft::NoneClosed { error }.into(),
             After::Vanish(id) => {
-                if let Some((_, loaded)) = self.loaded_tab_mut(id) {
+                if let Some((_, loaded)) = self.loaded_tab_mut(*id) {
                     loaded.prompt = Some(Prompt::SaveMissing { closing: false });
                 }
                 words::Outside::GoneWithoutDraft { error }.into()
@@ -271,6 +271,8 @@ impl Browser {
     }
 
     pub(super) fn refresh_waiting_drafts(&mut self) {
+        let ticket = self.new_serial();
+        self.drafts_listed = ticket;
         let Some(store) = self.drafts.clone() else {
             self.waiting_drafts.clear();
             return;
@@ -282,7 +284,10 @@ impl Browser {
                 let drafts = store.list().unwrap_or_default();
                 drafts.into_iter().map(|draft| draft.path).collect()
             },
-            |paths| Message::Stored(Stored::WaitingDrafts(paths.unwrap_or_default())),
+            move |paths| {
+                let paths = paths.unwrap_or_default();
+                Message::Stored(Stored::WaitingDrafts(ticket, paths))
+            },
         );
         self.defer(task);
     }

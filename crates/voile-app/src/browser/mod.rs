@@ -27,6 +27,7 @@ mod menu;
 mod middle_click;
 pub(crate) mod mode;
 mod navigation;
+mod observing;
 mod organize;
 mod outline;
 mod rename;
@@ -35,6 +36,7 @@ mod screen;
 mod search;
 mod selection;
 mod session;
+mod session_store;
 mod settings;
 mod sidebar;
 mod split;
@@ -147,6 +149,7 @@ pub(crate) struct Browser {
     draft_pending: Option<Instant>,
     waiting_drafts: Vec<PathBuf>,
     exit_blocked: bool,
+    drafts_listed: u64,
     exiting: bool,
     disk: disk::Disk,
     deferred: Vec<Task<Message>>,
@@ -270,6 +273,7 @@ impl Browser {
             draft_pending: None,
             waiting_drafts: Vec::new(),
             exit_blocked: false,
+            drafts_listed: 0,
             exiting: false,
             disk: disk::Disk::new(),
             deferred: Vec::new(),
