@@ -3770,7 +3770,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "voile-app"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "iced",
  "iced_test",
@@ -3792,7 +3792,7 @@ dependencies = [
 
 [[package]]
 name = "voile-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "dirs",
  "notify",
@@ -3810,7 +3810,7 @@ dependencies = [
 
 [[package]]
 name = "voile-mcp"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "rmcp",
  "schemars",
@@ -4365,7 +4365,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "serde_json",
  "two-face",
