@@ -8,6 +8,7 @@ use voile_core::link::History;
 
 use super::create::CreateMessage;
 use super::find;
+use super::loading::waiting_view;
 use super::middle_click::middle_click;
 use super::mode::Mode;
 use super::settings::{Section, SettingsMessage};
@@ -49,7 +50,7 @@ impl Browser {
     }
 
     fn toolbar(&self) -> Element<'_, Message> {
-        let history = self.active_tab().map(|tab| &tab.history);
+        let history = self.active_tab().map(Tab::heading_to);
         let can_back = history.is_some_and(History::can_go_back);
         let can_forward = history.is_some_and(History::can_go_forward);
         let address = text_input(&Bar::Address.to_string(), &self.address)
@@ -77,6 +78,9 @@ impl Browser {
     }
 
     pub(super) fn reading<'a>(&'a self, tab: &'a Tab, focused: bool) -> Element<'a, Message> {
+        if tab.is_slow() {
+            return waiting_view(true);
+        }
         let mut reading = column![];
         let split = self.split.is_some();
         let finding = split && tab.find.open && tab.content.loaded().is_some();
@@ -148,6 +152,7 @@ impl Browser {
             }
             Content::Failed(reason) => problem(Problem::CannotOpen, reason, tab),
             Content::Blank => self.welcome(),
+            Content::Waiting => waiting_view(false),
         }
     }
 }

@@ -9,6 +9,8 @@ mod copying;
 mod create;
 mod delete;
 mod dialog;
+mod disk;
+mod drafting;
 mod escape;
 mod find;
 mod icon;
@@ -18,6 +20,7 @@ mod instance;
 mod label;
 mod library;
 mod links;
+mod loading;
 mod lock;
 mod marking;
 mod menu;
@@ -144,6 +147,11 @@ pub(crate) struct Browser {
     draft_pending: Option<Instant>,
     waiting_drafts: Vec<PathBuf>,
     exit_blocked: bool,
+    exiting: bool,
+    disk: disk::Disk,
+    deferred: Vec<Task<Message>>,
+    waiting: Vec<drafting::Waiting>,
+    creating: Option<PathBuf>,
     session: SessionState,
     requests: Option<PathBuf>,
     libraries: library::Libraries,
@@ -204,6 +212,8 @@ pub(crate) enum Message {
     Escape,
     EscapeFrom { editor: bool },
     DraftDue,
+    Stored(drafting::Stored),
+    Loading(loading::LoadMessage),
     CloseRequested,
     Session(SessionMessage),
     Watch(watching::Event),
@@ -240,6 +250,7 @@ pub(crate) enum Message {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Go {
     Push(HistoryEntry),
+    PushAt(HistoryEntry, usize),
     Back,
     Forward,
     Reload,
@@ -259,6 +270,11 @@ impl Browser {
             draft_pending: None,
             waiting_drafts: Vec::new(),
             exit_blocked: false,
+            exiting: false,
+            disk: disk::Disk::new(),
+            deferred: Vec::new(),
+            waiting: Vec::new(),
+            creating: None,
             tabs: Vec::new(),
             active: None,
             split: None,
@@ -298,7 +314,9 @@ impl Browser {
         };
         let task = browser.start(paths, resume);
         browser.refresh_waiting_drafts();
-        (browser, task)
+        browser.disk.limit_patience(disk::PATIENCE);
+        let deferred = browser.take_deferred();
+        (browser, Task::batch([task, deferred]))
     }
 
     pub(crate) fn title(&self) -> String {

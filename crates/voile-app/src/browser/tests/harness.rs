@@ -94,6 +94,11 @@ pub(super) fn set_aside(path: &Path) -> Result<PathBuf, RecycleError> {
     Ok(bin)
 }
 
+fn forced_patience() -> Option<Duration> {
+    let millis = std::env::var("VOILE_TEST_PATIENCE_MS").ok()?;
+    millis.parse().ok().map(Duration::from_millis)
+}
+
 pub(super) struct Harness {
     pub(super) browser: Browser,
     renderer: iced::Renderer,
@@ -137,6 +142,9 @@ impl Harness {
         browser.status_timer.delay = None;
         browser.copied_timer.delay = None;
         browser.recycle = set_aside;
+        if let Some(patience) = forced_patience() {
+            browser.disk.limit_patience(patience);
+        }
         let renderer = block_on(iced::Renderer::new(DEFAULT_FONT, Pixels(16.0), None))
             .expect("可建立無視窗渲染器");
         let mut harness = Self {

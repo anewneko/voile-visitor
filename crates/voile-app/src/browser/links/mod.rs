@@ -18,6 +18,7 @@ use voile_core::library::LibraryId;
 use super::tab::TabId;
 use super::{Browser, Message};
 use crate::i18n::Phrase;
+use follow::Moves;
 pub(super) use moving::Change;
 pub(crate) use moving::Relocation;
 pub(crate) use relocate::RelocateMessage;
@@ -40,6 +41,7 @@ pub(crate) enum LinkMessage {
     },
     Relocate(RelocateMessage),
     Repair(RepairMessage),
+    Moves(LibraryId, u64, Option<Arc<Moves>>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -61,6 +63,7 @@ pub(crate) struct Links {
     lists: HashMap<LibraryId, broken::BrokenList>,
     expanded: HashSet<LibraryId>,
     moves_seen: HashMap<LibraryId, i64>,
+    moves_serial: HashMap<LibraryId, u64>,
 }
 
 impl Links {
@@ -108,6 +111,10 @@ impl Browser {
             } => self.open_broken(&library, index, background),
             LinkMessage::Relocate(message) => self.moving(message),
             LinkMessage::Repair(message) => self.repairing(message),
+            LinkMessage::Moves(library, serial, Some(moves)) => {
+                self.follow_records(library, serial, &moves)
+            }
+            LinkMessage::Moves(_, _, None) => Task::none(),
         }
     }
 

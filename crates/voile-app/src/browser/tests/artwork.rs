@@ -254,6 +254,8 @@ fn with_draft(files: &Files, mut harness: Harness) -> Harness {
         harness.store().save(&draft).unwrap();
     }
     harness.browser.refresh_waiting_drafts();
+    let listed = harness.browser.take_deferred();
+    harness.drive(listed);
     assert_eq!(harness.browser.waiting_drafts.len(), 2);
     harness.send(Message::DragEnded);
     harness

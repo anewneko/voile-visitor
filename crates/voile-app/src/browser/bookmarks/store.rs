@@ -1,7 +1,8 @@
 use voile_core::bookmarks::{BookmarkError, BookmarkList, BookmarkStore, VisitLog};
 
-use super::{Bookmarks, Pane};
-use crate::browser::Browser;
+use super::{Bookmarks, Pane, Progress};
+use crate::browser::drafting::{Stored, done};
+use crate::browser::{Browser, Message};
 use crate::i18n::{Phrase, bookmarks as words};
 
 impl Bookmarks {
@@ -33,6 +34,19 @@ impl Bookmarks {
             visits,
             problem,
             ..Self::default()
+        }
+    }
+
+    pub(in crate::browser) fn is_writing(&self) -> bool {
+        [self.list_progress, self.visits_progress]
+            .iter()
+            .any(|progress| *progress != Progress::Idle)
+    }
+
+    fn progress(&mut self, pane: Pane) -> &mut Progress {
+        match pane {
+            Pane::Bookmarks => &mut self.list_progress,
+            Pane::Visits => &mut self.visits_progress,
         }
     }
 
@@ -71,32 +85,56 @@ impl Browser {
     }
 
     pub(in crate::browser) fn save_bookmarks(&mut self) {
-        let bookmarks = &self.bookmarks;
-        let Some(store) = &bookmarks.list_store else {
-            return;
-        };
-        if let Err(error) = store.save_bookmarks(&bookmarks.list) {
-            self.status = Some(
-                words::Notice::BookmarksNotSaved {
-                    error: error.into(),
-                }
-                .into(),
-            );
-        }
+        self.save_list(Pane::Bookmarks);
     }
 
     pub(super) fn save_visits(&mut self) {
-        let bookmarks = &self.bookmarks;
-        let Some(store) = &bookmarks.visits_store else {
+        self.save_list(Pane::Visits);
+    }
+
+    fn save_list(&mut self, pane: Pane) {
+        let bookmarks = &mut self.bookmarks;
+        let progress = bookmarks.progress(pane);
+        if *progress != Progress::Idle {
+            *progress = Progress::Outdated;
             return;
+        }
+        let task = match pane {
+            Pane::Bookmarks => bookmarks.list_store.clone().map(|store| {
+                let list = bookmarks.list.clone();
+                let file = store.bookmarks_file();
+                let work = move || store.save_bookmarks(&list).map_err(Phrase::from);
+                self.disk
+                    .write(&file, work, move |result| written(pane, result))
+            }),
+            Pane::Visits => bookmarks.visits_store.clone().map(|store| {
+                let visits = bookmarks.visits.clone();
+                let file = store.visits_file();
+                let work = move || store.save_visits(&visits).map_err(Phrase::from);
+                self.disk
+                    .write(&file, work, move |result| written(pane, result))
+            }),
         };
-        if let Err(error) = store.save_visits(&bookmarks.visits) {
-            self.status = Some(
-                words::Notice::VisitsNotSaved {
-                    error: error.into(),
-                }
-                .into(),
-            );
+        if let Some(task) = task {
+            *self.bookmarks.progress(pane) = Progress::Writing;
+            self.defer(task);
         }
     }
+
+    pub(in crate::browser) fn list_written(&mut self, pane: Pane, result: Result<(), Phrase>) {
+        let progress = std::mem::take(self.bookmarks.progress(pane));
+        if let Err(error) = result {
+            self.status = Some(match pane {
+                Pane::Bookmarks => words::Notice::BookmarksNotSaved { error }.into(),
+                Pane::Visits => words::Notice::VisitsNotSaved { error }.into(),
+            });
+        }
+        if progress == Progress::Outdated {
+            self.save_list(pane);
+        }
+    }
+}
+
+fn written(pane: Pane, result: Option<Result<(), Phrase>>) -> Message {
+    Message::Stored(Stored::List(pane, done(result)))
 }

@@ -103,7 +103,7 @@ impl Browser {
             self.status = Some(Split::HeldByTwin.into());
             return Task::none();
         }
-        let unsaved = loaded.editor.is_modified();
+        let unsaved = loaded.holds_newer_edits();
         let text = match change(loaded.document.source()) {
             Ok(Some(text)) => text,
             Ok(None) => {
@@ -121,15 +121,10 @@ impl Browser {
             self.status = Some(outcome.unsaved.into());
             return edited;
         }
-        let saved = self.save(id, false);
-        let written = self
-            .tabs
-            .iter()
-            .find(|tab| tab.id == id)
-            .is_some_and(|tab| !tab.is_modified());
-        if written {
-            self.status = Some(outcome.written.into());
+        if let Some((_, loaded)) = self.loaded_tab_mut(id) {
+            loaded.saved_notice = Some(outcome.written.into());
         }
+        let saved = self.save(id, false);
         Task::batch([edited, saved])
     }
 }

@@ -7,6 +7,8 @@ use voile_core::session::{
     CursorPlace, Session, SessionStore, TabState, ViewPlace, WindowState, WindowTracker,
 };
 
+use super::drafting::{Stored, done};
+use super::loading::Arrival;
 use super::mode::Mode;
 use super::screen;
 use super::split::{Layouts, Split};
@@ -91,6 +93,8 @@ pub(super) struct SessionState {
     pending: Option<Instant>,
     written: Vec<u8>,
     failed: bool,
+    writing: bool,
+    next: Option<Vec<u8>>,
     window: WindowTracker,
     pub(super) pinned: Option<TabId>,
     screen_checked: bool,
@@ -104,6 +108,8 @@ impl SessionState {
             pending: None,
             written: Vec::new(),
             failed: false,
+            writing: false,
+            next: None,
             window: WindowTracker::new(resume.window()),
             pinned: None,
             screen_checked: false,
@@ -112,6 +118,10 @@ impl SessionState {
 
     pub(super) fn unpin(&mut self) {
         self.pinned = None;
+    }
+
+    pub(super) fn is_writing(&self) -> bool {
+        self.writing
     }
 
     pub(super) fn wants_activity(&self) -> bool {
@@ -148,16 +158,14 @@ impl Browser {
         self.sidebar = super::sidebar::Sidebar::restore(previous.sidebar.clone());
         let active = previous.active_index();
         let split = previous.valid_split();
-        let theme = self.theme();
         let mut focus = Task::none();
         for (index, state) in previous.tabs.into_iter().enumerate() {
             let id = self.new_tab_id();
             let serial = self.new_serial();
-            let mut tab = Tab::with_history(id, state.history, &theme, serial);
+            let mut tab = Tab::waiting(id, state.history, serial);
             tab.mode = Mode::stored(state.locked, state.source);
             let mode = tab.mode;
-            self.tabs.push(tab);
-            self.recover(id);
+            let _ = self.load_new_tab(tab, self.tabs.len(), Arrival::Plain);
             let cursor = state.cursor.as_ref().filter(|_| mode != Mode::Locked);
             let resumed = self.relocate(id, state.view.as_ref(), cursor);
             if active == Some(index) {
@@ -311,23 +319,47 @@ impl Browser {
             }
         }
         let bytes = SessionStore::encode(&self.snapshot());
+        if self.session.writing {
+            self.session.next = Some(bytes);
+        } else {
+            self.write_session(bytes);
+        }
+    }
+
+    fn write_session(&mut self, bytes: Vec<u8>) {
         if bytes == self.session.written {
             return;
         }
-        let Some(store) = &self.session.store else {
+        let Some(store) = self.session.store.clone() else {
             return;
         };
-        match store.write(&bytes) {
+        self.session.writing = true;
+        let file = store.file().to_path_buf();
+        let written = bytes.clone();
+        let task = self.disk.write(
+            &file,
+            move || store.write(&bytes).map_err(Phrase::from),
+            |result| Message::Stored(Stored::Session(written, done(result))),
+        );
+        self.defer(task);
+    }
+
+    pub(super) fn session_written(&mut self, bytes: Vec<u8>, result: Result<(), Phrase>) {
+        self.session.writing = false;
+        match result {
             Ok(()) => {
                 self.session.written = bytes;
                 self.session.failed = false;
             }
             Err(error) => {
                 if !self.session.failed {
-                    self.status = Some(error.into());
+                    self.status = Some(error);
                 }
                 self.session.failed = true;
             }
+        }
+        if let Some(next) = self.session.next.take() {
+            self.write_session(next);
         }
     }
 

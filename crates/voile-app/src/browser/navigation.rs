@@ -1,13 +1,15 @@
 use std::path::PathBuf;
 
 use iced::Task;
+use voile_core::disk::PathKind;
 use voile_core::link::{HistoryEntry, LinkTarget, ScrollPosition};
 
+use super::drafting::After;
+use super::loading::{Arrival, Probe};
 use super::search;
 use super::tab::{Restore, TabId};
 use super::{Browser, Go, Message};
 use crate::i18n::Phrase;
-use crate::i18n::saving::Draft;
 use crate::i18n::window::Notice;
 use crate::render::PageLayout;
 
@@ -32,13 +34,26 @@ impl Browser {
             return Task::none();
         }
         let target = LinkTarget::resolve(&input, &self.address_base());
-        if let Some(text) = search::search_text(&input, &target) {
+        match &target {
+            LinkTarget::File { path, .. } => {
+                let path = path.clone();
+                self.probe(&path, Probe::Address { input, target })
+            }
+            _ => self.submit_target(&input, target, PathKind::Missing),
+        }
+    }
+
+    pub(super) fn submit_target(
+        &mut self,
+        input: &str,
+        target: LinkTarget,
+        kind: PathKind,
+    ) -> Task<Message> {
+        if let Some(text) = search::search_text(input, &target, kind) {
             return self.start_search(text);
         }
-        if let LinkTarget::File { path, .. } = &target
-            && path.is_dir()
-        {
-            return self.enter_folder(&input);
+        if kind == PathKind::Folder {
+            return self.enter_folder(input);
         }
         let new_tab = self.active_document().is_none() && !self.active_is_blank();
         self.go_to(target, new_tab, false)
@@ -89,10 +104,10 @@ impl Browser {
             return Task::none();
         };
         let possible = match go {
-            Go::Back => tab.history.can_go_back(),
-            Go::Forward => tab.history.can_go_forward(),
+            Go::Back => tab.heading_to().can_go_back(),
+            Go::Forward => tab.heading_to().can_go_forward(),
             Go::Reload => tab.is_document(),
-            Go::Push(_) | Go::Activate(_) => true,
+            Go::Push(_) | Go::PushAt(..) | Go::Activate(_) => true,
         };
         if possible {
             self.leave_then(go)
@@ -145,36 +160,44 @@ impl Browser {
             }
             return Task::none();
         }
-        let theme = self.theme();
-        let serial = self.new_serial();
-        let Some(id) = self.active else {
-            return Task::none();
-        };
-        if let Err(error) = self.persist(id) {
-            self.status = Some(Draft::NotLeft { error }.into());
-            return Task::none();
+        match self.active {
+            Some(id) => self.settle(vec![id], After::Go(id, go)),
+            None => Task::none(),
         }
-        let Some(tab) = self.active_tab_mut() else {
+    }
+
+    pub(super) fn go_in(&mut self, id: TabId, go: Go) -> Task<Message> {
+        let Some(tab) = self.tab_mut(id) else {
             return Task::none();
         };
-        let before = tab.path().to_path_buf();
+        let mut next = tab.heading_to().clone();
+        let mut arrival = Arrival::Plain;
         let moved = match go {
             Go::Push(entry) => {
-                tab.history.push(entry);
+                next.push(entry);
                 true
             }
-            Go::Back => tab.history.back().is_some(),
-            Go::Forward => tab.history.forward().is_some(),
+            Go::PushAt(entry, offset) => {
+                next.push(entry);
+                arrival = Arrival::Offset(offset);
+                true
+            }
+            Go::Back => next.back().is_some(),
+            Go::Forward => next.forward().is_some(),
             Go::Reload | Go::Activate(_) => false,
         };
-        let same_page = moved && tab.path() == before && tab.content.loaded().is_some();
-        if same_page {
-            tab.arrive_at_place();
-        } else {
-            tab.reload(&theme, serial);
-            self.recover(id);
+        let same_page =
+            moved && next.current().path == tab.path() && tab.content.loaded().is_some();
+        if !same_page {
+            return self.load(id, next, arrival);
         }
-        self.show_active(false)
+        tab.history = next;
+        tab.loading = None;
+        if let Arrival::Offset(offset) = arrival {
+            tab.place_at(offset);
+        }
+        tab.arrive_at_place();
+        self.refresh_shown(id)
     }
 
     pub(super) fn show_active(&mut self, fresh_view: bool) -> Task<Message> {

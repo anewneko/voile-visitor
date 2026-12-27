@@ -240,7 +240,8 @@ fn empty_document_starts_editing_at_the_end() {
     assert_eq!(fixture.source(), "# 新文件\n\n內容");
     assert_eq!(fixture.editing(), "內容");
     assert!(fixture.state.is_modified());
-    fixture.state.mark_saved(&fixture.document);
+    let saved = fixture.document.source().to_owned();
+    fixture.state.mark_saved(&saved, &fixture.document);
     assert!(!fixture.state.is_modified());
 }
 

@@ -1,42 +1,38 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::Arc;
 
 use iced::Task;
-use voile_core::library::{LibraryId, find_move, moves_after};
+use voile_core::library::{LibraryId, MoveRecord, moves_after};
 
+use super::{LinkMessage, links};
 use crate::browser::tab::TabId;
+use crate::browser::watching::retry_soon;
 use crate::browser::{Browser, Message};
 use crate::i18n::links::Moving;
 
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Moves {
+    newest: i64,
+    gone: Vec<MoveRecord>,
+}
+
 impl Browser {
-    pub(in crate::browser) fn moved_away(&mut self, id: TabId, from: &Path) -> Option<PathBuf> {
-        let registry = self.libraries.registry()?;
-        let loaded = self
-            .tabs
-            .iter()
-            .find(|tab| tab.id == id)
-            .and_then(|tab| tab.content.loaded())?;
-        let unsaved = loaded.editor.is_modified();
-        let record = find_move(registry, from, loaded.base).ok().flatten()?;
-        if !record.to.exists() {
-            return None;
+    pub(in crate::browser) fn moved_away(
+        &mut self,
+        id: TabId,
+        from: &Path,
+        to: &Path,
+    ) -> Task<Message> {
+        let followed = self.follow_move(id, to);
+        self.relocate_histories(from, to, false);
+        if self.active == Some(id) {
+            self.sync_address();
         }
-        self.follow_move(id, &record.to);
-        self.relocate_histories(from, &record.to, false);
-        if let Some(tab) = self.active_tab()
-            && tab.id == id
-        {
-            self.address = tab.address();
-        }
-        if unsaved {
-            self.carry_draft(id, from);
-        }
-        self.status = Some(
-            Moving::Followed {
-                path: record.to.display().to_string(),
-            }
-            .into(),
-        );
-        Some(record.to)
+        self.carry_draft(id, from);
+        let path = to.display().to_string();
+        self.status = Some(Moving::Followed { path }.into());
+        let checked = self.check(to, 0);
+        Task::batch([followed, checked, retry_soon(to.to_path_buf())])
     }
 
     pub(in crate::browser) fn relocate_histories(
@@ -51,6 +47,10 @@ impl Browser {
             let keep_current = keep_loaded_pages && tab.content.loaded().is_some();
             let before = tab.path().to_path_buf();
             tab.history.relocate(from, to, keep_current);
+            if let Some(loading) = &mut tab.loading {
+                loading.history.relocate(from, to, false);
+                loading.stale = true;
+            }
             if tab.path() != before {
                 moved.push(tab.id);
             }
@@ -70,18 +70,45 @@ impl Browser {
         let Some(entry) = registry.get(library) else {
             return Task::none();
         };
-        let Ok(records) = moves_after(registry, entry, 0) else {
-            return Task::none();
-        };
-        let newest = records.last().map_or(0, |record| record.id);
         let seen = self.links.moves_seen.get(library).copied().unwrap_or(0);
-        let seen = if newest < seen { 0 } else { seen };
-        self.links.moves_seen.insert(library.clone(), newest);
+        let serial = self.links.next_serial();
+        let (registry, entry) = (registry.clone(), entry.clone());
+        let library = library.clone();
+        self.disk.read(
+            &registry.index_file(&entry),
+            move || {
+                let records = moves_after(&registry, &entry, 0).ok()?;
+                let newest = records.last().map_or(0, |record| record.id);
+                let seen = if newest < seen { 0 } else { seen };
+                let fresh = records.into_iter().filter(|record| record.id > seen);
+                let gone = fresh.filter(|record| !record.from.exists()).collect();
+                Some(Moves { newest, gone })
+            },
+            move |moves| {
+                links(LinkMessage::Moves(
+                    library,
+                    serial,
+                    moves.flatten().map(Arc::new),
+                ))
+            },
+        )
+    }
+
+    pub(super) fn follow_records(
+        &mut self,
+        library: LibraryId,
+        serial: u64,
+        moves: &Moves,
+    ) -> Task<Message> {
+        let latest = self.links.moves_serial.entry(library.clone()).or_default();
+        if *latest > serial {
+            return Task::none();
+        }
+        *latest = serial;
+        let known = self.links.moves_seen.insert(library, moves.newest);
+        let seen = known.filter(|seen| moves.newest >= *seen).unwrap_or(0);
         let mut tasks = Vec::new();
-        for record in records {
-            if record.id <= seen || record.from.exists() {
-                continue;
-            }
+        for record in moves.gone.iter().filter(|record| record.id > seen) {
             for id in self.relocate_histories(&record.from, &record.to, true) {
                 tasks.push(self.reload_tab(id));
             }
@@ -99,11 +126,10 @@ impl Browser {
         else {
             return;
         };
-        loaded.draft_dirty = true;
-        if self.persist(id).is_ok()
-            && let Some(store) = &self.drafts
-        {
-            let _ = store.remove(from);
+        if loaded.editor.is_modified() {
+            loaded.draft_dirty = true;
+            loaded.draft_left = Some(from.to_path_buf());
+            self.persist(id);
         }
     }
 }

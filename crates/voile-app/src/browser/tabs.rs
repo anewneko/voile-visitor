@@ -2,9 +2,10 @@ use std::path::{Path, PathBuf};
 
 use iced::Task;
 use iced::widget::operation;
-use voile_core::link::{HistoryEntry, MARKDOWN_EXTENSIONS, normalize};
+use voile_core::link::{History, HistoryEntry, MARKDOWN_EXTENSIONS, normalize};
 use voile_core::watch::same_path;
 
+use super::loading::Arrival;
 use super::tab::{Tab, TabId};
 use super::{Browser, Go, Message};
 use crate::i18n::window::FilePicker;
@@ -23,16 +24,18 @@ impl Browser {
     }
 
     pub(super) fn insert_tab(&mut self, entry: HistoryEntry) -> TabId {
+        self.insert_tab_with(entry, Arrival::Plain)
+    }
+
+    pub(super) fn insert_tab_with(&mut self, entry: HistoryEntry, arrival: Arrival) -> TabId {
         let id = self.new_tab_id();
         let serial = self.new_serial();
-        let tab = Tab::open(id, entry, &self.theme(), serial);
+        let tab = Tab::waiting(id, History::new(entry), serial);
         let at = self
             .active
             .and_then(|active| self.tab_index(active))
             .map_or(self.tabs.len(), |index| index + 1);
-        self.tabs.insert(at, tab);
-        self.recover(id);
-        id
+        self.load_new_tab(tab, at, arrival)
     }
 
     pub(super) fn new_tab(&mut self) -> Task<Message> {
@@ -92,13 +95,9 @@ impl Browser {
             let path = absolute_path(path);
             let id = self.new_tab_id();
             let serial = self.new_serial();
-            self.tabs.push(Tab::open(
-                id,
-                HistoryEntry::new(path, None),
-                &self.theme(),
-                serial,
-            ));
-            self.recover(id);
+            let history = History::new(HistoryEntry::new(path, None));
+            let tab = Tab::waiting(id, history, serial);
+            let _ = self.load_new_tab(tab, self.tabs.len(), Arrival::Plain);
             first.get_or_insert(id);
         }
         first

@@ -56,6 +56,10 @@ messages! {
         },
     }
 
+    pub(crate) enum Reading {
+        Loading => { zh: "載入中…", en: "Loading…", ja: "読み込み中…" },
+    }
+
     pub(crate) enum Problem {
         Missing => {
             zh: "找不到這份文件",

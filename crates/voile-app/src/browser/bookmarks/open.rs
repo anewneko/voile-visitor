@@ -1,9 +1,11 @@
 use std::path::Path;
 
 use iced::Task;
+use voile_core::disk::PathKind;
 use voile_core::link::{HistoryEntry, ScrollPosition, find_anchor};
 
 use super::Pane;
+use crate::browser::loading::Probe;
 use crate::browser::{Browser, Go, Message};
 use crate::i18n::common::Notice;
 
@@ -17,17 +19,34 @@ impl Browser {
             },
             Pane::Visits => None,
         };
-        if !path.is_file() {
-            self.bookmarks.missing.insert(path.to_path_buf());
-            self.status = Some(
-                Notice::DocumentGone {
-                    path: path.display().to_string(),
-                }
-                .into(),
-            );
-            return Task::none();
+        self.probe(
+            path,
+            Probe::Document {
+                path: path.to_path_buf(),
+                anchor,
+                background,
+                listed: true,
+            },
+        )
+    }
+
+    pub(in crate::browser) fn open_if_present(
+        &mut self,
+        path: &Path,
+        anchor: Option<String>,
+        background: bool,
+        kind: PathKind,
+        listed: bool,
+    ) -> Task<Message> {
+        if kind == PathKind::File {
+            return self.open_at_anchor(path, anchor, background);
         }
-        self.open_at_anchor(path, anchor, background)
+        if listed {
+            self.bookmarks.missing.insert(path.to_path_buf());
+        }
+        let path = path.display().to_string();
+        self.status = Some(Notice::DocumentGone { path }.into());
+        Task::none()
     }
 
     pub(in crate::browser) fn open_at_anchor(
@@ -50,6 +69,11 @@ impl Browser {
             if let Some(block) = block {
                 tab.history.current_mut().position = Some(ScrollPosition { block, within: 0.0 });
                 tab.arrive_at_block(block);
+            }
+            if let (Some(loading), Some(anchor)) = (&mut tab.loading, &anchor) {
+                let entry = loading.history.current_mut();
+                entry.anchor = Some(anchor.clone());
+                entry.position = None;
             }
             let id = tab.id;
             if background {

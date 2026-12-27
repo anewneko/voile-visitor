@@ -1,9 +1,7 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use iced::Task;
-use voile_core::draft::ContentHash;
 use voile_core::graph::{MovePlan, MoveReport, plan_move};
 use voile_core::watch::same_path;
 
@@ -11,7 +9,6 @@ use super::moving::{Change, Relocation, touched};
 use super::{LinkMessage, links};
 use crate::browser::search::in_background;
 use crate::browser::tab::TabId;
-use crate::browser::watching::refresh;
 use crate::browser::{Browser, Message};
 use crate::conflict::Prompt;
 use crate::i18n::Phrase;
@@ -161,26 +158,15 @@ impl Browser {
         }
     }
 
-    pub(super) fn follow_move(&mut self, id: TabId, to: &Path) {
-        let theme = self.theme();
-        let serial = self.new_serial();
-        let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
-            return;
+    pub(super) fn follow_move(&mut self, id: TabId, to: &Path) -> Task<Message> {
+        let Some(tab) = self.tab_mut(id) else {
+            return Task::none();
         };
         tab.history.current_mut().path = to.to_path_buf();
-        match tab.content.loaded_mut() {
-            Some(loaded) if !loaded.editor.is_modified() => {
-                if let Ok(text) = fs::read_to_string(to)
-                    && ContentHash::of(&text) != loaded.base
-                {
-                    refresh(loaded, text);
-                }
-            }
-            Some(_) => {}
-            None => {
-                tab.reload(&theme, serial);
-                self.recover(id);
-            }
+        if let Some(loaded) = tab.content.loaded_mut() {
+            loaded.quiet = !loaded.editor.is_modified();
+            return Task::none();
         }
+        self.reload_tab(id)
     }
 }

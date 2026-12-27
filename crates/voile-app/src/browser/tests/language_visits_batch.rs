@@ -137,7 +137,7 @@ pub(super) fn visit_saving(files: &Files, visit: Visitor<'_>) {
     let draft = files.path("draft.json");
     let error = || lost_draft(&draft);
     let unsaved = unwritable(&files.path("a.md"));
-    let problem = Draft::CannotWrite.into();
+    let problem = Draft::NoFolder.into();
     let (count, many) = (1, 3);
     let notices: [(Phrase, &str); 17] = [
         (Draft::NoFolder.into(), "draft-no-folder"),
@@ -179,7 +179,7 @@ pub(super) fn visit_saving(files: &Files, visit: Visitor<'_>) {
             Outside::GoneWithDraft { path: path() }.into(),
             "outside-draft",
         ),
-        (Draft::CannotWrite.into(), "draft-cannot-write"),
+        (Draft::NoFolder.into(), "draft-cannot-write"),
     ];
     for (notice, name) in notices {
         harness.browser.status = Some(notice);

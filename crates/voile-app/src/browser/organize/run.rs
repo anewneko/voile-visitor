@@ -117,6 +117,10 @@ impl Browser {
             let before = tab.path().to_path_buf();
             let stays =
                 initiator == Some(tab.id) && !deleted.iter().any(|path| same_path(path, &before));
+            if let Some(loading) = &mut tab.loading {
+                loading.history.remap(remap);
+                loading.stale = true;
+            }
             if stays {
                 tab.history.remap_staying(remap);
             } else {

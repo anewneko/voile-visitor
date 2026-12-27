@@ -19,6 +19,7 @@ fn failure(harness: &Harness) -> String {
         Content::Page(_) => panic!("應顯示無法開啟，卻載入了文件"),
         Content::Missing { .. } => panic!("應顯示無法開啟，卻是找不到"),
         Content::Blank => panic!("應顯示無法開啟，卻是新分頁"),
+        Content::Waiting => panic!("還沒讀完"),
     }
 }
 

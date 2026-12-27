@@ -3,6 +3,7 @@ use iced::{Element, Task};
 use voile_core::watch::same_path;
 
 use super::dialog::{Dialog, DialogSize, frame};
+use super::drafting::After;
 use super::split::Change;
 use super::tab::{Content, Tab, TabId};
 use super::view::faded_text;
@@ -22,7 +23,7 @@ impl Tab {
                     Some(Prompt::DraftConflict { .. } | Prompt::Compare(_))
                 ),
                 Content::Missing { draft } => *draft,
-                Content::Failed(_) | Content::Blank => false,
+                Content::Failed(_) | Content::Blank | Content::Waiting => false,
             }
     }
 }
@@ -104,16 +105,12 @@ impl Browser {
             .filter(|id| closing.contains(id))
             .collect();
         for id in clean {
-            let _ = self.persist(id);
+            self.persist(id);
         }
-        for id in modified {
-            self.mark_dirty(id);
-            if let Err(error) = self.persist(id) {
-                self.status = Some(words::Draft::NoneClosed { error }.into());
-                return Task::none();
-            }
+        for id in &modified {
+            self.mark_dirty(*id);
         }
-        self.remove_tabs(closing)
+        self.settle(modified, After::CloseTabs(closing.to_vec()))
     }
 
     fn count_unsaved(&self, closing: &[TabId]) -> usize {

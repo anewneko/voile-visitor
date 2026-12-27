@@ -11,10 +11,11 @@ use voile_core::library::{OutlineDocument, outline};
 use voile_core::session::OutlineNode;
 
 use super::dialog::Dialog;
+use super::loading::Probe;
 use super::search::in_background;
 use super::{Browser, Message};
 use crate::i18n::Phrase;
-use crate::i18n::common::{Common, Notice};
+use crate::i18n::common::Common;
 use crate::i18n::outline::Outline;
 
 pub(crate) type Listed = Result<Arc<Vec<OutlineDocument>>, Phrase>;
@@ -168,16 +169,16 @@ impl Browser {
         anchor: Option<String>,
         background: bool,
     ) -> Task<Message> {
-        if !path.is_file() {
-            self.status = Some(
-                Notice::DocumentGone {
-                    path: path.display().to_string(),
-                }
-                .into(),
-            );
-            return Task::none();
-        }
-        self.open_at_anchor(path, anchor, background || self.modifiers.command())
+        let background = background || self.modifiers.command();
+        self.probe(
+            path,
+            Probe::Document {
+                path: path.to_path_buf(),
+                anchor,
+                background,
+                listed: false,
+            },
+        )
     }
 
     fn outline_page_mut(&mut self) -> Option<&mut OutlinePage> {
