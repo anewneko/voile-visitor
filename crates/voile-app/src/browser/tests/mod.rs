@@ -94,6 +94,7 @@ mod settings;
 mod sidebar;
 mod sidebar_layout;
 mod slow_disk;
+mod slow_drafts;
 mod slow_exit;
 mod slow_opening;
 mod slow_saving;

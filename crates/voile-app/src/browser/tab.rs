@@ -38,6 +38,11 @@ pub(crate) enum Content {
     Waiting,
 }
 
+pub(crate) struct DraftWriting {
+    pub(crate) ticket: u64,
+    pub(crate) again: bool,
+}
+
 pub(crate) struct Loaded {
     pub(crate) document: Document,
     pub(crate) page: Page,
@@ -45,7 +50,7 @@ pub(crate) struct Loaded {
     pub(crate) base: ContentHash,
     pub(crate) prompt: Option<Prompt>,
     pub(crate) draft_dirty: bool,
-    pub(crate) draft_writing: Option<u64>,
+    pub(crate) draft_writing: Option<DraftWriting>,
     pub(crate) draft_left: Option<PathBuf>,
     pub(crate) saving: Option<Saving>,
     pub(crate) saved_notice: Option<Phrase>,

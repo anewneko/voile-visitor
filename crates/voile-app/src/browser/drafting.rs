@@ -7,7 +7,7 @@ use voile_core::watch::same_path;
 
 use super::bookmarks::Pane;
 use super::saving::SaveOutcome;
-use super::tab::{Tab, TabId};
+use super::tab::{DraftWriting, Loaded, Tab, TabId};
 use super::timer::after;
 use super::{Browser, Go, Message};
 use crate::conflict::Prompt;
@@ -136,14 +136,21 @@ impl Browser {
         let Some((path, loaded)) = self.loaded_tab_mut(id) else {
             return;
         };
-        if !loaded.draft_dirty || loaded.draft_writing.is_some() {
+        if !loaded.draft_dirty {
+            return;
+        }
+        if let Some(writing) = &mut loaded.draft_writing {
+            writing.again = true;
             return;
         }
         let Some(store) = store else {
             return self.draft_failed(id, &words::Draft::NoFolder.into());
         };
         loaded.draft_dirty = false;
-        loaded.draft_writing = Some(ticket);
+        loaded.draft_writing = Some(DraftWriting {
+            ticket,
+            again: false,
+        });
         loaded.touched = ticket;
         let source = loaded.document.source();
         let draft = loaded
@@ -172,24 +179,34 @@ impl Browser {
         }
     }
 
+    fn persist_if_idle(&mut self, id: TabId) {
+        let writing = |(_, loaded): (PathBuf, &mut Loaded)| loaded.draft_writing.is_some();
+        if !self.loaded_tab_mut(id).is_some_and(writing) {
+            self.persist(id);
+        }
+    }
+
     fn draft_written(
         &mut self,
         id: TabId,
         ticket: u64,
         result: Result<(), Phrase>,
     ) -> Task<Message> {
-        let loaded = self
-            .loaded_tab_mut(id)
-            .map(|(_, loaded)| loaded)
-            .filter(|loaded| loaded.draft_writing == Some(ticket));
-        if let Some(loaded) = loaded {
-            loaded.draft_writing = None;
+        let mut again = false;
+        if let Some((_, loaded)) = self.loaded_tab_mut(id)
+            && let Some(writing) = loaded
+                .draft_writing
+                .take_if(|writing| writing.ticket == ticket)
+        {
+            again = writing.again;
             match &result {
                 Ok(()) => loaded.draft_left = None,
                 Err(_) => loaded.draft_dirty = true,
             }
         }
-        if let Err(error) = result {
+        if again {
+            self.persist(id);
+        } else if let Err(error) = result {
             self.draft_failed(id, &error);
         }
         self.recheck(id)
@@ -233,63 +250,6 @@ impl Browser {
             After::Discard(..) => return,
         };
         self.status = Some(status);
-    }
-
-    pub(super) fn forget_draft(&mut self, path: &Path, except: TabId, exposed: Option<usize>) {
-        if let Some(store) = self.drafts.clone() {
-            let target = path.to_path_buf();
-            let task = self.disk.write(
-                path,
-                move || store.remove(&target).map_err(Phrase::from),
-                move |result| {
-                    let result = done(result);
-                    Message::Stored(Stored::Forgotten { exposed, result })
-                },
-            );
-            self.defer(task);
-        }
-        self.rewrite_shared_draft(path, except);
-    }
-
-    fn rewrite_shared_draft(&mut self, path: &Path, except: TabId) {
-        let others: Vec<TabId> = self
-            .tabs
-            .iter()
-            .filter(|tab| tab.id != except && tab.path() == path && tab.is_modified())
-            .map(|tab| tab.id)
-            .collect();
-        for other in others {
-            self.mark_dirty(other);
-            self.persist(other);
-        }
-    }
-
-    pub(super) fn mark_dirty(&mut self, id: TabId) {
-        if let Some((_, loaded)) = self.loaded_tab_mut(id) {
-            loaded.draft_dirty = true;
-        }
-    }
-
-    pub(super) fn refresh_waiting_drafts(&mut self) {
-        let ticket = self.new_serial();
-        self.drafts_listed = ticket;
-        let Some(store) = self.drafts.clone() else {
-            self.waiting_drafts.clear();
-            return;
-        };
-        let folder = store.dir().to_path_buf();
-        let task = self.disk.read(
-            &folder,
-            move || {
-                let drafts = store.list().unwrap_or_default();
-                drafts.into_iter().map(|draft| draft.path).collect()
-            },
-            move |paths| {
-                let paths = paths.unwrap_or_default();
-                Message::Stored(Stored::WaitingDrafts(ticket, paths))
-            },
-        );
-        self.defer(task);
     }
 
     pub(super) fn settle(&mut self, ids: Vec<TabId>, then: After) -> Task<Message> {
@@ -364,7 +324,7 @@ impl Browser {
             let drafts = waiting.needs_drafts();
             self.waiting.push(waiting);
             for id in ids.into_iter().filter(|_| drafts) {
-                self.persist(id);
+                self.persist_if_idle(id);
             }
         }
         tasks.push(self.try_exit());

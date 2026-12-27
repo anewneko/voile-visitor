@@ -13,6 +13,7 @@ mod disk;
 mod drafting;
 mod escape;
 mod find;
+mod forgetting;
 mod icon;
 mod imaging;
 mod input;

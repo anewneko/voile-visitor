@@ -66,6 +66,7 @@ cargo xtask style
 | `cargo test -p voile-app readme_images -- --ignored` | 重新產生 README 的六張截圖，直接改寫 `assets/screenshot-*.png`。這些圖會公開，提交前逐張看過。範例文件在 `crates/voile-app/tests/fixtures/garden/` |
 | `cargo test -p voile-core the_real_recycle_bin -- --ignored --nocapture` | 用真正的資源回收筒測試刪除，結束時只清掉自己放進去的那兩份 |
 | `cargo test --release -p voile-app perf -- --ignored --nocapture` | 畫面的效能：開頁、捲動、選取、縮放、左右對照、載入字型、打字 |
+| `cargo test --release -p voile-app disk_perf -- --ignored --nocapture --test-threads 1` | 開檔、存檔、寫草稿時畫面被擋住多久 |
 | `cargo test --release -p voile-core library_perf -- --ignored --nocapture` | 書庫掃描的效能 |
 | `cargo test --release -p voile-core search_perf -- --ignored --nocapture` | 全文搜尋的效能 |
 
@@ -168,6 +169,8 @@ assets/          README 用的圖片
 - **原始文字是唯一真相**：不從語法樹重新輸出 Markdown。沒編輯到的部分逐位元組不變，包括 CRLF 和結尾換行。
 - **安全寫檔**：先寫暫存檔再改名，寫入前比對內容雜湊。檔案被別人改過就不覆蓋，交給使用者決定。
 - **先規劃再寫入**：移動、拆分、合併、修復斷鏈會動到很多檔案，所以先算出計畫（在視窗裡操作時會先給使用者確認），執行時再檢查檔案有沒有被改過。
+- **開檔與存檔在背景讀寫**：磁碟慢時畫面仍要能操作，所以開檔、存檔、寫草稿、瀏覽狀態與閱讀紀錄都經過 `browser/disk.rs` 讀寫，同一個檔案依序執行。開檔先等 20 毫秒，來得及就直接換頁，畫面才不會閃；再過 200 毫秒還沒好才顯示「載入中」。
+- **寫入中又有變動要補寫**：寫入期間略過的要求必須記下來，寫完再補一次，否則最後的修改會漏掉。
 - **刪除一律進資源回收筒**：放不進去就不刪。
 - **索引只是快取**：書庫索引是設定目錄裡的 SQLite 檔，隨時可以從原檔重建。改變索引結構時要升 `SCHEMA_VERSION`（`library/index.rs`），舊索引會自動重建。
 

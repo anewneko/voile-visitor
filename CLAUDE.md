@@ -90,7 +90,11 @@ cargo xtask style
 | 瀏覽狀態（延續上次瀏覽） | `Session`、`SessionStore` | 模組 `session/`；與「開發 session」無關。`SessionStore` 讀寫 `session.json` |
 | 閱讀位置（內容定位） | `Place`、`ViewPlace`、`CursorPlace`、`CursorPlace::locate_exactly` | 章節錨點＋區塊序號＋區塊內容雜湊，檔案被改後仍能找回；`locate_exactly` 給原始文字用，保留檔尾空行的位置 |
 | 視窗狀態 | `WindowState`、`WindowTracker` | |
-| 檔案監看、外部修改的判斷結果 | `Watcher`、`Reaction` | 模組 `watch/` |
+| 檔案監看、讀到的檔案狀態、外部修改的判斷結果 | `Watcher`、`Observation`、`Reaction` | 模組 `watch/`；`observe` 在背景讀，`Observation::react` 用當下的狀態判斷 |
+| 文件的背景讀寫 | `Disk`、`Stored`（寫入的結果）、`Saving`（進行中的存檔） | app `browser/disk.rs`；同一路徑依序執行；開檔、存檔、寫草稿都走這裡 |
+| 載入中的頁面 | `Loading`、`Arrival`（讀完後的定位）、`Probe`（開檔前檢查路徑）、`Content::Waiting` | app `browser/loading.rs`；`Content::Waiting` 是還沒有內容的分頁 |
+| 等寫完再做的事 | `After`、`settle` | app `browser/drafting.rs`；換頁、關分頁前先寫完草稿與存檔 |
+| 測試用的慢速磁碟 | `SlowDisk` | core `disk/slow.rs`，feature `slow-disk` 只給測試開 |
 | 單一執行個體的鎖 | `InstanceLock` | 模組 `instance/`；之後啟動的執行個體用 `hand_over` 把檔案交給它 |
 | 經由連結到達的頁 | `HistoryEntry::linked`、`is_openable` | 只有連結到達的頁才檢查副檔名 |
 | 分頁模式（編輯、鎖定、原始文字） | `Mode`（`Edit`、`Locked`、`Source`）、`Tab.mode`、`Tab::is_locked`、`TabState` 的 `locked`／`source`、`Message::SetMode`、`Message::ToggleLock`、`request_mode`、`sync_source`、`Browser::mode_switch` | app 模組 `browser/mode.rs`、`browser/lock.rs`；`mode_switch` 是文件頁面右上角的三段浮動開關 |
