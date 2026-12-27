@@ -111,5 +111,8 @@ fn a_late_list_of_drafts_does_not_bring_a_discarded_one_back() {
     let newest = harness.browser.take_deferred();
     harness.drive(newest);
     harness.send(Message::Stored(late));
-    assert!(harness.browser.waiting_drafts.is_empty());
+    assert_eq!(
+        harness.browser.waiting_drafts,
+        Vec::<std::path::PathBuf>::new()
+    );
 }
