@@ -18,7 +18,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/sandbox-boundary-dark.png">
-  <img alt="架構圖。左邊的沙盒裡，Claude Code 只能直接開啟掛載的資料夾，claude.ai 連接器已關閉。它呼叫右邊 Windows 電腦上的 MCP gateway，再由 vwv-mcp.exe 讀取清單內的書庫，把防窺的內容遮蔽後傳回。其他書庫讀不到。" src="../assets/sandbox-boundary-light.png">
+  <img alt="架構圖。左邊的沙盒裡，Claude Code 只能直接開啟放進沙盒的資料夾，claude.ai 連接器已關閉。它呼叫右邊 Windows 電腦上的 MCP gateway，再由 vwv-mcp.exe 讀取清單內的書庫，把防窺的內容遮蔽後傳回。其他書庫讀不到。" src="../assets/sandbox-boundary-light.png">
 </picture>
 
 圖中的 MCP gateway 是沙盒軟體內建的，負責在房間和 Voile Visitor 之間傳話；`vwv-mcp.exe` 是 Voile Visitor 負責回應 AI 的程式。
@@ -57,7 +57,7 @@
 | 沙盒外，你允許的書庫（適合加了防窺的機密文件） | 不行 | 可以 | 有效 |
 | 沙盒外，其他書庫（適合完全不給 AI 看的文件） | 不行 | 不行 | 用不到 |
 
-> **注意**：`--config-dir` 和 `--read-only` 需要比 0.1.1 新的版本。0.1.1 會忽略這兩個參數，把你全部的書庫都開放給 AI。
+> **注意**：`--config-dir` 和 `--read-only` 從 0.2.0 起支援。更舊的版本（例如 0.1.1）會忽略這兩個參數，把你全部的書庫都開放給 AI。
 
 設定好之後，建議實際試一次：在沙盒裡找不到筆記的原始檔、AI 列出的書庫只有你允許的、含防窺的筆記讀出來是「（已遮蔽）」。以工具實際回傳的內容為準，不要只看 AI 的說法。
 

@@ -37,7 +37,7 @@ cargo xtask dist
 推送 `v` 開頭的標籤後，GitHub Actions（`.github/workflows/release.yml`）會產生安裝程式，建立一份附上安裝檔的 release 草稿：
 
 1. 改 `Cargo.toml` 的 `[workspace.package] version`，執行 `cargo build` 更新 `Cargo.lock`，跑完下面的檢查後提交。
-2. 推送 master，再建立並推送同版本的標籤，例如 `git tag v0.1.1`、`git push github v0.1.1`。標籤和版本不一致時不會建立草稿。
+2. 推送 master，再建立並推送同版本的標籤：版本是 `X.Y.Z` 時，`git tag vX.Y.Z`、`git push github vX.Y.Z`。標籤和版本不一致時不會建立草稿。
 3. 到 GitHub 的 Releases 下載草稿裡的安裝檔試裝，沒問題再按「Publish release」。
 
 Actions 不會跑測試，推送標籤前要先在本機跑過。
